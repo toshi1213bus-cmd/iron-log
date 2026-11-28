@@ -237,7 +237,7 @@ function sanitizeMealItems(raw) {
     if (!x || typeof x !== 'object') return;
     const name = typeof x.name === 'string' ? x.name.trim().slice(0, 60) : '';
     const kcal = Number(x.kcal), pp = Number(x.p), ff = Number(x.f), cc = Number(x.c), g = Math.round(Number(x.g));
-    if (!name || !isFinite(kcal) || kcal < 0 || kcal > 3000) return;
+    if (!name || !isFinite(kcal) || kcal < 0 || kcal > 20000) return; /* 入力上限（PFC各999→最大16983kcal）と揃える */
     if (!isFinite(g) || g < 1 || g > 5000) return;
     const nn = v => isFinite(v) ? Math.min(999, Math.max(0, v)) : 0; /* PFCは食べた量分をそのまま入れるので上限は緩め */
     out.push({ name: name, kcal: kcal, p: nn(pp), f: nn(ff), c: nn(cc), g: g, label: typeof x.label === 'string' && x.label ? x.label.slice(0, 24) : g + 'g' });
