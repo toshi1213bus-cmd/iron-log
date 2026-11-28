@@ -1063,7 +1063,7 @@ window.gateGo = function (btn, fn) {
     const now = whichNow();
     if (before && before !== now) {
       /* 新しいページが実際に描かれてから前のページを消す（間にカレンダーを挟まない） */
-      setTimeout(dropBefore, 140);
+      requestAnimationFrame(() => requestAnimationFrame(() => { dropBefore(); syncTopNav(); }));
       if (!now) { try { history.replaceState({}, ''); } catch (e) {} } /* 鍛錬へ出たときは重なりの印も消す */
     } else if (before) {
       /* 開く処理が完了待ちに回った場合の保険：少し待ってから残っていたら消す */
@@ -2489,13 +2489,14 @@ function navDone() {
   q.forEach(f => { try { f(); } catch (e) { console.log(e); } });
 }
 function layerFlagged() { const s = history.state; return !!(s && (s.sheet || s.me || s.ex || s.ach || s.ai || s.body || s.set || s.meal || s.edit)); }
+let topOpenPage = ''; /* 最後に開いたトップ側ページ（下バーの光はこれだけで決める） */
 function syncTopNav() {
   const tn = document.getElementById('topNav');
   if (!tn) return;
   const btns = tn.querySelectorAll('button');
   if (!btns.length) return;
   btns.forEach(b => b.classList.remove('on'));
-  const t = mealEl ? btns[1] : achEl ? btns[2] : setEl ? btns[3] : null;
+  const t = topOpenPage === 'meal' ? btns[1] : topOpenPage === 'ach' ? btns[2] : topOpenPage === 'set' ? btns[3] : null;
   if (t) t.classList.add('on');
 }
 function enterLayer(flag) {
@@ -2503,6 +2504,10 @@ function enterLayer(flag) {
     if (layerFlagged()) history.replaceState({ [flag]: 1 }, ''); /* すでに重なり用の履歴があれば差し替え（増やさない） */
     else history.pushState({ [flag]: 1 }, '');
   } catch (e) {}
+  if (flag === 'meal' || flag === 'ach' || flag === 'set') topOpenPage = flag;
+  [mealEl, achEl, setEl, bodyEl].forEach(el => { if (el) el.style.zIndex = ''; });
+  const topEl = flag === 'meal' ? mealEl : flag === 'ach' ? achEl : flag === 'set' ? setEl : flag === 'body' ? bodyEl : null;
+  if (topEl) topEl.style.zIndex = '121'; /* 切替中は新しいページを必ず最前面に */
   syncTopNav();
 }
 function leaveLayer() {
@@ -2537,7 +2542,7 @@ window.addEventListener('popstate', () => {
   if (!s.set) removeSetPage();
   if (!s.meal) removeMealPage();
   if (!s.edit) removeEditPage();
-  if (!layerFlagged()) { const tn = document.getElementById('topNav'); if (tn) tn.querySelectorAll('button').forEach(b => b.classList.remove('on')); } /* ページを閉じてトップに戻ったら、下バーの金の光を消す */
+  if (!layerFlagged()) { topOpenPage = ''; const tn = document.getElementById('topNav'); if (tn) tn.querySelectorAll('button').forEach(b => b.classList.remove('on')); } /* ページを閉じてトップに戻ったら、下バーの金の光を消す */
   navDone();
 });
 function leaveEditor() {
