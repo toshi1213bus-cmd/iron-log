@@ -1043,6 +1043,8 @@ window.gateGo = function (btn, fn) {
     btn.classList.add('on');
   }
   setTimeout(() => {
+    document.body.classList.add('gate-switch'); /* バーからの切替では出現アニメを止める（後ろのカレンダーが透けないように） */
+    setTimeout(() => document.body.classList.remove('gate-switch'), 450);
     const bMeal = mealEl, bAch = achEl, bSet = setEl;
     const before = bMeal ? 'meal' : bAch ? 'ach' : bSet ? 'set' : '';
     try { fn(); } catch (e) { console.log(e); }
