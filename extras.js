@@ -2528,6 +2528,7 @@ function renderCalendar() {
   const el = document.getElementById('calendarCard');
   if (!el) return;
   const tDays = new Set(workouts.map(w => w.dateStr)), cDays = new Set(cardios.map(c => c.dateStr)), hDays = new Set(hiitDays.map(x => x.d));
+  const mDays = new Set(Object.keys(mealStore.days).filter(k => mealStore.days[k] && mealStore.days[k].length));
   const n = new Date(), today = dstr(n);
   const first = new Date(cal.y, cal.m, 1).getDay(), len = new Date(cal.y, cal.m + 1, 0).getDate();
   const atCur = cal.y * 12 + cal.m >= n.getFullYear() * 12 + n.getMonth();
@@ -2536,12 +2537,12 @@ function renderCalendar() {
   for (let d = 1; d <= len; d++) {
     const s = cal.y + '-' + pad(cal.m + 1) + '-' + pad(d);
     g += '<div class="cal-d' + (s === today ? ' today' : '') + '" data-d="' + s + '" role="button"><span>' + d + '</span><span class="cal-m">' +
-      (tDays.has(s) ? '<i class="cal-dot"></i>' : '') + (cDays.has(s) ? '<i class="cal-ring"></i>' : '') + (hDays.has(s) ? '<span class="cal-fire">🔥</span>' : '') +
+      (tDays.has(s) ? '<i class="cal-dot"></i>' : '') + (cDays.has(s) ? '<i class="cal-ring"></i>' : '') + (hDays.has(s) ? '<span class="cal-fire">🔥</span>' : '') + (mDays.has(s) ? '<span class="cal-rice">🍚</span>' : '') +
       '</span></div>';
   }
   el.innerHTML = '<div class="cal-head"><button type="button" onclick="calShift(-1)">‹</button><div class="cal-title">' + cal.y + '年' + (cal.m + 1) +
     '月</div><button type="button" onclick="calShift(1)"' + (atCur ? ' disabled' : '') + '>›</button></div><div class="cal-grid">' + g +
-    '</div><div class="cal-legend"><span><i class="cal-dot"></i>トレーニング</span><span><i class="cal-ring"></i>有酸素</span><span>🔥 HIIT</span></div>';
+    '</div><div class="cal-legend"><span><i class="cal-dot"></i>鍛錬</span><span><i class="cal-ring"></i>有酸素</span><span>🔥 HIIT</span><span>🍚 食事</span></div>';
 }
 
 /* ===== 日付タップ：ボトムシート
@@ -2556,7 +2557,7 @@ function sheetHtml(d) {
   let h = '<div class="sh-head"><span class="text-sm font-bold text-orange-400">' + fmtD(d) + '</span>' +
     '<button type="button" class="ppl-btn" aria-haspopup="dialog" onclick="pickPpl(\'' + d + '\')">' + cur + '</button>' +
     '<button type="button" class="sh-x" data-sh="close" aria-label="閉じる">✕</button></div><div class="sh-body">';
-  h += '<div class="sh-sec">トレーニング</div>';
+  h += '<div class="sh-sec">鍛錬</div>';
   if (items.length) {
     h += '<div class="space-y-2">' + items.map(item => {
       const sets = item.setList.map((s, i) => '<div class="text-xs text-gray-300 font-semibold flex items-center gap-2"><span class="text-gray-500 w-4">' + (i + 1) +
@@ -2598,7 +2599,7 @@ function sheetHtml(d) {
   }
   h += '</div>';
   if (d <= today) {
-    h += '<div class="sh-foot four"><button type="button" data-sh="addw">トレーニング追加</button><button type="button" data-sh="addc">有酸素追加</button>' +
+    h += '<div class="sh-foot four"><button type="button" data-sh="addw">鍛錬追加</button><button type="button" data-sh="addc">有酸素追加</button>' +
       '<button type="button" data-sh="addh">HIIT追加</button><button type="button" data-sh="addm">食事追加</button></div>';
   }
   return h;

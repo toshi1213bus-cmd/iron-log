@@ -1058,6 +1058,7 @@ body::after { content: ''; position: fixed; inset: 0; z-index: -1; pointer-event
 .hiit-stop { border: 2px solid var(--line); color: var(--muted); }
 .hiit-next { text-align: center; font-size: 12px; color: var(--muted); margin-top: 12px; }
 .cal-fire { font-size: 9px; line-height: 1; }
+.cal-rice { font-size: 9px; line-height: 1; }
 
 /* ================= トップページ（玄関）と共通ページ ================= */
 body.at-top { padding-bottom: calc(74px + env(safe-area-inset-bottom, 0px)); }
