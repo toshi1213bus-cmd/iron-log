@@ -1042,8 +1042,33 @@ window.gateGo = function (btn, fn) {
     if (btn.classList.contains('on')) return;
     btn.classList.add('on');
   }
-  if (layerFlagged()) leaveLayer(); /* 別のページが開いていたら先に戻す（開く側は完了待ちキューで続く） */
-  setTimeout(() => { try { fn(); } catch (e) { console.log(e); } }, 190);
+  setTimeout(() => {
+    const bMeal = mealEl, bAch = achEl, bSet = setEl;
+    const before = bMeal ? 'meal' : bAch ? 'ach' : bSet ? 'set' : '';
+    try { fn(); } catch (e) { console.log(e); }
+    const whichNow = () => {
+      const tp = document.getElementById('topPage');
+      if (tp && tp.classList.contains('hidden')) return ''; /* 鍛錬（フィットネス側）へ出た */
+      if (mealEl && mealEl !== bMeal) return 'meal';
+      if (achEl && achEl !== bAch) return 'ach';
+      if (setEl && setEl !== bSet) return 'set';
+      return before;
+    };
+    const dropBefore = () => {
+      if (before === 'meal') removeMealPage(); else if (before === 'ach') removeAch(); else removeSetPage();
+      if (bodyEl) removeBodyPage();
+    };
+    const now = whichNow();
+    if (before && before !== now) {
+      /* 新しいページを開いてから前のページを消す（間にカレンダーを挟まない） */
+      dropBefore();
+      if (!now) { try { history.replaceState({}, ''); } catch (e) {} } /* 鍛錬へ出たときは重なりの印も消す */
+    } else if (before) {
+      /* 開く処理が完了待ちに回った場合の保険：少し待ってから残っていたら消す */
+      setTimeout(() => { if (whichNow() !== before) { dropBefore(); syncTopNav(); } }, 700);
+    }
+    syncTopNav();
+  }, 190);
 };
 window.enterFitness = function () {
   const tp = document.getElementById('topPage');
@@ -2462,11 +2487,21 @@ function navDone() {
   q.forEach(f => { try { f(); } catch (e) { console.log(e); } });
 }
 function layerFlagged() { const s = history.state; return !!(s && (s.sheet || s.me || s.ex || s.ach || s.ai || s.body || s.set || s.meal || s.edit)); }
+function syncTopNav() {
+  const tn = document.getElementById('topNav');
+  if (!tn) return;
+  const btns = tn.querySelectorAll('button');
+  if (!btns.length) return;
+  btns.forEach(b => b.classList.remove('on'));
+  const t = mealEl ? btns[1] : achEl ? btns[2] : setEl ? btns[3] : null;
+  if (t) t.classList.add('on');
+}
 function enterLayer(flag) {
   try {
     if (layerFlagged()) history.replaceState({ [flag]: 1 }, ''); /* すでに重なり用の履歴があれば差し替え（増やさない） */
     else history.pushState({ [flag]: 1 }, '');
   } catch (e) {}
+  syncTopNav();
 }
 function leaveLayer() {
   if (!layerFlagged()) return;
