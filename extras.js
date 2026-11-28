@@ -1151,7 +1151,7 @@ function renderMeal() {
   if (mealPendingEdit) {
     const pe = mealPendingEdit; mealPendingEdit = null;
     const src = mealEntriesOn(mealDate)[pe.e];
-    if (src) { mealEditEntry = { e: pe.e, items: JSON.parse(JSON.stringify(src.items)) }; mealEditPreset = -1; mealAcc.e = pe.e; }
+    if (src) { mealEditEntry = { e: pe.e, items: JSON.parse(JSON.stringify(src.items)) }; mealEditPreset = -1; mealAcc = { e: -1, p: -1, pm: '' }; /* 枠編集では下のアコーディオンは全部閉じて始める */ }
   }
   const ents = mealEntriesOn(mealDate);
   const fEntry = mealEditEntry;
