@@ -1062,8 +1062,8 @@ window.gateGo = function (btn, fn) {
     };
     const now = whichNow();
     if (before && before !== now) {
-      /* 新しいページを開いてから前のページを消す（間にカレンダーを挟まない） */
-      dropBefore();
+      /* 新しいページが実際に描かれてから前のページを消す（間にカレンダーを挟まない） */
+      setTimeout(dropBefore, 140);
       if (!now) { try { history.replaceState({}, ''); } catch (e) {} } /* 鍛錬へ出たときは重なりの印も消す */
     } else if (before) {
       /* 開く処理が完了待ちに回った場合の保険：少し待ってから残っていたら消す */
