@@ -995,7 +995,7 @@ function onAchClick(e) {
 }
 /* ===== トップページ（玄関）と共通ページ（設定／食事／種目の編集） =====
    起動はトップ（カレンダー＋筋トレ・食事・設定の入口）。筋トレ側は今まで通り下タブで動き、
-   トップへはホーム左上の「トップ」ボタンで戻る。共通ページは他の全画面ページと同じ履歴レイヤー（戻るで閉じる） */
+   トップへは下タブの「トップ」で戻る。共通ページは他の全画面ページと同じ履歴レイヤー（戻るで閉じる） */
 let setEl = null, mealEl = null, editEl = null, fitEntered = false;
 function mealSumHtml(d) {
   const ents = mealEntriesOn(d);
@@ -2261,7 +2261,7 @@ function renderHome() {
   const doneN = names.filter(n => todays.some(t => t.name.trim() === n)).length;
   const allDone = names.length > 0 && doneN === names.length;
   /* 選択中の部位のメニューを全完了したときだけ、部位文字（.hm-big）の右横に勲章を出す */
-  let h = '<div class="hm-util"><button type="button" class="hm-util-btn" onclick="enterTop()">‹ トップ</button><button type="button" class="hm-util-btn gold" onclick="openEditPage()">編集</button></div><div class="hm-card"><div class="hm-pad"><div class="hm-top"><div class="hm-big">' + type +
+  let h = '<div class="hm-util"><button type="button" class="hm-util-btn gold" onclick="openEditPage()">編集</button></div><div class="hm-card"><div class="hm-pad"><div class="hm-top"><div class="hm-big">' + type +
     '</div>' + (allDone ? MEDAL_HTML : '') + '</div><div class="hm-word"><span class="hm-word-lb">ゴリラの一言</span>' + escapeHtml(gorillaWord()) + '</div><div class="hm-ord">' + chips + '</div></div></div>';
   if (!names.length) {
     el.innerHTML = h + '<div class="hm-card"><div class="hm-pad hm-sub">' + type + ' のメニューが空です。ホーム右上の「編集」から追加できます。</div></div>';
