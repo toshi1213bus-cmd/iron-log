@@ -1040,6 +1040,8 @@ window.enterTop = enterTop;
 window.gateGo = function (btn, fn) {
   if (btn) {
     if (btn.classList.contains('on')) return;
+    const tn = document.getElementById('topNav');
+    if (tn) tn.querySelectorAll('button').forEach(b => b.classList.remove('on')); /* 光は押した瞬間に移す（鍛錬側の下タブと同じ） */
     btn.classList.add('on');
   }
   setTimeout(() => {
