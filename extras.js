@@ -1031,12 +1031,21 @@ function enterTop() {
   if (tp) { tp.classList.remove('hidden'); tp.classList.remove('view-in'); void tp.offsetWidth; tp.classList.add('view-in'); }
   const tn = document.getElementById('topNav');
   if (tn) { tn.classList.remove('hidden'); tn.querySelectorAll('button').forEach(b => b.classList.remove('on')); }
+  topOpenPage = ''; syncTopNav(); /* トップではカレンダーが光る */
   document.body.classList.add('at-top');
   requestRender({ view: 'calendar' });
   window.scrollTo(0, 0);
 }
 window.enterTop = enterTop;
-/* トップの下バー：押したボタンに下タブの選択中と同じ金の光を灯してから、一拍おいて移動する（光が見えるように） */
+/* トップの下バー：カレンダーへ直接戻る（開いているページを全部閉じる） */
+window.goCalendar = function () {
+  removeBodyPage(); removeMealPage(); removeAch(); removeSetPage();
+  topOpenPage = '';
+  try { history.replaceState({}, ''); } catch (e) {}
+  document.body.classList.remove('gate-switch');
+  syncTopNav();
+};
+/* トップの下バー：押した瞬間に光を移し、そのまま移動する（鍛錬側の下タブと同じ速さ） */
 window.gateGo = function (btn, fn) {
   if (btn) {
     if (btn.classList.contains('on')) return;
@@ -1044,7 +1053,7 @@ window.gateGo = function (btn, fn) {
     if (tn) tn.querySelectorAll('button').forEach(b => b.classList.remove('on')); /* 光は押した瞬間に移す（鍛錬側の下タブと同じ） */
     btn.classList.add('on');
   }
-  setTimeout(() => {
+  (() => {
     document.body.classList.add('gate-switch'); /* バーからの切替では出現アニメを止める。外すのはトップに戻ったときだけ（途中で外すとアニメが再始動して透ける） */
     const bMeal = mealEl, bAch = achEl, bSet = setEl;
     const before = bMeal ? 'meal' : bAch ? 'ach' : bSet ? 'set' : '';
@@ -1071,7 +1080,7 @@ window.gateGo = function (btn, fn) {
       setTimeout(() => { if (whichNow() !== before) { dropBefore(); syncTopNav(); } }, 700);
     }
     syncTopNav();
-  }, 190);
+  })();
 };
 window.enterFitness = function () {
   document.body.classList.remove('gate-switch');
@@ -2498,7 +2507,7 @@ function syncTopNav() {
   const btns = tn.querySelectorAll('button');
   if (!btns.length) return;
   btns.forEach(b => b.classList.remove('on'));
-  const t = topOpenPage === 'meal' ? btns[1] : topOpenPage === 'ach' ? btns[2] : topOpenPage === 'set' ? btns[3] : null;
+  const t = topOpenPage === 'meal' ? btns[2] : topOpenPage === 'ach' ? btns[3] : topOpenPage === 'set' ? btns[4] : btns[0];
   if (t) t.classList.add('on');
 }
 function enterLayer(flag) {
@@ -2544,7 +2553,7 @@ window.addEventListener('popstate', () => {
   if (!s.set) removeSetPage();
   if (!s.meal) removeMealPage();
   if (!s.edit) removeEditPage();
-  if (!layerFlagged()) { topOpenPage = ''; document.body.classList.remove('gate-switch'); const tn = document.getElementById('topNav'); if (tn) tn.querySelectorAll('button').forEach(b => b.classList.remove('on')); } /* ページを閉じてトップに戻ったら、下バーの金の光を消す */
+  if (!layerFlagged()) { topOpenPage = ''; document.body.classList.remove('gate-switch'); syncTopNav(); } /* ページを閉じてトップに戻ったら、カレンダーの光にする */
   navDone();
 });
 function leaveEditor() {
