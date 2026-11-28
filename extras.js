@@ -1108,6 +1108,7 @@ window.openMealPage = function (d0) {
     mealEl = document.getElementById('mealPage');
     mealEl.hidden = false;
     mealDate = d0 || dstr(new Date());
+    mealEditItem = null;
     mealAcc = { e: -1, p: -1, pm: '' };
     return () => { safe(renderMeal); };
   });
@@ -1125,6 +1126,8 @@ let mealDate = null;                 /* 表示中の日付（開くたび今日�
 let mealAcc = { e: -1, p: -1, pm: '' }; /* 開いているアコーディオン */
 let mealDraft = { items: [] };       /* 入力フォームで作っている食事 {items}（常時表示・日付を変えても残す） */
 let mealEditPreset = -1;        /* フォームで編集中のプリセット番号（-1 = 通常の記録フォーム） */
+let mealEditItem = null;        /* 記録した食品の編集中 {e, i}（null = 通常） */
+let mealPendingEdit = null;     /* 日シートから開いた時の編集予約 {e, i} */
 const mlFmt = n => Math.round(n).toLocaleString('ja-JP');
 const mlFmt1 = n => (Math.round(n * 10) / 10).toString();
 function mealMut(fn) { const ok = transact(['meals'], fn); if (!ok) window.alert('保存できませんでした'); return ok; }
@@ -1135,9 +1138,9 @@ function mealPresetBody(pi) {
   return mealItemRows(pr.items, null) +
     (edit ? '<div class="ml-note">上の入力フォームで追加・削除できるよ</div>' : '');
 }
-function mealItemRows(items, delFn) {
+function mealItemRows(items, delFn, editFn) {
   if (!items.length) return '';
-  return items.map((it, ii) => '<div class="ml-item"><div><div class="ml-fn">' + escapeHtml(it.name) + '</div><div class="ml-fa">' + escapeHtml(it.label) + '</div></div>' +
+  return items.map((it, ii) => '<div class="ml-item"' + (editFn ? ' onclick="' + editFn + '(' + ii + ')" style="cursor:pointer"' : '') + '><div><div class="ml-fn">' + escapeHtml(it.name) + '</div><div class="ml-fa">' + escapeHtml(it.label) + '</div></div>' +
     '<div class="ml-fk">' + mlFmt(mealItemKcal(it)) + ' <small>kcal</small></div>' +
     (delFn ? '<button type="button" class="ml-del" onclick="' + delFn + '(' + ii + ')">✕</button>' : '') + '</div>').join('');
 }
@@ -1145,11 +1148,19 @@ function renderMeal() {
   const body = document.getElementById('mealBody');
   if (!body || !mealDate) return;
   const today = dstr(new Date());
+  if (mealPendingEdit) { mealEditItem = mealPendingEdit; mealPendingEdit = null; mealEditPreset = -1; mealAcc.e = mealEditItem.e; }
   const ents = mealEntriesOn(mealDate);
+  if (mealEditItem) { const ee = ents[mealEditItem.e]; if (!ee || !ee.items[mealEditItem.i]) mealEditItem = null; }
+  const fItem = mealEditItem;
+  const dp = mealDate.split('-').map(Number);
+  const dlabel = dp[1] + '月' + dp[2] + '日（' + '日月火水木金土'[new Date(dp[0], dp[1] - 1, dp[2]).getDay()] + '）' + (mealDate === today ? ' 今日' : '');
   let h = '';
   const fEdit = mealEditPreset >= 0 && mealStore.presets[mealEditPreset] ? mealEditPreset : -1;
-  const fItems = fEdit >= 0 ? mealStore.presets[fEdit].items : mealDraft.items;
-  h += '<div class="ml-card ml-draft">' + (fEdit >= 0 ? '<div class="ml-hd"><span class="ml-no gold">プリセット' + (fEdit + 1) + ' を編集中</span>' +
+  const fItems = fItem ? [] : fEdit >= 0 ? mealStore.presets[fEdit].items : mealDraft.items;
+  h += '<div class="ml-card ml-draft">' +
+    (fItem ? '<div class="ml-hd"><span class="ml-no gold">編集中（' + dlabel + '）</span><button type="button" class="ex-edit" onclick="mealCancelItemEdit()">キャンセル</button></div>'
+      : '<div class="ml-hd"><span class="ml-no gold">' + dlabel + '</span></div>') +
+    (fEdit >= 0 ? '<div class="ml-hd"><span class="ml-no gold">プリセット' + (fEdit + 1) + ' を編集中</span>' +
     '<input id="mealPresetName" class="ml-pnamein" type="text" maxlength="4" placeholder="名前（4文字まで）" value="' + escapeHtml(mealStore.presets[fEdit].name || '') + '" onchange="mealSetPresetName(this.value)"></div>' : '') +
     '<div class="ml-bd show">' +
     '<div class="ml-frow"><input id="mealName" class="ml-namein" type="text" placeholder="食品名" autocomplete="off">' +
@@ -1160,8 +1171,9 @@ function renderMeal() {
     '<div class="ml-pf"><span>F</span><input id="mealF" type="text" readonly inputmode="none"></div>' +
     '<div class="ml-pf"><span>C</span><input id="mealC" type="text" readonly inputmode="none"></div></div>' +
     mealItemRows(fItems, fEdit >= 0 ? 'mealDelPresetItem_' + fEdit : 'mealDelDraftItem') +
-    '<div class="ml-acts"><button type="button" class="ml-addbtn" onclick="mealAddManual()">食品追加</button>' +
-    '<button type="button" class="ml-go" onclick="mealFormDone()">' + (fEdit >= 0 ? '完了' : '記録') + '</button></div></div></div>';
+    (fItem ? '<div class="ml-acts"><button type="button" class="ml-go" style="grid-column:1/-1" onclick="mealItemUpdate()">更新</button></div></div></div>'
+      : '<div class="ml-acts"><button type="button" class="ml-addbtn" onclick="mealAddManual()">食品追加</button>' +
+        '<button type="button" class="ml-go" onclick="mealFormDone()">' + (fEdit >= 0 ? '完了' : '記録') + '</button></div></div></div>');
   h += mealStore.presets.map((pr, pi) => {
     const open = mealAcc.p === pi, edit = open && mealAcc.pm === 'edit';
     return '<div class="ml-card ml-pcard' + (open ? ' open' : '') + '"><div class="ml-hd">' +
@@ -1178,18 +1190,41 @@ function renderMeal() {
       '<button type="button" class="ml-grow" onclick="mealToggleEntry(' + ei + ')"><span class="ml-no">' + (ei + 1) + '</span>' +
       '<span class="ml-mk"><b>' + mlFmt(mealItemsKcal(e.items)) + '</b> kcal</span><span class="ex-toggle-icon' + (mealAcc.e === ei ? ' is-open' : '') + '"></span></button>' +
       '<button type="button" class="ml-icobtn" onclick="mealDelEntry(' + ei + ')" aria-label="記録を削除">✕</button></div>' +
-      '<div class="ml-bd">' + mealItemRows(e.items, null) + '</div></div>').join('');
+      '<div class="ml-bd">' + mealItemRows(e.items, null, 'mealEditRecorded_' + ei) + '</div></div>').join('');
   } else {
     h += '<div class="ml-empty ml-efirst">まだ記録がない</div>';
   }
   h += '<div class="ml-foot">kcalはPFCから自動計算（P×4・F×9・C×4）。グラムを空にすると100gで計算します。</div>';
   body.innerHTML = h;
   mealStore.presets.forEach((pr, pi) => { window['mealDelPresetItem_' + pi] = ii => { mealMut(() => { mealStore.presets[pi].items.splice(ii, 1); }); renderMeal(); }; });
+  ents.forEach((e2, ei2) => { window['mealEditRecorded_' + ei2] = ii => mealEditRecorded(ei2, ii); });
+  if (fItem) {
+    const it = ents[fItem.e].items[fItem.i];
+    const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+    set('mealName', it.name); set('mealG', it.g); set('mealP', it.p ? it.p : ''); set('mealF', it.f ? it.f : ''); set('mealC', it.c ? it.c : '');
+  }
 }
+/* 記録した食品の編集：フォームに読み込んで差し替える（プリセット編集と同じ作り） */
+function mealEditRecorded(ei, ii) {
+  mealEditPreset = -1;
+  mealEditItem = { e: ei, i: ii };
+  mealAcc.e = ei;
+  renderMeal();
+  const f = document.querySelector('#mealBody .ml-draft');
+  if (f) setTimeout(() => f.scrollIntoView({ block: 'start' }), 30);
+}
+window.mealCancelItemEdit = function () { mealEditItem = null; renderMeal(); };
+window.mealItemUpdate = function () {
+  if (!mealEditItem) return;
+  const item = mealReadFormItem();
+  if (!item) { window.alert('食品名を入れて'); return; }
+  const ei = mealEditItem.e, ii = mealEditItem.i;
+  if (mealMut(() => { mealStore.days[mealDate][ei].items[ii] = item; })) { mealEditItem = null; window.alert('更新した'); renderMeal(); }
+};
 window.mealShiftDate = function (n) {
   const nd = shiftDate(mealDate, n), today = dstr(new Date());
   if (nd > today) return;
-  mealDate = nd; mealAcc = { e: -1, p: -1, pm: '' }; mealEditPreset = -1;
+  mealDate = nd; mealAcc = { e: -1, p: -1, pm: '' }; mealEditPreset = -1; mealEditItem = null;
   renderMeal();
 };
 function mealKeepPos(card, fn) {
@@ -1216,7 +1251,7 @@ window.mealToggleEntry = function (ei) {
 window.mealTogglePreset = function (pi, mode) {
   if (mode === 'edit' || mealEditPreset === pi) {
     if (mealEditPreset === pi) { mealEditPreset = -1; mealAcc.p = pi; mealAcc.pm = 'view'; }
-    else { mealEditPreset = pi; mealAcc.p = pi; mealAcc.pm = 'edit'; }
+    else { mealEditPreset = pi; mealEditItem = null; mealAcc.p = pi; mealAcc.pm = 'edit'; }
     renderMeal();
     if (mealEditPreset === pi) { const f = document.querySelector('#mealBody .ml-draft'); if (f) setTimeout(() => f.scrollIntoView({ block: 'start' }), 30); }
     return;
@@ -1950,7 +1985,7 @@ tpBuildFlick();
 tpBuildAlpha();
 window.TextPad = { close: closeTextPad };
 
-/* ===== 折れ線グラフ（金の線＝総合・赤の実線＝推定1RM）。色はテーマで変えない ===== */
+/* ===== 折れ線グラフ（メイン線＝総合はテーマ色に連動・赤の実線＝推定1RMは固定） ===== */
 let gid = 0;
 function curvePath(P) {
   /* 折れ線：全データ点を直線で結ぶ（滑らかな曲線は実在しない値を描くため廃止。ひでぴ決定 2026-11-27） */
@@ -1962,6 +1997,9 @@ function line(v, w, h, dates, rm, lab, ax, tap, goal) {
   if (n < 2) return '';
   const big = !!dates, fmtL = lab || fmtD; /* lab … x軸ラベルの整形（省略時は M/D） */
   const hasRm = big && Array.isArray(rm) && rm.length === n && rm.some(x => x > 0);
+  const cs = getComputedStyle(document.documentElement);
+  const AG = (cs.getPropertyValue('--gold') || '').trim() || '' + AG + '';
+  const AH = (cs.getPropertyValue('--gold-hi') || '').trim() || AH;
   const useAx = big && !!ax && ax.max > ax.min, fv = (ax && ax.fmtV) || (x => x); /* ax … 縦軸 { min, max, fmtV }。指定時は最小〜最大を固定し、左に目盛りを出す */
   const px = big ? (useAx ? 38 : 22) : 5, pt = big ? 26 : 8, pb = big ? (hasRm ? 36 : 24) : 8;
   const toPts = arr => {
@@ -1981,9 +2019,9 @@ function line(v, w, h, dates, rm, lab, ax, tap, goal) {
   }
   let s = (hasRm ? '<div class="hm-leg"><span class="lg-g">総合</span><span class="lg-r">推定1RM</span></div>' : '') +
     '<svg ' + (big ? 'width="100%"' : 'width="' + w + '" height="' + h + '"') + ' viewBox="0 0 ' + w + ' ' + h + '">' +
-    '<defs><linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c9a96a" stop-opacity=".3"/><stop offset="1" stop-color="#c9a96a" stop-opacity="0"/></linearGradient></defs>' + grid +
+    '<defs><linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + AG + '" stop-opacity=".3"/><stop offset="1" stop-color="' + AG + '" stop-opacity="0"/></linearGradient></defs>' + grid +
     '<path d="' + d + ' L' + f(L[0]) + ',' + (h - pb) + ' L' + f(P[0][0]) + ',' + (h - pb) + ' Z" fill="url(#' + id + ')"/>' +
-    '<path class="ln" pathLength="1" d="' + d + '" fill="none" stroke="#c9a96a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>';
+    '<path class="ln" pathLength="1" d="' + d + '" fill="none" stroke="' + AG + '" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>';
   let P2 = null;
   if (hasRm) {
     P2 = toPts(rm);
@@ -1992,8 +2030,8 @@ function line(v, w, h, dates, rm, lab, ax, tap, goal) {
       '<circle cx="' + f(L2[0]) + '" cy="' + f(L2[1]) + '" r="8" fill="#d96b66" opacity=".18"/>' +
       '<circle cx="' + f(L2[0]) + '" cy="' + f(L2[1]) + '" r="3.2" fill="#e58984"/>';
   }
-  s += '<circle cx="' + f(L[0]) + '" cy="' + f(L[1]) + '" r="' + (big ? 9 : 7) + '" fill="#c9a96a" opacity=".18"/>' +
-    '<circle cx="' + f(L[0]) + '" cy="' + f(L[1]) + '" r="' + (big ? 3.5 : 2.5) + '" fill="#dcc28a"/>';
+  s += '<circle cx="' + f(L[0]) + '" cy="' + f(L[1]) + '" r="' + (big ? 9 : 7) + '" fill="' + AG + '" opacity=".18"/>' +
+    '<circle cx="' + f(L[0]) + '" cy="' + f(L[1]) + '" r="' + (big ? 3.5 : 2.5) + '" fill="' + AH + '"/>';
   if (big && goal > 0 && hasRm) { /* 目標ライン（推定1RMの目盛りに合わせた破線＋左端にラベル。範囲外は端に寄せる） */
     const mn = Math.min(...rm), mx = Math.max(...rm), r = (mx - mn) || 1;
     let gy = h - pb - (goal - mn) / r * (h - pt - pb);
@@ -2003,7 +2041,7 @@ function line(v, w, h, dates, rm, lab, ax, tap, goal) {
     const ly = gy - 15 < pt - 8 ? gy + 5 : gy - 16;
     s += '<line x1="' + px + '" y1="' + f(gy) + '" x2="' + (w - px) + '" y2="' + f(gy) + '" stroke="#ece8dd" stroke-width="1.2" stroke-dasharray="5 4" opacity=".85"/>' +
       '<rect x="' + f(px + 2) + '" y="' + f(ly) + '" width="' + f(lw) + '" height="15" rx="3" fill="#101012" opacity=".82"/>' +
-      '<text x="' + f(px + 7) + '" y="' + f(ly + 11.5) + '" font-size="11" font-weight="700" fill="#dcc28a" font-family="Barlow Condensed,sans-serif">' + gtxt + '</text>';
+      '<text x="' + f(px + 7) + '" y="' + f(ly + 11.5) + '" font-size="11" font-weight="700" fill="' + AH + '" font-family="Barlow Condensed,sans-serif">' + gtxt + '</text>';
   }
   if (big) {
     s += '<line x1="' + px + '" y1="' + (h - pb + 6) + '" x2="' + (w - px) + '" y2="' + (h - pb + 6) + '" stroke="#2a2a2c"/>';
@@ -2013,7 +2051,7 @@ function line(v, w, h, dates, rm, lab, ax, tap, goal) {
       if ((n - 1 - i) % step !== 0) return;
       s += '<text x="' + f(q[0]) + '" y="' + f(q[1] - 10) + '" text-anchor="middle" font-size="11" fill="' +
         (last ? '#ece8dd' : '#ddd6c4') + '" font-family="Barlow Condensed,sans-serif">' + fv(v[i]) + '</text>' +
-        '<text x="' + f(q[0]) + '" y="' + (h - 5) + '" text-anchor="middle" font-size="11" fill="' + (tap && tap.sel === i ? '#dcc28a' : '#ddd6c4') + '" font-family="Barlow Condensed,sans-serif">' + fmtL(dates[i]) + '</text>';
+        '<text x="' + f(q[0]) + '" y="' + (h - 5) + '" text-anchor="middle" font-size="11" fill="' + (tap && tap.sel === i ? AH : '#ddd6c4') + '" font-family="Barlow Condensed,sans-serif">' + fmtL(dates[i]) + '</text>';
       if (tap && tap.a) {
         const sp = (w - 2 * px) / (n - 1), hw = Math.min(48, sp);
         s += '<rect class="pt-hit" data-' + tap.a + '="pt" data-gi="' + i + '" x="' + f(q[0] - hw / 2) + '" y="' + (h - pb + 2) + '" width="' + f(hw) + '" height="' + (pb - 2) + '" fill="#fff" opacity="0"/>';
@@ -2705,7 +2743,7 @@ function sheetHtml(d) {
   ments.forEach(e => e.items.forEach(it => { mP += it.p; mF += it.f; mC += it.c; }));
   if (ments.length) {
     h += '<div class="space-y-2">' + ments.map((e, ei) => '<div class="bg-gray-900 border border-gray-700 rounded-xl p-3"><div class="flex justify-between items-center"><span class="text-xs text-white">' + (ei + 1) + '</span><span class="text-xs text-white">' + mlFmt(mealItemsKcal(e.items)) + ' kcal</span></div>' +
-      e.items.map((it, ii) => '<div class="flex justify-between items-start mt-1 gap-2"><span class="text-xs text-gray-300 flex-1 min-w-0">' + escapeHtml(it.name) + '（' + escapeHtml(it.label || '') + '） <span class="text-gray-500 whitespace-nowrap">P' + mlFmt1(it.p) + 'g/F' + mlFmt1(it.f) + 'g/C' + mlFmt1(it.c) + 'g</span></span><span class="flex items-center gap-1 shrink-0"><span class="text-xs text-gray-500">' + mlFmt(mealItemKcal(it)) + '</span><button type="button" data-sh="mdel:' + ei + ':' + ii + '" class="text-gray-500 hover:text-red-400 p-1">✕</button></span></div>').join('') + '</div>').join('') + '</div>' +
+      e.items.map((it, ii) => '<div class="flex justify-between items-start mt-1 gap-2"><span class="text-xs text-gray-300 flex-1 min-w-0" data-sh="medit:' + ei + ':' + ii + '" style="cursor:pointer">' + escapeHtml(it.name) + '（' + escapeHtml(it.label || '') + '） <span class="text-gray-500 whitespace-nowrap">P' + mlFmt1(it.p) + 'g/F' + mlFmt1(it.f) + 'g/C' + mlFmt1(it.c) + 'g</span></span><span class="flex items-center gap-1 shrink-0"><span class="text-xs text-gray-500">' + mlFmt(mealItemKcal(it)) + '</span><button type="button" data-sh="mdel:' + ei + ':' + ii + '" class="text-gray-500 hover:text-red-400 p-1">✕</button></span></div>').join('') + '</div>').join('') + '</div>' +
       '<div class="hm-sub">合計 ' + mlFmt(mealDayKcal(d)) + ' kcal</div>' +
       '<div class="hm-sub">P' + mlFmt1(mP) + 'g/F' + mlFmt1(mF) + 'g/C' + mlFmt1(mC) + 'g</div>';
   } else {
@@ -2769,6 +2807,7 @@ function openSheet(d) {
       else if (a === 'addm') { closeSheet(); openMealPage(day); }
       else if (a.indexOf('hdel:') === 0) { sheetDelHiit(day, a.slice(5)); }
       else if (a.indexOf('mdel:') === 0) { const mp = a.split(':'); sheetDelMealItem(day, +mp[1], +mp[2]); }
+      else if (a.indexOf('medit:') === 0) { const mp = a.split(':'); closeSheet(); mealPendingEdit = { e: +mp[1], i: +mp[2] }; openMealPage(day); }
     });
     document.body.appendChild(sheetEl);
     return renderSheet;
