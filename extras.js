@@ -2701,10 +2701,13 @@ function sheetHtml(d) {
   }
   h += '<div class="sh-sec">食事</div>';
   const ments = mealEntriesOn(d);
+  let mP = 0, mF = 0, mC = 0;
+  ments.forEach(e => e.items.forEach(it => { mP += it.p; mF += it.f; mC += it.c; }));
   if (ments.length) {
     h += '<div class="space-y-2">' + ments.map((e, ei) => '<div class="bg-gray-900 border border-gray-700 rounded-xl p-3"><div class="flex justify-between items-center"><span class="text-xs text-white">' + (ei + 1) + '</span><span class="text-xs text-white">' + mlFmt(mealItemsKcal(e.items)) + ' kcal</span></div>' +
-      e.items.map((it, ii) => '<div class="flex justify-between items-center mt-1"><span class="text-xs text-gray-300">' + escapeHtml(it.name) + '（' + escapeHtml(it.label || '') + '）</span><span class="flex items-center gap-1"><span class="text-xs text-gray-500">' + mlFmt(mealItemKcal(it)) + '</span><button type="button" data-sh="mdel:' + ei + ':' + ii + '" class="text-gray-500 hover:text-red-400 p-1">✕</button></span></div>').join('') + '</div>').join('') + '</div>' +
-      '<div class="hm-sub">合計 ' + mlFmt(mealDayKcal(d)) + ' kcal</div>';
+      e.items.map((it, ii) => '<div class="flex justify-between items-start mt-1 gap-2"><span class="text-xs text-gray-300 flex-1 min-w-0">' + escapeHtml(it.name) + '（' + escapeHtml(it.label || '') + '） <span class="text-gray-500 whitespace-nowrap">P' + mlFmt1(it.p) + 'g/F' + mlFmt1(it.f) + 'g/C' + mlFmt1(it.c) + 'g</span></span><span class="flex items-center gap-1 shrink-0"><span class="text-xs text-gray-500">' + mlFmt(mealItemKcal(it)) + '</span><button type="button" data-sh="mdel:' + ei + ':' + ii + '" class="text-gray-500 hover:text-red-400 p-1">✕</button></span></div>').join('') + '</div>').join('') + '</div>' +
+      '<div class="hm-sub">合計 ' + mlFmt(mealDayKcal(d)) + ' kcal</div>' +
+      '<div class="hm-sub">P' + mlFmt1(mP) + 'g/F' + mlFmt1(mF) + 'g/C' + mlFmt1(mC) + 'g</div>';
   } else {
     h += '<div class="hm-sub">記録なし</div>';
   }
