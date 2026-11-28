@@ -844,16 +844,62 @@ function aiHiit(inCur, inPrev, P, PP) {
     return lines;
   } catch (e) { return []; }
 }
+/* 食事セクション：記録した日の実数だけ（平均は記録日の平均。目標は身体データの bodyCalc を参照） */
+function aiMeal(inCur, inPrev, P, PP) {
+  try {
+    const daysOf = f => Object.keys(mealStore.days).filter(d => f(d) && mealEntriesOn(d).length);
+    const stat = ds => {
+      if (!ds.length) return null;
+      let k = 0, p = 0, f = 0, c = 0;
+      ds.forEach(d => {
+        k += mealDayKcal(d);
+        mealEntriesOn(d).forEach(e => e.items.forEach(it => { p += it.p; f += it.f; c += it.c; }));
+      });
+      const n = ds.length;
+      return { n: n, kcal: k / n, p: p / n, f: f / n, c: c / n };
+    };
+    const curD = daysOf(inCur), prevD = daysOf(inPrev);
+    const cur = stat(curD), prev = stat(prevD);
+    if (!cur && !prev) return ['食事は' + P + 'まだ記録がありません。'];
+    if (!cur) return ['食事は' + P + 'まだ記録がありません（' + PP + 'は' + prev.n + '日記録）。'];
+    const lines = [];
+    let s1 = P + 'は' + cur.n + '日記録、1日平均' + nf(Math.round(cur.kcal)) + 'kcal（記録した日の平均）。';
+    if (prev) { const df = Math.round(cur.kcal - prev.kcal); s1 += PP + '比 ' + (df >= 0 ? '+' : '') + nf(df) + 'kcal。'; }
+    else s1 += PP + 'の記録はないため、比較は次回から。';
+    lines.push(s1);
+    let s2 = 'PFCの平均はP' + mlFmt1(cur.p) + 'g・F' + mlFmt1(cur.f) + 'g・C' + mlFmt1(cur.c) + 'g。';
+    const bc = bodyCalc();
+    if (bc) {
+      const rates = [];
+      if (bc.pG > 0) rates.push('P' + Math.round(cur.p / bc.pG * 100) + '%');
+      if (bc.fG > 0) rates.push('F' + Math.round(cur.f / bc.fG * 100) + '%');
+      if (bc.cG > 0) rates.push('C' + Math.round(cur.c / bc.cG * 100) + '%');
+      if (rates.length) s2 += '目標達成率は' + rates.join('・') + '。';
+    }
+    lines.push(s2);
+    const trainDays = new Set(workouts.map(x => x.dateStr));
+    const td = curD.filter(d => trainDays.has(d)), rd = curD.filter(d => !trainDays.has(d));
+    if (td.length && rd.length) {
+      const tk = td.reduce((a, d) => a + mealDayKcal(d), 0) / td.length;
+      const rk = rd.reduce((a, d) => a + mealDayKcal(d), 0) / rd.length;
+      const df = Math.round(tk - rk);
+      lines.push('トレ日（' + td.length + '日）の平均は' + nf(Math.round(tk)) + 'kcal、休養日（' + rd.length + '日）は' + nf(Math.round(rk)) + 'kcalで、差は' + (df >= 0 ? '+' : '') + nf(df) + 'kcal。');
+    }
+    return lines;
+  } catch (e) { return []; }
+}
 function aiReport() {
   if (!workouts.length && !cardios.length) {
     const out0 = [];
     if (!hiitDays.length) out0.push({ t: '', lines: ['まだ記録がありません。トレーニングか有酸素を記録すると、ここに分析が出ます。'] });
     const r0 = anRanges(), wk0 = anPeriod === 'week';
-    const hi0 = aiHiit(wk0 ? (d => d >= r0.ws && d <= r0.we) : (d => d.slice(0, 7) === r0.ym),
-      wk0 ? (d => d >= r0.pws && d <= r0.pwe) : (d => d.slice(0, 7) === r0.pym), wk0 ? '今週' : '今月', wk0 ? '前週' : '前月');
+    const inC0 = wk0 ? (d => d >= r0.ws && d <= r0.we) : (d => d.slice(0, 7) === r0.ym);
+    const inP0 = wk0 ? (d => d >= r0.pws && d <= r0.pwe) : (d => d.slice(0, 7) === r0.pym);
+    const hi0 = aiHiit(inC0, inP0, wk0 ? '今週' : '今月', wk0 ? '前週' : '前月');
     if (hi0.length) out0.push({ t: 'HIIT', lines: hi0 });
     const bd0 = aiBody();
     if (bd0.length) out0.push({ t: '身体・栄養', lines: bd0 });
+    out0.push({ t: '食事', lines: aiMeal(inC0, inP0, wk0 ? '今週' : '今月', wk0 ? '前週' : '前月') });
     return out0;
   }
   const r = anRanges(), vol = volByDay(), wk = anPeriod === 'week';
@@ -911,6 +957,7 @@ function aiReport() {
   if (hi.length) secs.push({ t: 'HIIT', lines: hi });
   const bd = aiBody();
   if (bd.length) secs.push({ t: '身体・栄養', lines: bd });
+  secs.push({ t: '食事', lines: aiMeal(inCur, inPrev, P, PP) });
   const tt = aiTotals();
   if (tt.length) secs.push({ t: '通算・節目', lines: tt });
   return secs;
