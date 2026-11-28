@@ -237,9 +237,9 @@ function sanitizeMealItems(raw) {
     if (!x || typeof x !== 'object') return;
     const name = typeof x.name === 'string' ? x.name.trim().slice(0, 60) : '';
     const kcal = Number(x.kcal), pp = Number(x.p), ff = Number(x.f), cc = Number(x.c), g = Math.round(Number(x.g));
-    if (!name || !isFinite(kcal) || kcal < 0 || kcal > 1000) return;
+    if (!name || !isFinite(kcal) || kcal < 0 || kcal > 3000) return;
     if (!isFinite(g) || g < 1 || g > 5000) return;
-    const nn = v => isFinite(v) ? Math.min(100, Math.max(0, v)) : 0;
+    const nn = v => isFinite(v) ? Math.min(999, Math.max(0, v)) : 0; /* PFCは食べた量分をそのまま入れるので上限は緩め */
     out.push({ name: name, kcal: kcal, p: nn(pp), f: nn(ff), c: nn(cc), g: g, label: typeof x.label === 'string' && x.label ? x.label.slice(0, 24) : g + 'g' });
   });
   return out;
@@ -849,7 +849,7 @@ function saveWorkout() {
 /* HIITを実施した日の判定と記録（残すのは日付とプリセット名だけ。分数・kcalは保存しない） */
 const hiitDoneOn = d => hiitDays.some(x => x.d === d);
 const hiitEntriesOn = d => hiitDays.filter(x => x.d === d);
-const mealItemKcal = it => it.kcal * it.g / 100;
+const mealItemKcal = it => Math.round(it.kcal); /* 入力されたPFC量（食べた量分）で計算する。gはメモ扱いで計算に使わない */
 const mealItemsKcal = items => (items || []).reduce((a, it) => a + mealItemKcal(it), 0);
 const mealEntriesOn = d => (mealStore && mealStore.days && mealStore.days[d]) || [];
 const mealDayKcal = d => mealEntriesOn(d).reduce((a, e) => a + mealItemsKcal(e.items), 0);

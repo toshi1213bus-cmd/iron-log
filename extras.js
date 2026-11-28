@@ -1000,7 +1000,7 @@ let setEl = null, mealEl = null, editEl = null, fitEntered = false;
 function mealSumHtml(d) {
   const ents = mealEntriesOn(d);
   let tk = 0, tp = 0, tf = 0, tc = 0;
-  ents.forEach(e => e.items.forEach(it => { const r = it.g / 100; tk += it.kcal * r; tp += it.p * r; tf += it.f * r; tc += it.c * r; }));
+  ents.forEach(e => e.items.forEach(it => { tk += mealItemKcal(it); tp += it.p; tf += it.f; tc += it.c; })); /* PFCは入力された量（食べた分）をそのまま合計 */
   const bc = bodyCalc();
   const bar = (v, t) => '<div class="ml-bar"><i style="width:' + (t > 0 ? Math.min(100, v / t * 100) : 0) + '%"></i></div>';
   return '<div class="ml-sum"><div class="ml-slb">合計</div><div class="ml-kcal"><b>' + mlFmt(tk) + '</b> kcal' +
@@ -1154,7 +1154,7 @@ function renderMeal() {
     '<div class="ml-bd show">' +
     '<div class="ml-frow"><input id="mealName" class="ml-namein" type="text" placeholder="食品名" autocomplete="off">' +
     '<input id="mealG" class="ml-gin" type="text" readonly inputmode="none" placeholder="100"><span class="ml-unit">g</span></div>' +
-    '<div class="ml-cap">100gあたりのPFCを入れてね（kcalは自動計算）</div>' +
+    '<div class="ml-cap">食べた量のPFCをそのまま入れてね（kcalは自動計算）</div>' +
     '<div class="ml-frow3">' +
     '<div class="ml-pf"><span>P</span><input id="mealP" type="text" readonly inputmode="none"></div>' +
     '<div class="ml-pf"><span>F</span><input id="mealF" type="text" readonly inputmode="none"></div>' +
@@ -1605,7 +1605,7 @@ const padKind = el => el.id === 'mealG' ? 'g' : (el.id === 'mealP' || el.id === 
 function padLimitOk(kind, str) {
   const n = parseFloat(str);
   if (!isFinite(n)) return false;
-  return kind === 'kg' ? n <= LIMITS.weight : kind === 'rep' ? n <= LIMITS.reps : kind === 'kcal' ? n <= 6000 : kind === 'sec' ? n <= 3600 : kind === 'round' ? n <= 99 : kind === 'g' ? n <= 2000 : kind === 'pfc' ? n <= 100 : n <= CARDIO_MAX;
+  return kind === 'kg' ? n <= LIMITS.weight : kind === 'rep' ? n <= LIMITS.reps : kind === 'kcal' ? n <= 6000 : kind === 'sec' ? n <= 3600 : kind === 'round' ? n <= 99 : kind === 'g' ? n <= 2000 : kind === 'pfc' ? n <= 999 : n <= CARDIO_MAX;
 }
 function syncPad() {
   const dot = padEl.querySelector('[data-k="dot"]');
