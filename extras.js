@@ -1043,8 +1043,7 @@ window.gateGo = function (btn, fn) {
     btn.classList.add('on');
   }
   setTimeout(() => {
-    document.body.classList.add('gate-switch'); /* バーからの切替では出現アニメを止める（後ろのカレンダーが透けないように） */
-    setTimeout(() => document.body.classList.remove('gate-switch'), 450);
+    document.body.classList.add('gate-switch'); /* バーからの切替では出現アニメを止める。外すのはトップに戻ったときだけ（途中で外すとアニメが再始動して透ける） */
     const bMeal = mealEl, bAch = achEl, bSet = setEl;
     const before = bMeal ? 'meal' : bAch ? 'ach' : bSet ? 'set' : '';
     try { fn(); } catch (e) { console.log(e); }
@@ -1073,6 +1072,7 @@ window.gateGo = function (btn, fn) {
   }, 190);
 };
 window.enterFitness = function () {
+  document.body.classList.remove('gate-switch');
   const tp = document.getElementById('topPage');
   if (tp) tp.classList.add('hidden');
   const tn = document.getElementById('topNav');
@@ -2542,7 +2542,7 @@ window.addEventListener('popstate', () => {
   if (!s.set) removeSetPage();
   if (!s.meal) removeMealPage();
   if (!s.edit) removeEditPage();
-  if (!layerFlagged()) { topOpenPage = ''; const tn = document.getElementById('topNav'); if (tn) tn.querySelectorAll('button').forEach(b => b.classList.remove('on')); } /* ページを閉じてトップに戻ったら、下バーの金の光を消す */
+  if (!layerFlagged()) { topOpenPage = ''; document.body.classList.remove('gate-switch'); const tn = document.getElementById('topNav'); if (tn) tn.querySelectorAll('button').forEach(b => b.classList.remove('on')); } /* ページを閉じてトップに戻ったら、下バーの金の光を消す */
   navDone();
 });
 function leaveEditor() {
