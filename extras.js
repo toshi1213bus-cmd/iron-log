@@ -664,7 +664,7 @@ function achPageHtml() {
   let total = 0, gotN = 0;
   cats.forEach(c => c.items.forEach(x => { total++; if (x.got) gotN++; }));
   let h = '<div class="dt-head"><div class="dt-ttl"><span class="hm-en">プロフィール</span><span class="ach-count">実績 ' + gotN + '/' + total + '</span></div>' +
-    '<button type="button" class="dt-x" data-ach="close" aria-label="閉じる">✕</button></div><div class="dt-body">' + profileCardHtml();
+    '</div><div class="dt-body">' + profileCardHtml();
   const newNames = achNewSnapshot || new Set();
   cats.forEach(c => {
     h += '<div class="dt-sec">' + c.label + '</div><div class="ach-grid">' + c.items.map(x =>
@@ -1042,6 +1042,7 @@ window.gateGo = function (btn, fn) {
     if (btn.classList.contains('on')) return;
     btn.classList.add('on');
   }
+  if (layerFlagged()) leaveLayer(); /* 別のページが開いていたら先に戻す（開く側は完了待ちキューで続く） */
   setTimeout(() => { try { fn(); } catch (e) { console.log(e); } }, 190);
 };
 window.enterFitness = function () {
@@ -1153,15 +1154,25 @@ window.mealShiftDate = function (n) {
   mealDate = nd; mealAcc = { e: -1, p: -1, pm: '' }; mealEditPreset = -1;
   renderMeal();
 };
+function mealKeepPos(card, fn) {
+  const body = document.getElementById('mealBody');
+  if (!card || !body) { fn(); return; }
+  const y = card.getBoundingClientRect().top;
+  fn();
+  const dy = card.getBoundingClientRect().top - y;
+  if (dy) body.scrollTop += dy;
+}
 window.mealToggleEntry = function (ei) {
-  mealAcc.e = mealAcc.e === ei ? -1 : ei;
   const cards = document.querySelectorAll('#mealBody .ml-ecard');
-  if (!cards.length) { renderMeal(); return; }
-  cards.forEach((c, i) => {
-    const o = mealAcc.e === i;
-    c.classList.toggle('open', o);
-    const cv = c.querySelector('.ex-toggle-icon');
-    if (cv) cv.classList.toggle('is-open', o);
+  if (!cards.length) { mealAcc.e = mealAcc.e === ei ? -1 : ei; renderMeal(); return; }
+  mealKeepPos(cards[ei], () => {
+    mealAcc.e = mealAcc.e === ei ? -1 : ei;
+    cards.forEach((c, i) => {
+      const o = mealAcc.e === i;
+      c.classList.toggle('open', o);
+      const cv = c.querySelector('.ex-toggle-icon');
+      if (cv) cv.classList.toggle('is-open', o);
+    });
   });
 };
 window.mealTogglePreset = function (pi, mode) {
@@ -1172,15 +1183,17 @@ window.mealTogglePreset = function (pi, mode) {
     if (mealEditPreset === pi) { const f = document.querySelector('#mealBody .ml-draft'); if (f) setTimeout(() => f.scrollIntoView({ block: 'start' }), 30); }
     return;
   }
-  if (mealAcc.p === pi && mealAcc.pm === mode) { mealAcc.p = -1; mealAcc.pm = ''; } else { mealAcc.p = pi; mealAcc.pm = mode; }
   const cards = document.querySelectorAll('#mealBody .ml-pcard');
-  if (!cards.length) { renderMeal(); return; }
-  cards.forEach((c, i) => {
-    const o = mealAcc.p === i;
-    c.classList.toggle('open', o);
-    const cv = c.querySelector('.ex-toggle-icon');
-    if (cv) cv.classList.toggle('is-open', o);
-    if (o) { const bd = c.querySelector('.ml-bd'); if (bd) bd.innerHTML = mealPresetBody(i); }
+  if (!cards.length) { if (mealAcc.p === pi && mealAcc.pm === mode) { mealAcc.p = -1; mealAcc.pm = ''; } else { mealAcc.p = pi; mealAcc.pm = mode; } renderMeal(); return; }
+  mealKeepPos(cards[pi], () => {
+    if (mealAcc.p === pi && mealAcc.pm === mode) { mealAcc.p = -1; mealAcc.pm = ''; } else { mealAcc.p = pi; mealAcc.pm = mode; }
+    cards.forEach((c, i) => {
+      const o = mealAcc.p === i;
+      c.classList.toggle('open', o);
+      const cv = c.querySelector('.ex-toggle-icon');
+      if (cv) cv.classList.toggle('is-open', o);
+      if (o) { const bd = c.querySelector('.ml-bd'); if (bd) bd.innerHTML = mealPresetBody(i); }
+    });
   });
 };
 window.mealRegister = function (pi) {
@@ -1296,6 +1309,13 @@ window.requestRender = function (scope) {
 };
 
 /* ===== 履歴の開閉（シェブロン） ===== */
+function keepPos(el, fn) {
+  if (!el) { fn(); return; }
+  const y = el.getBoundingClientRect().top;
+  fn();
+  const dy = el.getBoundingClientRect().top - y;
+  if (dy) window.scrollBy(0, dy);
+}
 function toggle(h, sel) {
   const body = h && h.nextElementSibling;
   if (!body) return;
@@ -1318,16 +1338,48 @@ function syncChev(root) {
 }
 /* 日付行：種目一覧を開いたらグラフは閉じる（排他） */
 window.toggleDayAccordion = h => {
-  toggle(h, '.day-toggle-icon');
   const row = h.closest('[data-day]');
-  if (row && h.nextElementSibling && !h.nextElementSibling.classList.contains('hidden')) hideGraph(row);
-  if (row) syncChev(row);
+  keepPos(h, () => {
+    toggle(h, '.day-toggle-icon');
+    if (row && h.nextElementSibling && !h.nextElementSibling.classList.contains('hidden')) {
+      hideGraph(row);
+      const list = row.parentElement;
+      if (list) list.querySelectorAll('[data-day]').forEach(r => {
+        if (r === row) return;
+        const c = r.querySelector('.day-content');
+        if (c && !c.classList.contains('hidden')) {
+          c.classList.add('hidden');
+          r.querySelectorAll('.ex-content').forEach(x => x.classList.add('hidden'));
+          hideGraph(r);
+          syncChev(r);
+        }
+      });
+    }
+    if (row) syncChev(row);
+  });
 };
 window.toggleExerciseAccordion = h => {
   const sb = h.closest('#daySheet .sheet-box');
-  if (sb && !sb.style.height) sb.style.height = sb.offsetHeight + 'px';
-  toggle(h, '.ex-toggle-icon');
-  syncChev(h.closest('[data-id]'));
+  if (sb) {
+    if (!sb.style.height) sb.style.height = sb.offsetHeight + 'px';
+    toggle(h, '.ex-toggle-icon');
+    syncChev(h.closest('[data-id]'));
+    return;
+  }
+  keepPos(h, () => {
+    toggle(h, '.ex-toggle-icon');
+    const row = h.closest('[data-id]');
+    const list = h.closest('#workoutList');
+    if (list && row) {
+      const c = row.querySelector('.ex-content');
+      if (c && !c.classList.contains('hidden')) list.querySelectorAll('[data-id]').forEach(r => {
+        if (r === row) return;
+        const x = r.querySelector('.ex-content');
+        if (x && !x.classList.contains('hidden')) { x.classList.add('hidden'); syncChev(r); }
+      });
+    }
+    syncChev(row);
+  });
 };
 
 /* ===== 履歴の「グラフ推移」（対象日の部位と同じ部位の記録日だけを集め、その日以前の直近5回分の総負荷 Σ weight × reps）
@@ -2319,10 +2371,16 @@ document.addEventListener('click', e => {
     return;
   }
   if (e.target.closest('.hm-in')) return;
+  const rowEl = e.target.closest('.hm-ex');
+  const y = rowEl ? rowEl.getBoundingClientRect().top : 0;
   const prev = homeOpen;
   homeOpen = prev === n ? null : n;
   requestRender({ view: 'home' });
   animateChevs(prev, homeOpen);
+  if (rowEl) {
+    const now = document.querySelector('#tabContentHome .hm-ex[data-i="' + rowEl.dataset.i + '"]');
+    if (now) { const dy = now.getBoundingClientRect().top - y; if (dy) window.scrollBy(0, dy); }
+  }
 });
 
 /* ===== 種目の編集（画面全体。保存まで確定しない。戻る操作＝キャンセル）

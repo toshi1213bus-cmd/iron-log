@@ -10,7 +10,7 @@ try { var _t = localStorage.getItem('iron_theme'); if (_t === 'ocean' || _t === 
 </script>
 <script src="https://cdn.tailwindcss.com/3.4.17"></script>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@300;500;600&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="theme.css?v=99">
+<link rel="stylesheet" href="theme.css?v=100">
   <link rel="stylesheet" href="bg.css">
 <meta name="theme-color" content="#0a0a0b">
 <link rel="manifest" href="manifest.webmanifest">
@@ -165,7 +165,7 @@ try { var _t = localStorage.getItem('iron_theme'); if (_t === 'ocean' || _t === 
 
 <!-- ================= 共通設定ページ（トップから開く。バックアップ・テーマ・ヘルプ） ================= -->
 <div id="setPage" class="full-page" hidden>
-  <div class="dt-head"><div class="dt-ttl"><span class="hm-en">設定</span></div><button type="button" class="dt-x" onclick="leaveSetPage()" aria-label="閉じる">✕</button></div>
+  <div class="dt-head"><div class="dt-ttl"><span class="hm-en">設定</span></div></div>
   <div class="dt-body">
 <div class="bg-gray-800 border border-gray-700 rounded-2xl p-3.5 space-y-3">
       <h2 class="text-sm font-semibold text-orange-400 uppercase tracking-wider">バックアップ出力/復元</h2>
@@ -222,7 +222,7 @@ try { var _t = localStorage.getItem('iron_theme'); if (_t === 'ocean' || _t === 
 
 <!-- ================= 食事ページ ================= -->
 <div id="mealPage" class="full-page" hidden>
-  <div class="dt-head"><div class="dt-ttl"><span class="hm-en">食事管理</span></div><button type="button" class="dt-x" onclick="leaveMealPage()" aria-label="閉じる">✕</button></div>
+  <div class="dt-head"><div class="dt-ttl"><span class="hm-en">食事管理</span></div></div>
   <div class="dt-body" id="mealBody"></div>
 </div>
 
@@ -249,7 +249,7 @@ try { var _t = localStorage.getItem('iron_theme'); if (_t === 'ocean' || _t === 
 </nav>
 
 <script src="app-core.js"></script>
-<script src="extras.js?v=96"></script>
+<script src="extras.js?v=97"></script>
 <script>
 /* サービスワーカー登録：オフラインでも開けるようにする（sw.js） */
 if ('serviceWorker' in navigator) {

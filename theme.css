@@ -1065,6 +1065,8 @@ body.at-top { padding-bottom: calc(74px + env(safe-area-inset-bottom, 0px)); }
 body.at-top #bottomNav { display: none; }
 #topPage { position: relative; }
 #topNav.hidden { display: none; }
+body:has(#mealPage:not([hidden])) #topNav, body:has(#setPage:not([hidden])) #topNav, body:has(#achPage) #topNav { z-index: 122; }
+#mealPage .dt-body, #setPage .dt-body, #achPage .dt-body, #bodyPage .dt-body { padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
 #topToday { display: block; width: 100%; background: none; border: none; padding: 12px 0 2px; text-align: center; font-size: 12px; font-weight: 500; letter-spacing: 0.08em; color: var(--muted); cursor: pointer; }
 #topToday .tt-type { color: var(--gold); font-weight: 700; }
 #topNav .ach-new-badge { position: absolute; top: 3px; right: calc(50% - 25px); background: rgba(var(--bg-rgb), .92); }
@@ -1109,6 +1111,7 @@ body.at-top #bottomNav { display: none; }
 .ml-card{border:1px solid var(--line); border-radius:12px; margin-bottom:10px; background:rgba(var(--bg-rgb),.35); overflow:hidden;}
 .ml-card.ml-draft{border:none; border-bottom:1px solid var(--line); border-radius:0; background:none; margin-bottom:0;}
 .ml-ecard{border:none; border-bottom:1px solid var(--line); border-radius:0; background:none; margin-bottom:0;}
+.ml-card.ml-pcard{border:none; border-bottom:1px solid var(--line); border-radius:0; background:none; margin-bottom:0;}
 .ml-efirst{margin-top:14px;}
 .ml-pname{font-weight:700; letter-spacing:.08em; white-space:nowrap;}
 .ml-pnamein{flex:1; max-width:160px; height:34px; background:var(--bg); border:1px solid var(--field-line); border-radius:3px; color:var(--text); font-size:14px; padding:0 8px; outline:none;}
