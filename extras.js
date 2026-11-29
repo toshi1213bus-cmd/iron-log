@@ -1182,9 +1182,26 @@ window.mealTab = function (tab, d0) {
     hideMealEl();
     if (home) home.hidden = tab !== 'home';
     if (supp) supp.hidden = tab !== 'supp';
+    if (tab === 'home') safe(renderMealHome);
   }
   window.scrollTo(0, 0);
 };
+function mealWeekHtml() {
+  const today = dstr(new Date());
+  let sum = 0, days = 0;
+  for (let i = 0; i < 7; i++) {
+    const d = shiftDate(today, -i);
+    if (mealEntriesOn(d).length) { sum += mealDayKcal(d); days++; }
+  }
+  if (!days) return '<div class="ai-card"><div class="ai-line"><span>まだ食事の記録がありません。</span></div></div>';
+  return '<div class="ai-card"><div class="ai-line"><span>平均摂取</span><b>' + mlFmt(Math.round(sum / days)) + ' kcal</b><span>（7日中 ' + days + '日 記録）</span></div></div>';
+}
+function renderMealHome() {
+  const el = document.getElementById('mealHomeTab');
+  if (!el) return;
+  el.innerHTML = '<div class="dt-sec">直近7日</div>' + mealWeekHtml() +
+    '<div class="dt-sec">摂取の推移</div>' + intakeGraphHtml();
+}
 window.enterMealMode = function (tab, d0) {
   closePad();
   const tp = document.getElementById('topPage'); if (tp) tp.classList.add('hidden');
@@ -3591,13 +3608,7 @@ function bodyPageHtml() {
   } else {
     h += '<div class="ai-card"><div class="ai-line"><span>2日分たまると推移グラフが出ます。</span></div></div>';
   }
-  /* 摂取の推移（直近28日） */
-  h += '<div class="dt-sec">摂取の推移</div>' + intakeGraphHtml();
-  /* 記録リスト（新しい順・最大14件） */
-  if (weightData.length) {
-    h += '<div class="dt-sec">記録</div>' + weightData.slice(-14).reverse().map(x =>
-      '<div class="dt-row bd-witem" data-bd="wload" data-d="' + x.d + '" role="button"><div class="hm-lb">' + fmtD(x.d) + '</div><div><span class="dt-v">' + fmtKg(x.kg) + 'kg</span></div></div>').join('');
-  }
+  /* 摂取の推移は食事ホームへ移設（meal30）。体重の記録リストは廃止（修正・削除は記録フォームの日付切替で可能） */
   /* 設定 */
   const chips = (key, opts, val) => '<span class="bd-chips">' + opts.map(o =>
     '<button type="button" class="gr-btn' + (val === o[0] ? ' on' : '') + '" data-bd="' + key + '" data-v="' + o[0] + '">' + o[1] + '</button>').join('') + '</span>';
