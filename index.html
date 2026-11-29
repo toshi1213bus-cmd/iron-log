@@ -10,7 +10,7 @@ try { var _t = localStorage.getItem('iron_theme'); if (_t === 'ocean' || _t === 
 </script>
 <script src="https://cdn.tailwindcss.com/3.4.17"></script>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@300;500;600&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="theme.css?v=111">
+<link rel="stylesheet" href="theme.css?v=112">
   <link rel="stylesheet" href="bg.css">
 <meta name="theme-color" content="#0a0a0b">
 <link rel="manifest" href="manifest.webmanifest">
@@ -26,13 +26,13 @@ try { var _t = localStorage.getItem('iron_theme'); if (_t === 'ocean' || _t === 
 <div id="topPage">
   <div id="calendarCard" class="bg-gray-800 border border-gray-700 rounded-2xl p-3.5"></div>
   <button type="button" id="topToday" onclick="enterFitness()"></button>
-  <div id="topMeal" onclick="openMealPage()"></div>
+  <div id="topMeal" onclick="enterMealMode()"></div>
 </div>
 
 <!-- トップ用下固定バー（筋トレ側の下タブと同じ形） -->
 <nav id="topNav">
   <span class="nav-sp" aria-hidden="true"></span> <!-- 空き枠：将来の機能用に残す（旧・鍛錬入口。入口はトップの「今日は〜の行」に一本化） -->
-  <button type="button" onclick="gateGo(this, openMealPage)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16a8 8 0 0 1-16 0z"/><path d="M9 8c1-1.5 5-1.5 6 0"/><path d="M8.5 21h7"/></svg><span>食事管理</span></button>
+  <span class="nav-sp" aria-hidden="true"></span> <!-- 空き枠（旧・食事管理。入口はトップのカロリー枠に一本化） -->
   <button type="button" class="nav-c" aria-label="カレンダーへ戻る" onclick="gateGo(this, goCalendar)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5.5" width="16" height="15" rx="2"/><path d="M4 10.2h16"/><path d="M8.5 3.5v4M15.5 3.5v4"/></svg></button>
   <button type="button" onclick="gateGo(this, openAchievements)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c1.2-3.6 3.8-5.2 7-5.2s5.8 1.6 7 5.2"/></svg><span>プロフ</span><span class="ach-new-badge" id="topProfBadge" style="display:none"></span></button>
   <button type="button" onclick="gateGo(this, openSetPage)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.2 5.2l1.8 1.8M17 17l1.8 1.8M18.8 5.2L17 7M7 17l-1.8 1.8"/></svg><span>設定</span></button>
@@ -221,6 +221,10 @@ try { var _t = localStorage.getItem('iron_theme'); if (_t === 'ocean' || _t === 
   </div>
 </div>
 
+<!-- ================= 食事モードのタブ（ホーム／サプリ：器だけ。中身は次の弾） ================= -->
+<div id="mealHomeTab" hidden></div>
+<div id="mealSuppTab" hidden></div>
+
 <!-- ================= 食事ページ ================= -->
 <div id="mealPage" class="full-page" hidden>
   <div class="dt-head"><div class="dt-ttl"><span class="hm-en">食事管理</span></div></div>
@@ -249,8 +253,16 @@ try { var _t = localStorage.getItem('iron_theme'); if (_t === 'ocean' || _t === 
   <button type="button" data-t="settings" onclick="switchTab('settings')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><path d="M7 20v-6M12 20V6M17 20v-9"/></svg><span>分析</span></button>
 </nav>
 
+<nav id="mealNav">
+  <button type="button" data-m="home" onclick="mealTab('home')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 9.8V20h11V9.8"/><path d="M10 20v-5h4v5"/></svg><span>ホーム</span></button>
+  <button type="button" data-m="record" onclick="mealTab('record')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16a8 8 0 0 1-16 0z"/><path d="M9 8c1-1.5 5-1.5 6 0"/><path d="M8.5 21h7"/></svg><span>食事</span></button>
+  <button type="button" class="nav-c" aria-label="カレンダーへ戻る" onclick="navHome()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5.5" width="16" height="15" rx="2"/><path d="M4 10.2h16"/><path d="M8.5 3.5v4M15.5 3.5v4"/></svg></button>
+  <button type="button" data-m="supp" onclick="mealTab('supp')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(-45 12 12)"><rect x="4" y="8.5" width="16" height="7" rx="3.5"/><path d="M12 8.5v7"/></g></svg><span>サプリ</span></button>
+  <span class="nav-sp" aria-hidden="true"></span>
+</nav>
+
 <script src="app-core.js"></script>
-<script src="extras.js?v=117"></script>
+<script src="extras.js?v=118"></script>
 <script>
 /* サービスワーカー登録：オフラインでも開けるようにする（sw.js） */
 if ('serviceWorker' in navigator) {

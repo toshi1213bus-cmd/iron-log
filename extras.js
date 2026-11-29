@@ -1050,8 +1050,8 @@ function mealSumHtml(d) {
   ents.forEach(e => e.items.forEach(it => { tk += mealItemKcal(it); tp += it.p; tf += it.f; tc += it.c; })); /* PFCは入力された量（食べた分）をそのまま合計 */
   const bc = bodyCalc();
   const bar = (v, t) => '<div class="ml-bar"><i style="width:' + (t > 0 ? Math.min(100, v / t * 100) : 0) + '%"></i></div>';
-  return '<div class="ml-sum"><div class="ml-slb">合計</div><div class="ml-kcal"><b>' + mlFmt(tk) + '</b> kcal' +
-    (bc ? ' <span>/ 目標 ' + mlFmt(bc.kcal) + ' kcal</span>' : '') + '</div>' + (bc ? bar(tk, bc.kcal) : '') +
+  return '<div class="ml-sum"><div class="ml-top"><div class="ml-slb">合計</div><div class="ml-kcal"><b>' + mlFmt(tk) + '</b> kcal' +
+    (bc ? ' <span>/ 目標 ' + mlFmt(bc.kcal) + ' kcal</span>' : '') + '</div><span class="ml-chev">›</span></div>' + (bc ? bar(tk, bc.kcal) : '') +
     (bc ? '<div class="ml-pfc1">' +
       '<div class="ml-pf1"><span>P</span>' + bar(tp, bc.pG) + '<b>' + mlFmt1(tp) + '/' + bc.pG + 'g</b></div>' +
       '<div class="ml-pf1"><span>F</span>' + bar(tf, bc.fG) + '<b>' + mlFmt1(tf) + '/' + bc.fG + 'g</b></div>' +
@@ -1071,6 +1071,7 @@ function renderTop() {
   if (tm) tm.innerHTML = mealSumHtml(dstr(new Date()));
 }
 function enterTop() {
+  exitMealMode();
   closePad();
   Object.keys(TABS).forEach(k => { const el = document.getElementById(TABS[k]); if (el) el.classList.add('hidden'); });
   document.querySelectorAll('#bottomNav button').forEach(b => b.classList.remove('on'));
@@ -1133,6 +1134,7 @@ window.gateGo = function (btn, fn) {
   })();
 };
 window.enterFitness = function () {
+  exitMealMode();
   document.body.classList.remove('gate-switch');
   const tp = document.getElementById('topPage');
   if (tp) tp.classList.add('hidden');
@@ -1153,17 +1155,57 @@ window.openSetPage = function () {
 };
 function removeSetPage() { if (!setEl) return; setEl.hidden = true; setEl = null; }
 window.leaveSetPage = function () { if (!setEl) return; removeSetPage(); leaveLayer(); };
-window.openMealPage = function (d0) {
-  openLayer('meal', () => !mealEl && !detailEl && !sheetEl && !editorOpen(), () => {
+window.openMealPage = function (d0) { enterMealMode('record', d0); };
+/* ===== 食事モード（トップのカロリー枠から入る。ホーム／食事／サプリの3タブ＋専用下バー） ===== */
+let mealMode = false;
+let mealCurTab = 'home';
+function hideMealEl() {
+  if (mealEl) { mealEl.hidden = true; mealEl = null; }
+  mealAcc = { e: -1, p: -1, pm: '' };
+  mealEditPreset = -1;
+}
+window.mealTab = function (tab, d0) {
+  mealCurTab = tab;
+  const mn = document.getElementById('mealNav');
+  if (mn) mn.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.m === tab));
+  const home = document.getElementById('mealHomeTab'), supp = document.getElementById('mealSuppTab');
+  if (tab === 'record') {
+    if (home) home.hidden = true;
+    if (supp) supp.hidden = true;
     mealEl = document.getElementById('mealPage');
     mealEl.hidden = false;
     mealDate = d0 || dstr(new Date());
     mealEditEntry = null;
     mealAcc = { e: -1, p: -1, pm: '' };
-    return () => { safe(renderMeal); };
-  });
+    safe(renderMeal);
+  } else {
+    hideMealEl();
+    if (home) home.hidden = tab !== 'home';
+    if (supp) supp.hidden = tab !== 'supp';
+  }
+  window.scrollTo(0, 0);
 };
+window.enterMealMode = function (tab, d0) {
+  closePad();
+  const tp = document.getElementById('topPage'); if (tp) tp.classList.add('hidden');
+  const tn = document.getElementById('topNav'); if (tn) tn.classList.add('hidden');
+  Object.keys(TABS).forEach(k => { const el = document.getElementById(TABS[k]); if (el) el.classList.add('hidden'); });
+  document.body.classList.remove('at-top');
+  document.body.classList.add('at-meal');
+  mealMode = true;
+  mealTab(tab || 'home', d0);
+};
+function exitMealMode() {
+  if (!mealMode) return;
+  mealMode = false;
+  document.body.classList.remove('at-meal');
+  hideMealEl();
+  const home = document.getElementById('mealHomeTab'), supp = document.getElementById('mealSuppTab');
+  if (home) home.hidden = true;
+  if (supp) supp.hidden = true;
+}
 function removeMealPage() {
+  if (mealMode) return; /* 食事モード中はタブ側で出し入れする（戻る操作で消さない） */
   if (!mealEl) return;
   mealEl.hidden = true; mealEl = null;
   mealAcc = { e: -1, p: -1, pm: '' }; /* 別ページへ行ったらアコーディオンは閉じておく */
@@ -2597,7 +2639,7 @@ function syncTopNav() {
   const btns = tn.querySelectorAll('button');
   if (!btns.length) return;
   btns.forEach(b => b.classList.remove('on'));
-  const t = topOpenPage === 'meal' ? btns[0] : topOpenPage === 'ach' ? btns[2] : topOpenPage === 'set' ? btns[3] : btns[1];
+  const t = topOpenPage === 'ach' ? btns[1] : topOpenPage === 'set' ? btns[2] : btns[0];
   if (t) t.classList.add('on');
 }
 function enterLayer(flag) {

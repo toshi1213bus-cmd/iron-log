@@ -113,6 +113,7 @@ body:has(#topPage:not(.hidden))::before { background: var(--bgimg-top, var(--bgi
 body:has(#tabContentWorkout:not(.hidden))::before { background: var(--bgimg-workout, var(--bgimg)); }
 body:has(#tabContentCardio:not(.hidden))::before { background: var(--bgimg-cardio, var(--bgimg)); }
 body:has(#tabContentSettings:not(.hidden))::before { background: var(--bgimg-settings, var(--bgimg)); }
+body:has(#mealHomeTab:not([hidden]))::before, body:has(#mealSuppTab:not([hidden]))::before { background: var(--bgimg-meal, var(--bgimg)); background-size: cover; background-position: center; }
 body .bg-gray-900 { background: rgba(var(--bg-rgb), .80); }
 body .border-gray-700,
 body .border-gray-800 { border-color: var(--line); }
@@ -1075,13 +1076,22 @@ body:has(#mealPage:not([hidden])) #topNav, body:has(#setPage:not([hidden])) #top
 #topNav button svg { width: 21px; height: 21px; flex: none; }
 #topNav button.on { color: var(--gold); box-shadow: inset 0 2px 0 var(--gold); background: linear-gradient(180deg, rgba(var(--gold-rgb), .16), rgba(var(--gold-rgb), 0) 72%); }
 #topNav button.on svg { filter: drop-shadow(0 0 6px rgba(var(--gold-rgb), .45)); }
-#topNav button:first-child, #bottomNav button:first-child { border-radius: 24px 0 0 24px; }
+#topNav button:first-child, #bottomNav button:first-child, #mealNav button:first-child { border-radius: 24px 0 0 24px; }
 #topNav button:last-child, #bottomNav button:last-child { border-radius: 0 24px 24px 0; }
-#topNav button.nav-c, #bottomNav button.nav-c { position: relative; justify-self: center; width: 56px; height: 56px; margin-top: -20px; padding: 0; border: none; border-radius: 50%; background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); color: var(--on-gold); box-shadow: 0 6px 16px rgba(0,0,0,.5); display: flex; align-items: center; justify-content: center; }
-#topNav button.nav-c svg, #bottomNav button.nav-c svg { width: 26px; height: 26px; }
+#topNav button.nav-c, #bottomNav button.nav-c, #mealNav button.nav-c { position: relative; justify-self: center; width: 56px; height: 56px; margin-top: -20px; padding: 0; border: none; border-radius: 50%; background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); color: var(--on-gold); box-shadow: 0 6px 16px rgba(0,0,0,.5); display: flex; align-items: center; justify-content: center; }
+#topNav button.nav-c svg, #bottomNav button.nav-c svg, #mealNav button.nav-c svg { width: 26px; height: 26px; }
 #topNav button.nav-c.on { color: var(--on-gold); background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); box-shadow: 0 6px 16px rgba(0,0,0,.5), 0 0 0 2px var(--gold), 0 0 18px rgba(var(--gold-rgb), .55); }
 #topNav button.nav-c.on svg { filter: none; }
 #bottomNav button.nav-c { background: var(--np-red); color: #17130e; box-shadow: 0 6px 16px rgba(0,0,0,.5), inset 0 0 0 1px rgba(0,0,0,.25); } /* フィットネス側の丸は朱印の赤＋黒アイコン（トップ側の金と見分ける） */
+/* ================= 食事モードの下タブ ================= */
+#mealNav { position: fixed; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); width: calc(100% - 24px); max-width: 26.5rem; display: none; grid-template-columns: repeat(5, 1fr); align-items: center; background: rgba(var(--bg-rgb), .92); border: 1px solid var(--line); border-radius: 24px; box-shadow: 0 10px 28px rgba(0,0,0,.5); z-index: 122; }
+body.at-meal #mealNav { display: grid; }
+body.at-meal #bottomNav { display: none; }
+#mealNav button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 8px 0 9px; background: none; border: none; font-size: 12px; font-weight: 500; letter-spacing: 0.1em; color: var(--muted); cursor: pointer; }
+#mealNav button svg { width: 21px; height: 21px; flex: none; }
+#mealNav button.on { color: var(--gold); box-shadow: inset 0 2px 0 var(--gold); background: linear-gradient(180deg, rgba(var(--gold-rgb), .16), rgba(var(--gold-rgb), 0) 72%); }
+#mealNav button.on svg { filter: drop-shadow(0 0 6px rgba(var(--gold-rgb), .45)); }
+#mealNav button.nav-c { background: var(--bg); color: var(--gold); box-shadow: 0 6px 16px rgba(0,0,0,.5), inset 0 0 0 2px var(--gold); } /* 食事側の丸は黒地＋金の縁＋金アイコン */
 .full-page { position: fixed; inset: 0; max-width: 28rem; margin: 0 auto; background: var(--bgimg); z-index: 120; display: flex; flex-direction: column; animation: pplSheetIn .38s cubic-bezier(.16,.84,.3,1); }
 #mealPage { background: var(--bgimg-meal, var(--bgimg)); background-size: cover; background-position: center; }
 #achPage, #setPage { background: var(--bgimg-settings, var(--bgimg)); }
@@ -1095,6 +1105,10 @@ body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 /* ===== 食事管理ページ（ml-）：サンプルv5の形をテーマ変数で ===== */
 #topMeal{cursor:pointer; margin-top:2px;}
 .ml-sum{padding:14px 16px 12px; border-bottom:1px solid var(--line);}
+.ml-top{display:flex; align-items:center; gap:10px;}
+.ml-top .ml-kcal{margin-top:0;}
+.ml-chev{margin-left:auto; color:var(--gold); font-size:20px; font-weight:700; line-height:1;}
+#topMeal{cursor:pointer;}
 .ml-slb{font-size:11px; letter-spacing:.22em; color:var(--muted);}
 .ml-kcal{margin-top:2px; font-size:14px; color:var(--muted);}
 .ml-kcal b{font-size:32px; font-weight:700; color:var(--text);}
