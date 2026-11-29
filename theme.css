@@ -305,7 +305,7 @@ body .ex-toggle-icon.is-open {
 #toast {
   position: fixed;
   left: 50%;
-  bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(96px + env(safe-area-inset-bottom, 0px));
   transform: translate(-50%, 12px);
   background: var(--surface);
   color: var(--text);
@@ -396,16 +396,18 @@ body .ex-toggle-icon.is-open {
 /* ================= 下タブ ================= */
 #bottomNav {
   position: fixed;
-  bottom: 0;
+  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
   left: 50%;
   transform: translateX(-50%);
-  width: 100%;
-  max-width: 28rem;
+  width: calc(100% - 24px);
+  max-width: 26.5rem;
   display: grid;
   grid-template-columns: repeat(5, 1fr);
-  background: rgba(var(--bg-rgb), .85);
-  border-top: 1px solid var(--line);
-  padding-bottom: env(safe-area-inset-bottom, 0px);
+  align-items: center;
+  background: rgba(var(--bg-rgb), .92);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  box-shadow: 0 10px 28px rgba(0,0,0,.5);
   z-index: 50;
 }
 #bottomNav button { padding: 14px 0 16px; font-size: 12px; font-weight: 500; letter-spacing: 0.1em; color: var(--muted); }
@@ -628,12 +630,12 @@ button.is-busy,
 /* ================= 追加: 専用テンキー（kg／回／有酸素の分）。既存の変数・金枠をそのまま使う ================= */
 #cardioMinutes { transition: box-shadow .28s ease; }
 #cardioMinutes.np-active { box-shadow: inset 0 0 0 1px var(--gold); } /* 枠は有酸素の入力まとまり（div）が持つ。入力欄のglowではなく内側の金線 */
-body.np-open { padding-bottom: calc(var(--np-h, 226px) + var(--nav-h, 56px) + 16px); }
+body.np-open { padding-bottom: calc(var(--np-h, 226px) + 16px); }
 #numpad {
   position: fixed;
   left: 50%;
-  bottom: var(--nav-h, 56px); /* 下タブ(#bottomNav)の上に載せる */
-  transform: translate(-50%, calc(100% + var(--nav-h, 56px)));
+  bottom: 0; /* 浮いた下バーに構わず画面下へ。バーは覆う（レイヤー内の出し方と統一） */
+  transform: translate(-50%, calc(100% + 16px));
   width: 100%;
   max-width: 28rem;
   display: grid;
@@ -642,7 +644,7 @@ body.np-open { padding-bottom: calc(var(--np-h, 226px) + var(--nav-h, 56px) + 16
   padding: 8px;
   background: #fff; /* ボタンの後ろは白 */
   border-top: 1px solid var(--line);
-  z-index: 49; /* 下タブ(z-index:50)より後ろ */
+  z-index: 60; /* 下タブ(z-index:50)より手前：開いている間はバーを覆う */
   visibility: hidden;
   transition: transform .2s ease, visibility 0s .2s;
   user-select: none;
@@ -679,12 +681,12 @@ body.np-open { padding-bottom: calc(var(--np-h, 226px) + var(--nav-h, 56px) + 16
 }
 
 /* ================= 追加: 文字パッド（種目名などの文字入力。色と形は専用テンキーと共通） ================= */
-body.tp-open { padding-bottom: calc(var(--tp-h, 340px) + var(--nav-h, 56px) + 16px); }
+body.tp-open { padding-bottom: calc(var(--tp-h, 340px) + 16px); }
 #textpad {
   position: fixed;
   left: 50%;
-  bottom: var(--nav-h, 56px); /* 下タブの上に載せる（テンキーと同じ） */
-  transform: translate(-50%, calc(100% + var(--nav-h, 56px)));
+  bottom: 0; /* テンキーと同じ：画面下に付けてバーを覆う */
+  transform: translate(-50%, calc(100% + 16px));
   width: 100%;
   max-width: 28rem;
   display: flex;
@@ -693,7 +695,7 @@ body.tp-open { padding-bottom: calc(var(--tp-h, 340px) + var(--nav-h, 56px) + 16
   padding: 8px;
   background: #fff; /* ボタンの後ろは白（テンキーと同じ） */
   border-top: 1px solid var(--line);
-  z-index: 49;
+  z-index: 60; /* 下タブより手前（テンキーと同じ） */
   visibility: hidden;
   transition: transform .2s ease, visibility 0s .2s;
   user-select: none;
@@ -1055,21 +1057,27 @@ body::after { content: ''; position: fixed; inset: 0; z-index: -1; pointer-event
 .cal-rice { font-size: 9px; line-height: 1; }
 
 /* ================= トップページ（玄関）と共通ページ ================= */
-body.at-top { padding-bottom: calc(74px + env(safe-area-inset-bottom, 0px)); }
+body.at-top { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
 body.at-top #bottomNav { display: none; }
 #topPage { position: relative; }
 #topNav.hidden { display: none; }
 body:has(#mealPage:not([hidden])) #topNav, body:has(#setPage:not([hidden])) #topNav, body:has(#achPage) #topNav { z-index: 122; }
-#mealPage .dt-body, #setPage .dt-body, #achPage .dt-body, #bodyPage .dt-body { padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+#mealPage .dt-body, #setPage .dt-body, #achPage .dt-body, #bodyPage .dt-body { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
 #topToday { display: block; width: 100%; background: none; border: none; padding: 12px 0 2px; text-align: center; font-size: 12px; font-weight: 500; letter-spacing: 0.08em; color: var(--muted); cursor: pointer; }
 #topToday .tt-type { color: var(--gold); font-weight: 700; }
 #topNav .ach-new-badge { position: absolute; top: 3px; right: calc(50% - 25px); background: rgba(var(--bg-rgb), .92); }
 .pf-body { margin: 10px 0 2px; }
-#topNav { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 28rem; display: grid; grid-template-columns: repeat(5, 1fr); background: rgba(var(--bg-rgb), .85); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom, 0px); z-index: 50; }
+#topNav { position: fixed; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); width: calc(100% - 24px); max-width: 26.5rem; display: grid; grid-template-columns: repeat(5, 1fr); align-items: center; background: rgba(var(--bg-rgb), .92); border: 1px solid var(--line); border-radius: 24px; box-shadow: 0 10px 28px rgba(0,0,0,.5); z-index: 50; }
 #topNav button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 8px 0 9px; background: none; border: none; font-size: 12px; font-weight: 500; letter-spacing: 0.1em; color: var(--muted); cursor: pointer; }
 #topNav button svg { width: 21px; height: 21px; flex: none; }
 #topNav button.on { color: var(--gold); box-shadow: inset 0 2px 0 var(--gold); background: linear-gradient(180deg, rgba(var(--gold-rgb), .16), rgba(var(--gold-rgb), 0) 72%); }
 #topNav button.on svg { filter: drop-shadow(0 0 6px rgba(var(--gold-rgb), .45)); }
+#topNav button:first-child, #bottomNav button:first-child { border-radius: 24px 0 0 24px; }
+#topNav button:last-child, #bottomNav button:last-child { border-radius: 0 24px 24px 0; }
+#topNav button.nav-c, #bottomNav button.nav-c { position: relative; justify-self: center; width: 56px; height: 56px; margin-top: -20px; padding: 0; border: none; border-radius: 50%; background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); color: var(--on-gold); box-shadow: 0 6px 16px rgba(0,0,0,.5); display: flex; align-items: center; justify-content: center; }
+#topNav button.nav-c svg, #bottomNav button.nav-c svg { width: 26px; height: 26px; }
+#topNav button.nav-c.on { color: var(--on-gold); background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); box-shadow: 0 6px 16px rgba(0,0,0,.5), 0 0 0 2px var(--gold), 0 0 18px rgba(var(--gold-rgb), .55); }
+#topNav button.nav-c.on svg { filter: none; }
 .full-page { position: fixed; inset: 0; max-width: 28rem; margin: 0 auto; background: var(--bgimg); z-index: 120; display: flex; flex-direction: column; animation: pplSheetIn .38s cubic-bezier(.16,.84,.3,1); }
 #mealPage { background: var(--bgimg-meal, var(--bgimg)); background-size: cover; background-position: center; }
 #achPage, #setPage { background: var(--bgimg-settings, var(--bgimg)); }

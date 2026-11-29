@@ -1084,6 +1084,8 @@ function enterTop() {
   window.scrollTo(0, 0);
 }
 window.enterTop = enterTop;
+/* フィットネス側の中央の丸：軽く振動してからトップ（カレンダー）へ */
+window.navHome = function () { try { navigator.vibrate && navigator.vibrate(10); } catch (e) {} enterTop(); };
 /* トップの下バー：カレンダーへ直接戻る（開いているページを全部閉じる） */
 window.goCalendar = function () {
   removeBodyPage(); removeMealPage(); removeAch(); removeSetPage();
@@ -1099,6 +1101,7 @@ window.gateGo = function (btn, fn) {
     const tn = document.getElementById('topNav');
     if (tn) tn.querySelectorAll('button').forEach(b => b.classList.remove('on')); /* 光は押した瞬間に移す（鍛錬側の下タブと同じ） */
     btn.classList.add('on');
+    if (btn.classList.contains('nav-c')) { try { navigator.vibrate && navigator.vibrate(10); } catch (e) {} } /* 中央の丸：戻った感触 */
   }
   (() => {
     document.body.classList.add('gate-switch'); /* バーからの切替では出現アニメを止める。外すのはトップに戻ったときだけ（途中で外すとアニメが再始動して透ける） */
@@ -2594,7 +2597,7 @@ function syncTopNav() {
   const btns = tn.querySelectorAll('button');
   if (!btns.length) return;
   btns.forEach(b => b.classList.remove('on'));
-  const t = topOpenPage === 'meal' ? btns[2] : topOpenPage === 'ach' ? btns[3] : topOpenPage === 'set' ? btns[4] : btns[0];
+  const t = topOpenPage === 'meal' ? btns[1] : topOpenPage === 'ach' ? btns[3] : topOpenPage === 'set' ? btns[4] : btns[2];
   if (t) t.classList.add('on');
 }
 function enterLayer(flag) {
