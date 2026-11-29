@@ -110,22 +110,25 @@ function cleanNum(v, int) {
   if (!isFinite(n) || n < 0) return 0;
   return int ? Math.round(n) : n;
 }
-function sanitizeDayPpl(raw) {
+function sanitizeDayPpl(raw, stat) {
   const out = {};
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  if (Array.isArray(raw)) return out; /* 未保存時の初期値（loadJson の fallback）と同じ形は対象外 */
+  if (!raw || typeof raw !== 'object') { if (stat && raw) stat.skipped++; return out; }
   Object.keys(raw).forEach(k => {
     if (isRealDate(k) && PPL_TYPES.includes(raw[k])) out[k] = raw[k];
+    else if (stat) stat.skipped++;
   });
   return out;
 }
 /* 目標（{ 種目名: 目標kg }）の検証：名前と数値の範囲が正しいものだけ通す */
-function sanitizeGoals(raw) {
+function sanitizeGoals(raw, stat) {
   const out = {};
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
   Object.keys(raw).forEach(k => {
     const name = String(k).trim().slice(0, LIMITS.name);
     const v = typeof raw[k] === 'number' ? raw[k] : parseFloat(raw[k]);
     if (name && isFinite(v) && v > 0 && v <= LIMITS.weight) out[name] = Math.round(v * 10) / 10;
+    else if (stat) stat.skipped++;
   });
   return out;
 }
@@ -150,20 +153,20 @@ function sanitizeBody(raw) {
   return out;
 }
 /* 体重ログの検証：日付と体重が正しいものだけ。同日は後のものを優先し、日付順に並べる */
-function sanitizeWeightLog(raw) {
-  if (!Array.isArray(raw)) return [];
+function sanitizeWeightLog(raw, stat) {
+  if (!Array.isArray(raw)) { if (stat && raw !== null && raw !== undefined) stat.skipped++; return []; }
   const map = new Map();
   raw.forEach(x => {
-    if (!x || typeof x !== 'object' || !isRealDate(x.d)) return;
+    if (!x || typeof x !== 'object' || !isRealDate(x.d)) { if (stat) stat.skipped++; return; }
     const kg = typeof x.kg === 'number' ? x.kg : parseFloat(x.kg);
-    if (!isFinite(kg) || kg < 30 || kg > 300) return;
+    if (!isFinite(kg) || kg < 30 || kg > 300) { if (stat) stat.skipped++; return; }
     map.set(String(x.d), { d: String(x.d), kg: Math.round(kg * 10) / 10 });
   });
   return Array.from(map.values()).sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0);
 }
 /* 不正な記録は取り込まず、stat.skipped に件数を数える */
 function sanitizeWorkouts(rawWorkouts, stat) {
-  if (!Array.isArray(rawWorkouts)) return [];
+  if (!Array.isArray(rawWorkouts)) { if (stat) stat.skipped++; return []; }
   const uniqueMap = new Map();
   rawWorkouts.forEach(item => {
     const bad = () => { if (stat) stat.skipped++; };
@@ -186,7 +189,7 @@ function sanitizeWorkouts(rawWorkouts, stat) {
   return Array.from(uniqueMap.values());
 }
 function sanitizeCardios(rawCardios, stat) {
-  if (!Array.isArray(rawCardios)) return [];
+  if (!Array.isArray(rawCardios)) { if (stat) stat.skipped++; return []; }
   const uniqueMap = new Map();
   rawCardios.forEach(item => {
     if (!item || typeof item !== 'object' || !isRealDate(item.dateStr)) {
@@ -213,7 +216,7 @@ function hiitSeconds(e) {
   return c ? c.n * c.w + (c.n - 1) * c.r : null;
 }
 function sanitizeHiitDays(raw, stat) {
-  if (!Array.isArray(raw)) return [];
+  if (!Array.isArray(raw)) { if (stat) stat.skipped++; return []; }
   const out = [];
   raw.forEach(x => {
     const d = typeof x === 'string' ? x : (x && typeof x === 'object' ? x.d : null);
@@ -230,49 +233,55 @@ function sanitizeHiitDays(raw, stat) {
 /* 食事（simple_meals：{ presets: [{items:[...]}], days: { 'YYYY-MM-DD': [{items:[...]}] } }）の検証。
    食品1件 = { name, kcal, p, f, c（100gあたり）, g（グラム）, label（表示用の量） }。
    プリセットは空でも残す（作りかけの置き場）。その日の登録は食品が1つ以上あるものだけ残す */
-function sanitizeMealItems(raw) {
+function sanitizeMealItems(raw, stat) {
   if (!Array.isArray(raw)) return [];
   const out = [];
   raw.slice(0, 60).forEach(x => {
-    if (!x || typeof x !== 'object') return;
+    if (!x || typeof x !== 'object') { if (stat) stat.skipped++; return; }
     const name = typeof x.name === 'string' ? x.name.trim().slice(0, 60) : '';
     const kcal = Number(x.kcal), pp = Number(x.p), ff = Number(x.f), cc = Number(x.c), g = Math.round(Number(x.g));
-    if (!name || !isFinite(kcal) || kcal < 0 || kcal > 20000) return; /* 入力上限（PFC各999→最大16983kcal）と揃える */
-    if (!isFinite(g) || g < 1 || g > 5000) return;
+    if (!name || !isFinite(kcal) || kcal < 0 || kcal > 20000) { if (stat) stat.skipped++; return; } /* 入力上限（PFC各999→最大16983kcal）と揃える */
+    if (!isFinite(g) || g < 1 || g > 5000) { if (stat) stat.skipped++; return; }
     const nn = v => isFinite(v) ? Math.min(999, Math.max(0, v)) : 0; /* PFCは食べた量分をそのまま入れるので上限は緩め */
     out.push({ name: name, kcal: kcal, p: nn(pp), f: nn(ff), c: nn(cc), g: g, label: typeof x.label === 'string' && x.label ? x.label.slice(0, 24) : g + 'g' });
   });
   return out;
 }
-function sanitizeMeals(raw) {
+function sanitizeMeals(raw, stat) {
   const out = { presets: [], days: {} };
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  if (Array.isArray(raw)) return out; /* 未保存時の初期値（loadJson の fallback）と同じ形は対象外 */
+  if (!raw || typeof raw !== 'object') { if (stat && raw) stat.skipped++; return out; }
   if (Array.isArray(raw.presets)) raw.presets.slice(0, 50).forEach(m => {
-    if (m && typeof m === 'object') out.presets.push({ name: typeof m.name === 'string' ? m.name.slice(0, 4) : '', items: sanitizeMealItems(m.items) });
+    if (m && typeof m === 'object') out.presets.push({ name: typeof m.name === 'string' ? m.name.slice(0, 4) : '', items: sanitizeMealItems(m.items, stat) });
+    else if (stat) stat.skipped++;
   });
   if (raw.days && typeof raw.days === 'object' && !Array.isArray(raw.days)) {
+    if (stat) Object.keys(raw.days).forEach(d => { if (!isRealDate(d)) stat.skipped++; });
     Object.keys(raw.days).filter(isRealDate).sort().slice(-730).forEach(d => {
       const arr = Array.isArray(raw.days[d]) ? raw.days[d] : [];
       const day = [];
       arr.slice(0, 30).forEach(m => {
-        if (!m || typeof m !== 'object') return;
-        const items = sanitizeMealItems(m.items);
+        if (!m || typeof m !== 'object') { if (stat) stat.skipped++; return; }
+        const items = sanitizeMealItems(m.items, stat);
         if (items.length) day.push({ items: items });
+        else if (stat) stat.skipped++;
       });
       if (day.length) out.days[d] = day;
     });
   }
   return out;
 }
+/* 検証で捨てた分があるときの退避：元の中身を「キー名_broken」に残して、起動時の警告を立てる */
+function keepBroken(key, raw) {
+  storageWarn = true;
+  try { localStorage.setItem(key + '_broken', JSON.stringify(raw)); } catch (e) {}
+}
 /* 起動時の読み込み：除外があれば元の中身を「キー名_broken」に退避して警告 */
 function loadChecked(key, sanitizer) {
   const raw = loadJson(key, []);
   const stat = { skipped: 0 };
   const out = sanitizer(raw, stat);
-  if (stat.skipped > 0) {
-    storageWarn = true;
-    try { localStorage.setItem(key + '_broken', JSON.stringify(raw)); } catch (e) {}
-  }
+  if (stat.skipped > 0) keepBroken(key, raw);
   return out;
 }
 
@@ -282,8 +291,9 @@ let workouts = loadChecked('simple_workouts', sanitizeWorkouts);
 let cardios = loadChecked('simple_cardios', sanitizeCardios);
 let hiitDays = loadChecked('simple_hiit_days', sanitizeHiitDays);
 let mealStore = loadChecked('simple_meals', sanitizeMeals);
-let dayPplMap = sanitizeDayPpl(loadJson('simple_day_ppl', {}));
+let dayPplMap = loadChecked('simple_day_ppl', sanitizeDayPpl);
 let menuData = loadJson('simple_menu', null); /* 固定メニュー。選択中の枠から extras.js が同期する */
+if (menuData !== null && (typeof menuData !== 'object' || Array.isArray(menuData))) { keepBroken('simple_menu', menuData); menuData = null; } /* 形が違う保存値は退避して未設定として扱う */
 /* ■ 画面の状態（保存しない。変更は下の「フォーム」「履歴の件数」の関数だけ） */
 let editingId = null;       /* 編集中の記録ID */
 let formDate = null;        /* 「この日にトレを追加」で指定された記録日（null＝今日） */

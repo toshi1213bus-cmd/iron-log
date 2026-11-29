@@ -2307,6 +2307,7 @@ function buildFromHistory() {
 function loadTpl() {
   const raw = loadJson(TPL_KEY, null);
   if (raw && typeof raw === 'object' && !Array.isArray(raw)) return normTpl(raw);
+  if (raw) keepBroken(TPL_KEY, raw); /* 形が違う保存値は退避してから作り直す */
   return tplFromMenu(menuData ? normMenu(menuData) : buildFromHistory());
 }
 function ensureMenu() {
@@ -2324,9 +2325,10 @@ PARTS.menu = {
   save: () => { syncMenuFromTpl(); return writeJson(TPL_KEY, tplData) && writeJson('simple_menu', menuData); }
 };
 /* ===== 種目別の目標重量（simple_goals：{ 種目名: 目標kg }）。保存の窓口（transact）へ登録 ===== */
-let goalsData = loadJson('simple_goals', {});
-if (!goalsData || typeof goalsData !== 'object' || Array.isArray(goalsData)) goalsData = {};
-if (typeof sanitizeGoals === 'function') goalsData = sanitizeGoals(goalsData); /* 復元時と同じ検証を、起動時の読み込みにもかける */
+const rawGoals = loadJson('simple_goals', {});
+let goalsData = {};
+if (!rawGoals || typeof rawGoals !== 'object' || Array.isArray(rawGoals)) { if (rawGoals) keepBroken('simple_goals', rawGoals); }
+else if (typeof sanitizeGoals === 'function') { const gst = { skipped: 0 }; goalsData = sanitizeGoals(rawGoals, gst); if (gst.skipped > 0) keepBroken('simple_goals', rawGoals); } /* 復元時と同じ検証を、起動時の読み込みにもかける。捨てた分があれば退避 */
 PARTS.goals = {
   keys: ['simple_goals'],
   get: () => goalsData,
@@ -2335,9 +2337,12 @@ PARTS.goals = {
 };
 /* ===== 身体データ（simple_body：設定／simple_weight：体重ログ）。保存の窓口（transact）へ登録 ===== */
 let bodyData = loadJson('simple_body', null);
-if (!bodyData || typeof bodyData !== 'object' || Array.isArray(bodyData)) bodyData = {};
+if (!bodyData || typeof bodyData !== 'object' || Array.isArray(bodyData)) { if (bodyData) keepBroken('simple_body', bodyData); bodyData = {}; } /* 形が違う保存値は退避（項目ごとの丸めは通常の整形なので対象外） */
 if (typeof sanitizeBody === 'function') bodyData = sanitizeBody(bodyData);
-let weightData = (typeof sanitizeWeightLog === 'function') ? sanitizeWeightLog(loadJson('simple_weight', null)) : [];
+const rawWeight = loadJson('simple_weight', null);
+const wst = { skipped: 0 };
+let weightData = (typeof sanitizeWeightLog === 'function') ? sanitizeWeightLog(rawWeight, wst) : [];
+if (wst.skipped > 0) keepBroken('simple_weight', rawWeight); /* 捨てた記録があれば元の中身を退避 */
 PARTS.body = {
   keys: ['simple_body'],
   get: () => bodyData,
