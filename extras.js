@@ -1064,7 +1064,7 @@ function renderTop() {
   ensureMenu();
   const type = todayType(), names = menuData[type].on, today = dstr(new Date());
   const doneN = names.filter(n => workouts.some(w => w.dateStr === today && w.name.trim() === n)).length;
-  sub.innerHTML = '今日は <span class="tt-type">' + type + '</span> の日' + (names.length ? ' ・ ' + doneN + '/' + names.length + ' 完了' : '') + ' <span class="tt-chev">›</span>';
+  sub.innerHTML = '<span class="tt-part">' + type + '</span><span class="tt-prog">' + (names.length ? doneN + '/' + names.length + ' 完了 ' : '') + '<span class="tt-chev">›</span></span>';
   const pb = document.getElementById('topProfBadge');
   if (pb) { const nn = achNewCount(achievements()); pb.textContent = nn > 0 ? '＋' + nn : ''; pb.style.display = nn > 0 ? '' : 'none'; }
   const tm = document.getElementById('topMeal');

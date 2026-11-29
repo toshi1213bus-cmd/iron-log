@@ -1063,10 +1063,11 @@ body.at-top #bottomNav { display: none; }
 #topNav.hidden { display: none; }
 body:has(#mealPage:not([hidden])) #topNav, body:has(#setPage:not([hidden])) #topNav, body:has(#achPage) #topNav { z-index: 122; }
 #mealPage .dt-body, #setPage .dt-body, #achPage .dt-body, #bodyPage .dt-body { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
-#topToday { display: block; width: 100%; background: none; border: none; border-bottom: 1px solid var(--gold-line); padding: 14px 0 12px; text-align: center; font-size: 12px; font-weight: 500; letter-spacing: 0.08em; color: var(--muted); cursor: pointer; transition: background .15s ease; }
+#topToday { display: flex; width: 100%; align-items: center; justify-content: space-between; background: var(--bg); border: 1px solid var(--gold-line); border-radius: 3px; padding: 10px 14px; color: var(--gold); cursor: pointer; transition: background .15s ease; }
 #topToday:active { background: rgba(var(--gold-rgb), .08); }
 #topToday .tt-chev { color: var(--gold); font-weight: 700; margin-left: 2px; }
-#topToday .tt-type { color: var(--gold); font-weight: 700; }
+#topToday .tt-part { font-size: 19px; font-weight: 700; letter-spacing: 0.14em; line-height: 1.15; }
+#topToday .tt-prog { font-size: 13px; font-weight: 500; letter-spacing: 0.06em; }
 #topNav .ach-new-badge { position: absolute; top: 3px; right: calc(50% - 25px); background: rgba(var(--bg-rgb), .92); }
 .pf-body { margin: 10px 0 2px; }
 #topNav { position: fixed; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); width: calc(100% - 24px); max-width: 26.5rem; display: grid; grid-template-columns: repeat(5, 1fr); align-items: center; background: rgba(var(--bg-rgb), .92); border: 1px solid var(--line); border-radius: 24px; box-shadow: 0 10px 28px rgba(0,0,0,.5); z-index: 50; }
