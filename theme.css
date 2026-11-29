@@ -1078,6 +1078,7 @@ body:has(#mealPage:not([hidden])) #topNav, body:has(#setPage:not([hidden])) #top
 #topNav button.nav-c svg, #bottomNav button.nav-c svg { width: 26px; height: 26px; }
 #topNav button.nav-c.on { color: var(--on-gold); background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); box-shadow: 0 6px 16px rgba(0,0,0,.5), 0 0 0 2px var(--gold), 0 0 18px rgba(var(--gold-rgb), .55); }
 #topNav button.nav-c.on svg { filter: none; }
+#bottomNav button.nav-c { background: var(--np-red); color: #17130e; box-shadow: 0 6px 16px rgba(0,0,0,.5), inset 0 0 0 1px rgba(0,0,0,.25); } /* フィットネス側の丸は朱印の赤＋黒アイコン（トップ側の金と見分ける） */
 .full-page { position: fixed; inset: 0; max-width: 28rem; margin: 0 auto; background: var(--bgimg); z-index: 120; display: flex; flex-direction: column; animation: pplSheetIn .38s cubic-bezier(.16,.84,.3,1); }
 #mealPage { background: var(--bgimg-meal, var(--bgimg)); background-size: cover; background-position: center; }
 #achPage, #setPage { background: var(--bgimg-settings, var(--bgimg)); }
