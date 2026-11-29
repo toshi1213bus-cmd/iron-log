@@ -352,8 +352,8 @@ function anRanges() {
   const mon = new Date(y, m, dd - (n.getDay() + 6) % 7); /* 今週の月曜 */
   const pl = new Date(y, m - 1, 1);
   return {
-    ws: dstr(mon), we: dstr(new Date(y, m, mon.getDate() + 6)),
-    pws: dstr(new Date(y, m, mon.getDate() - 7)), pwe: dstr(new Date(y, m, mon.getDate() - 1)),
+    ws: dstr(mon), we: dstr(new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 6)),
+    pws: dstr(new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() - 7)), pwe: dstr(new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() - 1)),
     ms: dstr(new Date(y, m, 1)), me: dstr(new Date(y, m + 1, 0)),
     ym: y + '-' + pad(m + 1), pym: pl.getFullYear() + '-' + pad(pl.getMonth() + 1)
   };
@@ -810,7 +810,7 @@ function gorillaWordPick() {
   }
   if (cardios.some(c => c.dateStr === today)) return pick(['有酸素の日。心臓も筋肉のうちだ。', '走る日も鍛える日。いいリズムだ。']);
   const pl = plateauEx();
-  if (pl) return pick(['『' + escapeHtml(pl.name) + '』、3回つづけて ' + pl.mw + 'kg×' + pl.rp + '回。次は+1回か+2.5kg、いけるはず。', '『' + escapeHtml(pl.name) + '』が3回同じ数字で止まっている。壁は薄い。次に破ろう。']);
+  if (pl) return pick(['『' + pl.name + '』、3回つづけて ' + pl.mw + 'kg×' + pl.rp + '回。次は+1回か+2.5kg、いけるはず。', '『' + pl.name + '』が3回同じ数字で止まっている。壁は薄い。次に破ろう。']);
   const last = days[days.length - 1];
   if (!last) return pick(['有酸素からでもいい。体を動かす日を作ろう。']);
   const gap = Math.round((new Date(today) - new Date(last)) / 864e5);
@@ -1226,7 +1226,7 @@ function renderMeal() {
       : '<div class="ml-acts"><button type="button" class="ml-addbtn" onclick="mealAddManual()">食品追加</button>' +
         '<button type="button" class="ml-go" onclick="mealFormDone()">' + (fEdit >= 0 ? '完了' : '記録') + '</button></div></div></div>');
   h += mealStore.presets.map((pr, pi) => {
-    const open = mealAcc.p === pi, edit = open && mealAcc.pm === 'edit';
+    const open = mealAcc.p === pi;
     return '<div class="ml-card ml-pcard' + (open ? ' open' : '') + '"><div class="ml-hd">' +
       '<button type="button" class="ml-grow" onclick="mealTogglePreset(' + pi + ',\'view\')"><span class="ml-no">' + (pi + 1) + '</span>' + (pr.name ? '<span class="ml-pname">' + escapeHtml(pr.name) + '</span>' : '') +
       '<span class="ml-mk"><b>' + mlFmt(mealItemsKcal(pr.items)) + '</b> kcal</span><span class="ex-toggle-icon' + (open ? ' is-open' : '') + '"></span></button>' +
@@ -3278,6 +3278,7 @@ function ensureDailySnapshot() {
     paintSnapshots();
   } catch (e) {}
 }
+window.ensureDailySnapshot = ensureDailySnapshot; /* index.html（app-core.js）の保存処理が「保存前にスナップショット」を呼ぶための公開 */
 /* スナップショットからの復元：JSON を取り込み欄に渡して、既存の復元処理（検証→確認→控え保存つき）に任せる */
 async function restoreSnapshot(date) {
   const s = loadSnaps().find(x => x.date === date);

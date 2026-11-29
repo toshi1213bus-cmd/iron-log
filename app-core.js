@@ -1183,7 +1183,7 @@ function buildBackupData() {
 }
 async function exportData() {
   const exportObj = buildBackupData();
-  const fileName = `ppl_workout_backup_${new Date().toISOString().slice(0,10)}.json`;
+  const fileName = `ppl_workout_backup_${todayStr()}.json`;
   /* 注意：共有シートは「ボタンを押した直後」にしか開けないため、saveBackupFile の前に await を置かない */
   const saved = await saveBackupFile(fileName, JSON.stringify(exportObj));
   if (!saved) return; /* 取りやめ・失敗のときは「最終バックアップ日」を更新しない */

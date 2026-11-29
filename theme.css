@@ -18,7 +18,6 @@
   --bg: #0a0a0b;
   --surface: #131314;
   --bg-rgb: 10, 10, 11;
-  --surface-rgb: 19, 19, 20;
   --line: #2a2a2c;
   --text: #ece8dd;
   --text-3: #b9b4a6;
@@ -47,7 +46,6 @@
   --bg: #060d16;
   --surface: #0c1826;
   --bg-rgb: 6, 13, 22;
-  --surface-rgb: 12, 24, 38;
   --line: #1d3247;
   --text: #e3eef6;
   --text-3: #b3c7d6;
@@ -72,7 +70,6 @@
   --bg: #0a110d;
   --surface: #121c16;
   --bg-rgb: 10, 17, 13;
-  --surface-rgb: 18, 28, 22;
   --line: #25372c;
   --text: #e4eee6;
   --text-3: #b5c7ba;
@@ -454,7 +451,6 @@ button:not(:disabled):active { transform: scale(.98); }
 .hm-en.dn { color: var(--muted); }
 .hm-mini { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; padding-left: 30px; }
 .hm-st { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; font-family: var(--num); font-size: 17px; font-weight: 500; letter-spacing: 0.04em; }
-.hm-ch { flex: none; line-height: 0; }
 /* ホーム：種目タップで展開 */
 .card-sep { border-top: 1px solid var(--line); }
 .hm-act { flex: none; display: flex; align-items: center; gap: 12px; }
@@ -769,8 +765,6 @@ body.tp-open { padding-bottom: calc(var(--tp-h, 340px) + var(--nav-h, 56px) + 16
 .sh-sec { padding: 14px 0 8px; font-size: 11px; letter-spacing: 0.2em; color: var(--muted); }
 .sh-foot { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 12px 14px calc(12px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); background: var(--bg); }
 .sh-foot button { min-height: 44px; padding: 0 4px; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; border-radius: 3px; border: 1px solid var(--gold-line); color: var(--gold); }
-.sh-foot.three { grid-template-columns: 1fr 1fr 1fr; }
-.sh-foot.three button { font-size: 11px; letter-spacing: .04em; }
 .sh-foot.four { grid-template-columns: 1fr 1fr 1fr 1fr; }
 .sh-foot.four button { font-size: 11px; letter-spacing: 0; padding: 0 2px; }
 
@@ -1076,7 +1070,6 @@ body:has(#mealPage:not([hidden])) #topNav, body:has(#setPage:not([hidden])) #top
 #topNav button svg { width: 21px; height: 21px; flex: none; }
 #topNav button.on { color: var(--gold); box-shadow: inset 0 2px 0 var(--gold); background: linear-gradient(180deg, rgba(var(--gold-rgb), .16), rgba(var(--gold-rgb), 0) 72%); }
 #topNav button.on svg { filter: drop-shadow(0 0 6px rgba(var(--gold-rgb), .45)); }
-.gate-soon { padding: 28px 16px; text-align: center; font-size: 13px; line-height: 2; color: var(--muted); }
 .full-page { position: fixed; inset: 0; max-width: 28rem; margin: 0 auto; background: var(--bgimg); z-index: 120; display: flex; flex-direction: column; animation: pplSheetIn .38s cubic-bezier(.16,.84,.3,1); }
 #mealPage { background: var(--bgimg-meal, var(--bgimg)); background-size: cover; background-position: center; }
 #achPage, #setPage { background: var(--bgimg-settings, var(--bgimg)); }
@@ -1089,10 +1082,6 @@ body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 
 /* ===== 食事管理ページ（ml-）：サンプルv5の形をテーマ変数で ===== */
 #topMeal{cursor:pointer; margin-top:2px;}
-.ml-date{display:flex; align-items:center; justify-content:center; gap:14px; margin:2px 0 12px;}
-.ml-dbtn{background:none; border:1px solid var(--line); color:var(--gold); width:38px; height:38px; border-radius:50%; font-size:19px; cursor:pointer;}
-.ml-dbtn:disabled{opacity:.3;}
-.ml-dtxt{font-size:14px; font-weight:700; letter-spacing:.06em;}
 .ml-sum{padding:14px 16px 12px; border-bottom:1px solid var(--line);}
 .ml-slb{font-size:11px; letter-spacing:.22em; color:var(--muted);}
 .ml-kcal{margin-top:2px; font-size:14px; color:var(--muted);}
@@ -1105,12 +1094,7 @@ body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 .ml-pf1 span{font-size:11px; font-weight:700; color:var(--gold);}
 .ml-pf1 b{font-size:12px; white-space:nowrap;}
 .ml-pf1 .ml-bar{flex:1; margin:0; min-width:14px;}
-.ml-pfc{display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; margin-top:8px;}
-.ml-pl{font-size:11px; letter-spacing:.1em; color:var(--muted); display:flex; justify-content:space-between;}
-.ml-pl b{color:var(--text); font-size:12px;}
-.ml-pfc .ml-bar{margin:5px 0 0;}
 .ml-note{font-size:11px; color:var(--muted); margin-top:8px; line-height:1.6;}
-.ml-sec{font-size:11px; letter-spacing:.22em; color:var(--muted); margin:20px 0 8px;}
 .ml-card{border:1px solid var(--line); border-radius:12px; margin-bottom:10px; background:rgba(var(--bg-rgb),.35); overflow:hidden;}
 .ml-card.ml-draft{border:none; border-bottom:1px solid var(--line); border-radius:0; background:none; margin-bottom:0;}
 .ml-ecard{border:none; border-bottom:1px solid var(--line); border-radius:0; background:none; margin-bottom:0;}
