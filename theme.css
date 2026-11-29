@@ -1063,7 +1063,9 @@ body.at-top #bottomNav { display: none; }
 #topNav.hidden { display: none; }
 body:has(#mealPage:not([hidden])) #topNav, body:has(#setPage:not([hidden])) #topNav, body:has(#achPage) #topNav { z-index: 122; }
 #mealPage .dt-body, #setPage .dt-body, #achPage .dt-body, #bodyPage .dt-body { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
-#topToday { display: block; width: 100%; background: none; border: none; padding: 12px 0 2px; text-align: center; font-size: 12px; font-weight: 500; letter-spacing: 0.08em; color: var(--muted); cursor: pointer; }
+#topToday { display: block; width: 100%; background: none; border: none; border-bottom: 1px solid var(--gold-line); padding: 14px 0 12px; text-align: center; font-size: 12px; font-weight: 500; letter-spacing: 0.08em; color: var(--muted); cursor: pointer; transition: background .15s ease; }
+#topToday:active { background: rgba(var(--gold-rgb), .08); }
+#topToday .tt-chev { color: var(--gold); font-weight: 700; margin-left: 2px; }
 #topToday .tt-type { color: var(--gold); font-weight: 700; }
 #topNav .ach-new-badge { position: absolute; top: 3px; right: calc(50% - 25px); background: rgba(var(--bg-rgb), .92); }
 .pf-body { margin: 10px 0 2px; }

@@ -1064,7 +1064,7 @@ function renderTop() {
   ensureMenu();
   const type = todayType(), names = menuData[type].on, today = dstr(new Date());
   const doneN = names.filter(n => workouts.some(w => w.dateStr === today && w.name.trim() === n)).length;
-  sub.innerHTML = '今日は <span class="tt-type">' + type + '</span> の日' + (names.length ? ' ・ ' + doneN + '/' + names.length + ' 完了' : '');
+  sub.innerHTML = '今日は <span class="tt-type">' + type + '</span> の日' + (names.length ? ' ・ ' + doneN + '/' + names.length + ' 完了' : '') + ' <span class="tt-chev">›</span>';
   const pb = document.getElementById('topProfBadge');
   if (pb) { const nn = achNewCount(achievements()); pb.textContent = nn > 0 ? '＋' + nn : ''; pb.style.display = nn > 0 ? '' : 'none'; }
   const tm = document.getElementById('topMeal');
@@ -2597,7 +2597,7 @@ function syncTopNav() {
   const btns = tn.querySelectorAll('button');
   if (!btns.length) return;
   btns.forEach(b => b.classList.remove('on'));
-  const t = topOpenPage === 'meal' ? btns[1] : topOpenPage === 'ach' ? btns[3] : topOpenPage === 'set' ? btns[4] : btns[2];
+  const t = topOpenPage === 'meal' ? btns[0] : topOpenPage === 'ach' ? btns[2] : topOpenPage === 'set' ? btns[3] : btns[1];
   if (t) t.classList.add('on');
 }
 function enterLayer(flag) {
