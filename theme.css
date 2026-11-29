@@ -1078,7 +1078,7 @@ body:has(#mealPage:not([hidden])) #topNav, body:has(#setPage:not([hidden])) #top
 #topNav button.on svg { filter: drop-shadow(0 0 6px rgba(var(--gold-rgb), .45)); }
 .gate-soon { padding: 28px 16px; text-align: center; font-size: 13px; line-height: 2; color: var(--muted); }
 .full-page { position: fixed; inset: 0; max-width: 28rem; margin: 0 auto; background: var(--bgimg); z-index: 120; display: flex; flex-direction: column; animation: pplSheetIn .38s cubic-bezier(.16,.84,.3,1); }
-#mealPage { background: var(--bgimg-meal, var(--bgimg)); }
+#mealPage { background: var(--bgimg-meal, var(--bgimg)); background-size: cover; background-position: center; }
 #achPage, #setPage { background: var(--bgimg-settings, var(--bgimg)); }
 body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 .full-page[hidden] { display: none; }
