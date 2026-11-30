@@ -1330,7 +1330,7 @@ function renderMeal() {
   h += '<div class="ml-card ml-draft">' +
     (fEntry ? '<div class="ml-hd"><span class="ml-no gold">編集中' + (showDate ? '　' + dlabel : '') + '</span><button type="button" class="ex-edit" onclick="mealCancelEntryEdit()">キャンセル</button></div>'
       : showDate ? '<div class="ml-hd"><span class="ml-no gold">' + dlabel + '</span></div>' : '') +
-    (fEdit >= 0 ? '<div class="ml-hd"><span class="ml-no gold">編集中</span><span class="ml-pname">セット' + (fEdit + 1) + '</span>' +
+    (fEdit >= 0 ? '<div class="ml-hd"><span class="ml-no gold">編集中</span>' +
     '<button type="button" class="ex-edit" onclick="mealCancelPresetEdit()">キャンセル</button></div>'
       : fNew ? '<div class="ml-hd"><span class="ml-no gold">新規セット</span></div>' : '') +
     '<div class="ml-bd show">' +
@@ -1519,17 +1519,21 @@ window.mealAddManual = function () {
   renderMeal();
 };
 window.mealFormDone = function () {
+  const nameEmpty = !(((document.getElementById('mealName') || {}).value || '').trim());
+  const hasNums = ['mealG', 'mealP', 'mealF', 'mealC'].some(id => ((document.getElementById(id) || {}).value || '') !== '');
+  if (nameEmpty && hasNums) { window.alert('食品名を入れて'); return; }
   const item = mealReadFormItem();
   if (item && !mealPushFormItem(item)) return;
   if (mealNewPreset) {
     const np = mealNewPreset;
+    if (!np.items.length) { window.alert('食品が入ってない'); return; }
     if (mealMut(() => { mealStore.presets.push({ name: '', items: np.items }); })) {
       mealNewPreset = null;
       mealAcc = { e: -1, p: mealStore.presets.length - 1, pm: 'view' };
     }
     renderMeal(); return;
   }
-  if (mealEditPreset >= 0) { const pi = mealEditPreset; const wk = mealEditWork; if (wk && !mealMut(() => { mealStore.presets[pi].items = wk.items; })) { renderMeal(); return; } mealEditPreset = -1; mealEditWork = null; mealAcc = { e: -1, p: pi, pm: 'view' }; renderMeal(); return; }
+  if (mealEditPreset >= 0) { const pi = mealEditPreset; const wk = mealEditWork; if (wk && !wk.items.length) { window.alert('食品が入ってない'); return; } if (wk && !mealMut(() => { mealStore.presets[pi].items = wk.items; })) { renderMeal(); return; } mealEditPreset = -1; mealEditWork = null; mealAcc = { e: -1, p: pi, pm: 'view' }; renderMeal(); return; }
   mealCommitDraft();
 };
 window.mealDelNewPresetItem = function (ii) { if (mealNewPreset) { mealNewPreset.items.splice(ii, 1); renderMeal(); } };
@@ -1585,7 +1589,7 @@ function renderSupp() {
   h += '<div class="ml-card ml-draft">' +
     (fEntry ? '<div class="ml-hd"><span class="ml-no gold">編集中' + (showDate ? '　' + dlabel : '') + '</span><button type="button" class="ex-edit" onclick="suppCancelEntryEdit()">キャンセル</button></div>'
       : showDate ? '<div class="ml-hd"><span class="ml-no gold">' + dlabel + '</span></div>' : '') +
-    (fEdit >= 0 ? '<div class="ml-hd"><span class="ml-no gold">編集中</span><span class="ml-pname">セット' + (fEdit + 1) + '</span>' +
+    (fEdit >= 0 ? '<div class="ml-hd"><span class="ml-no gold">編集中</span>' +
     '<button type="button" class="ex-edit" onclick="suppCancelPresetEdit()">キャンセル</button></div>'
       : fNew ? '<div class="ml-hd"><span class="ml-no gold">新規セット</span></div>' : '') +
     '<div class="ml-bd show">' +
@@ -1805,17 +1809,21 @@ window.suppAddManual = function () {
   renderSupp();
 };
 window.suppFormDone = function () {
+  const nameEmpty = !(((document.getElementById('suppName') || {}).value || '').trim());
+  const hasNums = ((document.getElementById('suppG') || {}).value || '') !== '';
+  if (nameEmpty && hasNums) { window.alert('サプリ名を入れて'); return; }
   const item = suppReadFormItem();
   if (item && !suppPushFormItem(item)) return;
   if (suppNewPreset) {
     const np = suppNewPreset;
+    if (!np.items.length) { window.alert('サプリが入ってない'); return; }
     if (suppMut(() => { suppStore.presets.push({ name: '', items: np.items }); })) {
       suppNewPreset = null;
       suppAcc = { e: -1, p: suppStore.presets.length - 1, pm: 'view' };
     }
     renderSupp(); return;
   }
-  if (suppEditPreset >= 0) { const pi = suppEditPreset; const wk = suppEditWork; if (wk && !suppMut(() => { suppStore.presets[pi].items = wk.items; })) { renderSupp(); return; } suppEditPreset = -1; suppEditWork = null; suppAcc = { e: -1, p: pi, pm: 'view' }; renderSupp(); return; }
+  if (suppEditPreset >= 0) { const pi = suppEditPreset; const wk = suppEditWork; if (wk && !wk.items.length) { window.alert('サプリが入ってない'); return; } if (wk && !suppMut(() => { suppStore.presets[pi].items = wk.items; })) { renderSupp(); return; } suppEditPreset = -1; suppEditWork = null; suppAcc = { e: -1, p: pi, pm: 'view' }; renderSupp(); return; }
   suppCommitDraft();
 };
 window.suppDelNewPresetItem = function (ii) { if (suppNewPreset) { suppNewPreset.items.splice(ii, 1); renderSupp(); } };
