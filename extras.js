@@ -1320,8 +1320,8 @@ function renderMeal() {
   const fEdit = mealEditPreset >= 0 && mealStore.presets[mealEditPreset] ? mealEditPreset : -1;
   const fNew = (!fEntry && fEdit < 0 && mealNewPreset) ? mealNewPreset : null;
   const fItems = fEntry ? fEntry.items : fEdit >= 0 ? mealStore.presets[fEdit].items : fNew ? fNew.items : mealDraft.items;
-  h += '<div class="ml-tabs"><button type="button" class="ml-tab' + ((fEdit >= 0 || fNew) ? '' : ' on') + '" onclick="mealTabMode(\'item\')">個別記録</button>' +
-    '<button type="button" class="ml-tab' + ((fEdit >= 0 || fNew) ? ' on' : '') + '" onclick="mealTabMode(\'preset\')">セット登録</button></div>';
+  h += '<div class="hm-ord"><button type="button" class="' + ((fEdit >= 0 || fNew) ? '' : 'cur') + '" onclick="mealTabMode(\'item\')">個別記録</button>' +
+    '<button type="button" class="' + ((fEdit >= 0 || fNew) ? 'cur' : '') + '" onclick="mealTabMode(\'preset\')">セット登録</button></div>';
   h += '<div class="ml-card ml-draft">' +
     (fEntry ? '<div class="ml-hd"><span class="ml-no gold">編集中' + (showDate ? '　' + dlabel : '') + '</span><button type="button" class="ex-edit" onclick="mealCancelEntryEdit()">キャンセル</button></div>'
       : showDate ? '<div class="ml-hd"><span class="ml-no gold">' + dlabel + '</span></div>' : '') +
@@ -1572,8 +1572,8 @@ function renderSupp() {
   const fEdit = suppEditPreset >= 0 && suppStore.presets[suppEditPreset] ? suppEditPreset : -1;
   const fNew = (!fEntry && fEdit < 0 && suppNewPreset) ? suppNewPreset : null;
   const fItems = fEntry ? fEntry.items : fEdit >= 0 ? suppStore.presets[fEdit].items : fNew ? fNew.items : suppDraft.items;
-  h += '<div class="ml-tabs"><button type="button" class="ml-tab' + ((fEdit >= 0 || fNew) ? '' : ' on') + '" onclick="suppTabMode(\'item\')">個別記録</button>' +
-    '<button type="button" class="ml-tab' + ((fEdit >= 0 || fNew) ? ' on' : '') + '" onclick="suppTabMode(\'preset\')">セット登録</button></div>';
+  h += '<div class="hm-ord"><button type="button" class="' + ((fEdit >= 0 || fNew) ? '' : 'cur') + '" onclick="suppTabMode(\'item\')">個別記録</button>' +
+    '<button type="button" class="' + ((fEdit >= 0 || fNew) ? 'cur' : '') + '" onclick="suppTabMode(\'preset\')">セット登録</button></div>';
   h += '<div class="ml-card ml-draft">' +
     (fEntry ? '<div class="ml-hd"><span class="ml-no gold">編集中' + (showDate ? '　' + dlabel : '') + '</span><button type="button" class="ex-edit" onclick="suppCancelEntryEdit()">キャンセル</button></div>'
       : showDate ? '<div class="ml-hd"><span class="ml-no gold">' + dlabel + '</span></div>' : '') +
