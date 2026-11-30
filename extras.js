@@ -1304,7 +1304,7 @@ function mealPresetBody(pi) {
 }
 function mealItemRows(items, delFn) {
   if (!items.length) return '';
-  return items.map((it, ii) => '<div class="ml-item"><div><div class="ml-fn">' + escapeHtml(it.name) + '</div><div class="ml-fa">' + escapeHtml(it.label) + '</div></div>' +
+  return items.map((it, ii) => '<div class="ml-item"><span class="ml-fn">' + escapeHtml(it.name) + '</span><span class="ml-fa">' + escapeHtml(it.label) + '</span>' +
     '<div class="ml-fk">' + mlFmt(mealItemKcal(it)) + ' <small>kcal</small></div>' +
     (delFn ? '<button type="button" class="ml-del" onclick="' + delFn + '(' + ii + ')">✕</button>' : '') + '</div>').join('');
 }
@@ -1556,9 +1556,9 @@ let suppPendingEdit = null;
 function suppMut(fn) { const ok = transact(['supps'], fn); if (!ok) window.alert('保存できませんでした'); return ok; }
 function suppItemRows(items, delFn) {
   if (!items.length) return '';
-  return items.map((it, ii) => '<div class="ml-item"><div><div class="ml-fn">' + escapeHtml(it.name) + '</div>' +
-    (it.g > 0 ? '<div class="ml-fa">' + it.g + 'g</div>' : '') + '</div>' +
-    (delFn ? '<button type="button" class="ml-del" onclick="' + delFn + '(' + ii + ')">✕</button>' : '') + '</div>').join('');
+  return items.map((it, ii) => '<div class="ml-item"><span class="ml-fn">' + escapeHtml(it.name) + '</span>' +
+    (it.g > 0 ? '<span class="ml-fa">' + it.g + 'g</span>' : '') +
+    (delFn ? '<button type="button" class="ml-del ml-push" onclick="' + delFn + '(' + ii + ')">✕</button>' : '') + '</div>').join('');
 }
 function suppPresetBody(pi) {
   const pr = suppStore.presets[pi];

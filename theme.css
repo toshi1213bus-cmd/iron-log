@@ -1189,9 +1189,10 @@ body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 .ml-bd{display:none; border-top:1px solid rgba(255,255,255,.06); padding:4px 14px 13px;}
 .ml-card.open .ml-bd, .ml-bd.show{display:block;}
 .ml-icobtn{flex:none; background:none; border:none; color:var(--muted); font-size:17px; padding:6px 4px; cursor:pointer;}
-.ml-item{display:flex; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid rgba(255,255,255,.05);}
+.ml-item{display:flex; align-items:center; gap:8px; padding:5px 0; border-bottom:1px solid rgba(255,255,255,.05);}
 .ml-fn{font-size:14px;}
-.ml-fa{font-size:11px; color:var(--muted); margin-top:1px;}
+.ml-fa{font-size:11px; color:var(--muted); white-space:nowrap;}
+.ml-push{margin-left:auto;}
 .ml-fk{margin-left:auto; font-size:14px; white-space:nowrap; font-variant-numeric:tabular-nums;}
 .ml-fk small{color:var(--muted); font-size:11px;}
 .ml-del{background:none; border:none; color:var(--muted); font-size:16px; padding:4px 0 4px 8px; cursor:pointer;}
