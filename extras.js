@@ -1647,7 +1647,7 @@ function stockHtml() {
     '<div class="ml-frow"><input id="stockTotal" class="ml-namein" type="text" readonly inputmode="none" placeholder="総量 g/粒" value="' + (ed ? ed.total : '') + '">' +
     '<input id="stockDaily" class="ml-namein" type="text" readonly inputmode="none" placeholder="使用 g/粒" value="' + (ed ? ed.daily : '') + '"></div>' +
     '<div class="ml-cap">登録した日から1日分ずつ自動で減る目安表示です（飲んだ記録とは連動しません）</div>' +
-    '<div class="ml-acts stock-acts">' + (ed ? '<button type="button" class="ml-addbtn" onclick="stockDelete()">削除</button>' : '') +
+    '<div class="ml-acts stock-acts' + (ed ? ' editing' : '') + '">' + (ed ? '<button type="button" class="ml-addbtn" onclick="stockDelete()">削除</button>' : '') +
     '<button type="button" class="ml-go" onclick="stockSave()">' + (ed ? '登録し直す' : '登録') + '</button></div></div>';
   const rows = stockStore.map((it, i) => {
     const c = stockCalc(it);
