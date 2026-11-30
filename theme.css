@@ -1091,6 +1091,13 @@ body.at-meal #mealNav { display: grid; }
 body.at-meal #bottomNav { display: none; }
 #mealHomeTab, #mealSuppTab { padding: 18px 16px 110px; }
 #mealSuppTab { padding-top: 0; } /* フォームの開始位置を食事ページに揃える（meal35） */
+.rc-row{display:flex; align-items:center; gap:10px; padding:7px 0;}
+.rc-row + .rc-row{border-top:1px solid rgba(255,255,255,.05);}
+.rc-pt{font-size:12px; font-weight:700; letter-spacing:.14em; width:52px; flex:none;}
+.rc-bar{flex:1; height:6px; border-radius:99px; background:rgba(255,255,255,.10); overflow:hidden;}
+.rc-bar i{display:block; height:100%; background:linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); border-radius:99px;}
+.rc-st{font-size:12px; color:var(--muted); white-space:nowrap; min-width:104px; text-align:right;}
+.rc-st.rest{color:#e58984;}
 #mealNav button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 8px 0 9px; background: none; border: none; font-size: 12px; font-weight: 500; letter-spacing: 0.1em; color: var(--muted); cursor: pointer; }
 #mealNav button svg { width: 21px; height: 21px; flex: none; }
 #mealNav button.on { color: var(--gold); box-shadow: inset 0 2px 0 var(--gold); background: linear-gradient(180deg, rgba(var(--gold-rgb), .16), rgba(var(--gold-rgb), 0) 72%); }

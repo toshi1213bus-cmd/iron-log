@@ -1205,13 +1205,50 @@ function mealWeekHtml() {
   if (!days) return '<div class="ai-card"><div class="ai-line"><span>まだ食事の記録がありません。</span></div></div>';
   return '<div class="ai-card"><div class="ai-line"><span>平均摂取</span><b>' + mlFmt(Math.round(sum / days)) + ' kcal</b><span>（7日中 ' + days + '日 記録）</span></div></div>';
 }
+const REC_H = { PUSH: 48, PULL: 60, LEGS: 72, OTHER: 36 }; /* 部位別の基準回復時間（h） */
+function recoveryHtml() {
+  const rows = ['PUSH', 'PULL', 'LEGS', 'OTHER'].map(t => {
+    let last = null;
+    workouts.forEach(w => {
+      const p = pplOf(w.dateStr);
+      const key = (p === 'PUSH' || p === 'PULL' || p === 'LEGS') ? p : 'OTHER';
+      if (key === t && (!last || w.dateStr > last)) last = w.dateStr;
+    });
+    let pct = 100, remain = 0;
+    if (last) {
+      const elapsed = Math.max(0, (Date.now() - new Date(last + 'T21:00:00').getTime()) / 3600000); /* 実施日の21:00起点（目安） */
+      pct = Math.min(100, Math.floor(elapsed / REC_H[t] * 100));
+      remain = Math.max(0, Math.ceil(REC_H[t] - elapsed));
+    }
+    return '<div class="rc-row"><span class="rc-pt">' + t + '</span>' +
+      '<span class="rc-bar"><i style="width:' + pct + '%"></i></span>' +
+      '<span class="rc-st' + (pct < 70 ? ' rest' : '') + '">' + (pct >= 100 ? '回復済' : 'あと' + remain + '時間') + '（' + pct + '%）</span></div>';
+  }).join('');
+  return '<div class="ai-card">' + rows + '</div>';
+}
+function waterHtml() {
+  const today = dstr(new Date());
+  const lw = weightData.length ? weightData[weightData.length - 1].kg : 0;
+  let ml = lw > 0 ? Math.round(lw * 40) : 2400;
+  if (workouts.some(w => w.dateStr === today)) {
+    const p = pplOf(today);
+    ml += (p === 'LEGS' || p === 'PULL') ? 600 : 400;
+  }
+  ml += cardios.filter(c => c.dateStr === today).reduce((a, c) => a + (Number(c.minutes) || 0), 0) * 15;
+  hiitDays.filter(x => x.d === today).forEach(x => { ml += (typeof x.n === 'number' && x.n > 0) ? x.n * 50 : 400; });
+  const names = [];
+  mealEntriesOn(today).forEach(e => e.items.forEach(it => names.push(it.name)));
+  suppEntriesOn(today).forEach(e => e.items.forEach(it => names.push(it.name)));
+  if (names.some(n => n.includes('クレアチン'))) ml += 500;
+  if (names.some(n => (n.includes('カフェイン') || n.includes('プレワークアウト')) && !n.includes('レス') && !n.includes('デカフェ'))) ml += 200;
+  return '<div class="ai-card"><div class="ai-line"><span>推奨（目安）</span><b>' + mlFmt(ml) + ' ml</b></div></div>';
+}
 function renderMealHome() {
   const el = document.getElementById('mealHomeTab');
   if (!el) return;
-  const sToday = suppEntriesOn(dstr(new Date())).length;
-  el.innerHTML = '<div class="dt-sec">直近7日</div>' + mealWeekHtml() +
-    '<div class="dt-sec">今日のサプリ</div><div class="ai-card"><div class="ai-line"><span>' +
-    (sToday ? '💊 記録済み（' + sToday + '件）' : 'まだ記録がありません') + '</span></div></div>' +
+  el.innerHTML = '<div class="dt-sec">回復ゲージ</div>' + recoveryHtml() +
+    '<div class="dt-sec">今日の水分</div>' + waterHtml() +
+    '<div class="dt-sec">直近7日</div>' + mealWeekHtml() +
     '<div class="dt-sec">摂取の推移</div>' + intakeGraphHtml();
 }
 window.enterMealMode = function (tab, d0) {
