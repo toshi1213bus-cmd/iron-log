@@ -1533,7 +1533,7 @@ window.mealFormDone = function () {
     }
     renderMeal(); return;
   }
-  if (mealEditPreset >= 0) { const pi = mealEditPreset; const wk = mealEditWork; if (wk && !wk.items.length) { window.alert('食品が入ってない'); return; } if (wk && !mealMut(() => { mealStore.presets[pi].items = wk.items; })) { renderMeal(); return; } mealEditPreset = -1; mealEditWork = null; mealAcc = { e: -1, p: pi, pm: 'view' }; renderMeal(); return; }
+  if (mealEditPreset >= 0) { const pi = mealEditPreset; const wk = mealEditWork; if (wk && !wk.items.length) { window.alert('食品が入ってない'); return; } if (wk && !mealMut(() => { mealStore.presets[pi].items = wk.items; })) { renderMeal(); return; } mealEditPreset = -1; mealEditWork = null; mealAcc = { e: -1, p: -1, pm: '' }; renderMeal(); return; }
   mealCommitDraft();
 };
 window.mealDelNewPresetItem = function (ii) { if (mealNewPreset) { mealNewPreset.items.splice(ii, 1); renderMeal(); } };
@@ -1823,7 +1823,7 @@ window.suppFormDone = function () {
     }
     renderSupp(); return;
   }
-  if (suppEditPreset >= 0) { const pi = suppEditPreset; const wk = suppEditWork; if (wk && !wk.items.length) { window.alert('サプリが入ってない'); return; } if (wk && !suppMut(() => { suppStore.presets[pi].items = wk.items; })) { renderSupp(); return; } suppEditPreset = -1; suppEditWork = null; suppAcc = { e: -1, p: pi, pm: 'view' }; renderSupp(); return; }
+  if (suppEditPreset >= 0) { const pi = suppEditPreset; const wk = suppEditWork; if (wk && !wk.items.length) { window.alert('サプリが入ってない'); return; } if (wk && !suppMut(() => { suppStore.presets[pi].items = wk.items; })) { renderSupp(); return; } suppEditPreset = -1; suppEditWork = null; suppAcc = { e: -1, p: -1, pm: '' }; renderSupp(); return; }
   suppCommitDraft();
 };
 window.suppDelNewPresetItem = function (ii) { if (suppNewPreset) { suppNewPreset.items.splice(ii, 1); renderSupp(); } };
@@ -1972,6 +1972,8 @@ function hideGraph(row) {
   syncChev(row);
 }
 function showGraph(row) {
+  const list = document.getElementById('workoutList');
+  if (list) list.querySelectorAll('[data-day]').forEach(r => { if (r !== row && graphOpen.has(r.dataset.day)) hideGraph(r); }); /* 同時に開けるグラフは1つだけ */
   const g = row.querySelector('.day-graph'), b = row.querySelector('.gr-btn'), c = row.querySelector('.day-content');
   if (!g) return;
   graphOpen.add(row.dataset.day);
