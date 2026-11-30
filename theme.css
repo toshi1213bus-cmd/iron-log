@@ -1117,6 +1117,13 @@ body.at-meal #bottomNav { display: none; }
 .ml-nametap.empty{font-size:12px; color:var(--gold); border-bottom:1px solid var(--gold); padding-bottom:1px; white-space:nowrap;}
 .ml-pname.ml-nametap{border-bottom:1px solid var(--gold-line); padding-bottom:1px;}
 .ml-nameedit{width:130px; height:34px; background:var(--bg); border:1px solid var(--gold); border-radius:3px; color:var(--text); font-size:14px; padding:0 8px; outline:none;}
+.mh-wform{display:flex; align-items:center; gap:6px;}
+.mh-wform .bd-input{flex:1; min-width:0;}
+.mh-wform .bd-date{white-space:nowrap;}
+#mealHomeTab .bd-graph{margin-top:10px;}
+.mh-sec{border-top:1px solid rgba(255,255,255,.07); margin-top:14px; padding-top:14px;}
+.mh-water{display:flex; align-items:center; justify-content:space-between;}
+.mh-note{font-size:12px; color:var(--muted); padding:8px 0 2px;}
 #mealSuppTab .stock-acts{display:flex; justify-content:flex-end;}
 #mealSuppTab .stock-acts .ml-go{flex:0 0 calc((100% - 8px) / 2); box-sizing:border-box; padding:11px 26px;}
 #mealSuppTab .stock-acts.editing{display:grid; grid-template-columns:1fr 1fr;}

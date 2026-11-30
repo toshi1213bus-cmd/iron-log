@@ -1198,16 +1198,6 @@ window.mealTab = function (tab, d0) {
   }
   window.scrollTo(0, 0);
 };
-function mealWeekHtml() {
-  const today = dstr(new Date());
-  let sum = 0, days = 0;
-  for (let i = 0; i < 7; i++) {
-    const d = shiftDate(today, -i);
-    if (mealEntriesOn(d).length) { sum += mealDayKcal(d); days++; }
-  }
-  if (!days) return '<div class="ai-card"><div class="ai-line"><span>まだ食事の記録がありません。</span></div></div>';
-  return '<div class="ai-card"><div class="ai-line"><span>平均摂取</span><b>' + mlFmt(Math.round(sum / days)) + ' kcal</b><span>（7日中 ' + days + '日 記録）</span></div></div>';
-}
 const REC_H = { PUSH: 48, PULL: 60, LEGS: 72, OTHER: 36 }; /* 部位別の基準回復時間（h） */
 function recoveryHtml() {
   const rows = ['PUSH', 'PULL', 'LEGS', 'OTHER'].map(t => {
@@ -1227,7 +1217,7 @@ function recoveryHtml() {
       '<span class="rc-bar"><i style="width:' + pct + '%"></i></span>' +
       '<span class="rc-st' + (pct < 70 ? ' rest' : '') + '">' + (pct >= 100 ? '回復済' : 'あと' + remain + '時間') + '（' + pct + '%）</span></div>';
   }).join('');
-  return '<div class="ai-card">' + rows + '</div>';
+  return rows;
 }
 function waterHtml() {
   const today = dstr(new Date());
@@ -1244,15 +1234,56 @@ function waterHtml() {
   suppEntriesOn(today).forEach(e => e.items.forEach(it => names.push(it.name)));
   if (names.some(n => n.includes('クレアチン'))) ml += 500;
   if (names.some(n => (n.includes('カフェイン') || n.includes('プレワークアウト')) && !n.includes('レス') && !n.includes('デカフェ'))) ml += 200;
-  return '<div class="ai-card"><div class="ai-line"><span>推奨（目安）</span><b>' + mlFmt(ml) + ' ml</b></div></div>';
+  return '<div class="mh-water"><span>奨励水分量（目安）</span><b>' + mlFmt(ml) + ' ml</b></div>';
 }
+function weightFormHtml() {
+  const d = bodyState.date || dstr(new Date());
+  const cur = weightOn(d), today = dstr(new Date());
+  return '<div class="mh-wform">' +
+    '<button type="button" class="snap-btn" onclick="mhWPrev()">◀</button>' +
+    '<span class="bd-date">' + fmtD(d) + (d === today ? '（今日）' : '') + '</span>' +
+    '<button type="button" class="snap-btn" onclick="mhWNext()"' + (d >= today ? ' disabled' : '') + '>▶</button>' +
+    '<input id="bdWeight" class="bd-input weight-input" type="text" readonly inputmode="none" placeholder="体重 kg" value="' + (cur !== null ? cur : '') + '">' +
+    '<button type="button" class="goal-btn" onclick="mhWSave()">保存</button>' +
+    (cur !== null ? '<button type="button" class="goal-btn danger" onclick="mhWDel()">削除</button>' : '') + '</div>';
+}
+function weightGraphHtml() {
+  const b = bodyData;
+  if (weightData.length < 2) return '<div class="mh-note">2日分たまると推移グラフが出ます。</div>';
+  const xs = weightData.slice(-30);
+  const vs = xs.map(x => x.kg);
+  const av = xs.map(x => { const a = weightAvg(shiftDate(x.d, -6), x.d); return a === null ? x.kg : Math.round(a * 10) / 10; });
+  let mn = Math.min(...vs, ...av), mx = Math.max(...vs, ...av);
+  if (b.targetKg > 0) { mn = Math.min(mn, b.targetKg); mx = Math.max(mx, b.targetKg); }
+  return '<div class="bd-graph"><div class="bd-leg"><span class="lg-g">体重</span><span class="lg-r">週平均</span></div>' +
+    line(vs, 340, 170, xs.map(x => x.d), av, null, { min: Math.floor(mn - 1), max: Math.ceil(mx + 1), fmtV: x => x }, null, b.targetKg > 0 ? b.targetKg : null) + '</div>';
+}
+window.mhWPrev = function () { const base = bodyState.date || dstr(new Date()); const nd = shiftDate(base, -1); if (nd <= dstr(new Date())) { bodyState.date = nd; renderMealHome(); } };
+window.mhWNext = function () { const base = bodyState.date || dstr(new Date()); const nd = shiftDate(base, 1); if (nd <= dstr(new Date())) { bodyState.date = nd; renderMealHome(); } };
+window.mhWSave = function () {
+  const inp = document.getElementById('bdWeight');
+  const v = inp ? parseFloat(inp.value) : NaN;
+  if (!isFinite(v) || v < 30 || v > 300) { alert('体重は30〜300kgで入れてください。'); return; }
+  const kg = Math.round(v * 10) / 10, d = bodyState.date || dstr(new Date());
+  const ok = transact(['weight'], () => {
+    const i = weightData.findIndex(x => x.d === d);
+    if (i >= 0) weightData[i].kg = kg; else { weightData.push({ d: d, kg: kg }); weightData.sort((a, z) => a.d < z.d ? -1 : 1); }
+  });
+  if (ok) { renderMealHome(); alert('体重を保存しました。'); }
+};
+window.mhWDel = async function () {
+  const d = bodyState.date || dstr(new Date());
+  if (!(await ask(fmtD(d) + 'の体重記録を削除しますか？', '削除'))) return;
+  const ok = transact(['weight'], () => { const i = weightData.findIndex(x => x.d === d); if (i >= 0) weightData.splice(i, 1); });
+  if (ok) renderMealHome();
+};
 function renderMealHome() {
   const el = document.getElementById('mealHomeTab');
   if (!el) return;
-  el.innerHTML = '<div class="dt-sec">回復ゲージ</div>' + recoveryHtml() +
-    '<div class="dt-sec">今日の水分</div>' + waterHtml() +
-    '<div class="dt-sec">直近7日</div>' + mealWeekHtml() +
-    '<div class="dt-sec">摂取の推移</div>' + intakeGraphHtml();
+  el.innerHTML = weightFormHtml() + weightGraphHtml() +
+    '<div class="mh-sec">' + intakeGraphHtml() + '</div>' +
+    '<div class="mh-sec">' + recoveryHtml() + '</div>' +
+    '<div class="mh-sec">' + waterHtml() + '</div>';
 }
 window.enterMealMode = function (tab, d0) {
   closePad();
@@ -4000,7 +4031,7 @@ function intakeGraphHtml() {
   for (let i = 27; i >= 0; i--) days.push(shiftDate(today, -i));
   const vals = days.map(d => mealEntriesOn(d).length ? mealDayKcal(d) : null);
   const rec = vals.filter(v => v !== null);
-  if (!rec.length) return '<div class="ai-card"><div class="ai-line"><span>食事の記録がまだありません。</span></div></div>';
+  if (!rec.length) return '<div class="mh-note">食事の記録がまだありません。</div>';
   const c = bodyCalc();
   const goal = c ? c.kcal : 0;
   const mx = Math.max.apply(null, rec.concat(goal > 0 ? [goal] : [])) * 1.1;
@@ -4048,31 +4079,9 @@ function bodyPageHtml() {
         row('目標まで', diff === 0 ? '達成！' : 'あと' + fmtKg(Math.abs(diff)) + 'kg') + prog;
     }
   } else {
-    h += '<div class="ai-card"><div class="ai-line"><span>まだ体重の記録がありません。下の「体重を記録」から入れてください。</span></div></div>';
+    h += '<div class="ai-card"><div class="ai-line"><span>まだ体重の記録がありません。食事ホームから入れてください。</span></div></div>';
   }
-  /* 体重を記録 */
-  const d = bodyState.date, cur = weightOn(d), today = dstr(new Date());
-  h += '<div class="dt-sec">体重を記録</div><div class="bd-form">' +
-    '<div class="bd-daterow"><button type="button" class="snap-btn" data-bd="dprev">◀</button>' +
-    '<span class="bd-date">' + fmtD(d) + (d === today ? '（今日）' : '') + '</span>' +
-    '<button type="button" class="snap-btn" data-bd="dnext"' + (d >= today ? ' disabled' : '') + '>▶</button></div>' +
-    '<div class="bd-wrow"><input id="bdWeight" class="bd-input weight-input" type="text" readonly inputmode="none" placeholder="体重 kg" value="' + (cur !== null ? cur : '') + '">' +
-    '<button type="button" class="goal-btn" data-bd="wsave">保存</button>' +
-    (cur !== null ? '<button type="button" class="goal-btn danger" data-bd="wdel">削除</button>' : '') + '</div></div>';
-  /* 推移グラフ（直近30件：日々の体重＋週平均＋目標線） */
-  h += '<div class="dt-sec">推移</div>';
-  if (weightData.length >= 2) {
-    const xs = weightData.slice(-30);
-    const vs = xs.map(x => x.kg);
-    const av = xs.map(x => { const a = weightAvg(shiftDate(x.d, -6), x.d); return a === null ? x.kg : Math.round(a * 10) / 10; });
-    let mn = Math.min(...vs, ...av), mx = Math.max(...vs, ...av);
-    if (b.targetKg > 0) { mn = Math.min(mn, b.targetKg); mx = Math.max(mx, b.targetKg); }
-    h += '<div class="bd-graph"><div class="bd-leg"><span class="lg-g">体重</span><span class="lg-r">週平均</span></div>' +
-      line(vs, 340, 170, xs.map(x => x.d), av, null, { min: Math.floor(mn - 1), max: Math.ceil(mx + 1), fmtV: x => x }, null, b.targetKg > 0 ? b.targetKg : null) + '</div>';
-  } else {
-    h += '<div class="ai-card"><div class="ai-line"><span>2日分たまると推移グラフが出ます。</span></div></div>';
-  }
-  /* 摂取の推移は食事ホームへ移設（meal30）。体重の記録リストは廃止（修正・削除は記録フォームの日付切替で可能） */
+  /* 体重の記録フォームと推移グラフは食事ホームへ移設（meal58） */
   /* 設定 */
   const chips = (key, opts, val) => '<span class="bd-chips">' + opts.map(o =>
     '<button type="button" class="gr-btn' + (val === o[0] ? ' on' : '') + '" data-bd="' + key + '" data-v="' + o[0] + '">' + o[1] + '</button>').join('') + '</span>';
