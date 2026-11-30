@@ -1277,13 +1277,14 @@ function renderMeal() {
   const ents = mealEntriesOn(mealDate);
   const fEntry = mealEditEntry;
   const dp = mealDate.split('-').map(Number);
-  const dlabel = dp[1] + '月' + dp[2] + '日（' + '日月火水木金土'[new Date(dp[0], dp[1] - 1, dp[2]).getDay()] + '）' + (mealDate === today ? ' 今日' : '');
+  const dlabel = dp[1] + '月' + dp[2] + '日（' + '日月火水木金土'[new Date(dp[0], dp[1] - 1, dp[2]).getDay()] + '）';
+  const showDate = mealDate !== today; /* 日付は過去日の時だけ出す（全部共通のルール） */
   let h = '';
   const fEdit = mealEditPreset >= 0 && mealStore.presets[mealEditPreset] ? mealEditPreset : -1;
   const fItems = fEntry ? fEntry.items : fEdit >= 0 ? mealStore.presets[fEdit].items : mealDraft.items;
   h += '<div class="ml-card ml-draft">' +
-    (fEntry ? '<div class="ml-hd"><span class="ml-no gold">編集中　' + dlabel + '</span><button type="button" class="ex-edit" onclick="mealCancelEntryEdit()">キャンセル</button></div>'
-      : '<div class="ml-hd"><span class="ml-no gold">' + dlabel + '</span></div>') +
+    (fEntry ? '<div class="ml-hd"><span class="ml-no gold">編集中' + (showDate ? '　' + dlabel : '') + '</span><button type="button" class="ex-edit" onclick="mealCancelEntryEdit()">キャンセル</button></div>'
+      : showDate ? '<div class="ml-hd"><span class="ml-no gold">' + dlabel + '</span></div>' : '') +
     (fEdit >= 0 ? '<div class="ml-hd"><span class="ml-no gold">プリセット' + (fEdit + 1) + ' を編集中</span>' +
     '<input id="mealPresetName" class="ml-pnamein" type="text" maxlength="4" placeholder="名前（4文字まで）" value="' + escapeHtml(mealStore.presets[fEdit].name || '') + '" onchange="mealSetPresetName(this.value)"></div>' : '') +
     '<div class="ml-bd show">' +
@@ -1491,13 +1492,14 @@ function renderSupp() {
   const ents = suppEntriesOn(suppDate);
   const fEntry = suppEditEntry;
   const dp = suppDate.split('-').map(Number);
-  const dlabel = dp[1] + '月' + dp[2] + '日（' + '日月火水木金土'[new Date(dp[0], dp[1] - 1, dp[2]).getDay()] + '）' + (suppDate === today ? ' 今日' : '');
+  const dlabel = dp[1] + '月' + dp[2] + '日（' + '日月火水木金土'[new Date(dp[0], dp[1] - 1, dp[2]).getDay()] + '）';
+  const showDate = suppDate !== today; /* 日付は過去日の時だけ出す（全部共通のルール） */
   let h = '';
   const fEdit = suppEditPreset >= 0 && suppStore.presets[suppEditPreset] ? suppEditPreset : -1;
   const fItems = fEntry ? fEntry.items : fEdit >= 0 ? suppStore.presets[fEdit].items : suppDraft.items;
   h += '<div class="ml-card ml-draft">' +
-    (fEntry ? '<div class="ml-hd"><span class="ml-no gold">編集中　' + dlabel + '</span><button type="button" class="ex-edit" onclick="suppCancelEntryEdit()">キャンセル</button></div>'
-      : '<div class="ml-hd"><span class="ml-no gold">' + dlabel + '</span></div>') +
+    (fEntry ? '<div class="ml-hd"><span class="ml-no gold">編集中' + (showDate ? '　' + dlabel : '') + '</span><button type="button" class="ex-edit" onclick="suppCancelEntryEdit()">キャンセル</button></div>'
+      : showDate ? '<div class="ml-hd"><span class="ml-no gold">' + dlabel + '</span></div>' : '') +
     (fEdit >= 0 ? '<div class="ml-hd"><span class="ml-no gold">プリセット' + (fEdit + 1) + ' を編集中</span>' +
     '<input id="suppPresetName" class="ml-pnamein" type="text" maxlength="4" placeholder="名前（4文字まで）" value="' + escapeHtml(suppStore.presets[fEdit].name || '') + '" onchange="suppSetPresetName(this.value)"></div>' : '') +
     '<div class="ml-bd show">' +

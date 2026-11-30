@@ -518,7 +518,7 @@ function renderFormHeader() {
   let html = '';
   if (editingId !== null) html = hdrRow('編集中', 'cancelEdit()', 'キャンセル');
   else {
-    if (formDate) html += hdrRow(formatDate(formDate) + ' の記録を追加', 'setFormDate(null)', 'キャンセル');
+    if (formDate && formDate !== todayStr()) html += hdrRow(formatDate(formDate) + ' の記録を追加', 'setFormDate(null)', 'キャンセル'); /* 日付は過去日の時だけ出す（全部共通のルール） */
     if (homeInput) html += hdrRow('入力中', 'cancelEdit()', 'キャンセル');
   }
   h.innerHTML = html;
@@ -538,7 +538,7 @@ function setCardioDate(ds) {
   cardioDate = ds || null;
   const el = byId('cardioDateBanner');
   if (!el) return;
-  el.innerHTML = cardioDate ? `
+  el.innerHTML = (cardioDate && cardioDate !== todayStr()) ? `
     <div class="flex items-center gap-3 mb-2.5">
       <h2 class="text-sm font-semibold text-orange-400 uppercase tracking-wider">${formatDate(cardioDate)} の有酸素を追加</h2>
       <button type="button" onclick="setCardioDate(null)" class="text-xs text-gray-400 hover:text-white">キャンセル</button>

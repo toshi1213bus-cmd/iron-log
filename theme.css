@@ -1165,4 +1165,5 @@ body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 .ml-bigadd{width:100%; height:48px; margin-top:2px; background:var(--bg); border:1px solid var(--gold-line); color:var(--gold); font-size:14px; font-weight:700; letter-spacing:.22em; border-radius:3px; cursor:pointer;}
 #mealBody .ml-bigadd{width:calc(100% - 28px); margin-left:14px;} /* 食事：＋プリセットはフォームのボタン行と同幅 */
 #mealSuppTab .ml-draft .ml-bd{padding-left:0; padding-right:0;} /* サプリ：フォームの行を＋プリセットと同幅に */
+#mealSuppTab .ml-draft .ml-hd{padding-left:0; padding-right:0;} /* サプリ：日付も入力欄の左端に揃える */
 .ml-foot{margin-top:24px; font-size:10px; color:var(--muted); line-height:1.7;}
