@@ -1067,6 +1067,17 @@ body.at-top #bottomNav { display: none; }
 #topPage { position: relative; }
 #topNav.hidden { display: none; }
 body:has(#mealPage:not([hidden])) #topNav, body:has(#setPage:not([hidden])) #topNav, body:has(#achPage) #topNav { z-index: 122; }
+/* ===== 食事・サプリまわり 地雷マップ（触る前に読む） =====
+   1. 同じ詳細度なら「後ろのルール」が勝つ。このブロックより後ろ（1187行 .ml-acts 等）に
+      共通ルールがあるので、ここに足したルールが負けることがある。勝たせたい時は
+      #mealSuppTab / #mealBody を頭に付けて詳細度を上げる。
+   2. Tailwind の utility class（.bg-gray-900 等）は別ブロックで !important 付きで塗り替えられている。
+      その要素の色を変える時は上書き側も !important が必要。
+   3. IDで display を決めている要素は .hidden（display:none）に勝つ。隠す時は #そのID.hidden{display:none} を足す。
+   4. .ml-acts は display:grid（2列）。flex のつもりで書くと効かない。
+   5. CSS変数は :root と bg.css で定義済みのものだけ使う。新規に作らない。
+   6. #mealSuppTab .stock-acts 系（残量チェッカー）は .ml-acts より詳細度で勝たせるために
+      ID付きで書いてある。IDを外さない。 */
 #mealPage .dt-body, #setPage .dt-body, #achPage .dt-body, #bodyPage .dt-body { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
 #topToday { display: flex; width: 100%; align-items: center; justify-content: space-between; background: var(--bg); border: 1px solid var(--gold-line); border-radius: 3px; padding: 10px 14px; color: var(--gold); cursor: pointer; transition: background .15s ease; }
 #topToday:active { background: rgba(var(--gold-rgb), .08); }
@@ -1163,7 +1174,6 @@ body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 .ml-card.ml-draft{border:none; border-bottom:1px solid var(--line); border-radius:0; background:none; margin-bottom:0;}
 .ml-ecard{border:none; border-bottom:1px solid var(--line); border-radius:0; background:none; margin-bottom:0;}
 .ml-card.ml-pcard{border:none; border-bottom:1px solid var(--line); border-radius:0; background:none; margin-bottom:0;}
-.ml-efirst{margin-top:14px;}
 .ml-pname{font-weight:700; letter-spacing:.08em; white-space:nowrap;}
 .ml-pnamein{flex:1; max-width:160px; height:34px; background:var(--bg); border:1px solid var(--field-line); border-radius:3px; color:var(--text); font-size:14px; padding:0 8px; outline:none;}
 .ml-hd{display:flex; align-items:center; gap:8px; padding:11px 12px;}
@@ -1191,14 +1201,11 @@ body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 .ml-frow{display:flex; align-items:center; gap:8px; margin-top:6px;}
 .ml-namein{flex:1; min-width:0; height:44px; background:var(--bg); border:1px solid var(--field-line); border-radius:3px; color:var(--text); font-size:15px; padding:0 10px; outline:none; text-align:center;}
 .ml-gin{width:80px; flex:none; height:44px; background:var(--bg); border:1px solid var(--field-line); border-radius:3px; color:var(--text); font-size:15px; padding:0 8px; text-align:center; outline:none; font-variant-numeric:tabular-nums;}
-.ml-unit{font-size:13px; color:var(--muted); flex:none;}
 .ml-cap{font-size:11px; color:var(--muted); margin:6px 0 8px;}
 .ml-frow3{display:flex; gap:8px; margin-bottom:2px;}
 .ml-pf{flex:1; display:flex; align-items:center; gap:6px; min-width:0;}
 .ml-pf span{font-size:12px; font-weight:700; color:var(--gold);}
 .ml-pf input{flex:1; min-width:0; height:48px; background:var(--bg); border:1px solid var(--field-line); border-radius:3px; color:var(--text); font-size:15px; padding:0 8px; text-align:right; outline:none; font-variant-numeric:tabular-nums;}
-.ml-bigadd{width:100%; height:48px; margin-top:2px; background:var(--bg); border:1px solid var(--gold-line); color:var(--gold); font-size:14px; font-weight:700; letter-spacing:.22em; border-radius:3px; cursor:pointer;}
-#mealBody .ml-bigadd{width:calc(100% - 28px); margin-left:14px;} /* 食事：＋プリセットはフォームのボタン行と同幅 */
 #mealSuppTab .ml-draft .ml-bd{padding-left:0; padding-right:0;} /* サプリ：フォームの行を＋プリセットと同幅に */
 #mealSuppTab .ml-draft .ml-hd{padding-left:0; padding-right:0;} /* サプリ：日付も入力欄の左端に揃える */
 .ml-foot{margin-top:24px; font-size:10px; color:var(--muted); line-height:1.7;}
