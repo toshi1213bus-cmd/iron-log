@@ -1166,6 +1166,7 @@ function hideMealEl() {
   mealEditPreset = -1;
 }
 window.mealTab = function (tab, d0) {
+  if (tab !== 'supp') { stockOpen = false; stockEdit = -1; } /* サプリ以外へ移ったら残量チェッカーを閉じる */
   mealCurTab = tab;
   const mn = document.getElementById('mealNav');
   if (mn) mn.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.m === tab));
@@ -1262,6 +1263,7 @@ window.enterMealMode = function (tab, d0) {
   mealTab(tab || 'home', d0);
 };
 function exitMealMode() {
+  stockOpen = false; stockEdit = -1; /* 食事モードを出たら残量チェッカーを閉じる */
   if (!mealMode) return;
   mealMode = false;
   document.body.classList.remove('at-meal');
