@@ -1446,7 +1446,7 @@ window.mealToggleEntry = function (ei) {
 window.mealTogglePreset = function (pi, mode) {
   if (mode === 'edit') {
     if (mealEditPreset === pi) { mealEditPreset = -1; mealEditWork = null; }
-    else { mealEditPreset = pi; mealEditWork = { items: JSON.parse(JSON.stringify(mealStore.presets[pi].items)) }; mealEditEntry = null; mealNameEdit = -1; mealAcc = { e: -1, p: -1, pm: '' }; }
+    else { mealEditPreset = pi; mealEditWork = { items: JSON.parse(JSON.stringify(mealStore.presets[pi].items)) }; mealEditEntry = null; mealNewPreset = null; mealNameEdit = -1; mealAcc = { e: -1, p: -1, pm: '' }; }
     renderMeal();
     if (mealEditPreset === pi) { const b = document.getElementById('mealBody'); if (b) setTimeout(() => { b.scrollTop = 0; }, 30); }
     return;
@@ -1738,7 +1738,7 @@ window.suppToggleEntry = function (ei) {
 window.suppTogglePreset = function (pi, mode) {
   if (mode === 'edit') {
     if (suppEditPreset === pi) { suppEditPreset = -1; suppEditWork = null; }
-    else { suppEditPreset = pi; suppEditWork = { items: JSON.parse(JSON.stringify(suppStore.presets[pi].items)) }; suppEditEntry = null; suppNameEdit = -1; suppAcc = { e: -1, p: -1, pm: '' }; }
+    else { suppEditPreset = pi; suppEditWork = { items: JSON.parse(JSON.stringify(suppStore.presets[pi].items)) }; suppEditEntry = null; suppNewPreset = null; suppNameEdit = -1; suppAcc = { e: -1, p: -1, pm: '' }; }
     renderSupp();
     if (suppEditPreset === pi) setTimeout(() => window.scrollTo(0, 0), 30);
     return;
