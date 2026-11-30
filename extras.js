@@ -1918,9 +1918,9 @@ window.toggleDayAccordion = h => {
         if (c && !c.classList.contains('hidden')) {
           c.classList.add('hidden');
           r.querySelectorAll('.ex-content').forEach(x => x.classList.add('hidden'));
-          hideGraph(r);
-          syncChev(r);
         }
+        hideGraph(r);
+        syncChev(r);
       });
     }
     if (row) syncChev(row);
@@ -1973,7 +1973,12 @@ function hideGraph(row) {
 }
 function showGraph(row) {
   const list = document.getElementById('workoutList');
-  if (list) list.querySelectorAll('[data-day]').forEach(r => { if (r !== row && graphOpen.has(r.dataset.day)) hideGraph(r); }); /* 同時に開けるグラフは1つだけ */
+  if (list) list.querySelectorAll('[data-day]').forEach(r => {
+    if (r === row) return;
+    if (graphOpen.has(r.dataset.day)) hideGraph(r);
+    const c = r.querySelector('.day-content');
+    if (c && !c.classList.contains('hidden')) { c.classList.add('hidden'); r.querySelectorAll('.ex-content').forEach(x => x.classList.add('hidden')); syncChev(r); }
+  }); /* 履歴で開けるのは全体で1つだけ */
   const g = row.querySelector('.day-graph'), b = row.querySelector('.gr-btn'), c = row.querySelector('.day-content');
   if (!g) return;
   graphOpen.add(row.dataset.day);
