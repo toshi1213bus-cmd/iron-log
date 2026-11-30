@@ -1600,7 +1600,7 @@ function renderSupp() {
       '<button type="button" class="ml-icobtn" onclick="suppDelPreset(' + pi + ')" aria-label="プリセットを削除">✕</button></div>' +
       '<div class="ml-bd">' + (open ? suppPresetBody(pi) : '') + '</div></div>';
   }).join('');
-  h += suppHistoryHtml();
+  h += suppHistoryHtml() + stockHtml();
   body.innerHTML = h;
   suppStore.presets.forEach((pr, pi) => { window['suppDelPresetItem_' + pi] = ii => { suppMut(() => { suppStore.presets[pi].items.splice(ii, 1); }); renderSupp(); }; });
 }
@@ -1633,6 +1633,59 @@ window.suppTabMode = function (mode) {
     if (suppEditPreset >= 0) { suppEditPreset = -1; suppAcc = { e: -1, p: -1, pm: '' }; }
     renderSupp();
   }
+};
+let stockOpen = false, stockEdit = -1;
+function stockCalc(it) {
+  const days = Math.max(0, Math.round((new Date(dstr(new Date()) + 'T00:00:00') - new Date(it.start + 'T00:00:00')) / 86400000));
+  const remain = Math.max(0, it.total - days * it.daily);
+  return { remain: remain, daysLeft: it.daily > 0 ? Math.ceil(remain / it.daily) : 0, pct: it.total > 0 ? Math.round(remain / it.total * 100) : 0 };
+}
+function stockHtml() {
+  const ed = stockEdit >= 0 && stockStore[stockEdit] ? stockStore[stockEdit] : null;
+  const form = '<div class="ml-bd' + (stockOpen ? ' show' : '') + '">' +
+    '<div class="ml-frow"><input id="stockName" class="ml-namein" type="text" placeholder="名前（10文字まで）" maxlength="10" autocomplete="off" value="' + (ed ? escapeHtml(ed.name) : '') + '"></div>' +
+    '<div class="ml-frow"><input id="stockTotal" class="ml-namein" type="text" readonly inputmode="none" placeholder="総量 g/粒" value="' + (ed ? ed.total : '') + '">' +
+    '<input id="stockDaily" class="ml-namein" type="text" readonly inputmode="none" placeholder="使用 g/粒" value="' + (ed ? ed.daily : '') + '"></div>' +
+    '<div class="ml-cap">登録した日から1日分ずつ自動で減る目安表示です（飲んだ記録とは連動しません）</div>' +
+    '<div class="ml-acts">' + (ed ? '<button type="button" class="ml-addbtn" onclick="stockDelete()">削除</button>' : '') +
+    '<button type="button" class="ml-go" onclick="stockSave()">' + (ed ? '登録し直す' : '登録') + '</button></div></div>';
+  const rows = stockStore.map((it, i) => {
+    const c = stockCalc(it);
+    return '<button type="button" class="stock-row" onclick="stockEditOpen(' + i + ')">' +
+      '<span class="stock-nm">' + escapeHtml(it.name) + '</span>' +
+      '<span class="rc-bar"><i style="width:' + c.pct + '%"></i></span>' +
+      '<span class="stock-st' + (c.remain <= 0 ? ' zero' : '') + '">' + (c.remain <= 0 ? 'なくなりました' : '残り約' + mlFmt(c.remain) + '・あと約' + c.daysLeft + '日分') + '</span></button>';
+  }).join('');
+  return '<div class="stock-card">' +
+    '<button type="button" class="stock-hd" onclick="stockToggle()"><span>残量チェッカー</span><span class="ex-toggle-icon' + (stockOpen ? ' is-open' : '') + '"></span></button>' +
+    form + '</div>' + rows;
+}
+window.stockToggle = function () {
+  stockOpen = !stockOpen;
+  const card = document.querySelector('#mealSuppTab .stock-card');
+  if (!card) { renderSupp(); return; }
+  const bd = card.querySelector('.ml-bd'); if (bd) bd.classList.toggle('show', stockOpen);
+  const cv = card.querySelector('.ex-toggle-icon'); if (cv) cv.classList.toggle('is-open', stockOpen);
+};
+window.stockEditOpen = function (i) { stockEdit = i; stockOpen = true; renderSupp(); };
+window.stockSave = function () {
+  const name = (document.getElementById('stockName').value || '').trim().slice(0, 10);
+  const total = Number(document.getElementById('stockTotal').value);
+  const daily = Number(document.getElementById('stockDaily').value);
+  if (!name) { window.alert('名前を入れてね'); return; }
+  if (!(total > 0) || !(daily > 0)) { window.alert('総量と使用量を入れてね'); return; }
+  const item = { name: name, total: total, daily: daily, start: dstr(new Date()) };
+  if (stockEdit >= 0) {
+    if (transact(['stocks'], () => { stockStore[stockEdit] = item; })) { stockEdit = -1; window.alert('登録し直した'); renderSupp(); }
+    return;
+  }
+  if (stockStore.length >= 5) { window.alert('登録は5件まで'); return; }
+  if (transact(['stocks'], () => { stockStore.push(item); })) { window.alert('登録した'); renderSupp(); }
+};
+window.stockDelete = async function () {
+  if (stockEdit < 0 || !stockStore[stockEdit]) return;
+  if (!(await window.askConfirm('「' + stockStore[stockEdit].name + '」を削除しますか？'))) return;
+  if (transact(['stocks'], () => { stockStore.splice(stockEdit, 1); })) { stockEdit = -1; renderSupp(); }
 };
 window.suppDelEntryEditItem = function (ii) { if (suppEditEntry) { suppEditEntry.items.splice(ii, 1); renderSupp(); } };
 window.suppCancelEntryEdit = function () { suppEditEntry = null; renderSupp(); };
@@ -2037,7 +2090,7 @@ setInterval(() => safe(paintRing), 100);
    ・入力欄は readonly。タップで金枠ハイライト＋画面下にテンキー
    ・. は kg のときだけ有効（1回だけ／小数点以下は2桁まで）
    ・完了：kg → 同じ行の回へ移動（テンキーは開いたまま）／回・分 → 閉じる ===== */
-const PAD_SEL = '.weight-input, .reps-input, #cardioMinutes, #hiitWork, #hiitRest, #hiitRounds, #mealG, #mealP, #mealF, #mealC, #suppG';
+const PAD_SEL = '.weight-input, .reps-input, #cardioMinutes, #hiitWork, #hiitRest, #hiitRounds, #mealG, #mealP, #mealF, #mealC, #suppG, #stockTotal, #stockDaily';
 const CARDIO_MAX = 1440;
 const padEl = document.createElement('div');
 padEl.id = 'numpad';
@@ -2059,11 +2112,11 @@ padEl.innerHTML =
   '<button type="button" class="np-k np-w2 np-ok" data-k="ok">完了</button>';
 document.body.appendChild(padEl);
 let padInput = null;
-const padKind = el => (el.id === 'mealG' || el.id === 'suppG') ? 'g' : (el.id === 'mealP' || el.id === 'mealF' || el.id === 'mealC') ? 'pfc' : el.id === 'cardioMinutes' ? 'min' : el.id === 'bdKcal' ? 'kcal' : (el.id === 'hiitWork' || el.id === 'hiitRest') ? 'sec' : el.id === 'hiitRounds' ? 'round' : el.classList.contains('weight-input') ? 'kg' : 'rep';
+const padKind = el => (el.id === 'stockTotal' || el.id === 'stockDaily') ? 'amt' : (el.id === 'mealG' || el.id === 'suppG') ? 'g' : (el.id === 'mealP' || el.id === 'mealF' || el.id === 'mealC') ? 'pfc' : el.id === 'cardioMinutes' ? 'min' : el.id === 'bdKcal' ? 'kcal' : (el.id === 'hiitWork' || el.id === 'hiitRest') ? 'sec' : el.id === 'hiitRounds' ? 'round' : el.classList.contains('weight-input') ? 'kg' : 'rep';
 function padLimitOk(kind, str) {
   const n = parseFloat(str);
   if (!isFinite(n)) return false;
-  return kind === 'kg' ? n <= LIMITS.weight : kind === 'rep' ? n <= LIMITS.reps : kind === 'kcal' ? n <= 6000 : kind === 'sec' ? n <= 3600 : kind === 'round' ? n <= 99 : kind === 'g' ? n <= 2000 : kind === 'pfc' ? n <= 999 : n <= CARDIO_MAX;
+  return kind === 'kg' ? n <= LIMITS.weight : kind === 'rep' ? n <= LIMITS.reps : kind === 'kcal' ? n <= 6000 : kind === 'sec' ? n <= 3600 : kind === 'round' ? n <= 99 : kind === 'g' ? n <= 2000 : kind === 'pfc' ? n <= 999 : kind === 'amt' ? n <= 999999 : n <= CARDIO_MAX;
 }
 function syncPad() {
   const dot = padEl.querySelector('[data-k="dot"]');

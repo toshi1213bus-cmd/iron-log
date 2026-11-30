@@ -309,6 +309,18 @@ function sanitizeSupps(raw, stat) {
   }
   return out;
 }
+function sanitizeStocks(raw, stat) {
+  const out = [];
+  if (!Array.isArray(raw)) { if (stat && raw) stat.skipped++; return out; }
+  raw.slice(0, 5).forEach(m => {
+    if (!m || typeof m !== 'object') { if (stat) stat.skipped++; return; }
+    const name = typeof m.name === 'string' ? m.name.trim().slice(0, 10) : '';
+    const total = Number(m.total), daily = Number(m.daily);
+    if (!name || !(total > 0) || !(daily > 0)) { if (stat) stat.skipped++; return; }
+    out.push({ name: name, total: Math.min(999999, total), daily: Math.min(999999, daily), start: isRealDate(m.start) ? m.start : todayStr() });
+  });
+  return out;
+}
 /* 検証で捨てた分があるときの退避：元の中身を「キー名_broken」に残して、起動時の警告を立てる */
 function keepBroken(key, raw) {
   storageWarn = true;
@@ -330,6 +342,7 @@ let cardios = loadChecked('simple_cardios', sanitizeCardios);
 let hiitDays = loadChecked('simple_hiit_days', sanitizeHiitDays);
 let mealStore = loadChecked('simple_meals', sanitizeMeals);
 let suppStore = loadChecked('simple_supps', sanitizeSupps);
+let stockStore = loadChecked('simple_stocks', sanitizeStocks);
 let dayPplMap = loadChecked('simple_day_ppl', sanitizeDayPpl);
 let menuData = loadJson('simple_menu', null); /* 固定メニュー。選択中の枠から extras.js が同期する */
 if (menuData !== null && (typeof menuData !== 'object' || Array.isArray(menuData))) { keepBroken('simple_menu', menuData); menuData = null; } /* 形が違う保存値は退避して未設定として扱う */
@@ -361,6 +374,7 @@ const PARTS = {
   hiit: { keys: ['simple_hiit_days'], get: () => hiitDays, set: v => { hiitDays = v; }, save: () => writeJson('simple_hiit_days', hiitDays) },
   meals: { keys: ['simple_meals'], get: () => mealStore, set: v => { mealStore = v; }, save: () => writeJson('simple_meals', mealStore) },
   supps: { keys: ['simple_supps'], get: () => suppStore, set: v => { suppStore = v; }, save: () => writeJson('simple_supps', suppStore) },
+  stocks: { keys: ['simple_stocks'], get: () => stockStore, set: v => { stockStore = v; }, save: () => writeJson('simple_stocks', stockStore) },
   dayPpl: { keys: ['simple_day_ppl'], get: () => dayPplMap, set: v => { dayPplMap = v; }, save: () => writeJson('simple_day_ppl', dayPplMap) }
 };
 /* 保存領域だけの取引：parts をまとめて書き込み、1つでも失敗・例外なら全部の保存領域を元の中身に戻して false */
@@ -1225,6 +1239,7 @@ function buildBackupData() {
     hiitDays: hiitDays,
     meals: mealStore,
     supps: suppStore,
+    stocks: stockStore,
     dayPplMap: dayPplMap,
     menu: menuData,
     menuTpl: window.tplExport ? window.tplExport() : null,
@@ -1320,6 +1335,7 @@ async function importFromJsonText() {
     rawHiit = Array.isArray(imported.hiitDays) ? sanitizeHiitDays(imported.hiitDays) : undefined;
     rawMeals = (imported.meals && typeof imported.meals === 'object' && !Array.isArray(imported.meals)) ? sanitizeMeals(imported.meals) : undefined;
     rawSupps = (imported.supps && typeof imported.supps === 'object' && !Array.isArray(imported.supps)) ? sanitizeSupps(imported.supps) : undefined;
+    rawStocks = Array.isArray(imported.stocks) ? sanitizeStocks(imported.stocks) : undefined;
     rawTpl = (imported.menuTpl && typeof imported.menuTpl === 'object' && !Array.isArray(imported.menuTpl)) ? imported.menuTpl : null;
   } else {
     alert('バックアップの形式が違います。記録は変更していません。');
@@ -1340,7 +1356,7 @@ async function importFromJsonText() {
   if (!(await askConfirm(msg, '復元'))) return;
   /* 3) 上書き前の状態を simple_pre_restore に控えてから、記録・有酸素・部位・メニューを1つの取引で入れ替える。
         失敗したらメモリ・保存領域とも全部元に戻す */
-  const prevBackup = { workouts, cardios, hiitDays: hiitDays, meals: mealStore, supps: suppStore, dayPplMap, menu: menuData, goals: PARTS.goals ? PARTS.goals.get() : {}, body: PARTS.body ? PARTS.body.get() : null, weight: PARTS.weight ? PARTS.weight.get() : null };
+  const prevBackup = { workouts, cardios, hiitDays: hiitDays, meals: mealStore, supps: suppStore, stocks: stockStore, dayPplMap, menu: menuData, goals: PARTS.goals ? PARTS.goals.get() : {}, body: PARTS.body ? PARTS.body.get() : null, weight: PARTS.weight ? PARTS.weight.get() : null };
   const restoreParts = ['workouts', 'cardios', 'dayPpl', 'menu'];
   if (rawGoals !== undefined && PARTS.goals) restoreParts.push('goals'); /* 目標入りのバックアップだけ、目標も入れ替える */
   if (rawBody !== undefined && PARTS.body) restoreParts.push('body');
@@ -1348,6 +1364,7 @@ async function importFromJsonText() {
   if (rawHiit !== undefined) restoreParts.push('hiit');
   if (rawMeals !== undefined) restoreParts.push('meals');
   if (rawSupps !== undefined) restoreParts.push('supps');
+  if (rawStocks !== undefined) restoreParts.push('stocks');
   const ok = transact(restoreParts, () => {
     if (!writeJson('simple_pre_restore', prevBackup)) return false;
     workouts = newWorkouts;
@@ -1358,6 +1375,7 @@ async function importFromJsonText() {
     if (rawHiit !== undefined) hiitDays = rawHiit;
     if (rawMeals !== undefined) mealStore = rawMeals;
     if (rawSupps !== undefined) suppStore = rawSupps;
+    if (rawStocks !== undefined) stockStore = rawStocks;
     dayPplMap = sanitizeDayPpl(rawPpl);
     /* テンプレート：新形式はそのまま、旧形式は各部位の1枠目へ取り込む（メモリ上に作るだけ。保存は transact） */
     tplImport(rawTpl, rawMenu);
