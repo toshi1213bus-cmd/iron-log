@@ -1091,6 +1091,16 @@ body.at-meal #mealNav { display: grid; }
 body.at-meal #bottomNav { display: none; }
 #mealHomeTab, #mealSuppTab { padding: 18px 16px 110px; }
 #mealSuppTab { padding-top: 0; } /* フォームの開始位置を食事ページに揃える（meal35） */
+.ml-tabs{display:flex; gap:4px; padding:4px; margin-bottom:12px; border-radius:999px; background:rgba(16,15,13,.88); border:1px solid var(--gold-line); box-shadow:0 10px 22px rgba(0,0,0,.30);}
+.ml-tab{flex:1; border:0; background:transparent; color:var(--muted); font:inherit; font-size:13px; font-weight:800; letter-spacing:.08em; padding:9px 0; border-radius:999px; cursor:pointer;}
+.ml-tab.on{background:linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); color:#17130e; box-shadow:0 6px 16px rgba(201,169,106,.35);}
+.hist-pager{display:flex; margin-bottom:6px; border:1px solid var(--line); border-radius:12px; overflow:hidden;}
+.hist-pbtn{flex:1; border:0; background:rgba(255,255,255,.05); color:var(--text); font:inherit; font-size:14px; font-weight:700; padding:12px 0; cursor:pointer;}
+.hist-pbtn + .hist-pbtn{border-left:1px solid var(--line);}
+.hist-pbtn:disabled{opacity:.35; cursor:default;}
+.hist-row{display:flex; align-items:center; gap:10px; flex-wrap:wrap; width:100%; text-align:left; background:transparent; border:0; border-bottom:1px solid rgba(255,255,255,.06); padding:12px 2px; cursor:pointer; font:inherit;}
+.hist-date{font-size:14px; font-weight:700; color:var(--gold);}
+.hist-vol{font-size:12px; font-weight:700; color:#fff;}
 .rc-row{display:flex; align-items:center; gap:10px; padding:7px 0;}
 .rc-row + .rc-row{border-top:1px solid rgba(255,255,255,.05);}
 .rc-pt{font-size:12px; font-weight:700; letter-spacing:.14em; width:52px; flex:none;}

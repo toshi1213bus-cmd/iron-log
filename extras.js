@@ -1311,7 +1311,6 @@ function renderMeal() {
     const src = mealEntriesOn(mealDate)[pe.e];
     if (src) { mealEditEntry = { e: pe.e, items: JSON.parse(JSON.stringify(src.items)) }; mealEditPreset = -1; mealAcc = { e: -1, p: -1, pm: '' }; /* 枠編集では下のアコーディオンは全部閉じて始める */ }
   }
-  const ents = mealEntriesOn(mealDate);
   const fEntry = mealEditEntry;
   const dp = mealDate.split('-').map(Number);
   const dlabel = dp[1] + '月' + dp[2] + '日（' + '日月火水木金土'[new Date(dp[0], dp[1] - 1, dp[2]).getDay()] + '）';
@@ -1319,6 +1318,8 @@ function renderMeal() {
   let h = '';
   const fEdit = mealEditPreset >= 0 && mealStore.presets[mealEditPreset] ? mealEditPreset : -1;
   const fItems = fEntry ? fEntry.items : fEdit >= 0 ? mealStore.presets[fEdit].items : mealDraft.items;
+  h += '<div class="ml-tabs"><button type="button" class="ml-tab' + (fEdit >= 0 ? '' : ' on') + '" onclick="mealTabMode(\'item\')">個別記録</button>' +
+    '<button type="button" class="ml-tab' + (fEdit >= 0 ? ' on' : '') + '" onclick="mealTabMode(\'preset\')">セット登録</button></div>';
   h += '<div class="ml-card ml-draft">' +
     (fEntry ? '<div class="ml-hd"><span class="ml-no gold">編集中' + (showDate ? '　' + dlabel : '') + '</span><button type="button" class="ex-edit" onclick="mealCancelEntryEdit()">キャンセル</button></div>'
       : showDate ? '<div class="ml-hd"><span class="ml-no gold">' + dlabel + '</span></div>' : '') +
@@ -1347,20 +1348,45 @@ function renderMeal() {
       '<button type="button" class="ml-icobtn" onclick="mealDelPreset(' + pi + ')" aria-label="プリセットを削除">✕</button></div>' +
       '<div class="ml-bd">' + (open ? mealPresetBody(pi) : '') + '</div></div>';
   }).join('');
-  h += '<button type="button" class="ml-bigadd" onclick="mealAddPreset()">＋ プリセット</button>';
-  if (ents.length) {
-    h += ents.map((e, ei) => '<div class="ml-card ml-ecard' + (ei === 0 ? ' ml-efirst' : '') + (mealAcc.e === ei ? ' open' : '') + '"><div class="ml-hd">' +
-      '<button type="button" class="ml-grow" onclick="mealToggleEntry(' + ei + ')"><span class="ml-no">' + (ei + 1) + '</span>' +
-      '<span class="ml-mk"><b>' + mlFmt(mealItemsKcal(e.items)) + '</b> kcal</span><span class="ex-toggle-icon' + (mealAcc.e === ei ? ' is-open' : '') + '"></span></button>' +
-      '<button type="button" class="ml-icobtn" onclick="mealDelEntry(' + ei + ')" aria-label="記録を削除">✕</button></div>' +
-      '<div class="ml-bd">' + mealItemRows(e.items, null) + '</div></div>').join('');
-  } else {
-    h += '<div class="ml-empty ml-efirst">まだ記録がない</div>';
-  }
+  h += mealHistoryHtml();
   h += '<div class="ml-foot">kcalはPFCから自動計算（P×4・F×9・C×4）。グラムを空にすると100gで計算します。</div>';
   body.innerHTML = h;
   mealStore.presets.forEach((pr, pi) => { window['mealDelPresetItem_' + pi] = ii => { mealMut(() => { mealStore.presets[pi].items.splice(ii, 1); }); renderMeal(); }; });
 }
+let mealHistDays = 5; /* 履歴の表示日数（この画面を開いている間だけ保持） */
+function mealHistoryHtml() {
+  const dates = Object.keys(mealStore.days).filter(d => (mealStore.days[d] || []).length).sort().reverse();
+  let h = '<div class="dt-sec">履歴</div>';
+  if (!dates.length) return h + '<div class="ml-empty">まだ記録がない</div>';
+  h += '<div class="hist-pager"><button type="button" class="hist-pbtn"' + (mealHistDays <= 5 ? ' disabled' : '') + ' onclick="mealHistStep(-5)">− 5日</button>' +
+    '<button type="button" class="hist-pbtn"' + (mealHistDays >= dates.length ? ' disabled' : '') + ' onclick="mealHistStep(5)">＋ 5日</button></div>';
+  h += dates.slice(0, mealHistDays).map(d => {
+    let K = 0, P = 0, F = 0, C = 0;
+    mealStore.days[d].forEach(e => e.items.forEach(it => { K += it.kcal || 0; P += it.p || 0; F += it.f || 0; C += it.c || 0; }));
+    return '<button type="button" class="hist-row" onclick="mealHistOpen(\'' + d + '\')">' +
+      '<span class="hist-date">' + formatDate(d) + '</span>' +
+      '<span class="hist-vol">総kcal: ' + mlFmt(K) + ' kcal</span>' +
+      '<span class="hist-vol">総PFC: P' + Math.round(P) + ' F' + Math.round(F) + ' C' + Math.round(C) + '</span></button>';
+  }).join('');
+  return h;
+}
+window.mealHistStep = function (n) { mealHistDays = Math.max(5, mealHistDays + n); renderMeal(); };
+window.mealHistOpen = function (d) { openSheet(d); };
+window.mealTabMode = function (mode) {
+  if (mode === 'preset') {
+    if (mealEditEntry || mealEditPreset >= 0) return;
+    if (mealMut(() => { mealStore.presets.push({ items: [] }); })) {
+      mealEditPreset = mealStore.presets.length - 1;
+      mealAcc = { e: -1, p: -1, pm: '' };
+      renderMeal();
+      const f = document.querySelector('#mealBody .ml-draft');
+      if (f) setTimeout(() => f.scrollIntoView({ block: 'start' }), 30);
+    }
+  } else {
+    if (mealEditPreset >= 0) { mealEditPreset = -1; mealAcc = { e: -1, p: -1, pm: '' }; }
+    renderMeal();
+  }
+};
 /* 枠編集（入口は日シートだけ）：作業コピーに対して追加・除外し、更新で丸ごと差し替える */
 window.mealDelEntryEditItem = function (ii) { if (mealEditEntry) { mealEditEntry.items.splice(ii, 1); renderMeal(); } };
 window.mealCancelEntryEdit = function () { mealEditEntry = null; renderMeal(); };
@@ -1526,7 +1552,6 @@ function renderSupp() {
     const src = suppEntriesOn(suppDate)[pe.e];
     if (src) { suppEditEntry = { e: pe.e, items: JSON.parse(JSON.stringify(src.items)) }; suppEditPreset = -1; suppAcc = { e: -1, p: -1, pm: '' }; }
   }
-  const ents = suppEntriesOn(suppDate);
   const fEntry = suppEditEntry;
   const dp = suppDate.split('-').map(Number);
   const dlabel = dp[1] + '月' + dp[2] + '日（' + '日月火水木金土'[new Date(dp[0], dp[1] - 1, dp[2]).getDay()] + '）';
@@ -1534,6 +1559,8 @@ function renderSupp() {
   let h = '';
   const fEdit = suppEditPreset >= 0 && suppStore.presets[suppEditPreset] ? suppEditPreset : -1;
   const fItems = fEntry ? fEntry.items : fEdit >= 0 ? suppStore.presets[fEdit].items : suppDraft.items;
+  h += '<div class="ml-tabs"><button type="button" class="ml-tab' + (fEdit >= 0 ? '' : ' on') + '" onclick="suppTabMode(\'item\')">個別記録</button>' +
+    '<button type="button" class="ml-tab' + (fEdit >= 0 ? ' on' : '') + '" onclick="suppTabMode(\'preset\')">セット登録</button></div>';
   h += '<div class="ml-card ml-draft">' +
     (fEntry ? '<div class="ml-hd"><span class="ml-no gold">編集中' + (showDate ? '　' + dlabel : '') + '</span><button type="button" class="ex-edit" onclick="suppCancelEntryEdit()">キャンセル</button></div>'
       : showDate ? '<div class="ml-hd"><span class="ml-no gold">' + dlabel + '</span></div>' : '') +
@@ -1558,19 +1585,44 @@ function renderSupp() {
       '<button type="button" class="ml-icobtn" onclick="suppDelPreset(' + pi + ')" aria-label="プリセットを削除">✕</button></div>' +
       '<div class="ml-bd">' + (open ? suppPresetBody(pi) : '') + '</div></div>';
   }).join('');
-  h += '<button type="button" class="ml-bigadd" onclick="suppAddPreset()">＋ プリセット</button>';
-  if (ents.length) {
-    h += ents.map((e, ei) => '<div class="ml-card ml-ecard' + (ei === 0 ? ' ml-efirst' : '') + (suppAcc.e === ei ? ' open' : '') + '"><div class="ml-hd">' +
-      '<button type="button" class="ml-grow" onclick="suppToggleEntry(' + ei + ')"><span class="ml-no">' + (ei + 1) + '</span>' +
-      '<span class="ml-mk"><b>' + e.items.length + '</b> 品</span><span class="ex-toggle-icon' + (suppAcc.e === ei ? ' is-open' : '') + '"></span></button>' +
-      '<button type="button" class="ml-icobtn" onclick="suppDelEntry(' + ei + ')" aria-label="記録を削除">✕</button></div>' +
-      '<div class="ml-bd">' + suppItemRows(e.items, null) + '</div></div>').join('');
-  } else {
-    h += '<div class="ml-empty ml-efirst">まだ記録がない</div>';
-  }
+  h += suppHistoryHtml();
   body.innerHTML = h;
   suppStore.presets.forEach((pr, pi) => { window['suppDelPresetItem_' + pi] = ii => { suppMut(() => { suppStore.presets[pi].items.splice(ii, 1); }); renderSupp(); }; });
 }
+let suppHistDays = 5;
+function suppHistoryHtml() {
+  const dates = Object.keys(suppStore.days).filter(d => (suppStore.days[d] || []).length).sort().reverse();
+  let h = '<div class="dt-sec">履歴</div>';
+  if (!dates.length) return h + '<div class="ml-empty">まだ記録がない</div>';
+  h += '<div class="hist-pager"><button type="button" class="hist-pbtn"' + (suppHistDays <= 5 ? ' disabled' : '') + ' onclick="suppHistStep(-5)">− 5日</button>' +
+    '<button type="button" class="hist-pbtn"' + (suppHistDays >= dates.length ? ' disabled' : '') + ' onclick="suppHistStep(5)">＋ 5日</button></div>';
+  h += dates.slice(0, suppHistDays).map(d => {
+    const names = [];
+    suppStore.days[d].forEach(e => e.items.forEach(it => names.push(it.name)));
+    const label = names.slice(0, 3).join('、') + (names.length > 3 ? '、他' + (names.length - 3) + '件' : '');
+    return '<button type="button" class="hist-row" onclick="suppHistOpen(\'' + d + '\')">' +
+      '<span class="hist-date">' + formatDate(d) + '</span>' +
+      '<span class="hist-vol">' + escapeHtml(label) + '</span></button>';
+  }).join('');
+  return h;
+}
+window.suppHistStep = function (n) { suppHistDays = Math.max(5, suppHistDays + n); renderSupp(); };
+window.suppHistOpen = function (d) { openSheet(d); };
+window.suppTabMode = function (mode) {
+  if (mode === 'preset') {
+    if (suppEditEntry || suppEditPreset >= 0) return;
+    if (suppMut(() => { suppStore.presets.push({ items: [] }); })) {
+      suppEditPreset = suppStore.presets.length - 1;
+      suppAcc = { e: -1, p: -1, pm: '' };
+      renderSupp();
+      const f = document.querySelector('#mealSuppTab .ml-draft');
+      if (f) setTimeout(() => f.scrollIntoView({ block: 'start' }), 30);
+    }
+  } else {
+    if (suppEditPreset >= 0) { suppEditPreset = -1; suppAcc = { e: -1, p: -1, pm: '' }; }
+    renderSupp();
+  }
+};
 window.suppDelEntryEditItem = function (ii) { if (suppEditEntry) { suppEditEntry.items.splice(ii, 1); renderSupp(); } };
 window.suppCancelEntryEdit = function () { suppEditEntry = null; renderSupp(); };
 window.suppEntryUpdate = function () {
