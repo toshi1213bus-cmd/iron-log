@@ -1113,7 +1113,10 @@ body.at-meal #bottomNav { display: none; }
 .hist-pbtn:disabled{opacity:.35; cursor:default;}
 .hist-row{display:flex; align-items:center; gap:10px; flex-wrap:wrap; width:100%; border-bottom:1px solid rgba(255,255,255,.06); padding:12px 2px;}
 .stock-card{margin-top:18px; border:1px solid var(--gold-line); border-radius:3px; background:#0b0a09; overflow:hidden;}
-#mealNewPresetName, #suppNewPresetName{max-width:none;}
+.ml-nametap{cursor:pointer;}
+.ml-nametap.empty{font-size:12px; color:var(--gold); border-bottom:1px solid var(--gold); padding-bottom:1px; white-space:nowrap;}
+.ml-pname.ml-nametap{border-bottom:1px solid var(--gold-line); padding-bottom:1px;}
+.ml-nameedit{width:130px; height:34px; background:var(--bg); border:1px solid var(--gold); border-radius:3px; color:var(--text); font-size:14px; padding:0 8px; outline:none;}
 #mealSuppTab .stock-acts{display:flex; justify-content:flex-end;}
 #mealSuppTab .stock-acts .ml-go{flex:0 0 calc((100% - 8px) / 2); box-sizing:border-box; padding:11px 26px;}
 #mealSuppTab .stock-acts.editing{display:grid; grid-template-columns:1fr 1fr;}
@@ -1175,7 +1178,6 @@ body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 .ml-ecard{border:none; border-bottom:1px solid var(--line); border-radius:0; background:none; margin-bottom:0;}
 .ml-card.ml-pcard{border:none; border-bottom:1px solid var(--line); border-radius:0; background:none; margin-bottom:0;}
 .ml-pname{font-weight:700; letter-spacing:.08em; white-space:nowrap;}
-.ml-pnamein{flex:1; max-width:160px; height:34px; background:var(--bg); border:1px solid var(--field-line); border-radius:3px; color:var(--text); font-size:14px; padding:0 8px; outline:none;}
 .ml-hd{display:flex; align-items:center; gap:8px; padding:11px 12px;}
 .ml-grow{flex:1; display:flex; align-items:center; gap:10px; background:none; border:none; color:var(--text); text-align:left; cursor:pointer; padding:2px 0; min-width:0;}
 .ml-no{font-size:16px; font-weight:700; letter-spacing:.06em; white-space:nowrap;}

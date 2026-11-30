@@ -1166,7 +1166,9 @@ function hideMealEl() {
   mealEditPreset = -1;
 }
 window.mealTab = function (tab, d0) {
-  if (tab !== 'supp') { stockOpen = false; stockEdit = -1; } /* サプリ以外へ移ったら残量チェッカーを閉じる */
+  if (mealCurTab === 'record' && tab !== 'record') mealResetMode();
+  if (mealCurTab === 'supp' && tab !== 'supp') { suppResetMode(); stockOpen = false; stockEdit = -1; }
+  if (tab !== 'supp' && mealCurTab !== 'supp') { stockOpen = false; stockEdit = -1; } /* サプリ以外へ移ったら残量チェッカーを閉じる */
   mealCurTab = tab;
   const mn = document.getElementById('mealNav');
   if (mn) mn.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.m === tab));
@@ -1263,6 +1265,7 @@ window.enterMealMode = function (tab, d0) {
   mealTab(tab || 'home', d0);
 };
 function exitMealMode() {
+  mealResetMode(); suppResetMode();
   stockOpen = false; stockEdit = -1; /* 食事モードを出たら残量チェッカーを閉じる */
   if (!mealMode) return;
   mealMode = false;
@@ -1321,16 +1324,15 @@ function renderMeal() {
   let h = '';
   const fEdit = mealEditPreset >= 0 && mealStore.presets[mealEditPreset] ? mealEditPreset : -1;
   const fNew = (!fEntry && fEdit < 0 && mealNewPreset) ? mealNewPreset : null;
-  const fItems = fEntry ? fEntry.items : fEdit >= 0 ? mealStore.presets[fEdit].items : fNew ? fNew.items : mealDraft.items;
+  const fItems = fEntry ? fEntry.items : fEdit >= 0 ? (mealEditWork ? mealEditWork.items : []) : fNew ? fNew.items : mealDraft.items;
   h += '<div class="hm-ord"><button type="button" class="' + ((fEdit >= 0 || fNew) ? '' : 'cur') + '" onclick="mealTabMode(\'item\')">個別記録</button>' +
     '<button type="button" class="' + ((fEdit >= 0 || fNew) ? 'cur' : '') + '" onclick="mealTabMode(\'preset\')">セット登録</button></div>';
   h += '<div class="ml-card ml-draft">' +
     (fEntry ? '<div class="ml-hd"><span class="ml-no gold">編集中' + (showDate ? '　' + dlabel : '') + '</span><button type="button" class="ex-edit" onclick="mealCancelEntryEdit()">キャンセル</button></div>'
       : showDate ? '<div class="ml-hd"><span class="ml-no gold">' + dlabel + '</span></div>' : '') +
-    (fEdit >= 0 ? '<div class="ml-hd"><span class="ml-no gold">プリセット' + (fEdit + 1) + ' を編集中</span>' +
-    '<input id="mealPresetName" class="ml-pnamein" type="text" maxlength="4" placeholder="名前（4文字まで）" value="' + escapeHtml(mealStore.presets[fEdit].name || '') + '" onchange="mealSetPresetName(this.value)"></div>'
-      : fNew ? '<div class="ml-hd">' +
-    '<input id="mealNewPresetName" class="ml-pnamein" type="text" maxlength="4" placeholder="新規セット名（4文字まで）" value="' + escapeHtml(fNew.name || '') + '" onchange="mealSetNewPresetName(this.value)"></div>' : '') +
+    (fEdit >= 0 ? '<div class="ml-hd"><span class="ml-no gold">編集中</span><span class="ml-pname">セット' + (fEdit + 1) + '</span>' +
+    '<button type="button" class="ex-edit" onclick="mealCancelPresetEdit()">キャンセル</button></div>'
+      : fNew ? '<div class="ml-hd"><span class="ml-no gold">新規セット</span></div>' : '') +
     '<div class="ml-bd show">' +
     '<div class="ml-frow"><input id="mealName" class="ml-namein" type="text" placeholder="食品名" autocomplete="off">' +
     '<input id="mealG" class="ml-gin" type="text" readonly inputmode="none" placeholder="g"></div>' +
@@ -1339,15 +1341,18 @@ function renderMeal() {
     '<div class="ml-pf"><span>P</span><input id="mealP" type="text" readonly inputmode="none"></div>' +
     '<div class="ml-pf"><span>F</span><input id="mealF" type="text" readonly inputmode="none"></div>' +
     '<div class="ml-pf"><span>C</span><input id="mealC" type="text" readonly inputmode="none"></div></div>' +
-    mealItemRows(fItems, fEntry ? 'mealDelEntryEditItem' : fEdit >= 0 ? 'mealDelPresetItem_' + fEdit : fNew ? 'mealDelNewPresetItem' : 'mealDelDraftItem') +
+    mealItemRows(fItems, fEntry ? 'mealDelEntryEditItem' : fEdit >= 0 ? 'mealDelEditWorkItem' : fNew ? 'mealDelNewPresetItem' : 'mealDelDraftItem') +
     (fEntry ? '<div class="ml-acts"><button type="button" class="ml-addbtn" onclick="mealAddManual()">食品追加</button>' +
         '<button type="button" class="ml-go" onclick="mealEntryUpdate()">更新</button></div></div></div>'
       : '<div class="ml-acts"><button type="button" class="ml-addbtn" onclick="mealAddManual()">食品追加</button>' +
         '<button type="button" class="ml-go" onclick="mealFormDone()">' + ((fEdit >= 0 || fNew) ? '完了' : '記録') + '</button></div></div></div>');
   h += mealStore.presets.map((pr, pi) => {
     const open = mealAcc.p === pi;
+    if (mealNameEdit === pi) return '<div class="ml-card ml-pcard"><div class="ml-hd"><span class="ml-no">' + (pi + 1) + '</span>' +
+      '<input id="mealNameEditIn" class="ml-nameedit" type="text" maxlength="4" value="' + escapeHtml(pr.name || '') + '" onblur="mealNameSave(' + pi + ')" onkeydown="if(event.key===\'Enter\'){this.blur();}">' +
+      '</div><div class="ml-bd"></div></div>';
     return '<div class="ml-card ml-pcard' + (open ? ' open' : '') + '"><div class="ml-hd">' +
-      '<button type="button" class="ml-grow" onclick="mealTogglePreset(' + pi + ',\'view\')"><span class="ml-no">' + (pi + 1) + '</span>' + (pr.name ? '<span class="ml-pname">' + escapeHtml(pr.name) + '</span>' : '') +
+      '<button type="button" class="ml-grow" onclick="mealTogglePreset(' + pi + ',\'view\')"><span class="ml-no">' + (pi + 1) + '</span>' + (pr.name ? '<span class="ml-pname ml-nametap" onclick="event.stopPropagation();mealNameEditStart(' + pi + ')">' + escapeHtml(pr.name) + '</span>' : '<span class="ml-nametap empty" onclick="event.stopPropagation();mealNameEditStart(' + pi + ')">名前をつける</span>') +
       '<span class="ml-mk"><b>' + mlFmt(mealItemsKcal(pr.items)) + '</b> kcal</span><span class="ex-toggle-icon' + (open ? ' is-open' : '') + '"></span></button>' +
       '<button type="button" class="ex-edit" onclick="mealRegister(' + pi + ')">記録</button>' +
       '<button type="button" class="ex-edit" onclick="mealTogglePreset(' + pi + ',\'edit\')">編集</button>' +
@@ -1359,6 +1364,14 @@ function renderMeal() {
   body.innerHTML = h;
   mealStore.presets.forEach((pr, pi) => { window['mealDelPresetItem_' + pi] = ii => { mealMut(() => { mealStore.presets[pi].items.splice(ii, 1); }); renderMeal(); }; });
 }
+let mealEditWork = null;      /* preset edit working copy */
+let mealNameEdit = -1;        /* list name-editing preset index */
+function mealResetMode() { mealNewPreset = null; mealEditPreset = -1; mealEditWork = null; mealNameEdit = -1; mealAcc = { e: -1, p: -1, pm: '' }; }
+window.mealCancelPresetEdit = function () { mealEditPreset = -1; mealEditWork = null; renderMeal(); };
+window.mealDelEditWorkItem = function (ii) { if (mealEditWork) { mealEditWork.items.splice(ii, 1); renderMeal(); } };
+function mealNameCommit(pi) { const i = document.getElementById('mealNameEditIn'); const v = i ? i.value.trim().slice(0, 4) : (mealStore.presets[pi] ? mealStore.presets[pi].name : ''); let ok = true; if (mealStore.presets[pi] && mealStore.presets[pi].name !== v) ok = mealMut(() => { mealStore.presets[pi].name = v; }); mealNameEdit = -1; return ok; }
+window.mealNameEditStart = function (pi) { if (mealNameEdit === pi) return; if (mealNameEdit >= 0 && !mealNameCommit(mealNameEdit)) { renderMeal(); return; } mealNameEdit = pi; renderMeal(); setTimeout(() => { const i = document.getElementById('mealNameEditIn'); if (i) { i.focus(); try { i.select(); } catch (e) {} } }, 30); };
+window.mealNameSave = function (pi) { if (mealNameEdit !== pi) return; mealNameCommit(pi); renderMeal(); };
 let mealHistDays = 5; /* 履歴の表示日数（この画面を開いている間だけ保持） */
 function mealHistoryHtml() {
   const dates = Object.keys(mealStore.days).filter(d => (mealStore.days[d] || []).length).sort().reverse();
@@ -1381,11 +1394,11 @@ window.mealTabMode = function (mode) {
   if (mode === 'preset') {
     if (mealEditEntry || mealEditPreset >= 0 || mealNewPreset) return;
     mealNewPreset = { name: '', items: [] };
+    mealNameEdit = -1;
     mealAcc = { e: -1, p: -1, pm: '' };
     renderMeal();
   } else {
-    mealNewPreset = null; /* 完了を押さずに離れたら作成中のセットは破棄（登録しない） */
-    if (mealEditPreset >= 0) { mealEditPreset = -1; mealAcc = { e: -1, p: -1, pm: '' }; }
+    mealResetMode(); /* 完了を押さずに離れたら作成中のセットは破棄（登録しない） */
     renderMeal();
   }
 };
@@ -1431,13 +1444,15 @@ window.mealToggleEntry = function (ei) {
   });
 };
 window.mealTogglePreset = function (pi, mode) {
-  if (mode === 'edit' || mealEditPreset === pi) {
-    if (mealEditPreset === pi) { mealEditPreset = -1; mealAcc.p = pi; mealAcc.pm = 'view'; }
-    else { mealEditPreset = pi; mealEditEntry = null; mealAcc.p = pi; mealAcc.pm = 'edit'; }
+  if (mode === 'edit') {
+    if (mealEditPreset === pi) { mealEditPreset = -1; mealEditWork = null; }
+    else { mealEditPreset = pi; mealEditWork = { items: JSON.parse(JSON.stringify(mealStore.presets[pi].items)) }; mealEditEntry = null; mealNameEdit = -1; mealAcc = { e: -1, p: -1, pm: '' }; }
     renderMeal();
     if (mealEditPreset === pi) { const b = document.getElementById('mealBody'); if (b) setTimeout(() => { b.scrollTop = 0; }, 30); }
     return;
   }
+  if (mealNameEdit >= 0) return;
+  if (mealEditPreset === pi) { mealEditPreset = -1; mealEditWork = null; renderMeal(); return; }
   const cards = document.querySelectorAll('#mealBody .ml-pcard');
   if (!cards.length) { if (mealAcc.p === pi && mealAcc.pm === mode) { mealAcc.p = -1; mealAcc.pm = ''; } else { mealAcc.p = pi; mealAcc.pm = mode; } renderMeal(); return; }
   mealKeepPos(cards[pi], () => {
@@ -1493,18 +1508,10 @@ function mealReadFormItem() {
 function mealPushFormItem(item) {
   if (mealEditEntry) { mealEditEntry.items.push(item); return true; }
   if (mealNewPreset) { mealNewPreset.items.push(item); return true; }
-  if (mealEditPreset >= 0 && mealStore.presets[mealEditPreset]) {
-    return mealMut(() => { mealStore.presets[mealEditPreset].items.push(item); });
-  }
+  if (mealEditPreset >= 0 && mealEditWork) { mealEditWork.items.push(item); return true; }
   mealDraft.items.push(item);
   return true;
 }
-window.mealSetPresetName = function (v) {
-  if (mealEditPreset < 0 || !mealStore.presets[mealEditPreset]) return;
-  const nm = String(v || '').trim().slice(0, 4);
-  if (!mealMut(() => { mealStore.presets[mealEditPreset].name = nm; })) return;
-  renderMeal();
-};
 window.mealAddManual = function () {
   const item = mealReadFormItem();
   if (!item) { window.alert('食品名を入れて'); return; }
@@ -1516,16 +1523,15 @@ window.mealFormDone = function () {
   if (item && !mealPushFormItem(item)) return;
   if (mealNewPreset) {
     const np = mealNewPreset;
-    if (mealMut(() => { mealStore.presets.push({ name: np.name, items: np.items }); })) {
+    if (mealMut(() => { mealStore.presets.push({ name: '', items: np.items }); })) {
       mealNewPreset = null;
       mealAcc = { e: -1, p: mealStore.presets.length - 1, pm: 'view' };
     }
     renderMeal(); return;
   }
-  if (mealEditPreset >= 0) { const pi = mealEditPreset; mealEditPreset = -1; mealAcc = { e: -1, p: pi, pm: 'view' }; renderMeal(); return; }
+  if (mealEditPreset >= 0) { const pi = mealEditPreset; const wk = mealEditWork; if (wk && !mealMut(() => { mealStore.presets[pi].items = wk.items; })) { renderMeal(); return; } mealEditPreset = -1; mealEditWork = null; mealAcc = { e: -1, p: pi, pm: 'view' }; renderMeal(); return; }
   mealCommitDraft();
 };
-window.mealSetNewPresetName = function (v) { if (mealNewPreset) mealNewPreset.name = String(v || '').trim().slice(0, 4); };
 window.mealDelNewPresetItem = function (ii) { if (mealNewPreset) { mealNewPreset.items.splice(ii, 1); renderMeal(); } };
 window.mealCommitDraft = function () {
   if (!mealDraft || !mealDraft.items.length) { window.alert('食品が入ってない'); return; }
@@ -1573,29 +1579,31 @@ function renderSupp() {
   let h = '';
   const fEdit = suppEditPreset >= 0 && suppStore.presets[suppEditPreset] ? suppEditPreset : -1;
   const fNew = (!fEntry && fEdit < 0 && suppNewPreset) ? suppNewPreset : null;
-  const fItems = fEntry ? fEntry.items : fEdit >= 0 ? suppStore.presets[fEdit].items : fNew ? fNew.items : suppDraft.items;
+  const fItems = fEntry ? fEntry.items : fEdit >= 0 ? (suppEditWork ? suppEditWork.items : []) : fNew ? fNew.items : suppDraft.items;
   h += '<div class="hm-ord"><button type="button" class="' + ((fEdit >= 0 || fNew) ? '' : 'cur') + '" onclick="suppTabMode(\'item\')">個別記録</button>' +
     '<button type="button" class="' + ((fEdit >= 0 || fNew) ? 'cur' : '') + '" onclick="suppTabMode(\'preset\')">セット登録</button></div>';
   h += '<div class="ml-card ml-draft">' +
     (fEntry ? '<div class="ml-hd"><span class="ml-no gold">編集中' + (showDate ? '　' + dlabel : '') + '</span><button type="button" class="ex-edit" onclick="suppCancelEntryEdit()">キャンセル</button></div>'
       : showDate ? '<div class="ml-hd"><span class="ml-no gold">' + dlabel + '</span></div>' : '') +
-    (fEdit >= 0 ? '<div class="ml-hd"><span class="ml-no gold">プリセット' + (fEdit + 1) + ' を編集中</span>' +
-    '<input id="suppPresetName" class="ml-pnamein" type="text" maxlength="4" placeholder="名前（4文字まで）" value="' + escapeHtml(suppStore.presets[fEdit].name || '') + '" onchange="suppSetPresetName(this.value)"></div>'
-      : fNew ? '<div class="ml-hd">' +
-    '<input id="suppNewPresetName" class="ml-pnamein" type="text" maxlength="4" placeholder="新規セット名（4文字まで）" value="' + escapeHtml(fNew.name || '') + '" onchange="suppSetNewPresetName(this.value)"></div>' : '') +
+    (fEdit >= 0 ? '<div class="ml-hd"><span class="ml-no gold">編集中</span><span class="ml-pname">セット' + (fEdit + 1) + '</span>' +
+    '<button type="button" class="ex-edit" onclick="suppCancelPresetEdit()">キャンセル</button></div>'
+      : fNew ? '<div class="ml-hd"><span class="ml-no gold">新規セット</span></div>' : '') +
     '<div class="ml-bd show">' +
     '<div class="ml-frow"><input id="suppName" class="ml-namein" type="text" placeholder="サプリ名" autocomplete="off">' +
     '<input id="suppG" class="ml-gin" type="text" readonly inputmode="none" placeholder="g"></div>' +
     '<div class="ml-cap">グラムはメモ用です。空でも記録できます</div>' +
-    suppItemRows(fItems, fEntry ? 'suppDelEntryEditItem' : fEdit >= 0 ? 'suppDelPresetItem_' + fEdit : fNew ? 'suppDelNewPresetItem' : 'suppDelDraftItem') +
+    suppItemRows(fItems, fEntry ? 'suppDelEntryEditItem' : fEdit >= 0 ? 'suppDelEditWorkItem' : fNew ? 'suppDelNewPresetItem' : 'suppDelDraftItem') +
     (fEntry ? '<div class="ml-acts"><button type="button" class="ml-addbtn" onclick="suppAddManual()">サプリ追加</button>' +
         '<button type="button" class="ml-go" onclick="suppEntryUpdate()">更新</button></div></div></div>'
       : '<div class="ml-acts"><button type="button" class="ml-addbtn" onclick="suppAddManual()">サプリ追加</button>' +
         '<button type="button" class="ml-go" onclick="suppFormDone()">' + ((fEdit >= 0 || fNew) ? '完了' : '記録') + '</button></div></div></div>');
   h += suppStore.presets.map((pr, pi) => {
     const open = suppAcc.p === pi;
+    if (suppNameEdit === pi) return '<div class="ml-card ml-pcard"><div class="ml-hd"><span class="ml-no">' + (pi + 1) + '</span>' +
+      '<input id="suppNameEditIn" class="ml-nameedit" type="text" maxlength="4" value="' + escapeHtml(pr.name || '') + '" onblur="suppNameSave(' + pi + ')" onkeydown="if(event.key===\'Enter\'){this.blur();}">' +
+      '</div><div class="ml-bd"></div></div>';
     return '<div class="ml-card ml-pcard' + (open ? ' open' : '') + '"><div class="ml-hd">' +
-      '<button type="button" class="ml-grow" onclick="suppTogglePreset(' + pi + ',\'view\')"><span class="ml-no">' + (pi + 1) + '</span>' + (pr.name ? '<span class="ml-pname">' + escapeHtml(pr.name) + '</span>' : '') +
+      '<button type="button" class="ml-grow" onclick="suppTogglePreset(' + pi + ',\'view\')"><span class="ml-no">' + (pi + 1) + '</span>' + (pr.name ? '<span class="ml-pname ml-nametap" onclick="event.stopPropagation();suppNameEditStart(' + pi + ')">' + escapeHtml(pr.name) + '</span>' : '<span class="ml-nametap empty" onclick="event.stopPropagation();suppNameEditStart(' + pi + ')">名前をつける</span>') +
       '<span class="ex-toggle-icon' + (open ? ' is-open' : '') + '"></span></button>' +
       '<button type="button" class="ex-edit" onclick="suppRegister(' + pi + ')">記録</button>' +
       '<button type="button" class="ex-edit" onclick="suppTogglePreset(' + pi + ',\'edit\')">編集</button>' +
@@ -1606,6 +1614,14 @@ function renderSupp() {
   body.innerHTML = h;
   suppStore.presets.forEach((pr, pi) => { window['suppDelPresetItem_' + pi] = ii => { suppMut(() => { suppStore.presets[pi].items.splice(ii, 1); }); renderSupp(); }; });
 }
+let suppEditWork = null;
+let suppNameEdit = -1;
+function suppResetMode() { suppNewPreset = null; suppEditPreset = -1; suppEditWork = null; suppNameEdit = -1; suppAcc = { e: -1, p: -1, pm: '' }; }
+window.suppCancelPresetEdit = function () { suppEditPreset = -1; suppEditWork = null; renderSupp(); };
+window.suppDelEditWorkItem = function (ii) { if (suppEditWork) { suppEditWork.items.splice(ii, 1); renderSupp(); } };
+function suppNameCommit(pi) { const i = document.getElementById('suppNameEditIn'); const v = i ? i.value.trim().slice(0, 4) : (suppStore.presets[pi] ? suppStore.presets[pi].name : ''); let ok = true; if (suppStore.presets[pi] && suppStore.presets[pi].name !== v) ok = suppMut(() => { suppStore.presets[pi].name = v; }); suppNameEdit = -1; return ok; }
+window.suppNameEditStart = function (pi) { if (suppNameEdit === pi) return; if (suppNameEdit >= 0 && !suppNameCommit(suppNameEdit)) { renderSupp(); return; } suppNameEdit = pi; renderSupp(); setTimeout(() => { const i = document.getElementById('suppNameEditIn'); if (i) { i.focus(); try { i.select(); } catch (e) {} } }, 30); };
+window.suppNameSave = function (pi) { if (suppNameEdit !== pi) return; suppNameCommit(pi); renderSupp(); };
 let suppHistDays = 5;
 function suppHistoryHtml() {
   const dates = Object.keys(suppStore.days).filter(d => (suppStore.days[d] || []).length).sort().reverse();
@@ -1628,11 +1644,11 @@ window.suppTabMode = function (mode) {
   if (mode === 'preset') {
     if (suppEditEntry || suppEditPreset >= 0 || suppNewPreset) return;
     suppNewPreset = { name: '', items: [] };
+    suppNameEdit = -1;
     suppAcc = { e: -1, p: -1, pm: '' };
     renderSupp();
   } else {
-    suppNewPreset = null;
-    if (suppEditPreset >= 0) { suppEditPreset = -1; suppAcc = { e: -1, p: -1, pm: '' }; }
+    suppResetMode();
     renderSupp();
   }
 };
@@ -1716,13 +1732,15 @@ window.suppToggleEntry = function (ei) {
   });
 };
 window.suppTogglePreset = function (pi, mode) {
-  if (mode === 'edit' || suppEditPreset === pi) {
-    if (suppEditPreset === pi) { suppEditPreset = -1; suppAcc.p = pi; suppAcc.pm = 'view'; }
-    else { suppEditPreset = pi; suppEditEntry = null; suppAcc.p = pi; suppAcc.pm = 'edit'; }
+  if (mode === 'edit') {
+    if (suppEditPreset === pi) { suppEditPreset = -1; suppEditWork = null; }
+    else { suppEditPreset = pi; suppEditWork = { items: JSON.parse(JSON.stringify(suppStore.presets[pi].items)) }; suppEditEntry = null; suppNameEdit = -1; suppAcc = { e: -1, p: -1, pm: '' }; }
     renderSupp();
     if (suppEditPreset === pi) setTimeout(() => window.scrollTo(0, 0), 30);
     return;
   }
+  if (suppNameEdit >= 0) return;
+  if (suppEditPreset === pi) { suppEditPreset = -1; suppEditWork = null; renderSupp(); return; }
   const cards = document.querySelectorAll('#mealSuppTab .ml-pcard');
   if (!cards.length) { if (suppAcc.p === pi && suppAcc.pm === mode) { suppAcc.p = -1; suppAcc.pm = ''; } else { suppAcc.p = pi; suppAcc.pm = mode; } renderSupp(); return; }
   keepPos(cards[pi], () => {
@@ -1776,18 +1794,10 @@ function suppReadFormItem() {
 function suppPushFormItem(item) {
   if (suppEditEntry) { suppEditEntry.items.push(item); return true; }
   if (suppNewPreset) { suppNewPreset.items.push(item); return true; }
-  if (suppEditPreset >= 0 && suppStore.presets[suppEditPreset]) {
-    return suppMut(() => { suppStore.presets[suppEditPreset].items.push(item); });
-  }
+  if (suppEditPreset >= 0 && suppEditWork) { suppEditWork.items.push(item); return true; }
   suppDraft.items.push(item);
   return true;
 }
-window.suppSetPresetName = function (v) {
-  if (suppEditPreset < 0 || !suppStore.presets[suppEditPreset]) return;
-  const nm = String(v || '').trim().slice(0, 4);
-  if (!suppMut(() => { suppStore.presets[suppEditPreset].name = nm; })) return;
-  renderSupp();
-};
 window.suppAddManual = function () {
   const item = suppReadFormItem();
   if (!item) { window.alert('サプリ名を入れて'); return; }
@@ -1799,16 +1809,15 @@ window.suppFormDone = function () {
   if (item && !suppPushFormItem(item)) return;
   if (suppNewPreset) {
     const np = suppNewPreset;
-    if (suppMut(() => { suppStore.presets.push({ name: np.name, items: np.items }); })) {
+    if (suppMut(() => { suppStore.presets.push({ name: '', items: np.items }); })) {
       suppNewPreset = null;
       suppAcc = { e: -1, p: suppStore.presets.length - 1, pm: 'view' };
     }
     renderSupp(); return;
   }
-  if (suppEditPreset >= 0) { const pi = suppEditPreset; suppEditPreset = -1; suppAcc = { e: -1, p: pi, pm: 'view' }; renderSupp(); return; }
+  if (suppEditPreset >= 0) { const pi = suppEditPreset; const wk = suppEditWork; if (wk && !suppMut(() => { suppStore.presets[pi].items = wk.items; })) { renderSupp(); return; } suppEditPreset = -1; suppEditWork = null; suppAcc = { e: -1, p: pi, pm: 'view' }; renderSupp(); return; }
   suppCommitDraft();
 };
-window.suppSetNewPresetName = function (v) { if (suppNewPreset) suppNewPreset.name = String(v || '').trim().slice(0, 4); };
 window.suppDelNewPresetItem = function (ii) { if (suppNewPreset) { suppNewPreset.items.splice(ii, 1); renderSupp(); } };
 window.suppCommitDraft = function () {
   if (!suppDraft || !suppDraft.items.length) { window.alert('サプリが入ってない'); return; }
