@@ -1117,6 +1117,7 @@ body.at-meal #bottomNav { display: none; }
 #mealNav button.nav-c { background: #72d6a0; color: #17130e; box-shadow: 0 6px 16px rgba(0,0,0,.5), inset 0 0 0 1px rgba(0,0,0,.25); } /* 食事側の丸は緑地＋黒アイコン */
 .full-page { position: fixed; inset: 0; max-width: 28rem; margin: 0 auto; background: var(--bgimg); z-index: 120; display: flex; flex-direction: column; }
 #mealPage { background: var(--bgimg-meal, var(--bgimg)); background-size: cover; background-position: center; }
+#mealPage::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(rgba(0,0,0,.16), rgba(0,0,0,.16)), linear-gradient(180deg, rgba(0,0,0,.10), rgba(0,0,0,0) 26%, rgba(0,0,0,.16) 62%, rgba(0,0,0,.34)), radial-gradient(115% 88% at 50% 42%, rgba(0,0,0,0) 56%, rgba(0,0,0,.30)); } /* 食事ページにも暗幕（自動ビネットと同じ幕）を敷く */
 #achPage, #setPage { background: var(--bgimg-settings, var(--bgimg)); }
 body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 .full-page[hidden] { display: none; }
