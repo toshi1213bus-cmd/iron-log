@@ -1288,7 +1288,7 @@ function renderMeal() {
     '<input id="mealPresetName" class="ml-pnamein" type="text" maxlength="4" placeholder="名前（4文字まで）" value="' + escapeHtml(mealStore.presets[fEdit].name || '') + '" onchange="mealSetPresetName(this.value)"></div>' : '') +
     '<div class="ml-bd show">' +
     '<div class="ml-frow"><input id="mealName" class="ml-namein" type="text" placeholder="食品名" autocomplete="off">' +
-    '<input id="mealG" class="ml-gin" type="text" readonly inputmode="none" placeholder="100"><span class="ml-unit">g</span></div>' +
+    '<input id="mealG" class="ml-gin" type="text" readonly inputmode="none" placeholder="g"></div>' +
     '<div class="ml-cap">食べた量のPFCをそのまま入れてね（kcalは自動計算）</div>' +
     '<div class="ml-frow3">' +
     '<div class="ml-pf"><span>P</span><input id="mealP" type="text" readonly inputmode="none"></div>' +
@@ -1502,7 +1502,7 @@ function renderSupp() {
     '<input id="suppPresetName" class="ml-pnamein" type="text" maxlength="4" placeholder="名前（4文字まで）" value="' + escapeHtml(suppStore.presets[fEdit].name || '') + '" onchange="suppSetPresetName(this.value)"></div>' : '') +
     '<div class="ml-bd show">' +
     '<div class="ml-frow"><input id="suppName" class="ml-namein" type="text" placeholder="サプリ名" autocomplete="off">' +
-    '<input id="suppG" class="ml-gin" type="text" readonly inputmode="none" placeholder="グラム"><span class="ml-unit">g</span></div>' +
+    '<input id="suppG" class="ml-gin" type="text" readonly inputmode="none" placeholder="g"></div>' +
     '<div class="ml-cap">グラムはメモ用です。空でも記録できます</div>' +
     suppItemRows(fItems, fEntry ? 'suppDelEntryEditItem' : fEdit >= 0 ? 'suppDelPresetItem_' + fEdit : 'suppDelDraftItem') +
     (fEntry ? '<div class="ml-acts"><button type="button" class="ml-addbtn" onclick="suppAddManual()">サプリ追加</button>' +

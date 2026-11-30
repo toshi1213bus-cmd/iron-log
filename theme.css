@@ -880,7 +880,7 @@ body.tp-open { padding-bottom: calc(var(--tp-h, 340px) + 16px); }
 
 /* --- 動き：詳細・エディタはスライドイン、日付シートは下からしっかり --- */
 @keyframes pplSheetIn { from { transform: translateY(34px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
-#exDetail, #menuEditor, #achPage, #aiPage { animation: pplSheetIn .38s cubic-bezier(.16,.84,.3,1); }
+#exDetail, #menuEditor, #achPage, #aiPage { animation: none; } /* 全ページ即表示（meal32） */
 #daySheet .sheet-box { animation: sheetUp .38s cubic-bezier(.16,.84,.3,1); }
 
 /* --- 動き：タブ切替のフェード --- */
@@ -1094,8 +1094,8 @@ body.at-meal #bottomNav { display: none; }
 #mealNav button svg { width: 21px; height: 21px; flex: none; }
 #mealNav button.on { color: var(--gold); box-shadow: inset 0 2px 0 var(--gold); background: linear-gradient(180deg, rgba(var(--gold-rgb), .16), rgba(var(--gold-rgb), 0) 72%); }
 #mealNav button.on svg { filter: drop-shadow(0 0 6px rgba(var(--gold-rgb), .45)); }
-#mealNav button.nav-c { background: var(--bg); color: var(--gold); box-shadow: 0 6px 16px rgba(0,0,0,.5), inset 0 0 0 2px var(--gold); } /* 食事側の丸は黒地＋金の縁＋金アイコン */
-.full-page { position: fixed; inset: 0; max-width: 28rem; margin: 0 auto; background: var(--bgimg); z-index: 120; display: flex; flex-direction: column; animation: pplSheetIn .38s cubic-bezier(.16,.84,.3,1); }
+#mealNav button.nav-c { background: #72d6a0; color: #17130e; box-shadow: 0 6px 16px rgba(0,0,0,.5), inset 0 0 0 1px rgba(0,0,0,.25); } /* 食事側の丸は緑地＋黒アイコン */
+.full-page { position: fixed; inset: 0; max-width: 28rem; margin: 0 auto; background: var(--bgimg); z-index: 120; display: flex; flex-direction: column; }
 #mealPage { background: var(--bgimg-meal, var(--bgimg)); background-size: cover; background-position: center; }
 #achPage, #setPage { background: var(--bgimg-settings, var(--bgimg)); }
 body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
@@ -1155,7 +1155,7 @@ body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 .ml-go.big{width:100%; margin-top:16px; height:48px;}
 .ml-frow{display:flex; align-items:center; gap:8px; margin-top:6px;}
 .ml-namein{flex:1; min-width:0; height:44px; background:var(--bg); border:1px solid var(--field-line); border-radius:3px; color:var(--text); font-size:15px; padding:0 10px; outline:none;}
-.ml-gin{width:80px; flex:none; height:44px; background:var(--bg); border:1px solid var(--field-line); border-radius:3px; color:var(--text); font-size:15px; padding:0 8px; text-align:right; outline:none; font-variant-numeric:tabular-nums;}
+.ml-gin{width:80px; flex:none; height:44px; background:var(--bg); border:1px solid var(--field-line); border-radius:3px; color:var(--text); font-size:15px; padding:0 8px; text-align:center; outline:none; font-variant-numeric:tabular-nums;}
 .ml-unit{font-size:13px; color:var(--muted); flex:none;}
 .ml-cap{font-size:11px; color:var(--muted); margin:6px 0 8px;}
 .ml-frow3{display:flex; gap:8px; margin-bottom:2px;}
