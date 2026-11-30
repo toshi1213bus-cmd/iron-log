@@ -1256,7 +1256,7 @@ function weightGraphHtml() {
   let mn = Math.min(...vs, ...av), mx = Math.max(...vs, ...av);
   if (b.targetKg > 0) { mn = Math.min(mn, b.targetKg); mx = Math.max(mx, b.targetKg); }
   return '<div class="bd-graph"><div class="bd-leg"><span class="lg-g">体重</span><span class="lg-r">週平均</span></div>' +
-    line(vs, 340, 170, xs.map(x => x.d), av, null, { min: Math.floor(mn - 1), max: Math.ceil(mx + 1), fmtV: x => x }, null, b.targetKg > 0 ? b.targetKg : null) + '</div>';
+    line(vs, 340, 170, xs.map(x => x.d), av, null, { min: Math.floor(mn - 1), max: Math.ceil(mx + 1), fmtV: x => x, plotPx: 8 }, null, b.targetKg > 0 ? b.targetKg : null) + '</div>';
 }
 window.mhWPrev = function () { const base = bodyState.date || dstr(new Date()); const nd = shiftDate(base, -1); if (nd <= dstr(new Date())) { bodyState.date = nd; renderMealHome(); } };
 window.mhWNext = function () { const base = bodyState.date || dstr(new Date()); const nd = shiftDate(base, 1); if (nd <= dstr(new Date())) { bodyState.date = nd; renderMealHome(); } };
@@ -2190,7 +2190,7 @@ window.addEventListener('resize', () => { if (padInput) padMetrics(); });
 function openPad(el) {
   if (padInput && padInput !== el) padInput.classList.remove('np-active');
   padInput = el;
-  padEl.classList.toggle('np-over', !!(el.closest && el.closest('#exDetail, #achPage, #menuEditor, #bodyPage, #mealPage, #mealSuppTab'))); /* 全画面ページの中の入力欄では、テンキーをページより手前に出す */
+  padEl.classList.toggle('np-over', !!(el.closest && el.closest('#exDetail, #achPage, #menuEditor, #bodyPage, #mealPage, #mealSuppTab, #mealHomeTab'))); /* 全画面ページの中の入力欄では、テンキーをページより手前に出す */
   padMetrics();
   el.classList.add('np-active');
   padEl.classList.add('show');
@@ -2535,9 +2535,10 @@ function line(v, w, h, dates, rm, lab, ax, tap, goal) {
   const AH = (cs.getPropertyValue('--gold-hi') || '').trim() || '#dcc28a';
   const useAx = big && !!ax && ax.max > ax.min, fv = (ax && ax.fmtV) || (x => x); /* ax … 縦軸 { min, max, fmtV }。指定時は最小〜最大を固定し、左に目盛りを出す */
   const px = big ? (useAx ? 38 : 22) : 5, pt = big ? 26 : 8, pb = big ? (hasRm ? 36 : 24) : 8;
+  const ppx = (useAx && ax.plotPx != null) ? ax.plotPx : px; /* 描画範囲だけ広げる場合（体重グラフ） */
   const toPts = arr => {
     const mn = useAx ? ax.min : Math.min(...arr), mx = useAx ? ax.max : Math.max(...arr), r = (mx - mn) || 1;
-    return arr.map((y, i) => [px + i * (w - 2 * px) / (n - 1), h - pb - (y - mn) / r * (h - pt - pb)]);
+    return arr.map((y, i) => [ppx + i * (w - 2 * ppx) / (n - 1), h - pb - (y - mn) / r * (h - pt - pb)]);
   };
   const f = x => x.toFixed(1);
   const P = toPts(v), d = curvePath(P);
@@ -2546,7 +2547,7 @@ function line(v, w, h, dates, rm, lab, ax, tap, goal) {
   if (useAx) { /* 最小・中間・最大の目盛り線とラベル（単位は凡例側に出す） */
     [ax.min, (ax.min + ax.max) / 2, ax.max].forEach(t => {
       const y = h - pb - (t - ax.min) / (ax.max - ax.min) * (h - pt - pb);
-      grid += '<line x1="' + px + '" y1="' + f(y) + '" x2="' + (w - px) + '" y2="' + f(y) + '" stroke="#2a2a2c"/>' +
+      grid += '<line x1="' + ppx + '" y1="' + f(y) + '" x2="' + (w - ppx) + '" y2="' + f(y) + '" stroke="#2a2a2c"/>' +
         '<text x="' + (px - 6) + '" y="' + f(y + 3.5) + '" text-anchor="end" font-size="10.5" fill="#ddd6c4" font-family="Barlow Condensed,sans-serif">' + fv(t) + '</text>';
     });
   }
@@ -2572,13 +2573,13 @@ function line(v, w, h, dates, rm, lab, ax, tap, goal) {
     const gtxt = '目標' + (Math.round(goal * 10) / 10) + 'kg';
     const lw = [...gtxt].reduce((a, c) => a + (c.charCodeAt(0) > 255 ? 11 : 6.2), 0) + 10;
     const ly = gy - 15 < pt - 8 ? gy + 5 : gy - 16;
-    s += '<line x1="' + px + '" y1="' + f(gy) + '" x2="' + (w - px) + '" y2="' + f(gy) + '" stroke="#ece8dd" stroke-width="1.2" stroke-dasharray="5 4" opacity=".85"/>' +
+    s += '<line x1="' + ppx + '" y1="' + f(gy) + '" x2="' + (w - ppx) + '" y2="' + f(gy) + '" stroke="#ece8dd" stroke-width="1.2" stroke-dasharray="5 4" opacity=".85"/>' +
       '<rect x="' + f(px + 2) + '" y="' + f(ly) + '" width="' + f(lw) + '" height="15" rx="3" fill="#101012" opacity=".82"/>' +
       '<text x="' + f(px + 7) + '" y="' + f(ly + 11.5) + '" font-size="11" font-weight="700" fill="' + AH + '" font-family="Barlow Condensed,sans-serif">' + gtxt + '</text>';
   }
   if (big) {
-    s += '<line x1="' + px + '" y1="' + (h - pb + 6) + '" x2="' + (w - px) + '" y2="' + (h - pb + 6) + '" stroke="#2a2a2c"/>';
-    const step = Math.max(1, Math.ceil(n / Math.max(1, Math.floor((w - 2 * px) / 26)))); /* 点が多いときは数字・日付を間引く（最新は必ず出す） */
+    s += '<line x1="' + ppx + '" y1="' + (h - pb + 6) + '" x2="' + (w - ppx) + '" y2="' + (h - pb + 6) + '" stroke="#2a2a2c"/>';
+    const step = Math.max(1, Math.ceil(n / Math.max(1, Math.floor((w - 2 * ppx) / 26)))); /* 点が多いときは数字・日付を間引く（最新は必ず出す） */
     P.forEach((q, i) => {
       const last = i === n - 1;
       if ((n - 1 - i) % step !== 0) return;
@@ -2586,7 +2587,7 @@ function line(v, w, h, dates, rm, lab, ax, tap, goal) {
         (last ? '#ece8dd' : '#ddd6c4') + '" font-family="Barlow Condensed,sans-serif">' + fv(v[i]) + '</text>' +
         '<text x="' + f(q[0]) + '" y="' + (h - 5) + '" text-anchor="middle" font-size="11" fill="' + (tap && tap.sel === i ? AH : '#ddd6c4') + '" font-family="Barlow Condensed,sans-serif">' + fmtL(dates[i]) + '</text>';
       if (tap && tap.a) {
-        const sp = (w - 2 * px) / (n - 1), hw = Math.min(48, sp);
+        const sp = (w - 2 * ppx) / (n - 1), hw = Math.min(48, sp);
         s += '<rect class="pt-hit" data-' + tap.a + '="pt" data-gi="' + i + '" x="' + f(q[0] - hw / 2) + '" y="' + (h - pb + 2) + '" width="' + f(hw) + '" height="' + (pb - 2) + '" fill="#fff" opacity="0"/>';
       }
       if (P2) {
