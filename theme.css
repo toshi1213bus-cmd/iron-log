@@ -113,7 +113,9 @@ body:has(#topPage:not(.hidden))::before { background: var(--bgimg-top, var(--bgi
 body:has(#tabContentWorkout:not(.hidden))::before { background: var(--bgimg-workout, var(--bgimg)); }
 body:has(#tabContentCardio:not(.hidden))::before { background: var(--bgimg-cardio, var(--bgimg)); }
 body:has(#tabContentSettings:not(.hidden))::before { background: var(--bgimg-settings, var(--bgimg)); }
-body:has(#mealHomeTab:not([hidden]))::before, body:has(#mealSuppTab:not([hidden]))::before { background: var(--bgimg-meal, var(--bgimg)); background-size: cover; background-position: center; }
+body:has(#mealHomeTab:not([hidden]))::before { background: var(--bgimg-meal, var(--bgimg)); background-size: cover; background-position: center; }
+body:has(#mealSuppTab:not([hidden]))::before { background: var(--bgimg-supp, var(--bgimg-meal)); background-size: cover; background-position: center; }
+body:has(#mealSuppTab:not([hidden]))::after { background: none; } /* サプリタブは暗幕（自動ビネット）を外す */
 body .bg-gray-900 { background: rgba(var(--bg-rgb), .80); }
 body .border-gray-700,
 body .border-gray-800 { border-color: var(--line); }
@@ -1093,7 +1095,9 @@ body.at-meal #bottomNav { display: none; }
 #mealSuppTab { padding-top: 0; } /* フォームの開始位置を食事ページに揃える（meal35） */
 .ml-tabs{display:flex; gap:4px; padding:4px; margin-bottom:12px; border-radius:999px; background:rgba(16,15,13,.88); border:1px solid var(--gold-line); box-shadow:0 10px 22px rgba(0,0,0,.30);}
 .ml-tab{flex:1; border:0; background:transparent; color:var(--muted); font:inherit; font-size:13px; font-weight:800; letter-spacing:.08em; height:36px; padding:0; line-height:36px; border-radius:999px; cursor:pointer;}
-#mealBody .ml-tabs{margin-left:16px; margin-right:16px;} /* 食事側はフォームが全幅なので、タブだけサプリ側（左右16px）に合わせる */
+#mealBody{padding-left:16px; padding-right:16px;} /* 食事側もサプリと同じ左右16pxの器にして、全要素の左端を揃える（meal39） */
+#mealBody .ml-tabs{margin-left:0; margin-right:0;}
+#mealBody .ml-hd, #mealSuppTab .ml-hd, #mealBody .ml-bd, #mealSuppTab .ml-bd{padding-left:0; padding-right:0;}
 .ml-tab.on{background:linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); color:#17130e; box-shadow:0 6px 16px rgba(201,169,106,.35);}
 .hist-pager{display:flex; margin-bottom:6px; border:1px solid var(--line); border-radius:12px; overflow:hidden;}
 .hist-pbtn{flex:1; border:0; background:rgba(255,255,255,.05); color:var(--text); font:inherit; font-size:14px; font-weight:700; padding:12px 0; cursor:pointer;}
