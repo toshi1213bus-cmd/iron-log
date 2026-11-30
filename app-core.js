@@ -271,6 +271,44 @@ function sanitizeMeals(raw, stat) {
   }
   return out;
 }
+/* サプリ（simple_supps：{ presets: [{name, items:[{name, g}]}], days: { 'YYYY-MM-DD': [{items:[...]}] } }）の検証。
+   食事と同じ形。グラムはメモ専用：未入力・不正値は 0（メモなし）として残し、品目自体は落とさない */
+function sanitizeSuppItems(raw, stat) {
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  raw.slice(0, 60).forEach(x => {
+    if (!x || typeof x !== 'object') { if (stat) stat.skipped++; return; }
+    const name = typeof x.name === 'string' ? x.name.trim().slice(0, 60) : '';
+    if (!name) { if (stat) stat.skipped++; return; }
+    const gv = Math.round(Number(x.g));
+    out.push({ name: name, g: isFinite(gv) && gv >= 1 && gv <= 5000 ? gv : 0 });
+  });
+  return out;
+}
+function sanitizeSupps(raw, stat) {
+  const out = { presets: [], days: {} };
+  if (Array.isArray(raw)) return out;
+  if (!raw || typeof raw !== 'object') { if (stat && raw) stat.skipped++; return out; }
+  if (Array.isArray(raw.presets)) raw.presets.slice(0, 50).forEach(m => {
+    if (m && typeof m === 'object') out.presets.push({ name: typeof m.name === 'string' ? m.name.slice(0, 4) : '', items: sanitizeSuppItems(m.items, stat) });
+    else if (stat) stat.skipped++;
+  });
+  if (raw.days && typeof raw.days === 'object' && !Array.isArray(raw.days)) {
+    if (stat) Object.keys(raw.days).forEach(d => { if (!isRealDate(d)) stat.skipped++; });
+    Object.keys(raw.days).filter(isRealDate).sort().slice(-730).forEach(d => {
+      const arr = Array.isArray(raw.days[d]) ? raw.days[d] : [];
+      const day = [];
+      arr.slice(0, 30).forEach(m => {
+        if (!m || typeof m !== 'object') { if (stat) stat.skipped++; return; }
+        const items = sanitizeSuppItems(m.items, stat);
+        if (items.length) day.push({ items: items });
+        else if (stat) stat.skipped++;
+      });
+      if (day.length) out.days[d] = day;
+    });
+  }
+  return out;
+}
 /* 検証で捨てた分があるときの退避：元の中身を「キー名_broken」に残して、起動時の警告を立てる */
 function keepBroken(key, raw) {
   storageWarn = true;
@@ -291,6 +329,7 @@ let workouts = loadChecked('simple_workouts', sanitizeWorkouts);
 let cardios = loadChecked('simple_cardios', sanitizeCardios);
 let hiitDays = loadChecked('simple_hiit_days', sanitizeHiitDays);
 let mealStore = loadChecked('simple_meals', sanitizeMeals);
+let suppStore = loadChecked('simple_supps', sanitizeSupps);
 let dayPplMap = loadChecked('simple_day_ppl', sanitizeDayPpl);
 let menuData = loadJson('simple_menu', null); /* 固定メニュー。選択中の枠から extras.js が同期する */
 if (menuData !== null && (typeof menuData !== 'object' || Array.isArray(menuData))) { keepBroken('simple_menu', menuData); menuData = null; } /* 形が違う保存値は退避して未設定として扱う */
@@ -321,6 +360,7 @@ const PARTS = {
   cardios: { keys: ['simple_cardios'], get: () => cardios, set: v => { cardios = v; }, save: () => writeJson('simple_cardios', cardios) },
   hiit: { keys: ['simple_hiit_days'], get: () => hiitDays, set: v => { hiitDays = v; }, save: () => writeJson('simple_hiit_days', hiitDays) },
   meals: { keys: ['simple_meals'], get: () => mealStore, set: v => { mealStore = v; }, save: () => writeJson('simple_meals', mealStore) },
+  supps: { keys: ['simple_supps'], get: () => suppStore, set: v => { suppStore = v; }, save: () => writeJson('simple_supps', suppStore) },
   dayPpl: { keys: ['simple_day_ppl'], get: () => dayPplMap, set: v => { dayPplMap = v; }, save: () => writeJson('simple_day_ppl', dayPplMap) }
 };
 /* 保存領域だけの取引：parts をまとめて書き込み、1つでも失敗・例外なら全部の保存領域を元の中身に戻して false */
@@ -862,6 +902,7 @@ const hiitEntriesOn = d => hiitDays.filter(x => x.d === d);
 const mealItemKcal = it => Math.round(it.kcal); /* 入力されたPFC量（食べた量分）で計算する。gはメモ扱いで計算に使わない */
 const mealItemsKcal = items => (items || []).reduce((a, it) => a + mealItemKcal(it), 0);
 const mealEntriesOn = d => (mealStore && mealStore.days && mealStore.days[d]) || [];
+const suppEntriesOn = d => (suppStore && suppStore.days && suppStore.days[d]) || [];
 const mealDayKcal = d => mealEntriesOn(d).reduce((a, e) => a + mealItemsKcal(e.items), 0);
 function markHiitDay(dateStr, name, cfg) {
   if (!isRealDate(dateStr)) return false;
@@ -1183,6 +1224,7 @@ function buildBackupData() {
     cardios: cardios,
     hiitDays: hiitDays,
     meals: mealStore,
+    supps: suppStore,
     dayPplMap: dayPplMap,
     menu: menuData,
     menuTpl: window.tplExport ? window.tplExport() : null,
@@ -1247,7 +1289,7 @@ async function importFromJsonText() {
     alert('JSONの形式が正しくありません。入力内容を確認してください。');
     return;
   }
-  let rawWorkouts, rawCardios = [], rawPpl = {}, rawMenu = null, rawTpl = null, rawGoals, rawBody, rawWeight, rawHiit, rawMeals; /* rawGoals が undefined の間は「バックアップに目標なし＝今の目標を残す」 */
+  let rawWorkouts, rawCardios = [], rawPpl = {}, rawMenu = null, rawTpl = null, rawGoals, rawBody, rawWeight, rawHiit, rawMeals, rawSupps; /* rawGoals が undefined の間は「バックアップに目標なし＝今の目標を残す」 */
   let oldVersionLabel = null; /* 古い版のバックアップのときだけ入る（警告に使う） */
   if (Array.isArray(imported)) {
     rawWorkouts = imported;
@@ -1277,6 +1319,7 @@ async function importFromJsonText() {
     rawWeight = Array.isArray(imported.weight) ? sanitizeWeightLog(imported.weight) : undefined;
     rawHiit = Array.isArray(imported.hiitDays) ? sanitizeHiitDays(imported.hiitDays) : undefined;
     rawMeals = (imported.meals && typeof imported.meals === 'object' && !Array.isArray(imported.meals)) ? sanitizeMeals(imported.meals) : undefined;
+    rawSupps = (imported.supps && typeof imported.supps === 'object' && !Array.isArray(imported.supps)) ? sanitizeSupps(imported.supps) : undefined;
     rawTpl = (imported.menuTpl && typeof imported.menuTpl === 'object' && !Array.isArray(imported.menuTpl)) ? imported.menuTpl : null;
   } else {
     alert('バックアップの形式が違います。記録は変更していません。');
@@ -1297,13 +1340,14 @@ async function importFromJsonText() {
   if (!(await askConfirm(msg, '復元'))) return;
   /* 3) 上書き前の状態を simple_pre_restore に控えてから、記録・有酸素・部位・メニューを1つの取引で入れ替える。
         失敗したらメモリ・保存領域とも全部元に戻す */
-  const prevBackup = { workouts, cardios, hiitDays: hiitDays, meals: mealStore, dayPplMap, menu: menuData, goals: PARTS.goals ? PARTS.goals.get() : {}, body: PARTS.body ? PARTS.body.get() : null, weight: PARTS.weight ? PARTS.weight.get() : null };
+  const prevBackup = { workouts, cardios, hiitDays: hiitDays, meals: mealStore, supps: suppStore, dayPplMap, menu: menuData, goals: PARTS.goals ? PARTS.goals.get() : {}, body: PARTS.body ? PARTS.body.get() : null, weight: PARTS.weight ? PARTS.weight.get() : null };
   const restoreParts = ['workouts', 'cardios', 'dayPpl', 'menu'];
   if (rawGoals !== undefined && PARTS.goals) restoreParts.push('goals'); /* 目標入りのバックアップだけ、目標も入れ替える */
   if (rawBody !== undefined && PARTS.body) restoreParts.push('body');
   if (rawWeight !== undefined && PARTS.weight) restoreParts.push('weight');
   if (rawHiit !== undefined) restoreParts.push('hiit');
   if (rawMeals !== undefined) restoreParts.push('meals');
+  if (rawSupps !== undefined) restoreParts.push('supps');
   const ok = transact(restoreParts, () => {
     if (!writeJson('simple_pre_restore', prevBackup)) return false;
     workouts = newWorkouts;
@@ -1313,6 +1357,7 @@ async function importFromJsonText() {
     if (rawWeight !== undefined && PARTS.weight) PARTS.weight.set(rawWeight);
     if (rawHiit !== undefined) hiitDays = rawHiit;
     if (rawMeals !== undefined) mealStore = rawMeals;
+    if (rawSupps !== undefined) suppStore = rawSupps;
     dayPplMap = sanitizeDayPpl(rawPpl);
     /* テンプレート：新形式はそのまま、旧形式は各部位の1枠目へ取り込む（メモリ上に作るだけ。保存は transact） */
     tplImport(rawTpl, rawMenu);

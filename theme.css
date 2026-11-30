@@ -769,6 +769,8 @@ body.tp-open { padding-bottom: calc(var(--tp-h, 340px) + 16px); }
 .sh-foot { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 12px 14px calc(12px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); background: var(--bg); }
 .sh-foot button { min-height: 44px; padding: 0 4px; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; border-radius: 3px; border: 1px solid var(--gold-line); color: var(--gold); }
 .sh-foot.four { grid-template-columns: 1fr 1fr 1fr 1fr; }
+.sh-foot.five { grid-template-columns: repeat(5, 1fr); }
+.sh-foot.five button { font-size: 11px; letter-spacing: 0; padding: 0 2px; }
 .sh-foot.four button { font-size: 11px; letter-spacing: 0; padding: 0 2px; }
 
 /* ================= 追加: 調子ラベル（ホーム種目行の「今日／前回」の横） =================
