@@ -1327,8 +1327,8 @@ function renderMeal() {
       : showDate ? '<div class="ml-hd"><span class="ml-no gold">' + dlabel + '</span></div>' : '') +
     (fEdit >= 0 ? '<div class="ml-hd"><span class="ml-no gold">プリセット' + (fEdit + 1) + ' を編集中</span>' +
     '<input id="mealPresetName" class="ml-pnamein" type="text" maxlength="4" placeholder="名前（4文字まで）" value="' + escapeHtml(mealStore.presets[fEdit].name || '') + '" onchange="mealSetPresetName(this.value)"></div>'
-      : fNew ? '<div class="ml-hd"><span class="ml-no gold">新規プリセット</span>' +
-    '<input id="mealNewPresetName" class="ml-pnamein" type="text" maxlength="4" placeholder="名前（4文字まで）" value="' + escapeHtml(fNew.name || '') + '" onchange="mealSetNewPresetName(this.value)"></div>' : '') +
+      : fNew ? '<div class="ml-hd">' +
+    '<input id="mealNewPresetName" class="ml-pnamein" type="text" maxlength="4" placeholder="新規セット名（4文字まで）" value="' + escapeHtml(fNew.name || '') + '" onchange="mealSetNewPresetName(this.value)"></div>' : '') +
     '<div class="ml-bd show">' +
     '<div class="ml-frow"><input id="mealName" class="ml-namein" type="text" placeholder="食品名" autocomplete="off">' +
     '<input id="mealG" class="ml-gin" type="text" readonly inputmode="none" placeholder="g"></div>' +
@@ -1579,8 +1579,8 @@ function renderSupp() {
       : showDate ? '<div class="ml-hd"><span class="ml-no gold">' + dlabel + '</span></div>' : '') +
     (fEdit >= 0 ? '<div class="ml-hd"><span class="ml-no gold">プリセット' + (fEdit + 1) + ' を編集中</span>' +
     '<input id="suppPresetName" class="ml-pnamein" type="text" maxlength="4" placeholder="名前（4文字まで）" value="' + escapeHtml(suppStore.presets[fEdit].name || '') + '" onchange="suppSetPresetName(this.value)"></div>'
-      : fNew ? '<div class="ml-hd"><span class="ml-no gold">新規プリセット</span>' +
-    '<input id="suppNewPresetName" class="ml-pnamein" type="text" maxlength="4" placeholder="名前（4文字まで）" value="' + escapeHtml(fNew.name || '') + '" onchange="suppSetNewPresetName(this.value)"></div>' : '') +
+      : fNew ? '<div class="ml-hd">' +
+    '<input id="suppNewPresetName" class="ml-pnamein" type="text" maxlength="4" placeholder="新規セット名（4文字まで）" value="' + escapeHtml(fNew.name || '') + '" onchange="suppSetNewPresetName(this.value)"></div>' : '') +
     '<div class="ml-bd show">' +
     '<div class="ml-frow"><input id="suppName" class="ml-namein" type="text" placeholder="サプリ名" autocomplete="off">' +
     '<input id="suppG" class="ml-gin" type="text" readonly inputmode="none" placeholder="g"></div>' +
@@ -1647,14 +1647,14 @@ function stockHtml() {
     '<div class="ml-frow"><input id="stockTotal" class="ml-namein" type="text" readonly inputmode="none" placeholder="総量 g/粒" value="' + (ed ? ed.total : '') + '">' +
     '<input id="stockDaily" class="ml-namein" type="text" readonly inputmode="none" placeholder="使用 g/粒" value="' + (ed ? ed.daily : '') + '"></div>' +
     '<div class="ml-cap">登録した日から1日分ずつ自動で減る目安表示です（飲んだ記録とは連動しません）</div>' +
-    '<div class="ml-acts">' + (ed ? '<button type="button" class="ml-addbtn" onclick="stockDelete()">削除</button>' : '') +
+    '<div class="ml-acts stock-acts">' + (ed ? '<button type="button" class="ml-addbtn" onclick="stockDelete()">削除</button>' : '') +
     '<button type="button" class="ml-go" onclick="stockSave()">' + (ed ? '登録し直す' : '登録') + '</button></div></div>';
   const rows = stockStore.map((it, i) => {
     const c = stockCalc(it);
     return '<button type="button" class="stock-row" onclick="stockEditOpen(' + i + ')">' +
       '<span class="stock-nm">' + escapeHtml(it.name) + '</span>' +
       '<span class="rc-bar"><i style="width:' + c.pct + '%"></i></span>' +
-      '<span class="stock-st' + (c.remain <= 0 ? ' zero' : '') + '">' + (c.remain <= 0 ? 'なくなりました' : '残り約' + mlFmt(c.remain) + '・あと約' + c.daysLeft + '日分') + '</span></button>';
+      '<span class="stock-st' + (c.remain <= 0 ? ' zero' : '') + '">' + (c.remain <= 0 ? 'なくなりました' : '残り約' + mlFmt(c.remain) + '・あと約' + c.daysLeft + '日分') + '</span><span class="ex-edit">編集</span></button>';
   }).join('');
   return '<div class="stock-card">' +
     '<button type="button" class="stock-hd" onclick="stockToggle()"><span>残量チェッカー</span><span class="ex-toggle-icon' + (stockOpen ? ' is-open' : '') + '"></span></button>' +
