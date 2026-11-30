@@ -1529,7 +1529,6 @@ function renderSupp() {
   } else {
     h += '<div class="ml-empty ml-efirst">まだ記録がない</div>';
   }
-  h += '<div class="ml-foot">飲んだ日はカレンダーに💊がつきます。</div>';
   body.innerHTML = h;
   suppStore.presets.forEach((pr, pi) => { window['suppDelPresetItem_' + pi] = ii => { suppMut(() => { suppStore.presets[pi].items.splice(ii, 1); }); renderSupp(); }; });
 }
