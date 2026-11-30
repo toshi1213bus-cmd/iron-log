@@ -1105,8 +1105,7 @@ body.at-meal #bottomNav { display: none; }
 #mealNewPresetName, #suppNewPresetName{max-width:none;}
 #mealSuppTab .stock-acts{display:flex; justify-content:flex-end;}
 #mealSuppTab .stock-acts .ml-go{flex:0 0 auto; padding:11px 26px;}
-#mealSuppTab .stock-acts.editing .ml-go{flex:1;}
-#mealSuppTab .stock-acts.editing .ml-addbtn{flex:1;}
+#mealSuppTab .stock-acts.editing{display:grid; grid-template-columns:1fr 1fr;}
 .stock-hd{position:relative; display:block; width:100%; padding:12px 40px; background:none; border:0; color:var(--gold); font:inherit; font-size:14px; font-weight:800; letter-spacing:.16em; text-align:center; cursor:pointer;}
 .stock-hd .ex-toggle-icon{position:absolute; right:14px; top:50%; margin-top:-4px;}
 .stock-card .ml-bd{border-top:1px solid var(--gold-line); padding-top:8px;}
