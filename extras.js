@@ -2583,9 +2583,10 @@ function line(v, w, h, dates, rm, lab, ax, tap, goal) {
     P.forEach((q, i) => {
       const last = i === n - 1;
       if ((n - 1 - i) % step !== 0) return;
-      s += '<text x="' + f(q[0]) + '" y="' + f(q[1] - 10) + '" text-anchor="middle" font-size="11" fill="' +
+      const lx = Math.min(Math.max(q[0], 15), w - 15); /* 端のラベルが切れないよう内側に寄せる */
+      s += '<text x="' + f(lx) + '" y="' + f(q[1] - 10) + '" text-anchor="middle" font-size="11" fill="' +
         (last ? '#ece8dd' : '#ddd6c4') + '" font-family="Barlow Condensed,sans-serif">' + fv(v[i]) + '</text>' +
-        '<text x="' + f(q[0]) + '" y="' + (h - 5) + '" text-anchor="middle" font-size="11" fill="' + (tap && tap.sel === i ? AH : '#ddd6c4') + '" font-family="Barlow Condensed,sans-serif">' + fmtL(dates[i]) + '</text>';
+        '<text x="' + f(lx) + '" y="' + (h - 5) + '" text-anchor="middle" font-size="11" fill="' + (tap && tap.sel === i ? AH : '#ddd6c4') + '" font-family="Barlow Condensed,sans-serif">' + fmtL(dates[i]) + '</text>';
       if (tap && tap.a) {
         const sp = (w - 2 * ppx) / (n - 1), hw = Math.min(48, sp);
         s += '<rect class="pt-hit" data-' + tap.a + '="pt" data-gi="' + i + '" x="' + f(q[0] - hw / 2) + '" y="' + (h - pb + 2) + '" width="' + f(hw) + '" height="' + (pb - 2) + '" fill="#fff" opacity="0"/>';

@@ -1121,7 +1121,7 @@ body.at-meal #bottomNav { display: none; }
 .mh-wform .bd-input{flex:1; min-width:0;}
 .mh-wform .bd-date{white-space:nowrap;}
 #mealHomeTab .bd-graph{margin-top:10px;}
-.mh-sec{border-top:1px solid rgba(255,255,255,.07); margin-top:14px; padding-top:14px;}
+.mh-sec{border-top:1px solid rgba(201,169,106,.28); margin-top:14px; padding-top:14px;}
 .mh-water{display:flex; align-items:center; justify-content:space-between;}
 .mh-note{font-size:12px; color:var(--muted); padding:8px 0 2px;}
 #mealSuppTab .stock-acts{display:flex; justify-content:flex-end;}
