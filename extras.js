@@ -232,7 +232,7 @@ window.toggleHelp = function () {
    週は月曜始まり、月は YYYY-MM 単位。既存の workouts / dayPplMap（pplOf）/ cardios から毎回算出し、新しい保存キーは作らない。
    差分は「+1日／-400kg／+30分」の形だけ（％は使わない）。0件・比較元なしでも NaN は出さず「記録なし」または差分で表示する ===== */
 let anMode = 'days'; /* 月間推移グラフの表示：'days'＝トレ回数 ／ 'cardio'＝有酸素 ／ 'vol'＝総負荷量 */
-let anMonths = 6; /* 推移グラフの表示月数：3／6／12（初期は6） */
+let anMonths = 3; /* 推移グラフの表示月数：3／6／12（初期は3） */
 let anSel = null; /* 推移グラフで選択中の月（ym）。null＝最新月 */
 let anPeriod = 'week'; /* 分析カードの期間：'week'＝週間分析（初期） ／ 'month'＝月間分析 */
 const nf = n => Math.round(n).toLocaleString();
@@ -1281,9 +1281,9 @@ window.mhWDel = async function () {
 function renderMealHome() {
   const el = document.getElementById('mealHomeTab');
   if (!el) return;
-  el.innerHTML = weightGraphHtml() +
-    '<div class="mh-sec">' + intakeGraphHtml() + '</div>' +
-    '<div class="mh-sec">' + recoveryHtml() + '</div>' +
+  el.innerHTML = '<div class="mh-h">体重推移</div>' + weightGraphHtml() +
+    '<div class="mh-sec"><div class="mh-h">総摂取kcal</div>' + intakeGraphHtml() + '</div>' +
+    '<div class="mh-sec"><div class="mh-h">回復量</div>' + recoveryHtml() + '</div>' +
     '<div class="mh-sec">' + waterHtml() + '</div>';
 }
 

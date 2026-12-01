@@ -1232,7 +1232,7 @@ body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 #hubBody { padding: 18px 16px calc(96px + env(safe-area-inset-bottom, 0px)); }
 .hub-sec { margin-top: 4px; }
 .hub-sec + .hub-sec { border-top: 1px solid var(--gold-line); margin: 16px -16px 0; padding: 14px 16px 0; }
-.hub-h { font-size: 12px; letter-spacing: .14em; font-weight: 700; color: var(--gold); margin-bottom: 10px; }
+.hub-h, .mh-h { font-size: 12px; letter-spacing: .14em; font-weight: 700; color: var(--gold); margin-bottom: 10px; }
 .hub-fatlb { font-size: 11px; color: var(--muted); margin-top: 12px; }
 .hub-fat { display: flex; gap: 8px; margin-top: 6px; }
 .hub-fat button { flex: 1; height: 40px; background: var(--bg); border: 1px solid var(--line); color: var(--muted); border-radius: 3px; font-size: 13px; font-family: inherit; cursor: pointer; }
