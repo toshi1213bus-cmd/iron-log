@@ -1223,7 +1223,8 @@ body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 .hist-row{width:auto; margin-left:-16px; margin-right:-16px; padding-left:18px; padding-right:18px;}
 
 /* 入力ハブ（deliver-hub1）：見出し＋画面端までの金の線区切り。#hubBody の左右16pxに負マージンで線だけ端まで伸ばす */
-#hubBody { padding: 18px 16px calc(96px + env(safe-area-inset-bottom, 0px)); }
+#hubBody { padding: 18px 16px calc(96px + env(safe-area-inset-bottom, 0px)); scrollbar-width: none; }
+#hubBody::-webkit-scrollbar { width: 0; height: 0; } /* スクロールバーの溝が右端を食うのを防ぐ＝食事ページ（meal41）と同方式。アコーディオン開閉で右端が縮む不具合の修正（hub4） */
 .hub-sec { margin-top: 4px; }
 .hub-sec + .hub-sec { border-top: 1px solid var(--gold-line); margin: 16px -16px 0; padding: 14px 16px 0; }
 .hub-h, .mh-h { font-size: 12px; letter-spacing: .14em; font-weight: 700; color: var(--gold); margin-bottom: 10px; }
