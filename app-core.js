@@ -989,6 +989,8 @@ function saveCardio() {
     blurActive();
   } catch (e) { console.log(e); }
   savedFeedback(btn);
+  /* 有酸素の保存ご褒美（reward1）：PRと同じハンコ演出を毎回出す */
+  try { if (typeof showCardioModal === 'function') showCardioModal(minutes); } catch (e) { console.log(e); }
   return true;
 }
 

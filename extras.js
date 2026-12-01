@@ -2868,7 +2868,7 @@ window.prCheck = function (snap) {
   return now > snap.best && now > snap.before;
 };
 /* 金色のモーダル（画面中央）＋バイブ＋ゴリ朱印の押印アニメ。余計な数値や差分は出さない。タップか約2.4秒で閉じる */
-window.showPRModal = function () {
+window.showPRModal = function (title, msg) {
   if (document.getElementById('prModal')) return;
   const o = document.createElement('div');
   o.id = 'prModal';
@@ -2876,13 +2876,16 @@ window.showPRModal = function () {
   const prMsgs = ['自己ベスト更新！！ 昨日の自分を超えたな！！', '限界突破！！ その一回が全てを変える！！', 'よくやった！！ 積み重ねが実を結んだ！！'];
     const dust = Array.from({ length: 14 }, (_, i) => '<i style="--x:' + ((i * 37) % 81 - 40) + 'px;--dl:' + (i % 5) * 0.12 + 's"></i>').join('');
     const burst = Array.from({ length: 10 }, (_, i) => { const a = (Math.PI * 2 * i) / 10 + (i % 3) * 0.12, d = 54 + (i % 4) * 15; return '<i style="--dx:' + Math.round(Math.cos(a) * d) + 'px;--dy:' + Math.round(Math.sin(a) * d) + 'px"></i>'; }).join('');
-    o.innerHTML = '<div class="pr-box"><div class="pr-tw"><div class="pr-t">記録更新！！</div><span class="pr-sealpos"><span class="seal pr-seal"></span></span><span class="pr-burst">' + burst + '</span></div><div class="pr-msg">' + prMsgs[Math.floor(Math.random() * prMsgs.length)] + '</div><span class="pr-dust">' + dust + '</span></div>';
+    const msgHtml = msg === null ? '' : '<div class="pr-msg">' + (msg || prMsgs[Math.floor(Math.random() * prMsgs.length)]) + '</div>'; /* msg=null でメッセージ行なし（有酸素用） */
+    o.innerHTML = '<div class="pr-box"><div class="pr-tw"><div class="pr-t">' + (title || '記録更新！！') + '</div><span class="pr-sealpos"><span class="seal pr-seal"></span></span><span class="pr-burst">' + burst + '</span></div>' + msgHtml + '<span class="pr-dust">' + dust + '</span></div>';
   const close = () => { clearTimeout(t); o.remove(); };
   const t = setTimeout(close, 2400);
   o.addEventListener('click', close);
   document.body.appendChild(o);
   try { navigator.vibrate && navigator.vibrate([80, 50, 80, 50, 160]); } catch (err) {}
 };
+/* 有酸素の保存ご褒美（reward1）：PRと同じハンコ演出、文字は「有酸素 +やった分！」だけ */
+window.showCardioModal = function (minutes) { showPRModal('有酸素 +' + minutes + '分！', null); };
 const fmtSet = s => (s.weight ? s.weight + 'kg × ' + s.reps + '回' : s.reps + '回');
 const bestSet = sets => sets.reduce((b, s) => (!b || s.weight > b.weight || (s.weight === b.weight && s.reps > b.reps)) ? s : b, null);
 
