@@ -1223,7 +1223,7 @@ body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 /* meal61: 仕切り線を画面端まで（負マージン＋同量パディングで中身の位置は変えない） */
 .mh-sec{margin-left:-16px; margin-right:-16px; padding-left:16px; padding-right:16px;}
 #mealBody .hm-ord, #mealSuppTab .hm-ord{margin-left:-16px; margin-right:-16px; padding-left:16px; padding-right:16px;}
-.ml-sum{margin-left:-16px; margin-right:-16px; padding-left:32px; padding-right:32px;}
+#mealBody .ml-sum, #mealSuppTab .ml-sum{margin-left:-16px; margin-right:-16px; padding-left:32px; padding-right:32px;}
 .ml-card.ml-draft, .ml-ecard, .ml-card.ml-pcard{margin-left:-16px; margin-right:-16px; padding-left:16px; padding-right:16px;}
 #mealBody .ml-card .ml-bd, #mealBody .ml-ecard .ml-bd, #mealSuppTab .ml-card .ml-bd, #mealSuppTab .ml-ecard .ml-bd{margin-left:-16px; margin-right:-16px; padding-left:16px; padding-right:16px;}
 .hist-row{width:auto; margin-left:-16px; margin-right:-16px; padding-left:18px; padding-right:18px;}
