@@ -1290,7 +1290,7 @@ function renderMealHome() {
 /* ===== 入力ハブ（トップの下タブ「入力」から開く全画面：体重・睡眠・疲労感の入力＋食事/サプリのプリセット記録と履歴） ===== */
 let hubEl = null;
 let sleepDate = null;            /* 睡眠フォームの日付（開くたび今日） */
-let hubMealHistDays = 5, hubSuppHistDays = 5;
+let hubAcc = { meal: false, supp: false }; /* 履歴アコーディオンの開閉（ページを離れたら閉じる） */
 function hubNameOf(pr) {
   if (pr.name) return escapeHtml(pr.name);
   if (!pr.items.length) return '（中身なし）';
@@ -1378,39 +1378,48 @@ window.hubSuppRegister = function (pi) {
   if (suppMut(() => { if (!suppStore.days[t]) suppStore.days[t] = []; suppStore.days[t].push({ items: copy }); })) { window.alert('記録した'); renderHub(); }
 };
 function hubMealHistoryHtml() {
-  const dates = Object.keys(mealStore.days).filter(d => (mealStore.days[d] || []).length).sort().reverse();
-  let h = '';
-  if (!dates.length) return h + '<div class="ml-empty">まだ記録がない</div>';
-  h += '<div class="hist-pager"><button type="button" class="hist-pbtn"' + (hubMealHistDays <= 5 ? ' disabled' : '') + ' onclick="hubMealHistStep(-5)">− 5日</button>' +
-    '<button type="button" class="hist-pbtn"' + (hubMealHistDays >= dates.length ? ' disabled' : '') + ' onclick="hubMealHistStep(5)">＋ 5日</button></div>';
-  h += dates.slice(0, hubMealHistDays).map(d => {
-    let K = 0, P = 0, F = 0, C = 0;
-    mealStore.days[d].forEach(e => e.items.forEach(it => { K += it.kcal || 0; P += it.p || 0; F += it.f || 0; C += it.c || 0; }));
-    return '<div class="hist-row">' +
-      '<span class="hist-date">' + formatDate(d) + '</span>' +
-      '<span class="hist-vol">総kcal: ' + mlFmt(K) + ' kcal</span>' +
-      '<span class="hist-vol">総PFC: P' + Math.round(P) + ' F' + Math.round(F) + ' C' + Math.round(C) + '</span></div>';
+  const t = dstr(new Date());
+  const entries = mealEntriesOn(t);
+  if (!entries.length) return '<div class="ml-empty">今日はまだ記録がない</div>';
+  let K = 0, P = 0, F = 0, C = 0;
+  entries.forEach(e => e.items.forEach(it => { K += it.kcal || 0; P += it.p || 0; F += it.f || 0; C += it.c || 0; }));
+  const body = entries.map((e, i) => {
+    let k = 0, p = 0, f = 0, c = 0;
+    e.items.forEach(it => { k += it.kcal || 0; p += it.p || 0; f += it.f || 0; c += it.c || 0; });
+    return '<div class="hub-ent"><span class="ml-no">' + (i + 1) + '</span>' +
+      '<span class="hist-vol">総kcal: ' + mlFmt(k) + ' kcal</span>' +
+      '<span class="hist-vol">総PFC: P' + Math.round(p) + ' F' + Math.round(f) + ' C' + Math.round(c) + '</span></div>';
   }).join('');
-  return h;
+  return '<div class="hub-hist"><button type="button" class="hist-row hub-histhd" onclick="hubHistToggle(\'meal\')">' +
+    '<span class="hist-date">' + formatDate(t) + '</span>' +
+    '<span class="hist-vol">総kcal: ' + mlFmt(K) + ' kcal</span>' +
+    '<span class="hist-vol">総PFC: P' + Math.round(P) + ' F' + Math.round(F) + ' C' + Math.round(C) + '</span>' +
+    '<span class="ex-toggle-icon hub-chev' + (hubAcc.meal ? ' is-open' : '') + '" id="hubMealHistIc"></span></button>' +
+    '<div class="hub-histbd' + (hubAcc.meal ? ' show' : '') + '" id="hubMealHistBd">' + body + '</div></div>';
 }
-window.hubMealHistStep = function (n) { hubMealHistDays = Math.max(5, hubMealHistDays + n); renderHub(); };
 function hubSuppHistoryHtml() {
-  const dates = Object.keys(suppStore.days).filter(d => (suppStore.days[d] || []).length).sort().reverse();
-  let h = '';
-  if (!dates.length) return h + '<div class="ml-empty">まだ記録がない</div>';
-  h += '<div class="hist-pager"><button type="button" class="hist-pbtn"' + (hubSuppHistDays <= 5 ? ' disabled' : '') + ' onclick="hubSuppHistStep(-5)">− 5日</button>' +
-    '<button type="button" class="hist-pbtn"' + (hubSuppHistDays >= dates.length ? ' disabled' : '') + ' onclick="hubSuppHistStep(5)">＋ 5日</button></div>';
-  h += dates.slice(0, hubSuppHistDays).map(d => {
-    const names = [];
-    suppStore.days[d].forEach(e => e.items.forEach(it => names.push(it.name)));
-    const label = names.slice(0, 3).join('、') + (names.length > 3 ? '、他' + (names.length - 3) + '件' : '');
-    return '<div class="hist-row">' +
-      '<span class="hist-date">' + formatDate(d) + '</span>' +
-      '<span class="hist-vol">' + escapeHtml(label) + '</span></div>';
-  }).join('');
-  return h;
+  const t = dstr(new Date());
+  const entries = suppEntriesOn(t);
+  if (!entries.length) return '<div class="ml-empty">今日はまだ記録がない</div>';
+  const names = [];
+  entries.forEach(e => e.items.forEach(it => names.push(it.name)));
+  const label = names.slice(0, 3).join('、') + (names.length > 3 ? '、他' + (names.length - 3) + '件' : '');
+  const body = entries.map((e, i) =>
+    '<div class="hub-ent"><span class="ml-no">' + (i + 1) + '</span>' +
+    '<span class="hist-vol">' + escapeHtml(e.items.map(it => it.name).join('、')) + '</span></div>').join('');
+  return '<div class="hub-hist"><button type="button" class="hist-row hub-histhd" onclick="hubHistToggle(\'supp\')">' +
+    '<span class="hist-date">' + formatDate(t) + '</span>' +
+    '<span class="hist-vol">' + escapeHtml(label) + '</span>' +
+    '<span class="ex-toggle-icon hub-chev' + (hubAcc.supp ? ' is-open' : '') + '" id="hubSuppHistIc"></span></button>' +
+    '<div class="hub-histbd' + (hubAcc.supp ? ' show' : '') + '" id="hubSuppHistBd">' + body + '</div></div>';
 }
-window.hubSuppHistStep = function (n) { hubSuppHistDays = Math.max(5, hubSuppHistDays + n); renderHub(); };
+window.hubHistToggle = function (kind) {
+  hubAcc[kind] = !hubAcc[kind];
+  const bd = document.getElementById(kind === 'meal' ? 'hubMealHistBd' : 'hubSuppHistBd');
+  const ic = document.getElementById(kind === 'meal' ? 'hubMealHistIc' : 'hubSuppHistIc');
+  if (bd) bd.classList.toggle('show', hubAcc[kind]);
+  if (ic) ic.classList.toggle('is-open', hubAcc[kind]);
+};
 function renderHub() {
   const el = document.getElementById('hubBody');
   if (!el) return;
@@ -1428,7 +1437,7 @@ window.openHubPage = function () {
     return () => { renderHub(); };
   });
 };
-function removeHubPage() { if (!hubEl) return; hubEl.hidden = true; hubEl = null; }
+function removeHubPage() { if (!hubEl) return; hubEl.hidden = true; hubEl = null; hubAcc = { meal: false, supp: false }; }
 window.leaveHubPage = function () { if (!hubEl) return; removeHubPage(); leaveLayer(); };
 window.enterMealMode = function (tab, d0) {
   closePad();

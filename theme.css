@@ -1153,7 +1153,7 @@ body.at-meal #bottomNav { display: none; }
 .full-page { position: fixed; inset: 0; max-width: 28rem; margin: 0 auto; background: var(--bgimg); z-index: 120; display: flex; flex-direction: column; }
 #mealPage { background: var(--bgimg-meal, var(--bgimg)); background-size: cover; background-position: center; }
 #mealPage::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(rgba(0,0,0,.16), rgba(0,0,0,.16)), linear-gradient(180deg, rgba(0,0,0,.10), rgba(0,0,0,0) 26%, rgba(0,0,0,.16) 62%, rgba(0,0,0,.34)), radial-gradient(115% 88% at 50% 42%, rgba(0,0,0,0) 56%, rgba(0,0,0,.30)); } /* 食事ページにも暗幕（自動ビネットと同じ幕）を敷く */
-#achPage, #setPage { background: var(--bgimg-settings, var(--bgimg)); }
+#achPage, #setPage, #hubPage { background: var(--bgimg-settings, var(--bgimg)); }
 body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 .full-page[hidden] { display: none; }
 /* ホーム最上部の小ボタン行（左：トップへ／右：種目の編集） */
@@ -1238,3 +1238,10 @@ body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 .hub-fat button { flex: 1; height: 40px; background: var(--bg); border: 1px solid var(--line); color: var(--muted); border-radius: 3px; font-size: 13px; font-family: inherit; cursor: pointer; }
 .hub-fat button.on { border-color: var(--gold-line); color: var(--gold); background: rgba(var(--gold-rgb), .12); }
 #hubBody .ml-pname { flex: 1; min-width: 0; }
+
+/* 入力ハブの履歴アコーディオン（deliver-hub2）：今日のみ・番号つき登録一覧・シェブロン回転 */
+.hub-histhd { width: calc(100% + 32px); background: none; border: none; border-bottom: 1px solid var(--line-soft); font: inherit; color: inherit; text-align: left; cursor: pointer; }
+#hubBody .hub-chev { margin-left: auto; }
+.hub-histbd { display: none; }
+.hub-histbd.show { display: block; }
+.hub-ent { display: flex; gap: 10px; align-items: baseline; padding: 6px 2px; border-bottom: 1px solid var(--line-soft); }
