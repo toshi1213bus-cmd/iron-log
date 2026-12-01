@@ -1248,17 +1248,30 @@ function weightFormHtml() {
     '<button type="button" class="goal-btn" onclick="mhWSave()">保存</button>' +
     (cur !== null ? '<button type="button" class="goal-btn danger" onclick="mhWDel()">削除</button>' : '') + '</div>';
 }
-let mhWeeks = 3; /* 食事ホームのグラフ期間（週間）。体重・摂取で共通＝時間軸を合わせる（meal64） */
-function mhDays() { const t = dstr(new Date()), out = []; for (let i = 7 * mhWeeks - 1; i >= 0; i--) out.push(shiftDate(t, -i)); return out; }
-function mhSpanBtns() {
-  return [1, 2, 3].map(n => '<button type="button" class="gr-btn' + (n === mhWeeks ? ' on' : '') + '" onclick="mhSetWeeks(' + n + ')" aria-pressed="' + (n === mhWeeks ? 'true' : 'false') + '">' + n + '週間</button>').join('');
+let mhWeekOff = 0; /* 食事ホームのグラフ表示週：0＝今週、-1＝先週…。表示は常に1週間固定で、週単位でページ送りする（meal65。meal64の期間切替を置き換え） */
+function mhDays() { const end = shiftDate(dstr(new Date()), 7 * mhWeekOff), out = []; for (let i = 6; i >= 0; i--) out.push(shiftDate(end, -i)); return out; }
+function mhEarliest() { /* 体重・食事を通じた最古の記録日（なければ null） */
+  let e = null;
+  if (weightData.length) e = weightData[0].d;
+  if (typeof mealStore !== 'undefined' && mealStore && mealStore.days) {
+    const ks = Object.keys(mealStore.days).sort();
+    if (ks.length && (!e || ks[0] < e)) e = ks[0];
+  }
+  return e;
 }
-window.mhSetWeeks = function (n) { if (n === mhWeeks) return; mhWeeks = n; renderMealHome(); };
+function mhCanPrev() { const e = mhEarliest(); return !!e && mhDays()[0] > e; }
+function mhPagerBtns() {
+  return '<button type="button" class="gr-btn" onclick="mhWeekMove(-1)"' + (mhCanPrev() ? '' : ' disabled') + ' aria-label="前の週">◀</button>' +
+    '<button type="button" class="gr-btn' + (mhWeekOff === 0 ? ' on' : '') + '" onclick="mhWeekToday()">今日</button>' +
+    '<button type="button" class="gr-btn" onclick="mhWeekMove(1)"' + (mhWeekOff === 0 ? ' disabled' : '') + ' aria-label="次の週">▶</button>';
+}
+window.mhWeekMove = function (dir) { if (dir > 0 && mhWeekOff === 0) return; if (dir < 0 && !mhCanPrev()) return; mhWeekOff += dir; renderMealHome(); };
+window.mhWeekToday = function () { if (mhWeekOff === 0) return; mhWeekOff = 0; renderMealHome(); };
 function weightGraphHtml() {
   const b = bodyData;
   if (weightData.length < 2) return '<div class="mh-note">2日分たまると推移グラフが出ます。</div>';
   const days = mhDays(), N = days.length, d0 = days[0];
-  const xs = weightData.filter(x => x.d >= d0);
+  const xs = weightData.filter(x => x.d >= d0 && x.d <= days[N - 1]); /* 週送りした時は未来側（今週分）も除く */
   if (xs.length < 2) return '<div class="mh-note">この期間は記録が' + xs.length + '日分です。2日分たまると推移グラフが出ます。</div>';
   const vs = xs.map(x => x.kg);
   const av = xs.map(x => { const a = weightAvg(shiftDate(x.d, -6), x.d); return a === null ? x.kg : Math.round(a * 10) / 10; });
@@ -1290,8 +1303,8 @@ window.mhWDel = async function () {
 function renderMealHome() {
   const el = document.getElementById('mealHomeTab');
   if (!el) return;
-  el.innerHTML = '<div class="mh-hrow"><div class="mh-h">体重推移</div><div class="mh-spans">' + mhSpanBtns() + '</div></div>' + weightGraphHtml() +
-    '<div class="mh-sec"><div class="mh-hrow"><div class="mh-h">総摂取kcal</div><div class="mh-spans">' + mhSpanBtns() + '</div></div>' + intakeGraphHtml() + '</div>' +
+  el.innerHTML = '<div class="mh-hrow"><div class="mh-h">体重推移</div><div class="mh-spans">' + mhPagerBtns() + '</div></div>' + weightGraphHtml() +
+    '<div class="mh-sec"><div class="mh-hrow"><div class="mh-h">総摂取kcal</div><div class="mh-spans">' + mhPagerBtns() + '</div></div>' + intakeGraphHtml() + '</div>' +
     '<div class="mh-sec"><div class="mh-h">回復量</div>' + recoveryHtml() + '</div>' +
     '<div class="mh-sec">' + waterHtml() + '</div>';
 }
@@ -4219,7 +4232,7 @@ function intakeGraphHtml() {
   const days = mhDays(), N = days.length;
   const vals = days.map(d => mealEntriesOn(d).length ? mealDayKcal(d) : null);
   const rec = vals.filter(v => v !== null);
-  if (!rec.length) return '<div class="mh-note">食事の記録がまだありません。</div>';
+  if (!rec.length) return '<div class="mh-note">' + (mhWeekOff === 0 ? '食事の記録がまだありません。' : 'この週の食事記録はありません。') + '</div>';
   const c = bodyCalc();
   const goal = c ? c.kcal : 0;
   const mx = Math.max.apply(null, rec.concat(goal > 0 ? [goal] : [])) * 1.1;
@@ -4241,7 +4254,7 @@ function intakeGraphHtml() {
     '<text x="' + (W / 2) + '" y="' + (H - 3) + '" text-anchor="middle" font-size="10.5" fill="#ddd6c4">' + fmtD(days[Math.floor(N / 2)]) + '</text>' +
     '<text x="' + W + '" y="' + (H - 3) + '" text-anchor="end" font-size="10.5" fill="#ddd6c4">' + fmtD(days[N - 1]) + '</text></svg>';
   const avg = Math.round(rec.reduce((a, b) => a + b, 0) / rec.length);
-  return '<div class="bd-graph">' + g + '</div><div class="hm-sub">直近' + mhWeeks + '週間・記録 ' + rec.length + '日・平均 ' + nf(avg) + 'kcal（記録した日の平均）</div>';
+  return '<div class="bd-graph">' + g + '</div><div class="hm-sub">' + (mhWeekOff === 0 ? '直近1週間' : fmtD(days[0]) + '〜' + fmtD(days[N - 1])) + '・記録 ' + rec.length + '日・平均 ' + nf(avg) + 'kcal（記録した日の平均）</div>';
 }
 function bodyPageHtml() {
   const b = bodyData, f = bodyState.form, c = bodyCalc(), lw = latestWeight();
