@@ -10,8 +10,8 @@ try { var _t = localStorage.getItem('iron_theme'); if (_t === 'ocean' || _t === 
 </script>
 <script src="https://cdn.tailwindcss.com/3.4.17"></script>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@300;500;600&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="theme.css?v=148">
-  <link rel="stylesheet" href="bg.css?v=148">
+<link rel="stylesheet" href="theme.css?v=149">
+  <link rel="stylesheet" href="bg.css?v=149">
 <meta name="theme-color" content="#0a0a0b">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -37,6 +37,7 @@ try { var _t = localStorage.getItem('iron_theme'); if (_t === 'ocean' || _t === 
   <button type="button" onclick="gateGo(this, openAchievements)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c1.2-3.6 3.8-5.2 7-5.2s5.8 1.6 7 5.2"/></svg><span>プロフ</span><span class="ach-new-badge" id="topProfBadge" style="display:none"></span></button>
   <button type="button" onclick="gateGo(this, openSetPage)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.2 5.2l1.8 1.8M17 17l1.8 1.8M18.8 5.2L17 7M7 17l-1.8 1.8"/></svg><span>設定</span></button>
 </nav>
+<div id="saveMark" aria-hidden="true"></div> <!-- 最新の自動控えの日付（snap1）。トップの右下に小さく出す -->
 
 <!-- ================= 0. ホームタブ（extras.js が描画） ================= -->
 <div id="tabContentHome" class="hidden"></div>
@@ -266,8 +267,8 @@ try { var _t = localStorage.getItem('iron_theme'); if (_t === 'ocean' || _t === 
   <span class="nav-sp" aria-hidden="true"></span>
 </nav>
 
-<script src="app-core.js?v=148"></script>
-<script src="extras.js?v=148"></script>
+<script src="app-core.js?v=149"></script>
+<script src="extras.js?v=149"></script>
 <script>
 /* サービスワーカー登録：オフラインでも開けるようにする（sw.js） */
 if ('serviceWorker' in navigator) {

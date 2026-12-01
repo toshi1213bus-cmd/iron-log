@@ -4057,7 +4057,14 @@ async function restoreSnapshot(date) {
   paintSnapshots();
 }
 window.restoreSnapshot = restoreSnapshot; /* 設定のスナップショット欄の「復元」ボタン（onclick）から呼ぶため */
+function paintSaveMark() { /* トップ右下の「○/○ 保存済」：最新の自動控えの日付（snap1） */
+  const el = document.getElementById('saveMark');
+  if (!el) return;
+  const snaps = loadSnaps();
+  el.textContent = snaps.length ? fmtD(snaps[snaps.length - 1].date) + ' 保存済' : '';
+}
 function paintSnapshots() {
+  paintSaveMark();
   const pin = document.getElementById('snapPersistInfo');
   if (pin && navigator.storage && navigator.storage.persisted) {
     navigator.storage.persisted().then(p => { pin.textContent = p ? 'データ保持：永続化されています' : 'データ保持：永続化されていません（ブラウザの判断で消える場合があります）'; }).catch(() => {});
