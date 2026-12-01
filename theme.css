@@ -1121,7 +1121,7 @@ body.at-meal #bottomNav { display: none; }
 .mh-wform .bd-input{flex:1; min-width:0;}
 .mh-wform .bd-date{white-space:nowrap;}
 #mealHomeTab .bd-graph{margin-top:10px;}
-.mh-sec{border-top:1px solid rgba(201,169,106,.28); margin-top:14px; padding-top:14px;}
+.mh-sec{border-top:1px solid var(--gold-line); margin-top:14px; padding-top:14px;}
 .mh-water{display:flex; align-items:center; justify-content:space-between;}
 .mh-note{font-size:12px; color:var(--muted); padding:8px 0 2px;}
 #mealSuppTab .stock-acts{display:flex; justify-content:flex-end;}
@@ -1219,3 +1219,11 @@ body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 #mealSuppTab .ml-draft .ml-bd{padding-left:0; padding-right:0;} /* サプリ：フォームの行を＋プリセットと同幅に */
 #mealSuppTab .ml-draft .ml-hd{padding-left:0; padding-right:0;} /* サプリ：日付も入力欄の左端に揃える */
 .ml-foot{margin-top:24px; font-size:10px; color:var(--muted); line-height:1.7;}
+
+/* meal61: 仕切り線を画面端まで（負マージン＋同量パディングで中身の位置は変えない） */
+.mh-sec{margin-left:-16px; margin-right:-16px; padding-left:16px; padding-right:16px;}
+#mealBody .hm-ord, #mealSuppTab .hm-ord{margin-left:-16px; margin-right:-16px; padding-left:16px; padding-right:16px;}
+.ml-sum{margin-left:-16px; margin-right:-16px; padding-left:32px; padding-right:32px;}
+.ml-card.ml-draft, .ml-ecard, .ml-card.ml-pcard{margin-left:-16px; margin-right:-16px; padding-left:16px; padding-right:16px;}
+#mealBody .ml-card .ml-bd, #mealBody .ml-ecard .ml-bd, #mealSuppTab .ml-card .ml-bd, #mealSuppTab .ml-ecard .ml-bd{margin-left:-16px; margin-right:-16px; padding-left:16px; padding-right:16px;}
+.hist-row{width:auto; margin-left:-16px; margin-right:-16px; padding-left:18px; padding-right:18px;}
