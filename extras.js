@@ -1089,7 +1089,7 @@ window.enterTop = enterTop;
 window.navHome = function () { try { navigator.vibrate && navigator.vibrate(10); } catch (e) {} enterTop(); };
 /* トップの下バー：カレンダーへ直接戻る（開いているページを全部閉じる） */
 window.goCalendar = function () {
-  removeBodyPage(); removeMealPage(); removeAch(); removeSetPage();
+  removeBodyPage(); removeMealPage(); removeAch(); removeSetPage(); removeHubPage();
   topOpenPage = '';
   try { history.replaceState({}, ''); } catch (e) {}
   document.body.classList.remove('gate-switch');
@@ -1106,8 +1106,8 @@ window.gateGo = function (btn, fn) {
   }
   (() => {
     document.body.classList.add('gate-switch'); /* バーからの切替では出現アニメを止める。外すのはトップに戻ったときだけ（途中で外すとアニメが再始動して透ける） */
-    const bMeal = mealEl, bAch = achEl, bSet = setEl;
-    const before = bMeal ? 'meal' : bAch ? 'ach' : bSet ? 'set' : '';
+    const bMeal = mealEl, bAch = achEl, bSet = setEl, bHub = hubEl;
+    const before = bMeal ? 'meal' : bAch ? 'ach' : bSet ? 'set' : bHub ? 'hub' : '';
     try { fn(); } catch (e) { console.log(e); }
     const whichNow = () => {
       const tp = document.getElementById('topPage');
@@ -1115,10 +1115,11 @@ window.gateGo = function (btn, fn) {
       if (mealEl && mealEl !== bMeal) return 'meal';
       if (achEl && achEl !== bAch) return 'ach';
       if (setEl && setEl !== bSet) return 'set';
+      if (hubEl && hubEl !== bHub) return 'hub';
       return before;
     };
     const dropBefore = () => {
-      if (before === 'meal') removeMealPage(); else if (before === 'ach') removeAch(); else removeSetPage();
+      if (before === 'meal') removeMealPage(); else if (before === 'ach') removeAch(); else if (before === 'hub') removeHubPage(); else removeSetPage();
       if (bodyEl) removeBodyPage();
     };
     const now = whichNow();
@@ -1258,8 +1259,8 @@ function weightGraphHtml() {
   return '<div class="bd-graph"><div class="bd-leg"><span class="lg-g">体重</span><span class="lg-r">週平均</span></div>' +
     line(vs, 340, 170, xs.map(x => x.d), av, null, { min: Math.floor(mn - 1), max: Math.ceil(mx + 1), fmtV: x => x, plotPx: 8 }, null, b.targetKg > 0 ? b.targetKg : null) + '</div>';
 }
-window.mhWPrev = function () { const base = bodyState.date || dstr(new Date()); const nd = shiftDate(base, -1); if (nd <= dstr(new Date())) { bodyState.date = nd; renderMealHome(); } };
-window.mhWNext = function () { const base = bodyState.date || dstr(new Date()); const nd = shiftDate(base, 1); if (nd <= dstr(new Date())) { bodyState.date = nd; renderMealHome(); } };
+window.mhWPrev = function () { const base = bodyState.date || dstr(new Date()); const nd = shiftDate(base, -1); if (nd <= dstr(new Date())) { bodyState.date = nd; renderHub(); } };
+window.mhWNext = function () { const base = bodyState.date || dstr(new Date()); const nd = shiftDate(base, 1); if (nd <= dstr(new Date())) { bodyState.date = nd; renderHub(); } };
 window.mhWSave = function () {
   const inp = document.getElementById('bdWeight');
   const v = inp ? parseFloat(inp.value) : NaN;
@@ -1269,22 +1270,166 @@ window.mhWSave = function () {
     const i = weightData.findIndex(x => x.d === d);
     if (i >= 0) weightData[i].kg = kg; else { weightData.push({ d: d, kg: kg }); weightData.sort((a, z) => a.d < z.d ? -1 : 1); }
   });
-  if (ok) { renderMealHome(); alert('体重を保存しました。'); }
+  if (ok) { renderHub(); alert('体重を保存しました。'); }
 };
 window.mhWDel = async function () {
   const d = bodyState.date || dstr(new Date());
   if (!(await ask(fmtD(d) + 'の体重記録を削除しますか？', '削除'))) return;
   const ok = transact(['weight'], () => { const i = weightData.findIndex(x => x.d === d); if (i >= 0) weightData.splice(i, 1); });
-  if (ok) renderMealHome();
+  if (ok) renderHub();
 };
 function renderMealHome() {
   const el = document.getElementById('mealHomeTab');
   if (!el) return;
-  el.innerHTML = weightFormHtml() + weightGraphHtml() +
+  el.innerHTML = weightGraphHtml() +
     '<div class="mh-sec">' + intakeGraphHtml() + '</div>' +
     '<div class="mh-sec">' + recoveryHtml() + '</div>' +
     '<div class="mh-sec">' + waterHtml() + '</div>';
 }
+
+/* ===== 入力ハブ（トップの下タブ「入力」から開く全画面：体重・睡眠・疲労感の入力＋食事/サプリのプリセット記録と履歴） ===== */
+let hubEl = null;
+let sleepDate = null;            /* 睡眠フォームの日付（開くたび今日） */
+let hubMealHistDays = 5, hubSuppHistDays = 5;
+function hubNameOf(pr) {
+  if (pr.name) return escapeHtml(pr.name);
+  if (!pr.items.length) return '（中身なし）';
+  return escapeHtml(pr.items[0].name || '') + (pr.items.length > 1 ? ' 他' + (pr.items.length - 1) + '件' : '');
+}
+function sleepFormHtml() {
+  const d = sleepDate || dstr(new Date());
+  const cur = sleepOn(d), today = dstr(new Date());
+  return '<div class="mh-wform">' +
+    '<button type="button" class="snap-btn" onclick="hubSlPrev()">◀</button>' +
+    '<span class="bd-date">' + fmtD(d) + (d === today ? '（今日）' : '') + '</span>' +
+    '<button type="button" class="snap-btn" onclick="hubSlNext()"' + (d >= today ? ' disabled' : '') + '>▶</button>' +
+    '<input id="hubSleepIn" class="bd-input weight-input" type="text" readonly inputmode="none" placeholder="睡眠 時間" value="' + (cur !== null ? cur : '') + '">' +
+    '<button type="button" class="goal-btn" onclick="hubSlSave()">保存</button>' +
+    (cur !== null ? '<button type="button" class="goal-btn danger" onclick="hubSlDel()">削除</button>' : '') + '</div>';
+}
+const FAT_LB = ['なし', '少し', '強い'];
+function fatigueHtml() {
+  const d = sleepDate || dstr(new Date());
+  const cur = fatigueOn(d);
+  return '<div class="hub-fatlb">疲労感・筋肉痛</div><div class="hub-fat">' +
+    FAT_LB.map((lb, v) => '<button type="button" class="' + (cur === v ? 'on' : '') + '" onclick="hubFatSet(' + v + ')">' + lb + '</button>').join('') + '</div>';
+}
+window.hubSlPrev = function () { const base = sleepDate || dstr(new Date()); const nd = shiftDate(base, -1); if (nd <= dstr(new Date())) { sleepDate = nd; renderHub(); } };
+window.hubSlNext = function () { const base = sleepDate || dstr(new Date()); const nd = shiftDate(base, 1); if (nd <= dstr(new Date())) { sleepDate = nd; renderHub(); } };
+window.hubSlSave = function () {
+  const inp = document.getElementById('hubSleepIn');
+  const v = inp ? parseFloat(inp.value) : NaN;
+  if (!isFinite(v) || v <= 0 || v > 24) { alert('睡眠時間は0〜24時間で入れてください。'); return; }
+  const h = Math.round(v * 10) / 10, d = sleepDate || dstr(new Date());
+  const ok = transact(['sleep'], () => {
+    const i = sleepData.findIndex(x => x.d === d);
+    if (i >= 0) sleepData[i].h = h; else { sleepData.push({ d: d, h: h }); sleepData.sort((a, z) => a.d < z.d ? -1 : 1); }
+  });
+  if (ok) { renderHub(); alert('睡眠を保存しました。'); }
+};
+window.hubSlDel = async function () {
+  const d = sleepDate || dstr(new Date());
+  if (!(await ask(fmtD(d) + 'の睡眠記録を削除しますか？', '削除'))) return;
+  const ok = transact(['sleep'], () => { const i = sleepData.findIndex(x => x.d === d); if (i >= 0) sleepData.splice(i, 1); });
+  if (ok) renderHub();
+};
+window.hubFatSet = function (v) {
+  const d = sleepDate || dstr(new Date());
+  const cur = fatigueOn(d);
+  const ok = transact(['fatigue'], () => {
+    const i = fatigueData.findIndex(x => x.d === d);
+    if (cur === v) { if (i >= 0) fatigueData.splice(i, 1); }
+    else if (i >= 0) fatigueData[i].f = v;
+    else { fatigueData.push({ d: d, f: v }); fatigueData.sort((a, z) => a.d < z.d ? -1 : 1); }
+  });
+  if (ok) renderHub();
+};
+function hubMealPresetsHtml() {
+  if (!mealStore.presets.length) return '<div class="ml-empty">まだセットがない（食事ページで登録できます）</div>';
+  return mealStore.presets.map((pr, pi) =>
+    '<div class="ml-card ml-pcard"><div class="ml-hd">' +
+    '<span class="ml-no">' + (pi + 1) + '</span>' +
+    '<span class="ml-pname">' + hubNameOf(pr) + '</span>' +
+    '<span class="ml-mk"><b>' + mlFmt(mealItemsKcal(pr.items)) + '</b> kcal</span>' +
+    '<button type="button" class="ex-edit" onclick="hubMealRegister(' + pi + ')">記録</button>' +
+    '</div></div>').join('');
+}
+function hubSuppPresetsHtml() {
+  if (!suppStore.presets.length) return '<div class="ml-empty">まだセットがない（サプリページで登録できます）</div>';
+  return suppStore.presets.map((pr, pi) =>
+    '<div class="ml-card ml-pcard"><div class="ml-hd">' +
+    '<span class="ml-no">' + (pi + 1) + '</span>' +
+    '<span class="ml-pname">' + hubNameOf(pr) + '</span>' +
+    '<button type="button" class="ex-edit" onclick="hubSuppRegister(' + pi + ')">記録</button>' +
+    '</div></div>').join('');
+}
+window.hubMealRegister = function (pi) {
+  const pr = mealStore.presets[pi];
+  if (!pr || !pr.items.length) { window.alert('食品が入ってない'); return; }
+  const copy = pr.items.map(it => ({ ...it }));
+  const t = dstr(new Date());
+  if (mealMut(() => { if (!mealStore.days[t]) mealStore.days[t] = []; mealStore.days[t].push({ items: copy }); })) { window.alert('記録した'); renderHub(); }
+};
+window.hubSuppRegister = function (pi) {
+  const pr = suppStore.presets[pi];
+  if (!pr || !pr.items.length) { window.alert('サプリが入ってない'); return; }
+  const copy = pr.items.map(it => ({ ...it }));
+  const t = dstr(new Date());
+  if (suppMut(() => { if (!suppStore.days[t]) suppStore.days[t] = []; suppStore.days[t].push({ items: copy }); })) { window.alert('記録した'); renderHub(); }
+};
+function hubMealHistoryHtml() {
+  const dates = Object.keys(mealStore.days).filter(d => (mealStore.days[d] || []).length).sort().reverse();
+  let h = '';
+  if (!dates.length) return h + '<div class="ml-empty">まだ記録がない</div>';
+  h += '<div class="hist-pager"><button type="button" class="hist-pbtn"' + (hubMealHistDays <= 5 ? ' disabled' : '') + ' onclick="hubMealHistStep(-5)">− 5日</button>' +
+    '<button type="button" class="hist-pbtn"' + (hubMealHistDays >= dates.length ? ' disabled' : '') + ' onclick="hubMealHistStep(5)">＋ 5日</button></div>';
+  h += dates.slice(0, hubMealHistDays).map(d => {
+    let K = 0, P = 0, F = 0, C = 0;
+    mealStore.days[d].forEach(e => e.items.forEach(it => { K += it.kcal || 0; P += it.p || 0; F += it.f || 0; C += it.c || 0; }));
+    return '<div class="hist-row">' +
+      '<span class="hist-date">' + formatDate(d) + '</span>' +
+      '<span class="hist-vol">総kcal: ' + mlFmt(K) + ' kcal</span>' +
+      '<span class="hist-vol">総PFC: P' + Math.round(P) + ' F' + Math.round(F) + ' C' + Math.round(C) + '</span></div>';
+  }).join('');
+  return h;
+}
+window.hubMealHistStep = function (n) { hubMealHistDays = Math.max(5, hubMealHistDays + n); renderHub(); };
+function hubSuppHistoryHtml() {
+  const dates = Object.keys(suppStore.days).filter(d => (suppStore.days[d] || []).length).sort().reverse();
+  let h = '';
+  if (!dates.length) return h + '<div class="ml-empty">まだ記録がない</div>';
+  h += '<div class="hist-pager"><button type="button" class="hist-pbtn"' + (hubSuppHistDays <= 5 ? ' disabled' : '') + ' onclick="hubSuppHistStep(-5)">− 5日</button>' +
+    '<button type="button" class="hist-pbtn"' + (hubSuppHistDays >= dates.length ? ' disabled' : '') + ' onclick="hubSuppHistStep(5)">＋ 5日</button></div>';
+  h += dates.slice(0, hubSuppHistDays).map(d => {
+    const names = [];
+    suppStore.days[d].forEach(e => e.items.forEach(it => names.push(it.name)));
+    const label = names.slice(0, 3).join('、') + (names.length > 3 ? '、他' + (names.length - 3) + '件' : '');
+    return '<div class="hist-row">' +
+      '<span class="hist-date">' + formatDate(d) + '</span>' +
+      '<span class="hist-vol">' + escapeHtml(label) + '</span></div>';
+  }).join('');
+  return h;
+}
+window.hubSuppHistStep = function (n) { hubSuppHistDays = Math.max(5, hubSuppHistDays + n); renderHub(); };
+function renderHub() {
+  const el = document.getElementById('hubBody');
+  if (!el) return;
+  el.innerHTML =
+    '<div class="hub-sec"><div class="hub-h">体重入力</div>' + weightFormHtml() + '</div>' +
+    '<div class="hub-sec"><div class="hub-h">睡眠入力</div>' + sleepFormHtml() + fatigueHtml() + '</div>' +
+    '<div class="hub-sec"><div class="hub-h">食事セット一覧</div>' + hubMealPresetsHtml() + hubMealHistoryHtml() + '</div>' +
+    '<div class="hub-sec"><div class="hub-h">サプリセット一覧</div>' + hubSuppPresetsHtml() + hubSuppHistoryHtml() + '</div>';
+}
+window.openHubPage = function () {
+  openLayer('hub', () => !hubEl && !detailEl && !sheetEl && !editorOpen(), () => {
+    hubEl = document.getElementById('hubPage');
+    hubEl.hidden = false;
+    sleepDate = dstr(new Date());
+    return () => { renderHub(); };
+  });
+};
+function removeHubPage() { if (!hubEl) return; hubEl.hidden = true; hubEl = null; }
+window.leaveHubPage = function () { if (!hubEl) return; removeHubPage(); leaveLayer(); };
 window.enterMealMode = function (tab, d0) {
   closePad();
   const tp = document.getElementById('topPage'); if (tp) tp.classList.add('hidden');
@@ -2190,7 +2335,7 @@ window.addEventListener('resize', () => { if (padInput) padMetrics(); });
 function openPad(el) {
   if (padInput && padInput !== el) padInput.classList.remove('np-active');
   padInput = el;
-  padEl.classList.toggle('np-over', !!(el.closest && el.closest('#exDetail, #achPage, #menuEditor, #bodyPage, #mealPage, #mealSuppTab, #mealHomeTab'))); /* 全画面ページの中の入力欄では、テンキーをページより手前に出す */
+  padEl.classList.toggle('np-over', !!(el.closest && el.closest('#exDetail, #achPage, #menuEditor, #bodyPage, #mealPage, #mealSuppTab, #mealHomeTab, #hubPage'))); /* 全画面ページの中の入力欄では、テンキーをページより手前に出す */
   padMetrics();
   el.classList.add('np-active');
   padEl.classList.add('show');
@@ -2846,6 +2991,29 @@ PARTS.weight = {
   set: v => { weightData = Array.isArray(v) ? v : []; },
   save: () => writeJson('simple_weight', weightData)
 };
+/* ===== 睡眠・疲労感（simple_sleep / simple_fatigue：体重ログと同じ形の日次ログ）。保存の窓口（transact）へ登録 ===== */
+const rawSleep = loadJson('simple_sleep', null);
+const slst = { skipped: 0 };
+let sleepData = (typeof sanitizeSleepLog === 'function') ? sanitizeSleepLog(rawSleep, slst) : [];
+if (slst.skipped > 0) keepBroken('simple_sleep', rawSleep);
+const rawFatigue = loadJson('simple_fatigue', null);
+const fast = { skipped: 0 };
+let fatigueData = (typeof sanitizeFatigueLog === 'function') ? sanitizeFatigueLog(rawFatigue, fast) : [];
+if (fast.skipped > 0) keepBroken('simple_fatigue', rawFatigue);
+PARTS.sleep = {
+  keys: ['simple_sleep'],
+  get: () => sleepData,
+  set: v => { sleepData = Array.isArray(v) ? v : []; },
+  save: () => writeJson('simple_sleep', sleepData)
+};
+PARTS.fatigue = {
+  keys: ['simple_fatigue'],
+  get: () => fatigueData,
+  set: v => { fatigueData = Array.isArray(v) ? v : []; },
+  save: () => writeJson('simple_fatigue', fatigueData)
+};
+function sleepOn(d) { const e = sleepData.find(x => x.d === d); return e ? e.h : null; }
+function fatigueOn(d) { const e = fatigueData.find(x => x.d === d); return e ? e.f : null; }
 
 window.tplExport = function () { ensureMenu(); return JSON.parse(JSON.stringify(tplData)); };
 /* 復元：新形式はそのまま、旧形式（menuのみ）は各部位の1枠目へ。メモリ上に作るだけ（保存は呼び出し側の transact） */
@@ -3077,7 +3245,7 @@ function navDone() {
   navQueue = [];
   q.forEach(f => { try { f(); } catch (e) { console.log(e); } });
 }
-function layerFlagged() { const s = history.state; return !!(s && (s.sheet || s.me || s.ex || s.ach || s.ai || s.body || s.set || s.meal || s.edit)); }
+function layerFlagged() { const s = history.state; return !!(s && (s.sheet || s.me || s.ex || s.ach || s.ai || s.body || s.set || s.meal || s.edit || s.hub)); }
 let topOpenPage = ''; /* 最後に開いたトップ側ページ（下バーの光はこれだけで決める） */
 function syncTopNav() {
   const tn = document.getElementById('topNav');
@@ -3085,7 +3253,7 @@ function syncTopNav() {
   const btns = tn.querySelectorAll('button');
   if (!btns.length) return;
   btns.forEach(b => b.classList.remove('on'));
-  const t = topOpenPage === 'ach' ? btns[1] : topOpenPage === 'set' ? btns[2] : btns[0];
+  const t = topOpenPage === 'ach' ? btns[2] : topOpenPage === 'set' ? btns[3] : topOpenPage === 'hub' ? btns[0] : btns[1];
   if (t) t.classList.add('on');
 }
 function enterLayer(flag) {
@@ -3093,9 +3261,9 @@ function enterLayer(flag) {
     if (layerFlagged()) history.replaceState({ [flag]: 1 }, ''); /* すでに重なり用の履歴があれば差し替え（増やさない） */
     else history.pushState({ [flag]: 1 }, '');
   } catch (e) {}
-  if (flag === 'meal' || flag === 'ach' || flag === 'set') topOpenPage = flag;
-  [mealEl, achEl, setEl, bodyEl].forEach(el => { if (el) el.style.zIndex = ''; });
-  const topEl = flag === 'meal' ? mealEl : flag === 'ach' ? achEl : flag === 'set' ? setEl : flag === 'body' ? bodyEl : null;
+  if (flag === 'meal' || flag === 'ach' || flag === 'set' || flag === 'hub') topOpenPage = flag;
+  [mealEl, achEl, setEl, bodyEl, hubEl].forEach(el => { if (el) el.style.zIndex = ''; });
+  const topEl = flag === 'meal' ? mealEl : flag === 'ach' ? achEl : flag === 'set' ? setEl : flag === 'body' ? bodyEl : flag === 'hub' ? hubEl : null;
   if (topEl) topEl.style.zIndex = '121'; /* 切替中は新しいページを必ず最前面に */
   syncTopNav();
 }
@@ -3129,6 +3297,7 @@ window.addEventListener('popstate', () => {
   if (!s.ai) removeAiPage();
   if (!s.body) removeBodyPage();
   if (!s.set) removeSetPage();
+  if (!s.hub) removeHubPage();
   if (!s.meal) removeMealPage();
   if (!s.edit) removeEditPage();
   if (!layerFlagged()) { topOpenPage = ''; document.body.classList.remove('gate-switch'); syncTopNav(); } /* ページを閉じてトップに戻ったら、カレンダーの光にする */
@@ -4081,7 +4250,7 @@ function bodyPageHtml() {
         row('目標まで', diff === 0 ? '達成！' : 'あと' + fmtKg(Math.abs(diff)) + 'kg') + prog;
     }
   } else {
-    h += '<div class="ai-card"><div class="ai-line"><span>まだ体重の記録がありません。食事ホームから入れてください。</span></div></div>';
+    h += '<div class="ai-card"><div class="ai-line"><span>まだ体重の記録がありません。入力ページから入れてください。</span></div></div>';
   }
   /* 体重の記録フォームと推移グラフは食事ホームへ移設（meal58） */
   /* 設定 */

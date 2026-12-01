@@ -1066,7 +1066,7 @@ body.at-top { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
 body.at-top #bottomNav { display: none; }
 #topPage { position: relative; }
 #topNav.hidden { display: none; }
-body:has(#mealPage:not([hidden])) #topNav, body:has(#setPage:not([hidden])) #topNav, body:has(#achPage) #topNav { z-index: 122; }
+body:has(#mealPage:not([hidden])) #topNav, body:has(#setPage:not([hidden])) #topNav, body:has(#achPage) #topNav, body:has(#hubPage:not([hidden])) #topNav { z-index: 122; }
 /* ===== 食事・サプリまわり 地雷マップ（触る前に読む） =====
    1. 同じ詳細度なら「後ろのルール」が勝つ。このブロックより後ろ（1187行 .ml-acts 等）に
       共通ルールがあるので、ここに足したルールが負けることがある。勝たせたい時は
@@ -1227,3 +1227,14 @@ body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 .ml-card.ml-draft, .ml-ecard, .ml-card.ml-pcard{margin-left:-16px; margin-right:-16px; padding-left:16px; padding-right:16px;}
 #mealBody .ml-card .ml-bd, #mealBody .ml-ecard .ml-bd, #mealSuppTab .ml-card .ml-bd, #mealSuppTab .ml-ecard .ml-bd{margin-left:-16px; margin-right:-16px; padding-left:16px; padding-right:16px;}
 .hist-row{width:auto; margin-left:-16px; margin-right:-16px; padding-left:18px; padding-right:18px;}
+
+/* 入力ハブ（deliver-hub1）：見出し＋画面端までの金の線区切り。#hubBody の左右16pxに負マージンで線だけ端まで伸ばす */
+#hubBody { padding: 18px 16px calc(96px + env(safe-area-inset-bottom, 0px)); }
+.hub-sec { margin-top: 4px; }
+.hub-sec + .hub-sec { border-top: 1px solid var(--gold-line); margin: 16px -16px 0; padding: 14px 16px 0; }
+.hub-h { font-size: 12px; letter-spacing: .14em; font-weight: 700; color: var(--gold); margin-bottom: 10px; }
+.hub-fatlb { font-size: 11px; color: var(--muted); margin-top: 12px; }
+.hub-fat { display: flex; gap: 8px; margin-top: 6px; }
+.hub-fat button { flex: 1; height: 40px; background: var(--bg); border: 1px solid var(--line); color: var(--muted); border-radius: 3px; font-size: 13px; font-family: inherit; cursor: pointer; }
+.hub-fat button.on { border-color: var(--gold-line); color: var(--gold); background: rgba(var(--gold-rgb), .12); }
+#hubBody .ml-pname { flex: 1; min-width: 0; }

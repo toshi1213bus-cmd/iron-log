@@ -164,6 +164,28 @@ function sanitizeWeightLog(raw, stat) {
   });
   return Array.from(map.values()).sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0);
 }
+function sanitizeSleepLog(raw, stat) {
+  if (!Array.isArray(raw)) { if (stat && raw !== null && raw !== undefined) stat.skipped++; return []; }
+  const map = new Map();
+  raw.forEach(x => {
+    if (!x || typeof x !== 'object' || !isRealDate(x.d)) { if (stat) stat.skipped++; return; }
+    const h = typeof x.h === 'number' ? x.h : parseFloat(x.h);
+    if (!isFinite(h) || h <= 0 || h > 24) { if (stat) stat.skipped++; return; }
+    map.set(String(x.d), { d: String(x.d), h: Math.round(h * 10) / 10 });
+  });
+  return Array.from(map.values()).sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0);
+}
+function sanitizeFatigueLog(raw, stat) {
+  if (!Array.isArray(raw)) { if (stat && raw !== null && raw !== undefined) stat.skipped++; return []; }
+  const map = new Map();
+  raw.forEach(x => {
+    if (!x || typeof x !== 'object' || !isRealDate(x.d)) { if (stat) stat.skipped++; return; }
+    const f = typeof x.f === 'number' ? x.f : parseInt(x.f, 10);
+    if (!isFinite(f) || f < 0 || f > 2) { if (stat) stat.skipped++; return; }
+    map.set(String(x.d), { d: String(x.d), f: Math.round(f) });
+  });
+  return Array.from(map.values()).sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0);
+}
 /* 不正な記録は取り込まず、stat.skipped に件数を数える */
 function sanitizeWorkouts(rawWorkouts, stat) {
   if (!Array.isArray(rawWorkouts)) { if (stat) stat.skipped++; return []; }
@@ -1245,7 +1267,9 @@ function buildBackupData() {
     menuTpl: window.tplExport ? window.tplExport() : null,
     goals: PARTS.goals ? PARTS.goals.get() : {}, /* 目標データは extras.js の中にあるので、登録窓口（PARTS）経由で受け取る */
     body: PARTS.body ? PARTS.body.get() : null,
-    weight: PARTS.weight ? PARTS.weight.get() : null
+    weight: PARTS.weight ? PARTS.weight.get() : null,
+    sleep: PARTS.sleep ? PARTS.sleep.get() : null,
+    fatigue: PARTS.fatigue ? PARTS.fatigue.get() : null
   };
 }
 async function exportData() {
@@ -1304,7 +1328,7 @@ async function importFromJsonText() {
     alert('JSONの形式が正しくありません。入力内容を確認してください。');
     return;
   }
-  let rawWorkouts, rawCardios = [], rawPpl = {}, rawMenu = null, rawTpl = null, rawGoals, rawBody, rawWeight, rawHiit, rawMeals, rawSupps; /* rawGoals が undefined の間は「バックアップに目標なし＝今の目標を残す」 */
+  let rawWorkouts, rawCardios = [], rawPpl = {}, rawMenu = null, rawTpl = null, rawGoals, rawBody, rawWeight, rawSleep, rawFatigue, rawHiit, rawMeals, rawSupps; /* rawGoals が undefined の間は「バックアップに目標なし＝今の目標を残す」 */
   let oldVersionLabel = null; /* 古い版のバックアップのときだけ入る（警告に使う） */
   if (Array.isArray(imported)) {
     rawWorkouts = imported;
@@ -1332,6 +1356,8 @@ async function importFromJsonText() {
     rawGoals = (imported.goals && typeof imported.goals === 'object' && !Array.isArray(imported.goals)) ? sanitizeGoals(imported.goals) : undefined;
     rawBody = (imported.body && typeof imported.body === 'object' && !Array.isArray(imported.body)) ? sanitizeBody(imported.body) : undefined;
     rawWeight = Array.isArray(imported.weight) ? sanitizeWeightLog(imported.weight) : undefined;
+    rawSleep = Array.isArray(imported.sleep) ? sanitizeSleepLog(imported.sleep) : undefined;
+    rawFatigue = Array.isArray(imported.fatigue) ? sanitizeFatigueLog(imported.fatigue) : undefined;
     rawHiit = Array.isArray(imported.hiitDays) ? sanitizeHiitDays(imported.hiitDays) : undefined;
     rawMeals = (imported.meals && typeof imported.meals === 'object' && !Array.isArray(imported.meals)) ? sanitizeMeals(imported.meals) : undefined;
     rawSupps = (imported.supps && typeof imported.supps === 'object' && !Array.isArray(imported.supps)) ? sanitizeSupps(imported.supps) : undefined;
@@ -1350,17 +1376,19 @@ async function importFromJsonText() {
     return;
   }
   /* 2) 件数を見せて確認（除外があればその件数も） */
-  const msg = `トレーニング ${newWorkouts.length}件・有酸素 ${newCardios.length}件` + (rawGoals !== undefined ? `・目標 ${Object.keys(rawGoals).length}件` : '') + (rawWeight !== undefined ? `・体重 ${rawWeight.length}件` : '') + (rawHiit !== undefined ? `・HIIT ${rawHiit.length}件` : '') + (rawMeals !== undefined ? `・食事 ${Object.keys(rawMeals.days).length}日分` : '') + (rawBody !== undefined ? '・身体設定' : '') + `で上書きします。` +
+  const msg = `トレーニング ${newWorkouts.length}件・有酸素 ${newCardios.length}件` + (rawGoals !== undefined ? `・目標 ${Object.keys(rawGoals).length}件` : '') + (rawWeight !== undefined ? `・体重 ${rawWeight.length}件` : '') + (rawSleep !== undefined ? `・睡眠 ${rawSleep.length}件` : '') + (rawFatigue !== undefined ? `・疲労感 ${rawFatigue.length}件` : '') + (rawHiit !== undefined ? `・HIIT ${rawHiit.length}件` : '') + (rawMeals !== undefined ? `・食事 ${Object.keys(rawMeals.days).length}日分` : '') + (rawBody !== undefined ? '・身体設定' : '') + `で上書きします。` +
     (skipped > 0 ? `<br>不正なデータ ${skipped}件は除外されます。` : '') +
     (oldVersionLabel ? `<br>⚠ 古い版（${oldVersionLabel}）のバックアップです。内容を確認してください。` : '') + 'よろしいですか？';
   if (!(await askConfirm(msg, '復元'))) return;
   /* 3) 上書き前の状態を simple_pre_restore に控えてから、記録・有酸素・部位・メニューを1つの取引で入れ替える。
         失敗したらメモリ・保存領域とも全部元に戻す */
-  const prevBackup = { workouts, cardios, hiitDays: hiitDays, meals: mealStore, supps: suppStore, stocks: stockStore, dayPplMap, menu: menuData, goals: PARTS.goals ? PARTS.goals.get() : {}, body: PARTS.body ? PARTS.body.get() : null, weight: PARTS.weight ? PARTS.weight.get() : null };
+  const prevBackup = { workouts, cardios, hiitDays: hiitDays, meals: mealStore, supps: suppStore, stocks: stockStore, dayPplMap, menu: menuData, goals: PARTS.goals ? PARTS.goals.get() : {}, body: PARTS.body ? PARTS.body.get() : null, weight: PARTS.weight ? PARTS.weight.get() : null, sleep: PARTS.sleep ? PARTS.sleep.get() : null, fatigue: PARTS.fatigue ? PARTS.fatigue.get() : null };
   const restoreParts = ['workouts', 'cardios', 'dayPpl', 'menu'];
   if (rawGoals !== undefined && PARTS.goals) restoreParts.push('goals'); /* 目標入りのバックアップだけ、目標も入れ替える */
   if (rawBody !== undefined && PARTS.body) restoreParts.push('body');
   if (rawWeight !== undefined && PARTS.weight) restoreParts.push('weight');
+  if (rawSleep !== undefined && PARTS.sleep) restoreParts.push('sleep');
+  if (rawFatigue !== undefined && PARTS.fatigue) restoreParts.push('fatigue');
   if (rawHiit !== undefined) restoreParts.push('hiit');
   if (rawMeals !== undefined) restoreParts.push('meals');
   if (rawSupps !== undefined) restoreParts.push('supps');
@@ -1372,6 +1400,8 @@ async function importFromJsonText() {
     if (rawGoals !== undefined && PARTS.goals) PARTS.goals.set(rawGoals); /* 目標データは extras.js の中にあるので、登録窓口（PARTS）経由で差し替える */
     if (rawBody !== undefined && PARTS.body) PARTS.body.set(rawBody);
     if (rawWeight !== undefined && PARTS.weight) PARTS.weight.set(rawWeight);
+    if (rawSleep !== undefined && PARTS.sleep) PARTS.sleep.set(rawSleep);
+    if (rawFatigue !== undefined && PARTS.fatigue) PARTS.fatigue.set(rawFatigue);
     if (rawHiit !== undefined) hiitDays = rawHiit;
     if (rawMeals !== undefined) mealStore = rawMeals;
     if (rawSupps !== undefined) suppStore = rawSupps;
