@@ -4577,7 +4577,8 @@ function hiitFinish() {
   hiitShowSetup();
   markHiitDay(d, st.cfg.name, { w: st.cfg.work, r: st.cfg.rest, n: st.cfg.rounds });
   requestRender('all');
-  alert('HIIT完了！🔥');
+  /* HIIT完了のご褒美（reward2）：トーストの代わりにPRと同じハンコ演出。文字は「HIIT完了！○ラウンド！」だけ */
+  try { showPRModal('HIIT完了！' + st.cfg.rounds + 'ラウンド！', null); } catch (e) { console.log(e); }
 }
 (function hiitInit() {
   if (!document.getElementById('hiitWork')) return;
