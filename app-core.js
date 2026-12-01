@@ -44,7 +44,7 @@ function formatDate(dateStr) {
   return `${parseInt(parts[1])}/${parseInt(parts[2])}`;
 }
 function escapeHtml(str) {
-  return str.replace(/[&<>'"]/g, t => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[t] || t));
+  return String(str == null ? '' : str).replace(/[&<>'"]/g, t => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[t] || t));
 }
 function blurActive() {
   const a = document.activeElement;
@@ -1328,7 +1328,7 @@ async function importFromJsonText() {
     alert('JSONの形式が正しくありません。入力内容を確認してください。');
     return;
   }
-  let rawWorkouts, rawCardios = [], rawPpl = {}, rawMenu = null, rawTpl = null, rawGoals, rawBody, rawWeight, rawSleep, rawFatigue, rawHiit, rawMeals, rawSupps; /* rawGoals が undefined の間は「バックアップに目標なし＝今の目標を残す」 */
+  let rawWorkouts, rawCardios = [], rawPpl = {}, rawMenu = null, rawTpl = null, rawGoals, rawBody, rawWeight, rawSleep, rawFatigue, rawHiit, rawMeals, rawSupps, rawStocks; /* rawGoals が undefined の間は「バックアップに目標なし＝今の目標を残す」 */
   let oldVersionLabel = null; /* 古い版のバックアップのときだけ入る（警告に使う） */
   if (Array.isArray(imported)) {
     rawWorkouts = imported;
@@ -1376,7 +1376,7 @@ async function importFromJsonText() {
     return;
   }
   /* 2) 件数を見せて確認（除外があればその件数も） */
-  const msg = `トレーニング ${newWorkouts.length}件・有酸素 ${newCardios.length}件` + (rawGoals !== undefined ? `・目標 ${Object.keys(rawGoals).length}件` : '') + (rawWeight !== undefined ? `・体重 ${rawWeight.length}件` : '') + (rawSleep !== undefined ? `・睡眠 ${rawSleep.length}件` : '') + (rawFatigue !== undefined ? `・疲労感 ${rawFatigue.length}件` : '') + (rawHiit !== undefined ? `・HIIT ${rawHiit.length}件` : '') + (rawMeals !== undefined ? `・食事 ${Object.keys(rawMeals.days).length}日分` : '') + (rawBody !== undefined ? '・身体設定' : '') + `で上書きします。` +
+  const msg = `トレーニング ${newWorkouts.length}件・有酸素 ${newCardios.length}件` + (rawGoals !== undefined ? `・目標 ${Object.keys(rawGoals).length}件` : '') + (rawWeight !== undefined ? `・体重 ${rawWeight.length}件` : '') + (rawSleep !== undefined ? `・睡眠 ${rawSleep.length}件` : '') + (rawFatigue !== undefined ? `・疲労感 ${rawFatigue.length}件` : '') + (rawHiit !== undefined ? `・HIIT ${rawHiit.length}件` : '') + (rawMeals !== undefined ? `・食事 ${Object.keys(rawMeals.days).length}日分` : '') + (rawSupps !== undefined ? '・サプリ' : '') + (rawStocks !== undefined ? `・サプリ在庫 ${rawStocks.length}件` : '') + (rawBody !== undefined ? '・身体設定' : '') + `で上書きします。` +
     (skipped > 0 ? `<br>不正なデータ ${skipped}件は除外されます。` : '') +
     (oldVersionLabel ? `<br>⚠ 古い版（${oldVersionLabel}）のバックアップです。内容を確認してください。` : '') + 'よろしいですか？';
   if (!(await askConfirm(msg, '復元'))) return;

@@ -770,10 +770,8 @@ body.tp-open { padding-bottom: calc(var(--tp-h, 340px) + 16px); }
 .sh-sec { padding: 14px 0 8px; font-size: 11px; letter-spacing: 0.2em; color: var(--muted); }
 .sh-foot { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 12px 14px calc(12px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); background: var(--bg); }
 .sh-foot button { min-height: 44px; padding: 0 4px; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; border-radius: 3px; border: 1px solid var(--gold-line); color: var(--gold); }
-.sh-foot.four { grid-template-columns: 1fr 1fr 1fr 1fr; }
 .sh-foot.five { grid-template-columns: repeat(5, 1fr); }
 .sh-foot.five button { font-size: 11px; letter-spacing: 0; padding: 0 2px; }
-.sh-foot.four button { font-size: 11px; letter-spacing: 0; padding: 0 2px; }
 
 /* ================= 追加: 調子ラベル（ホーム種目行の「今日／前回」の横） =================
    上昇・好調＝金文字＋金枠／停滞注意・下降＝赤文字＋赤枠／プラトー＝赤文字＋金枠／記録なし＝白系・枠なし */
@@ -998,10 +996,7 @@ button:active { transform: scale(.95); }
 
 /* ================= 身体データページ ================= */
 .bd-input { width: 110px; padding: 6px 8px; background: var(--bg); border: 1px solid var(--gold-line); border-radius: 3px; color: var(--text); font-size: 14px; }
-.bd-form { padding: 4px 14px 0; }
-.bd-daterow { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
 .bd-date { font-size: 14px; }
-.bd-wrow { display: flex; align-items: center; gap: 8px; }
 .bd-chips { display: inline-flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 .bd-saverow { padding: 12px 14px 0; }
 .bd-graph { margin: 0 14px; }
@@ -1012,7 +1007,6 @@ button:active { transform: scale(.95); }
 .bd-leg .lg-g::before { background: var(--gold); }
 .bd-leg .lg-r { color: #e58984; }
 .bd-leg .lg-r::before { background: #d96b66; }
-.bd-witem { cursor: pointer; }
 
 /* 会議の採用分：数字の等幅表示とゴリラカード共有ボタン */
 body { font-variant-numeric: tabular-nums; }

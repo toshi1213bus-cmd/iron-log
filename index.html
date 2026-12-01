@@ -10,8 +10,8 @@ try { var _t = localStorage.getItem('iron_theme'); if (_t === 'ocean' || _t === 
 </script>
 <script src="https://cdn.tailwindcss.com/3.4.17"></script>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@300;500;600&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="theme.css?v=143">
-  <link rel="stylesheet" href="bg.css">
+<link rel="stylesheet" href="theme.css?v=145">
+  <link rel="stylesheet" href="bg.css?v=145">
 <meta name="theme-color" content="#0a0a0b">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -47,7 +47,7 @@ try { var _t = localStorage.getItem('iron_theme'); if (_t === 'ocean' || _t === 
   <div class="bg-gray-800 border border-gray-700 rounded-2xl">
     <!-- インターバルタイマー（左：＋/− ・中央：時間 ・右：START/STOP） -->
     <div class="tm-wrap">
-      <div id="timerRow" class="tm-row">
+      <div class="tm-row">
         <div class="tm-col">
           <button type="button" class="tm-btn" onclick="adjustTimer(1)">＋</button>
           <button type="button" class="tm-btn" onclick="adjustTimer(-1)">−</button>
@@ -112,9 +112,9 @@ try { var _t = localStorage.getItem('iron_theme'); if (_t === 'ocean' || _t === 
         </button>
       </div>
     </div>
-    <div id="hiitSection" class="card-sep">
+    <div class="card-sep">
       <div class="p-3.5">
-        <button type="button" id="hiitBtn" class="hiit-btn" onclick="toggleHiit()">HIITタイマー<span class="ex-toggle-icon" id="hiitChev"></span></button>
+        <button type="button" class="hiit-btn" onclick="toggleHiit()">HIITタイマー<span class="ex-toggle-icon" id="hiitChev"></span></button>
         <div id="hiitBody" class="hidden">
           <div id="hiitSetup">
             <div class="hiit-presets">
@@ -159,9 +159,7 @@ try { var _t = localStorage.getItem('iron_theme'); if (_t === 'ocean' || _t === 
 
 <!-- ================= 3. 分析タブ（旧「編集・分析/設定」。カレンダーはトップへ、設定は共通設定ページへ移動） ================= -->
 <div id="tabContentSettings" class="hidden">
-  <div id="subAnalysis">
-    <div id="analysisBody"></div>
-  </div>
+  <div id="analysisBody"></div>
 </div>
 
 <!-- ================= 共通設定ページ（トップから開く。バックアップ・テーマ・ヘルプ） ================= -->
@@ -243,7 +241,7 @@ try { var _t = localStorage.getItem('iron_theme'); if (_t === 'ocean' || _t === 
   </div>
 </div>
 
-<!-- ================= 下タブ（画面下に固定） ================= -->
+<!-- ================= 入力ハブページ ================= -->
 <div id="hubPage" class="full-page" hidden>
   <div class="dt-head">
     <div class="dt-ttl"><span class="hm-en">入力</span></div>
@@ -251,6 +249,7 @@ try { var _t = localStorage.getItem('iron_theme'); if (_t === 'ocean' || _t === 
   <div class="dt-body" id="hubBody"></div>
 </div>
 
+<!-- ================= 下タブ（画面下に固定） ================= -->
 <nav id="bottomNav">
   <button type="button" data-t="home" onclick="switchTab('home')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 9.8V20h11V9.8"/><path d="M10 20v-5h4v5"/></svg><span>ホーム</span></button>
   <button type="button" data-t="workout" onclick="switchTab('workout')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6.8 6.8v10.4M3.8 9.2v5.6M17.2 6.8v10.4M20.2 9.2v5.6M6.8 12h10.4"/></svg><span>修行</span></button>
@@ -267,8 +266,8 @@ try { var _t = localStorage.getItem('iron_theme'); if (_t === 'ocean' || _t === 
   <span class="nav-sp" aria-hidden="true"></span>
 </nav>
 
-<script src="app-core.js"></script>
-<script src="extras.js?v=144"></script>
+<script src="app-core.js?v=145"></script>
+<script src="extras.js?v=145"></script>
 <script>
 /* サービスワーカー登録：オフラインでも開けるようにする（sw.js） */
 if ('serviceWorker' in navigator) {

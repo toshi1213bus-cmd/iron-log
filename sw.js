@@ -15,7 +15,7 @@
    ③ 最初の保存で、ファイルが1つ欠けていても全体が失敗しない。
    ============================================================ */
 
-const CACHE_NAME = 'ppl-cache-v140';   /* ← 名前を変えると、古い保存が全部消える */
+const CACHE_NAME = 'ppl-cache-v145';   /* ← 名前を変えると、古い保存が全部消える */
 const NET_TIMEOUT_MS = 4000;         /* ネットを待つ最大時間（ミリ秒） */
 
 /* 最初に保存しておくアプリ本体のファイル */
@@ -86,7 +86,10 @@ self.addEventListener('fetch', (event) => {
 
   event.respondWith((async () => {
     /* ネットから取得。成功したら保存も更新（待たされても裏で続く） */
-    const net = fetch(request).then((response) => {
+    /* 同じサイトのファイルは、ブラウザの一時保存（HTTPキャッシュ）を使わず必ず最新を確認する。
+       他サイト（Tailwind・フォント）は従来どおり */
+    const sameOrigin = new URL(request.url).origin === self.location.origin;
+    const net = (sameOrigin ? fetch(request, { cache: 'no-cache' }) : fetch(request)).then((response) => {
       if (response && (response.status === 200 || response.type === 'opaque')) {
         const copy = response.clone();
         caches.open(CACHE_NAME).then((cache) => cache.put(key, copy)).catch(() => {});
