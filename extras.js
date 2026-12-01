@@ -1248,16 +1248,25 @@ function weightFormHtml() {
     '<button type="button" class="goal-btn" onclick="mhWSave()">保存</button>' +
     (cur !== null ? '<button type="button" class="goal-btn danger" onclick="mhWDel()">削除</button>' : '') + '</div>';
 }
+let mhWeeks = 3; /* 食事ホームのグラフ期間（週間）。体重・摂取で共通＝時間軸を合わせる（meal64） */
+function mhDays() { const t = dstr(new Date()), out = []; for (let i = 7 * mhWeeks - 1; i >= 0; i--) out.push(shiftDate(t, -i)); return out; }
+function mhSpanBtns() {
+  return [1, 2, 3].map(n => '<button type="button" class="gr-btn' + (n === mhWeeks ? ' on' : '') + '" onclick="mhSetWeeks(' + n + ')" aria-pressed="' + (n === mhWeeks ? 'true' : 'false') + '">' + n + '週間</button>').join('');
+}
+window.mhSetWeeks = function (n) { if (n === mhWeeks) return; mhWeeks = n; renderMealHome(); };
 function weightGraphHtml() {
   const b = bodyData;
   if (weightData.length < 2) return '<div class="mh-note">2日分たまると推移グラフが出ます。</div>';
-  const xs = weightData.slice(-30);
+  const days = mhDays(), N = days.length, d0 = days[0];
+  const xs = weightData.filter(x => x.d >= d0);
+  if (xs.length < 2) return '<div class="mh-note">この期間は記録が' + xs.length + '日分です。2日分たまると推移グラフが出ます。</div>';
   const vs = xs.map(x => x.kg);
   const av = xs.map(x => { const a = weightAvg(shiftDate(x.d, -6), x.d); return a === null ? x.kg : Math.round(a * 10) / 10; });
   let mn = Math.min(...vs, ...av), mx = Math.max(...vs, ...av);
   if (b.targetKg > 0) { mn = Math.min(mn, b.targetKg); mx = Math.max(mx, b.targetKg); }
+  const pos = xs.map(x => Math.round((new Date(x.d) - new Date(d0)) / 864e5) / (N - 1));
   return '<div class="bd-graph"><div class="bd-leg"><span class="lg-g">体重</span><span class="lg-r">週平均</span></div>' +
-    line(vs, 340, 170, xs.map(x => x.d), av, null, { min: Math.floor(mn - 1), max: Math.ceil(mx + 1), fmtV: x => x, plotPx: 8 }, null, b.targetKg > 0 ? b.targetKg : null) + '</div>';
+    line(vs, 340, 170, xs.map(x => x.d), av, null, { min: Math.floor(mn - 1), max: Math.ceil(mx + 1), fmtV: x => x, plotPx: 8, xs: pos }, null, b.targetKg > 0 ? b.targetKg : null) + '</div>';
 }
 window.mhWPrev = function () { const base = bodyState.date || dstr(new Date()); const nd = shiftDate(base, -1); if (nd <= dstr(new Date())) { bodyState.date = nd; renderHub(); } };
 window.mhWNext = function () { const base = bodyState.date || dstr(new Date()); const nd = shiftDate(base, 1); if (nd <= dstr(new Date())) { bodyState.date = nd; renderHub(); } };
@@ -1281,8 +1290,8 @@ window.mhWDel = async function () {
 function renderMealHome() {
   const el = document.getElementById('mealHomeTab');
   if (!el) return;
-  el.innerHTML = '<div class="mh-h">体重推移</div>' + weightGraphHtml() +
-    '<div class="mh-sec"><div class="mh-h">総摂取kcal</div>' + intakeGraphHtml() + '</div>' +
+  el.innerHTML = '<div class="mh-hrow"><div class="mh-h">体重推移</div><div class="mh-spans">' + mhSpanBtns() + '</div></div>' + weightGraphHtml() +
+    '<div class="mh-sec"><div class="mh-hrow"><div class="mh-h">総摂取kcal</div><div class="mh-spans">' + mhSpanBtns() + '</div></div>' + intakeGraphHtml() + '</div>' +
     '<div class="mh-sec"><div class="mh-h">回復量</div>' + recoveryHtml() + '</div>' +
     '<div class="mh-sec">' + waterHtml() + '</div>';
 }
@@ -2690,9 +2699,10 @@ function line(v, w, h, dates, rm, lab, ax, tap, goal) {
   const useAx = big && !!ax && ax.max > ax.min, fv = (ax && ax.fmtV) || (x => x); /* ax … 縦軸 { min, max, fmtV }。指定時は最小〜最大を固定し、左に目盛りを出す */
   const px = big ? (useAx ? 38 : 22) : 5, pt = big ? 26 : 8, pb = big ? (hasRm ? 36 : 24) : 8;
   const ppx = (useAx && ax.plotPx != null) ? ax.plotPx : px; /* 描画範囲だけ広げる場合（体重グラフ） */
+  const xsOk = useAx && Array.isArray(ax.xs) && ax.xs.length === n; /* 日付軸モード：点の横位置を期間内の割合（0〜1）で指定する（食事ホームの体重グラフが摂取グラフと軸を合わせるため） */
   const toPts = arr => {
     const mn = useAx ? ax.min : Math.min(...arr), mx = useAx ? ax.max : Math.max(...arr), r = (mx - mn) || 1;
-    return arr.map((y, i) => [ppx + i * (w - 2 * ppx) / (n - 1), h - pb - (y - mn) / r * (h - pt - pb)]);
+    return arr.map((y, i) => [ppx + (xsOk ? ax.xs[i] : i / (n - 1)) * (w - 2 * ppx), h - pb - (y - mn) / r * (h - pt - pb)]);
   };
   const f = x => x.toFixed(1);
   const P = toPts(v), d = curvePath(P);
@@ -4206,16 +4216,14 @@ function stashBodyForm() {
 }
 /* 摂取の推移（直近28日・記録のある日だけ棒を出す。0kcalと記録なしを混ぜない） */
 function intakeGraphHtml() {
-  const today = dstr(new Date());
-  const days = [];
-  for (let i = 27; i >= 0; i--) days.push(shiftDate(today, -i));
+  const days = mhDays(), N = days.length;
   const vals = days.map(d => mealEntriesOn(d).length ? mealDayKcal(d) : null);
   const rec = vals.filter(v => v !== null);
   if (!rec.length) return '<div class="mh-note">食事の記録がまだありません。</div>';
   const c = bodyCalc();
   const goal = c ? c.kcal : 0;
   const mx = Math.max.apply(null, rec.concat(goal > 0 ? [goal] : [])) * 1.1;
-  const W = 340, H = 150, base = H - 16, top = 10, bw = W / 28;
+  const W = 340, H = 150, base = H - 16, top = 10, bw = W / N;
   const f1 = x => Math.round(x * 10) / 10;
   let g = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img">';
   if (goal > 0) {
@@ -4230,10 +4238,10 @@ function intakeGraphHtml() {
   });
   g += '<line x1="0" x2="' + W + '" y1="' + base + '" y2="' + base + '" stroke="#2a2a2c" stroke-width="1"/>';
   g += '<text x="0" y="' + (H - 3) + '" font-size="10.5" fill="#ddd6c4">' + fmtD(days[0]) + '</text>' +
-    '<text x="' + (W / 2) + '" y="' + (H - 3) + '" text-anchor="middle" font-size="10.5" fill="#ddd6c4">' + fmtD(days[14]) + '</text>' +
-    '<text x="' + W + '" y="' + (H - 3) + '" text-anchor="end" font-size="10.5" fill="#ddd6c4">' + fmtD(days[27]) + '</text></svg>';
+    '<text x="' + (W / 2) + '" y="' + (H - 3) + '" text-anchor="middle" font-size="10.5" fill="#ddd6c4">' + fmtD(days[Math.floor(N / 2)]) + '</text>' +
+    '<text x="' + W + '" y="' + (H - 3) + '" text-anchor="end" font-size="10.5" fill="#ddd6c4">' + fmtD(days[N - 1]) + '</text></svg>';
   const avg = Math.round(rec.reduce((a, b) => a + b, 0) / rec.length);
-  return '<div class="bd-graph">' + g + '</div><div class="hm-sub">記録 ' + rec.length + '日・平均 ' + nf(avg) + 'kcal（記録した日の平均）</div>';
+  return '<div class="bd-graph">' + g + '</div><div class="hm-sub">直近' + mhWeeks + '週間・記録 ' + rec.length + '日・平均 ' + nf(avg) + 'kcal（記録した日の平均）</div>';
 }
 function bodyPageHtml() {
   const b = bodyData, f = bodyState.form, c = bodyCalc(), lw = latestWeight();
