@@ -393,7 +393,7 @@ function renderAnalysis() {
     Object.keys(AN_MODES).map(k => '<button type="button" class="gr-btn' + (k === anMode ? ' on' : '') + '" data-an="mode" data-m="' + k +
       '" aria-pressed="' + (k === anMode ? 'true' : 'false') + '">' + AN_MODES[k].label + '</button>').join('') +
     '</div><div class="dt-n an-pers">' + [3, 6, 12].map(m => '<button type="button" class="gr-btn' + (m === anMonths ? ' on' : '') + '" data-an="span" data-m="' + m + '" aria-pressed="' + (m === anMonths ? 'true' : 'false') + '">' + m + 'か月</button>').join('') + '</div><div class="dt-graph" id="anGraph">' + anGraphHtml() + '</div><div class="gr-info" id="anInfo">' + anInfoHtml() + '</div></div>';
-  el.innerHTML = anTabsHtml() + '<div id="anCard">' + anCardHtml() + '</div>' + trend + '<button type="button" class="ai-btn" data-an="ai">分析させる</button>'; /* プロフィールはカレンダー直下。分析させるはページ最下部。月間推移は週間・月間どちらでも常時表示 */
+  el.innerHTML = anTabsHtml() + '<div id="anCard">' + anCardHtml() + '</div>' + trend; /* プロフィールはカレンダー直下。月間推移は週間・月間どちらでも常時表示（「分析させる」は廃止し、入口はトップの下タブ「分析」へ：navmode1） */
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-an]');
@@ -974,7 +974,7 @@ function aiPageHtml() {
     aiReport().map(s => (s.t ? '<div class="dt-sec">' + s.t + '</div>' : '') + '<div class="ai-card">' + s.lines.map(t => '<div class="ai-line"><span class="ai-dot">◆</span><span>' + t + '</span></div>').join('') + '</div>').join('') +
     '<div class="ai-note">この分析は端末内の記録だけから自動生成しています（外部AI・通信は使っていません）。</div></div>';
 }
-function openAiAnalysis() {
+window.openAiAnalysis = function () {
   openLayer('ai', () => !aiEl && !achEl && !detailEl && !sheetEl && !editorOpen(), () => {
     aiEl = document.createElement('div');
     aiEl.id = 'aiPage';
@@ -1089,7 +1089,7 @@ window.enterTop = enterTop;
 window.navHome = function () { try { navigator.vibrate && navigator.vibrate(10); } catch (e) {} enterTop(); };
 /* トップの下バー：カレンダーへ直接戻る（開いているページを全部閉じる） */
 window.goCalendar = function () {
-  removeBodyPage(); removeMealPage(); removeAch(); removeSetPage(); removeHubPage();
+  removeBodyPage(); removeMealPage(); removeAch(); removeSetPage(); removeHubPage(); removeAiPage();
   topOpenPage = '';
   try { history.replaceState({}, ''); } catch (e) {}
   document.body.classList.remove('gate-switch');
@@ -1106,8 +1106,8 @@ window.gateGo = function (btn, fn) {
   }
   (() => {
     document.body.classList.add('gate-switch'); /* バーからの切替では出現アニメを止める。外すのはトップに戻ったときだけ（途中で外すとアニメが再始動して透ける） */
-    const bMeal = mealEl, bAch = achEl, bSet = setEl, bHub = hubEl;
-    const before = bMeal ? 'meal' : bAch ? 'ach' : bSet ? 'set' : bHub ? 'hub' : '';
+    const bMeal = mealEl, bAch = achEl, bSet = setEl, bHub = hubEl, bAi = aiEl;
+    const before = bMeal ? 'meal' : bAch ? 'ach' : bSet ? 'set' : bHub ? 'hub' : bAi ? 'ai' : '';
     try { fn(); } catch (e) { console.log(e); }
     const whichNow = () => {
       const tp = document.getElementById('topPage');
@@ -1116,10 +1116,11 @@ window.gateGo = function (btn, fn) {
       if (achEl && achEl !== bAch) return 'ach';
       if (setEl && setEl !== bSet) return 'set';
       if (hubEl && hubEl !== bHub) return 'hub';
+      if (aiEl && aiEl !== bAi) return 'ai';
       return before;
     };
     const dropBefore = () => {
-      if (before === 'meal') removeMealPage(); else if (before === 'ach') removeAch(); else if (before === 'hub') removeHubPage(); else removeSetPage();
+      if (before === 'meal') removeMealPage(); else if (before === 'ach') removeAch(); else if (before === 'hub') removeHubPage(); else if (before === 'ai') removeAiPage(); else removeSetPage();
       if (bodyEl) removeBodyPage();
     };
     const now = whichNow();
@@ -3316,7 +3317,7 @@ function syncTopNav() {
   const btns = tn.querySelectorAll('button');
   if (!btns.length) return;
   btns.forEach(b => b.classList.remove('on'));
-  const t = topOpenPage === 'ach' ? btns[2] : topOpenPage === 'set' ? btns[3] : topOpenPage === 'hub' ? btns[0] : btns[1];
+  const t = topOpenPage === 'ai' ? btns[0] : topOpenPage === 'hub' ? btns[1] : topOpenPage === 'ach' ? btns[3] : topOpenPage === 'set' ? btns[4] : btns[2];
   if (t) t.classList.add('on');
 }
 function enterLayer(flag) {
@@ -3324,9 +3325,9 @@ function enterLayer(flag) {
     if (layerFlagged()) history.replaceState({ [flag]: 1 }, ''); /* すでに重なり用の履歴があれば差し替え（増やさない） */
     else history.pushState({ [flag]: 1 }, '');
   } catch (e) {}
-  if (flag === 'meal' || flag === 'ach' || flag === 'set' || flag === 'hub') topOpenPage = flag;
-  [mealEl, achEl, setEl, bodyEl, hubEl].forEach(el => { if (el) el.style.zIndex = ''; });
-  const topEl = flag === 'meal' ? mealEl : flag === 'ach' ? achEl : flag === 'set' ? setEl : flag === 'body' ? bodyEl : flag === 'hub' ? hubEl : null;
+  if (flag === 'meal' || flag === 'ach' || flag === 'set' || flag === 'hub' || flag === 'ai') topOpenPage = flag;
+  [mealEl, achEl, setEl, bodyEl, hubEl, aiEl].forEach(el => { if (el) el.style.zIndex = ''; });
+  const topEl = flag === 'meal' ? mealEl : flag === 'ach' ? achEl : flag === 'set' ? setEl : flag === 'body' ? bodyEl : flag === 'hub' ? hubEl : flag === 'ai' ? aiEl : null;
   if (topEl) topEl.style.zIndex = '121'; /* 切替中は新しいページを必ず最前面に */
   syncTopNav();
 }

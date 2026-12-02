@@ -406,8 +406,8 @@ body .ex-toggle-icon.is-open {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   align-items: center;
-  background: rgba(var(--bg-rgb), .92);
-  border: 1px solid var(--line);
+  background: rgba(66, 26, 22, .95); /* バーはモード色（トレーニング=赤）：navmode1 */
+  border: 1px solid rgba(198, 96, 90, .6);
   border-radius: 24px;
   box-shadow: 0 10px 28px rgba(0,0,0,.5);
   z-index: 50;
@@ -1060,7 +1060,7 @@ body.at-top { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
 body.at-top #bottomNav { display: none; }
 #topPage { position: relative; }
 #topNav.hidden { display: none; }
-body:has(#mealPage:not([hidden])) #topNav, body:has(#setPage:not([hidden])) #topNav, body:has(#achPage) #topNav, body:has(#hubPage:not([hidden])) #topNav { z-index: 122; }
+body:has(#mealPage:not([hidden])) #topNav, body:has(#setPage:not([hidden])) #topNav, body:has(#achPage) #topNav, body:has(#hubPage:not([hidden])) #topNav, body:has(#aiPage) #topNav { z-index: 122; }
 /* ===== 食事・サプリまわり 地雷マップ（触る前に読む） =====
    1. 同じ詳細度なら「後ろのルール」が勝つ。このブロックより後ろ（1187行 .ml-acts 等）に
       共通ルールがあるので、ここに足したルールが負けることがある。勝たせたい時は
@@ -1082,7 +1082,7 @@ body:has(#mealPage:not([hidden])) #topNav, body:has(#setPage:not([hidden])) #top
 .pf-body { margin: 10px 0 2px; }
 #saveMark { position: fixed; right: 16px; bottom: calc(94px + env(safe-area-inset-bottom, 0px)); z-index: 60; font-size: 10px; letter-spacing: .1em; color: var(--muted); pointer-events: none; } /* 最新の自動控えの日付（snap1）。全画面レイヤー（z-120）の下に隠れる */
 body:not(.at-top) #saveMark { display: none; } /* トップ以外（フィットネス・食事モード）では出さない */
-#topNav { position: fixed; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); width: calc(100% - 24px); max-width: 26.5rem; display: grid; grid-template-columns: repeat(5, 1fr); align-items: center; background: rgba(var(--bg-rgb), .92); border: 1px solid var(--line); border-radius: 24px; box-shadow: 0 10px 28px rgba(0,0,0,.5); z-index: 50; }
+#topNav { position: fixed; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); width: calc(100% - 24px); max-width: 26.5rem; display: grid; grid-template-columns: repeat(5, 1fr); align-items: center; background: rgba(21, 38, 66, .95); border: 1px solid rgba(88, 134, 205, .6); border-radius: 24px; box-shadow: 0 10px 28px rgba(0,0,0,.5); z-index: 50; } /* バーはモード色（トップ=青）：navmode1 */
 #topNav button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 8px 0 9px; background: none; border: none; font-size: 12px; font-weight: 500; letter-spacing: 0.1em; color: var(--muted); cursor: pointer; }
 #topNav button svg { width: 21px; height: 21px; flex: none; }
 #topNav button.on { color: var(--gold); box-shadow: inset 0 2px 0 var(--gold); background: linear-gradient(180deg, rgba(var(--gold-rgb), .16), rgba(var(--gold-rgb), 0) 72%); }
@@ -1093,9 +1093,9 @@ body:not(.at-top) #saveMark { display: none; } /* トップ以外（フィット
 #topNav button.nav-c svg, #bottomNav button.nav-c svg, #mealNav button.nav-c svg { width: 26px; height: 26px; }
 #topNav button.nav-c.on { color: var(--on-gold); background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); box-shadow: 0 6px 16px rgba(0,0,0,.5), 0 0 0 2px var(--gold), 0 0 18px rgba(var(--gold-rgb), .55); }
 #topNav button.nav-c.on svg { filter: none; }
-#bottomNav button.nav-c { background: var(--np-red); color: #17130e; box-shadow: 0 6px 16px rgba(0,0,0,.5), inset 0 0 0 1px rgba(0,0,0,.25); } /* フィットネス側の丸は朱印の赤＋黒アイコン（トップ側の金と見分ける） */
+/* 中央の丸は3モードとも金に統一（navmode1）：色分けはバーの色で担う */
 /* ================= 食事モードの下タブ ================= */
-#mealNav { position: fixed; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); width: calc(100% - 24px); max-width: 26.5rem; display: none; grid-template-columns: repeat(5, 1fr); align-items: center; background: rgba(var(--bg-rgb), .92); border: 1px solid var(--line); border-radius: 24px; box-shadow: 0 10px 28px rgba(0,0,0,.5); z-index: 122; }
+#mealNav { position: fixed; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); width: calc(100% - 24px); max-width: 26.5rem; display: none; grid-template-columns: repeat(5, 1fr); align-items: center; background: rgba(20, 54, 40, .95); border: 1px solid rgba(114, 214, 160, .55); border-radius: 24px; box-shadow: 0 10px 28px rgba(0,0,0,.5); z-index: 122; } /* バーはモード色（身体管理=緑）：navmode1 */
 body.at-meal #mealNav { display: grid; }
 body.at-meal #bottomNav { display: none; }
 #mealHomeTab, #mealSuppTab { padding: 18px 16px 110px; }
@@ -1145,7 +1145,7 @@ body.at-meal #bottomNav { display: none; }
 #mealNav button svg { width: 21px; height: 21px; flex: none; }
 #mealNav button.on { color: var(--gold); box-shadow: inset 0 2px 0 var(--gold); background: linear-gradient(180deg, rgba(var(--gold-rgb), .16), rgba(var(--gold-rgb), 0) 72%); }
 #mealNav button.on svg { filter: drop-shadow(0 0 6px rgba(var(--gold-rgb), .45)); }
-#mealNav button.nav-c { background: #72d6a0; color: #17130e; box-shadow: 0 6px 16px rgba(0,0,0,.5), inset 0 0 0 1px rgba(0,0,0,.25); } /* 食事側の丸は緑地＋黒アイコン */
+/* （食事側の丸も共通の金：navmode1） */
 .full-page { position: fixed; inset: 0; max-width: 28rem; margin: 0 auto; background: var(--bgimg); z-index: 120; display: flex; flex-direction: column; }
 #mealPage { background: var(--bgimg-meal, var(--bgimg)); background-size: cover; background-position: center; }
 #mealPage::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(rgba(0,0,0,.16), rgba(0,0,0,.16)), linear-gradient(180deg, rgba(0,0,0,.10), rgba(0,0,0,0) 26%, rgba(0,0,0,.16) 62%, rgba(0,0,0,.34)), radial-gradient(115% 88% at 50% 42%, rgba(0,0,0,0) 56%, rgba(0,0,0,.30)); } /* 食事ページにも暗幕（自動ビネットと同じ幕）を敷く */
