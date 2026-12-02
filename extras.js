@@ -785,9 +785,9 @@ function trendWord(tr) {
   switch (tr.cls) {
     case 'hot': return '最高潮だ！';
     case 'up': return 'いい流れだ！';
-    case 'down': return '這い上がれ！';
-    case 'flat': return '壁を破れ！';
-    case 'plat': return '限界突破だ！';
+    case 'down': return '下がってるぞ！';
+    case 'flat': return '止まるな！';
+    case 'plat': return 'やる気を出せ！';
     default: return tr.txt;
   }
 }
