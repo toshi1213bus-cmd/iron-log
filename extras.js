@@ -3223,9 +3223,12 @@ function renderHome() {
     const rec = t || lastRec(n, today);
     const b = rec ? bestSet(rec.setList) : null;
     const s = series(n);
+    const sAll = seriesAll(n);
+    const useRm = sAll.some(x => x.rm > 0); /* 調子言葉の主軸は推定1RM（自重種目は総負荷＝総回数）：trendrm1 */
     const open = homeOpen === n;
     const pr = !!t && isPR4(n, today);
-    const tr = trendOf(s.map(x => x.v));
+    const tr = trendOf(s.map(x => useRm ? x.rm : x.v));
+    const volMark = sAll.length >= 2 ? '<span class="hm-tr">総負荷量' + (sAll[sAll.length - 1].v > sAll[sAll.length - 2].v ? '↗' : sAll[sAll.length - 1].v < sAll[sAll.length - 2].v ? '↘' : '→') + '</span>' : ''; /* 総負荷量の併記（直近2日の比較） */
     /* 「アップ」は1番上の種目の「入力」ボタンの左。過去最大重量の記録がなければ押せない状態 */
     const up = (i === 0 && !t) ? '<button type="button" class="hm-in hm-up"' + (maxWeightOf(n) > 0 ? ' onclick="homeWarmup()"' : ' disabled aria-disabled="true"') + '>アップ</button>' : '';
     h += '<div class="hm-ex' + (open ? ' open' : '') + '" data-i="' + i + '"><div class="hm-exh"><div class="hm-row2"><span class="hm-chk' + (t ? ' f' : '') + '"></span><div class="hm-en' + (t ? ' dn' : '') + '">' +
@@ -3235,7 +3238,7 @@ function renderHome() {
       (b ? (t ? '今日 ' : '前回 ') + fmtSet(b) : '') +
       (tr ? (tr.cls === 'plat' && open
         ? '<span class="hm-trw"><span class="hm-tr plat">' + trendWord(tr) + '</span><span class="hm-tip">レスト+1分or重量-10%</span></span>'
-        : '<span class="hm-tr ' + tr.cls + '">' + trendWord(tr) + '</span>') : '<span class="hm-tr none">' + trendWord(null) + '</span>') + '</div>' +
+        : '<span class="hm-tr ' + tr.cls + '">' + trendWord(tr) + '</span>') : '<span class="hm-tr none">' + trendWord(null) + '</span>') + volMark + '</div>' +
       '</div>' +
       (open && s.length ? '<div class="hm-past">' + detailDaysHtml(detailStats(n), 3) + '</div>' : '') +
       '</div>';
