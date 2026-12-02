@@ -1114,7 +1114,7 @@ function renderTop() {
   const sub = document.getElementById('topToday');
   if (!sub) return;
   ensureMenu();
-  const type = todayType(), names = menuData[type].on, today = dstr(new Date());
+  const type = todayType(true), names = menuData[type].on, today = dstr(new Date());
   const doneN = names.filter(n => workouts.some(w => w.dateStr === today && w.name.trim() === n)).length;
   const TT_SUB = { PUSH: '胸・肩・三頭', PULL: '背中・二頭', LEGS: '脚', OTHER: 'その他' };
   const pct = names.length ? Math.round(doneN / names.length * 100) : 0;
@@ -1143,7 +1143,7 @@ function renderTop() {
   const pb = document.getElementById('topProfBadge');
   if (pb) { const nn = achNewCount(achievements()); pb.textContent = nn > 0 ? '＋' + nn : ''; pb.style.display = nn > 0 ? '' : 'none'; }
   const tm = document.getElementById('topMeal');
-  if (tm) tm.innerHTML = '<div class="mh-h">今日の栄養摂取</div>' + mealSumHtml(dstr(new Date()));
+  if (tm) tm.innerHTML = '<div class="mh-h">今日の栄養摂取</div>' + waterHtml() + mealSumHtml(dstr(new Date())); /* water1: 水分量はトップへ移動 */
 }
 function enterTop() {
   exitMealMode();
@@ -1381,8 +1381,7 @@ function renderMealHome() {
   if (!el) return;
   el.innerHTML = '<div class="mh-hrow"><div class="mh-h">体重推移</div><div class="mh-spans">' + mhPagerBtns() + '</div></div>' + weightGraphHtml() +
     '<div class="mh-sec"><div class="mh-hrow"><div class="mh-h">総摂取kcal</div><div class="mh-spans">' + mhPagerBtns() + '</div></div>' + intakeGraphHtml() + '</div>' +
-    '<div class="mh-sec"><div class="mh-h">回復量</div>' + recoveryHtml() + '</div>' +
-    '<div class="mh-sec">' + waterHtml() + '</div>';
+    '<div class="mh-sec"><div class="mh-h">回復量</div>' + recoveryHtml() + '</div>';
 }
 
 /* ===== 入力ハブ（トップの下タブ「入力」から開く全画面：体重・睡眠・疲労感の入力＋食事/サプリのプリセット記録と履歴） ===== */
@@ -3045,9 +3044,9 @@ const bestSet = sets => sets.reduce((b, s) => (!b || s.weight > b.weight || (s.w
 const TYPES = PPL_TYPES;
 let override = null;
 const dayList = () => [...new Set(workouts.map(w => w.dateStr))].sort();
-function todayType() {
+function todayType(noOverride) {
   const today = dstr(new Date());
-  if (override && override.day === today) return override.type;
+  if (!noOverride && override && override.day === today) return override.type; /* ホームの閲覧切替（homeType）はトップの「今日の部位」には効かせない（topfix1） */
   const days = dayList();
   if (days.includes(today)) return pplOf(today);
   const last = days.filter(d => d < today).pop();

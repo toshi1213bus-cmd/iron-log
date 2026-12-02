@@ -118,7 +118,7 @@ async function main() {
   test('トレンド判定（停滞）', () => T.trendOf([5, 5, 5, 5]).txt === 'プラトー検知！！' && T.trendOf([1]) === null);
   test('総負荷の集計', () => T.volByDay()[iso(0)] === 1200);
   test('期間集計（今日）', () => { const r = T.trainIn(T.volByDay(), ds => ds === iso(0)); return r.days === 1 && r.vol === 1200; });
-  test('有酸素の集計', () => { const r = T.cardioIn(() => true); return r.min === 50 && r.kcal === 175; });
+  test('有酸素の集計', () => { T.swap({ ...fx, weightData: [{ d: iso(0), kg: 70 }] }); const r = T.cardioIn(() => true); T.swap(fx); return r.min === 50 && r.kcal === 306; }); /* kcal1: 体重70kg×MET5＝6.125kcal/分×50分＝306 */
   test('プロフィール計算', () => { const p = T.profileStats(); return p.days === 4 && p.vol === 3650 && p.prTotal === 2 && p.xp === 541 && p.lv === 1 && p.title === '駆け出し'; });
   test('実績メダルの進捗', () => {
     const a = T.achievements();
@@ -336,8 +336,9 @@ async function main() {
   test('調子判定の文言', () => {
     return T.trendWord(null) === '最初の一歩だ！'
       && T.trendWord({ cls: 'hot', txt: '絶好調！！' }) === '最高潮だ！'
-      && T.trendWord({ cls: 'plat', txt: 'プラトー検知！！' }) === '限界突破だ！'
-      && T.trendWord({ cls: 'down', txt: '下降傾向' }) === '這い上がれ！';
+      && T.trendWord({ cls: 'plat', txt: 'プラトー検知！！' }) === 'やる気を出せ！'
+      && T.trendWord({ cls: 'flat', txt: '横ばい' }) === '止まるな！'
+      && T.trendWord({ cls: 'down', txt: '下降傾向' }) === '下がってるぞ！';
   });
 
   test('保存失敗時の巻き戻し（transact）', () => {

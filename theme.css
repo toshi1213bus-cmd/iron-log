@@ -1174,8 +1174,10 @@ body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 .hm-util-btn.gold { color: var(--gold); border: none; }
 
 /* ===== 食事管理ページ（ml-）：サンプルv5の形をテーマ変数で ===== */
-#topMeal{cursor:pointer; margin-top:14px; border-top:1px solid var(--gold-line); padding-top:14px;} /* topsec1: 栄養もセクション形式に */
+#topMeal{cursor:pointer; margin-top:14px; border-top:1px solid var(--gold-line); padding-top:8px;} /* topsec1: 栄養もセクション形式に */
 .ml-sum{padding:14px 16px 12px; border-bottom:1px solid var(--line);}
+#topMeal .ml-sum{padding-top:4px;} /* water1: 水分行を入れた分、上の余白を詰めて縦幅を変えない */
+#topMeal .mh-water{padding:0 16px; font-size:12px; line-height:1.3;}
 .ml-top{display:flex; align-items:center; gap:10px;}
 .ml-top .ml-kcal{margin-top:0;}
 .ml-chev{margin-left:auto; color:var(--gold); font-size:20px; font-weight:700; line-height:1;}
