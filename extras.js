@@ -1120,7 +1120,7 @@ function renderTop() {
   const pct = names.length ? Math.round(doneN / names.length * 100) : 0;
   sub.innerHTML = '<span class="tt-h">今日の部位</span>' +
     '<span class="tt-row"><span class="tt-main"><span class="tt-part">' + type + '</span><span class="tt-sub">' + (TT_SUB[type] || '') + '</span></span>' +
-    '<span class="tt-prog">' + (names.length ? doneN + '/' + names.length + ' 種目完了 ' + pct + '%' : '') + '<span class="tt-chev">›</span></span></span>' +
+    '<span class="tt-prog">' + (names.length ? doneN + '/' + names.length + ' 種目完了' : '') /* topfix2: %表示は廃止（ゲージはそのまま） */ + '<span class="tt-chev">›</span></span></span>' +
     (names.length ? '<span class="ml-bar tt-bar"><i style="width:' + pct + '%"></i></span>' : '');
   const tk = document.getElementById('topTicker');
   if (tk) {
@@ -1249,10 +1249,11 @@ window.mealTab = function (tab, d0) {
   mealCurTab = tab;
   const mn = document.getElementById('mealNav');
   if (mn) mn.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.m === tab));
-  const home = document.getElementById('mealHomeTab'), supp = document.getElementById('mealSuppTab');
+  const home = document.getElementById('mealHomeTab'), supp = document.getElementById('mealSuppTab'), sum = document.getElementById('mealSumTab');
   if (tab === 'record') {
     if (home) home.hidden = true;
     if (supp) supp.hidden = true;
+    if (sum) sum.hidden = true;
     mealEl = document.getElementById('mealPage');
     mealEl.hidden = false;
     mealDate = d0 || dstr(new Date());
@@ -1262,16 +1263,24 @@ window.mealTab = function (tab, d0) {
   } else if (tab === 'supp') {
     hideMealEl();
     if (home) home.hidden = true;
+    if (sum) sum.hidden = true;
     if (supp) supp.hidden = false;
     suppDate = d0 || dstr(new Date());
     suppEditEntry = null;
     suppAcc = { e: -1, p: -1, pm: '' };
     safe(renderSupp);
+  } else if (tab === 'summary') {
+    hideMealEl();
+    if (home) home.hidden = true;
+    if (supp) supp.hidden = true;
+    if (sum) sum.hidden = false;
+    safe(renderMealHome);
   } else {
     hideMealEl();
     if (home) home.hidden = tab !== 'home';
     if (supp) supp.hidden = true;
-    if (tab === 'home') safe(renderMealHome);
+    if (sum) sum.hidden = true;
+    if (tab === 'home') { sleepDate = dstr(new Date()); safe(renderHub); } /* navmove1: 入力は食事ホームの中へ */
   }
   window.scrollTo(0, 0);
 };
@@ -1377,7 +1386,7 @@ window.mhWDel = async function () {
   if (ok) renderHub();
 };
 function renderMealHome() {
-  const el = document.getElementById('mealHomeTab');
+  const el = document.getElementById('mealSumTab');
   if (!el) return;
   el.innerHTML = '<div class="mh-hrow"><div class="mh-h">体重推移</div><div class="mh-spans">' + mhPagerBtns() + '</div></div>' + weightGraphHtml() +
     '<div class="mh-sec"><div class="mh-hrow"><div class="mh-h">総摂取kcal</div><div class="mh-spans">' + mhPagerBtns() + '</div></div>' + intakeGraphHtml() + '</div>' +
@@ -1386,6 +1395,7 @@ function renderMealHome() {
 
 /* ===== 入力ハブ（トップの下タブ「入力」から開く全画面：体重・睡眠・疲労感の入力＋食事/サプリのプリセット記録と履歴） ===== */
 let hubEl = null;
+function removeHubPage() { if (!hubEl) return; hubEl.hidden = true; hubEl = null; hubAcc = { meal: false, supp: false }; hubPAcc = { m: -1, s: -1 }; } /* navmove1: レイヤー掃除・復元ガードからの呼び出し用に残す（hubEl は常時 null で無動作） */
 let sleepDate = null;            /* 睡眠フォームの日付（開くたび今日） */
 let hubAcc = { meal: false, supp: false }; /* 履歴アコーディオンの開閉（ページを離れたら閉じる） */
 let hubPAcc = { m: -1, s: -1 }; /* セットの中身アコーディオン（hub5・見るだけ。ページを離れたら閉じる） */
@@ -1552,16 +1562,6 @@ function renderHub() {
     '<div class="hub-sec"><div class="hub-h">食事セット一覧</div>' + hubMealPresetsHtml() + hubMealHistoryHtml() + '</div>' +
     '<div class="hub-sec"><div class="hub-h">サプリセット一覧</div>' + hubSuppPresetsHtml() + hubSuppHistoryHtml() + '</div>';
 }
-window.openHubPage = function () {
-  openLayer('hub', () => !hubEl && !detailEl && !sheetEl && !editorOpen(), () => {
-    hubEl = document.getElementById('hubPage');
-    hubEl.hidden = false;
-    sleepDate = dstr(new Date());
-    return () => { renderHub(); };
-  });
-};
-function removeHubPage() { if (!hubEl) return; hubEl.hidden = true; hubEl = null; hubAcc = { meal: false, supp: false }; hubPAcc = { m: -1, s: -1 }; }
-window.leaveHubPage = function () { if (!hubEl) return; removeHubPage(); leaveLayer(); };
 window.enterMealMode = function (tab, d0) {
   closePad();
   const tp = document.getElementById('topPage'); if (tp) tp.classList.add('hidden');
@@ -1579,9 +1579,10 @@ function exitMealMode() {
   mealMode = false;
   document.body.classList.remove('at-meal');
   hideMealEl();
-  const home = document.getElementById('mealHomeTab'), supp = document.getElementById('mealSuppTab');
+  const home = document.getElementById('mealHomeTab'), supp = document.getElementById('mealSuppTab'), sum = document.getElementById('mealSumTab');
   if (home) home.hidden = true;
   if (supp) supp.hidden = true;
+  if (sum) sum.hidden = true; /* navmove1: まとめタブも隠す */
 }
 function removeMealPage() {
   if (mealMode) return; /* 食事モード中はタブ側で出し入れする（戻る操作で消さない） */

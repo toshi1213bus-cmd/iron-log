@@ -114,7 +114,7 @@ body:has(#tabContentHome:not(.hidden))::before { background: var(--bgimg-cardio,
 body:has(#tabContentWorkout:not(.hidden))::before { background: var(--bgimg-cardio, var(--bgimg)); }
 body:has(#tabContentCardio:not(.hidden))::before { background: var(--bgimg-cardio, var(--bgimg)); }
 body:has(#tabContentSettings:not(.hidden))::before { background: var(--bgimg-cardio, var(--bgimg)); }
-body:has(#mealHomeTab:not([hidden]))::before, body:has(#mealSuppTab:not([hidden]))::before { background: var(--bgimg-meal, var(--bgimg)); background-size: cover; background-position: center; }
+body:has(#mealHomeTab:not([hidden]))::before, body:has(#mealSuppTab:not([hidden]))::before, body:has(#mealSumTab:not([hidden]))::before { background: var(--bgimg-meal, var(--bgimg)); background-size: cover; background-position: center; }
 body .bg-gray-900 { background: rgba(var(--bg-rgb), .80); }
 body .border-gray-700,
 body .border-gray-800 { border-color: var(--line); }
@@ -1067,7 +1067,7 @@ body.at-top { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
 body.at-top #bottomNav { display: none; }
 #topPage { position: relative; }
 #topNav.hidden { display: none; }
-body:has(#mealPage:not([hidden])) #topNav, body:has(#setPage:not([hidden])) #topNav, body:has(#achPage) #topNav, body:has(#hubPage:not([hidden])) #topNav, body:has(#aiPage) #topNav { z-index: 122; }
+body:has(#mealPage:not([hidden])) #topNav, body:has(#setPage:not([hidden])) #topNav, body:has(#achPage) #topNav, body:has(#aiPage) #topNav { z-index: 122; }
 /* ===== 食事・サプリまわり 地雷マップ（触る前に読む） =====
    1. 同じ詳細度なら「後ろのルール」が勝つ。このブロックより後ろ（1187行 .ml-acts 等）に
       共通ルールがあるので、ここに足したルールが負けることがある。勝たせたい時は
@@ -1114,7 +1114,8 @@ body:not(.at-top) #saveMark { display: none; } /* トップ以外（フィット
 #mealNav { position: fixed; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); width: calc(100% - 24px); max-width: 26.5rem; display: none; grid-template-columns: repeat(5, 1fr); align-items: center; background: rgba(20, 54, 40, .95); border: 1px solid rgba(114, 214, 160, .55); border-radius: 24px; box-shadow: 0 10px 28px rgba(0,0,0,.5); z-index: 122; } /* バーはモード色（身体管理=緑）：navmode1 */
 body.at-meal #mealNav { display: grid; }
 body.at-meal #bottomNav { display: none; }
-#mealHomeTab, #mealSuppTab { padding: 18px 16px 110px; }
+#mealSumTab, #mealSuppTab { padding: 18px 16px 110px; }
+#mealHomeTab { padding: 0; } /* navmove1: ホームは入力（#hubBody が自分の余白を持つ） */
 #mealSuppTab { padding-top: 0; } /* フォームの開始位置を食事ページに揃える（meal35） */
 #mealBody{padding-left:16px; padding-right:16px; scrollbar-width:none;} /* 食事側もサプリと同じ左右16pxの器にして、全要素の左端を揃える（meal39） */
 #mealBody::-webkit-scrollbar{width:0; height:0;} /* スクロールバーの溝（約6px）が右端を食うのを防ぐ＝サプリ側と右端を一致させる（meal41） */
@@ -1132,7 +1133,7 @@ body.at-meal #bottomNav { display: none; }
 .mh-wform{display:flex; align-items:center; gap:6px;}
 .mh-wform .bd-input{flex:1; min-width:0;}
 .mh-wform .bd-date{white-space:nowrap;}
-#mealHomeTab .bd-graph{margin-top:10px;}
+#mealSumTab .bd-graph{margin-top:10px;}
 .mh-sec{border-top:1px solid var(--gold-line); margin-top:14px; padding-top:14px;}
 .mh-water{display:flex; align-items:center; justify-content:space-between;}
 .mh-note{font-size:12px; color:var(--muted); padding:8px 0 2px;}
@@ -1177,7 +1178,7 @@ body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 #topMeal{cursor:pointer; margin-top:14px; border-top:1px solid var(--gold-line); padding-top:8px;} /* topsec1: 栄養もセクション形式に */
 .ml-sum{padding:14px 16px 12px; border-bottom:1px solid var(--line);}
 #topMeal .ml-sum{padding-top:4px;} /* water1: 水分行を入れた分、上の余白を詰めて縦幅を変えない */
-#topMeal .mh-water{padding:0 16px; font-size:12px; line-height:1.3;}
+#topMeal .mh-water{padding:0 16px; font-size:12px; line-height:1.3; justify-content:flex-start; gap:10px;} /* topfix2: 水分量は左詰め */
 .ml-top{display:flex; align-items:center; gap:10px;}
 .ml-top .ml-kcal{margin-top:0;}
 .ml-chev{margin-left:auto; color:var(--gold); font-size:20px; font-weight:700; line-height:1;}
