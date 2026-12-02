@@ -1074,11 +1074,12 @@ body:has(#mealPage:not([hidden])) #topNav, body:has(#setPage:not([hidden])) #top
    6. #mealSuppTab .stock-acts 系（残量チェッカー）は .ml-acts より詳細度で勝たせるために
       ID付きで書いてある。IDを外さない。 */
 #mealPage .dt-body, #setPage .dt-body, #achPage .dt-body, #bodyPage .dt-body { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
-#topTicker { display: block; width: 100%; overflow: hidden; white-space: nowrap; background: none; border: none; border-top: 3px double var(--gold-line); border-bottom: 3px double var(--gold-line); margin-top: 10px; padding: 5px 0; cursor: pointer; color: var(--gold); font-family: 'Barlow Condensed','Noto Sans JP',system-ui,sans-serif; font-size: 13px; letter-spacing: .08em; text-align: left; }
+#calendarCard { border-bottom: none; } /* align2: 下辺の薄い線は掲示板の二重線に任せる */
+#topTicker { display: block; width: 100%; overflow: hidden; white-space: nowrap; background: none; border: none; border-top: 3px double var(--gold-line); border-bottom: 3px double var(--gold-line); margin-top: 0; padding: 5px 0; cursor: pointer; color: var(--gold); font-family: 'Barlow Condensed','Noto Sans JP',system-ui,sans-serif; font-size: 13px; letter-spacing: .08em; text-align: left; }
 #topTicker .tk-track { display: inline-flex; animation-name: tkMove; animation-timing-function: linear; animation-iteration-count: infinite; }
 #topTicker .tk-track > span { padding-right: 8px; }
 @keyframes tkMove { from { transform: translateX(0); } to { transform: translateX(-50%); } }
-#topToday { display: block; width: 100%; text-align: left; background: none; border: none; border-top: 1px solid var(--gold-line); margin-top: 14px; padding: 14px 16px 0; color: var(--gold); cursor: pointer; transition: background .15s ease; } /* topsec1: カード帯→食事ホーム式セクション */
+#topToday { display: block; width: 100%; text-align: left; background: none; border: none; margin-top: 0; padding: 14px 16px 0; color: var(--gold); cursor: pointer; transition: background .15s ease; } /* topsec1: カード帯→食事ホーム式セクション */
 #topToday:active { background: rgba(var(--gold-rgb), .08); }
 #topToday .tt-chev { color: var(--gold); font-weight: 700; margin-left: 2px; }
 #topToday .tt-part { font-size: 17px; font-weight: 700; letter-spacing: 0.14em; line-height: 1.15; }
