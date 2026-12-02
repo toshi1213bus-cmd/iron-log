@@ -1073,7 +1073,7 @@ body:has(#mealPage:not([hidden])) #topNav, body:has(#setPage:not([hidden])) #top
    6. #mealSuppTab .stock-acts 系（残量チェッカー）は .ml-acts より詳細度で勝たせるために
       ID付きで書いてある。IDを外さない。 */
 #mealPage .dt-body, #setPage .dt-body, #achPage .dt-body, #bodyPage .dt-body { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
-#topToday { display: block; width: 100%; text-align: left; background: none; border: none; border-top: 1px solid var(--gold-line); margin-top: 14px; padding: 14px 0 0; color: var(--gold); cursor: pointer; transition: background .15s ease; } /* topsec1: カード帯→食事ホーム式セクション */
+#topToday { display: block; width: 100%; text-align: left; background: none; border: none; border-top: 1px solid var(--gold-line); margin-top: 14px; padding: 14px 16px 0; color: var(--gold); cursor: pointer; transition: background .15s ease; } /* topsec1: カード帯→食事ホーム式セクション */
 #topToday:active { background: rgba(var(--gold-rgb), .08); }
 #topToday .tt-chev { color: var(--gold); font-weight: 700; margin-left: 2px; }
 #topToday .tt-part { font-size: 17px; font-weight: 700; letter-spacing: 0.14em; line-height: 1.15; }
@@ -1168,6 +1168,7 @@ body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 .ml-top .ml-kcal{margin-top:0;}
 .ml-chev{margin-left:auto; color:var(--gold); font-size:20px; font-weight:700; line-height:1;}
 #topMeal{cursor:pointer;}
+#topMeal .mh-h{margin-left:16px; margin-right:16px;} /* topsec2: 見出しの左右を他と揃える */
 .ml-slb{font-size:11px; letter-spacing:.22em; color:var(--muted);}
 .ml-kcal{margin-top:2px; font-size:14px; color:var(--muted);}
 .ml-kcal b{font-size:32px; font-weight:700; color:var(--text);}
