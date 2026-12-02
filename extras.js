@@ -4093,7 +4093,9 @@ function paintSaveMark() { /* トップ右下の「○/○ 保存済」：最新
   const el = document.getElementById('saveMark');
   if (!el) return;
   const snaps = loadSnaps();
-  el.textContent = snaps.length ? fmtD(snaps[snaps.length - 1].date) + ' 保存済' : '';
+  let warn = '';
+  try { const lim = Math.floor(730 * 0.8); if (Object.keys(mealStore.days).length >= lim || Object.keys(suppStore.days).length >= lim) warn = '<span style="color:#e5484d">（警告 保存上限8割）</span>'; } catch (e) {} /* 食事・サプリの記録日数が上限730日の8割で警告（capwarn1） */
+  el.innerHTML = (snaps.length ? fmtD(snaps[snaps.length - 1].date) + ' 保存済' : '') + warn;
 }
 function paintSnapshots() {
   paintSaveMark();
