@@ -1313,6 +1313,7 @@ function renderMealHome() {
 let hubEl = null;
 let sleepDate = null;            /* 睡眠フォームの日付（開くたび今日） */
 let hubAcc = { meal: false, supp: false }; /* 履歴アコーディオンの開閉（ページを離れたら閉じる） */
+let hubPAcc = { m: -1, s: -1 }; /* セットの中身アコーディオン（hub5・見るだけ。ページを離れたら閉じる） */
 function hubNameOf(pr) {
   if (pr.name) return escapeHtml(pr.name);
   if (!pr.items.length) return '（中身なし）';
@@ -1368,23 +1369,46 @@ window.hubFatSet = function (v) {
 };
 function hubMealPresetsHtml() {
   if (!mealStore.presets.length) return '<div class="ml-empty">まだセットがない（食事ページで登録できます）</div>';
-  return mealStore.presets.map((pr, pi) =>
-    '<div class="ml-card ml-pcard"><div class="ml-hd">' +
+  return mealStore.presets.map((pr, pi) => {
+    const open = hubPAcc.m === pi;
+    return '<div class="ml-card ml-pcard"><div class="ml-hd">' +
     '<span class="ml-no">' + (pi + 1) + '</span>' +
     '<span class="ml-pname">' + hubNameOf(pr) + '</span>' +
     '<span class="ml-mk"><b>' + mlFmt(mealItemsKcal(pr.items)) + '</b> kcal</span>' +
     '<button type="button" class="ex-edit" onclick="hubMealRegister(' + pi + ')">記録</button>' +
-    '</div></div>').join('');
+    '<button type="button" class="ml-chevbtn" onclick="hubTogglePreset(\'m\',' + pi + ')" aria-label="セットの中身を開く"><span class="ex-toggle-icon' + (open ? ' is-open' : '') + '" id="hubMealPIc' + pi + '"></span></button>' +
+    '</div><div class="ml-bd hub-pbd' + (open ? ' show' : '') + '" id="hubMealPBd' + pi + '">' + (open ? mealItemRows(pr.items, null) : '') + '</div></div>';
+  }).join('');
 }
 function hubSuppPresetsHtml() {
   if (!suppStore.presets.length) return '<div class="ml-empty">まだセットがない（サプリページで登録できます）</div>';
-  return suppStore.presets.map((pr, pi) =>
-    '<div class="ml-card ml-pcard"><div class="ml-hd">' +
+  return suppStore.presets.map((pr, pi) => {
+    const open = hubPAcc.s === pi;
+    return '<div class="ml-card ml-pcard"><div class="ml-hd">' +
     '<span class="ml-no">' + (pi + 1) + '</span>' +
     '<span class="ml-pname">' + hubNameOf(pr) + '</span>' +
     '<button type="button" class="ex-edit" onclick="hubSuppRegister(' + pi + ')">記録</button>' +
-    '</div></div>').join('');
+    '<button type="button" class="ml-chevbtn" onclick="hubTogglePreset(\'s\',' + pi + ')" aria-label="セットの中身を開く"><span class="ex-toggle-icon' + (open ? ' is-open' : '') + '" id="hubSuppPIc' + pi + '"></span></button>' +
+    '</div><div class="ml-bd hub-pbd' + (open ? ' show' : '') + '" id="hubSuppPBd' + pi + '">' + (open ? suppItemRows(pr.items, null) : '') + '</div></div>';
+  }).join('');
 }
+/* セットの中身アコーディオンの開閉（hub5）：履歴と同じく、その場でクラスを切り替えて回転アニメを効かせる */
+window.hubTogglePreset = function (kind, pi) {
+  const pre = kind === 'm' ? 'hubMealP' : 'hubSuppP';
+  const cur = hubPAcc[kind];
+  if (cur >= 0 && cur !== pi) {
+    const ob = document.getElementById(pre + 'Bd' + cur), oi = document.getElementById(pre + 'Ic' + cur);
+    if (ob) ob.classList.remove('show');
+    if (oi) oi.classList.remove('is-open');
+  }
+  hubPAcc[kind] = cur === pi ? -1 : pi;
+  const bd = document.getElementById(pre + 'Bd' + pi), ic = document.getElementById(pre + 'Ic' + pi);
+  if (bd) {
+    if (hubPAcc[kind] === pi && !bd.innerHTML) bd.innerHTML = kind === 'm' ? mealItemRows(mealStore.presets[pi].items, null) : suppItemRows(suppStore.presets[pi].items, null);
+    bd.classList.toggle('show', hubPAcc[kind] === pi);
+  }
+  if (ic) ic.classList.toggle('is-open', hubPAcc[kind] === pi);
+};
 window.hubMealRegister = function (pi) {
   const pr = mealStore.presets[pi];
   if (!pr || !pr.items.length) { window.alert('食品が入ってない'); return; }
@@ -1459,7 +1483,7 @@ window.openHubPage = function () {
     return () => { renderHub(); };
   });
 };
-function removeHubPage() { if (!hubEl) return; hubEl.hidden = true; hubEl = null; hubAcc = { meal: false, supp: false }; }
+function removeHubPage() { if (!hubEl) return; hubEl.hidden = true; hubEl = null; hubAcc = { meal: false, supp: false }; hubPAcc = { m: -1, s: -1 }; }
 window.leaveHubPage = function () { if (!hubEl) return; removeHubPage(); leaveLayer(); };
 window.enterMealMode = function (tab, d0) {
   closePad();
@@ -1560,10 +1584,11 @@ function renderMeal() {
       '</div><div class="ml-bd"></div></div>';
     return '<div class="ml-card ml-pcard' + (open ? ' open' : '') + '"><div class="ml-hd">' +
       '<button type="button" class="ml-grow" onclick="mealTogglePreset(' + pi + ',\'view\')"><span class="ml-no">' + (pi + 1) + '</span>' + (pr.name ? '<span class="ml-pname ml-nametap" onclick="event.stopPropagation();mealNameEditStart(' + pi + ')">' + escapeHtml(pr.name) + '</span>' : '<span class="ml-nametap empty" onclick="event.stopPropagation();mealNameEditStart(' + pi + ')">名前をつける</span>') +
-      '<span class="ml-mk"><b>' + mlFmt(mealItemsKcal(pr.items)) + '</b> kcal</span><span class="ex-toggle-icon' + (open ? ' is-open' : '') + '"></span></button>' +
+      '<span class="ml-mk"><b>' + mlFmt(mealItemsKcal(pr.items)) + '</b> kcal</span></button>' +
       '<button type="button" class="ex-edit" onclick="mealRegister(' + pi + ')">記録</button>' +
       '<button type="button" class="ex-edit" onclick="mealTogglePreset(' + pi + ',\'edit\')">編集</button>' +
-      '<button type="button" class="ml-icobtn" onclick="mealDelPreset(' + pi + ')" aria-label="プリセットを削除">✕</button></div>' +
+      '<button type="button" class="ml-icobtn" onclick="mealDelPreset(' + pi + ')" aria-label="プリセットを削除">✕</button>' +
+      '<button type="button" class="ml-chevbtn" onclick="mealTogglePreset(' + pi + ',\'view\')" aria-label="セットの中身を開く"><span class="ex-toggle-icon' + (open ? ' is-open' : '') + '"></span></button></div>' +
       '<div class="ml-bd">' + (open ? mealPresetBody(pi) : '') + '</div></div>';
   }).join('');
   h += mealHistoryHtml();
@@ -1815,10 +1840,11 @@ function renderSupp() {
       '</div><div class="ml-bd"></div></div>';
     return '<div class="ml-card ml-pcard' + (open ? ' open' : '') + '"><div class="ml-hd">' +
       '<button type="button" class="ml-grow" onclick="suppTogglePreset(' + pi + ',\'view\')"><span class="ml-no">' + (pi + 1) + '</span>' + (pr.name ? '<span class="ml-pname ml-nametap" onclick="event.stopPropagation();suppNameEditStart(' + pi + ')">' + escapeHtml(pr.name) + '</span>' : '<span class="ml-nametap empty" onclick="event.stopPropagation();suppNameEditStart(' + pi + ')">名前をつける</span>') +
-      '<span class="ex-toggle-icon' + (open ? ' is-open' : '') + '"></span></button>' +
+      '</button>' +
       '<button type="button" class="ex-edit" onclick="suppRegister(' + pi + ')">記録</button>' +
       '<button type="button" class="ex-edit" onclick="suppTogglePreset(' + pi + ',\'edit\')">編集</button>' +
-      '<button type="button" class="ml-icobtn" onclick="suppDelPreset(' + pi + ')" aria-label="プリセットを削除">✕</button></div>' +
+      '<button type="button" class="ml-icobtn" onclick="suppDelPreset(' + pi + ')" aria-label="プリセットを削除">✕</button>' +
+      '<button type="button" class="ml-chevbtn" onclick="suppTogglePreset(' + pi + ',\'view\')" aria-label="セットの中身を開く"><span class="ex-toggle-icon' + (open ? ' is-open' : '') + '"></span></button></div>' +
       '<div class="ml-bd">' + (open ? suppPresetBody(pi) : '') + '</div></div>';
   }).join('');
   h += suppHistoryHtml() + stockHtml();
@@ -3459,9 +3485,9 @@ function sheetHtml(d) {
       return '<div class="bg-gray-900 border border-gray-700 rounded-xl p-3" data-id="' + item.id + '">' +
         '<div class="flex justify-between items-center cursor-pointer select-none" onclick="toggleExerciseAccordion(this)">' +
         '<div class="flex items-center gap-2"><span class="text-sm font-bold text-white">' + escapeHtml(item.name) + '</span><span class="text-xs text-gray-500">(' + item.setList.length + 'セット)</span></div>' +
-        '<div class="flex items-center gap-2"><span class="text-xs text-gray-400 ex-toggle-icon">▼</span>' +
+        '<div class="flex items-center gap-2">' +
         '<button type="button" onclick="event.stopPropagation(); sheetEdit(\'' + item.id + '\')" class="ex-edit">編集</button>' +
-        '<button type="button" onclick="event.stopPropagation(); deleteWorkout(\'' + item.id + '\')" class="text-gray-500 hover:text-red-400 p-1">✕</button></div></div>' +
+        '<button type="button" onclick="event.stopPropagation(); deleteWorkout(\'' + item.id + '\')" class="text-gray-500 hover:text-red-400 p-1">✕</button><span class="text-xs text-gray-400 ex-toggle-icon">▼</span></div></div>' +
         '<div class="ex-content hidden mt-2 pt-2 border-t border-gray-800 space-y-1">' + sets + '</div></div>';
     }).join('') + '</div>';
   } else {
@@ -3493,9 +3519,9 @@ function sheetHtml(d) {
       return '<div class="bg-gray-900 border border-gray-700 rounded-xl p-3" data-mid="' + ei + '">' +
         '<div class="flex justify-between items-center cursor-pointer select-none" onclick="toggleMealAccordion(this)">' +
         '<div class="flex items-center gap-2"><span class="text-sm font-bold text-white">' + (ei + 1) + '</span><span class="text-xs text-white">' + mlFmt(mealItemsKcal(e.items)) + ' kcal</span><span class="text-xs text-gray-500">P' + mlFmt1(eP) + 'g/F' + mlFmt1(eF) + 'g/C' + mlFmt1(eC) + 'g</span></div>' +
-        '<div class="flex items-center gap-2"><span class="text-xs text-gray-400 ex-toggle-icon">▼</span>' +
+        '<div class="flex items-center gap-2">' +
         '<button type="button" onclick="event.stopPropagation(); sheetMealEdit(' + ei + ')" class="ex-edit">編集</button>' +
-        '<button type="button" onclick="event.stopPropagation(); sheetDelMealEntry(\'' + d + '\', ' + ei + ')" class="text-gray-500 hover:text-red-400 p-1">✕</button></div></div>' +
+        '<button type="button" onclick="event.stopPropagation(); sheetDelMealEntry(\'' + d + '\', ' + ei + ')" class="text-gray-500 hover:text-red-400 p-1">✕</button><span class="text-xs text-gray-400 ex-toggle-icon">▼</span></div></div>' +
         '<div class="ex-content hidden mt-2 pt-2 border-t border-gray-800 space-y-1">' +
         e.items.map(it => '<div class="flex justify-between items-start gap-2"><span class="text-xs text-gray-300 flex-1 min-w-0">' + escapeHtml(it.name) + '（' + escapeHtml(it.label || '') + '） <span class="text-gray-500 whitespace-nowrap">P' + mlFmt1(it.p) + 'g/F' + mlFmt1(it.f) + 'g/C' + mlFmt1(it.c) + 'g</span></span><span class="text-xs text-gray-500 shrink-0">' + mlFmt(mealItemKcal(it)) + '</span></div>').join('') +
         '</div></div>';
@@ -3512,9 +3538,9 @@ function sheetHtml(d) {
       return '<div class="bg-gray-900 border border-gray-700 rounded-xl p-3" data-sid="' + ei + '">' +
         '<div class="flex justify-between items-center cursor-pointer select-none" onclick="toggleSuppAccordion(this)">' +
         '<div class="flex items-center gap-2"><span class="text-sm font-bold text-white">' + (ei + 1) + '</span><span class="text-xs text-white">' + e.items.length + ' 品</span></div>' +
-        '<div class="flex items-center gap-2"><span class="text-xs text-gray-400 ex-toggle-icon">▼</span>' +
+        '<div class="flex items-center gap-2">' +
         '<button type="button" onclick="event.stopPropagation(); sheetSuppEdit(' + ei + ')" class="ex-edit">編集</button>' +
-        '<button type="button" onclick="event.stopPropagation(); sheetDelSuppEntry(\'' + d + '\', ' + ei + ')" class="text-gray-500 hover:text-red-400 p-1">✕</button></div></div>' +
+        '<button type="button" onclick="event.stopPropagation(); sheetDelSuppEntry(\'' + d + '\', ' + ei + ')" class="text-gray-500 hover:text-red-400 p-1">✕</button><span class="text-xs text-gray-400 ex-toggle-icon">▼</span></div></div>' +
         '<div class="ex-content hidden mt-2 pt-2 border-t border-gray-800 space-y-1">' +
         e.items.map(it => '<div class="flex justify-between items-start gap-2"><span class="text-xs text-gray-300 flex-1 min-w-0">' + escapeHtml(it.name) + (it.g > 0 ? '（' + it.g + 'g）' : '') + '</span></div>').join('') +
         '</div></div>';
