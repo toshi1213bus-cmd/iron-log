@@ -10,8 +10,8 @@ try { var _t = localStorage.getItem('iron_theme'); if (_t === 'ocean' || _t === 
 </script>
 <script src="https://cdn.tailwindcss.com/3.4.17"></script>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@300;500;600&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="theme.css?v=163">
-  <link rel="stylesheet" href="bg.css?v=163">
+<link rel="stylesheet" href="theme.css?v=164">
+  <link rel="stylesheet" href="bg.css?v=164">
 <meta name="theme-color" content="#0a0a0b">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -25,6 +25,7 @@ try { var _t = localStorage.getItem('iron_theme'); if (_t === 'ocean' || _t === 
 <!-- ================= トップページ（玄関。カレンダー＋筋トレ／食事／設定の入口） ================= -->
 <div id="topPage">
   <div id="calendarCard" class="bg-gray-800 border border-gray-700 rounded-2xl p-3.5"></div>
+  <button type="button" id="topTicker" onclick="openHubPage()" aria-label="入力ページを開く"></button>
   <button type="button" id="topToday" onclick="enterFitness()"></button>
   <div id="topMeal" onclick="enterMealMode()"></div>
 </div>
@@ -211,7 +212,7 @@ try { var _t = localStorage.getItem('iron_theme'); if (_t === 'ocean' || _t === 
         <div class="help-item"><div class="help-t">保存とバックアップ</div><div class="help-d">記録はブラウザ内に自動保存されます。ブラウザのキャッシュ削除や端末変更に備えて、JSON出力でバックアップを残してください。</div></div>
         <div class="help-item"><div class="help-t">入力・修正・削除</div><div class="help-d">種目や記録のタップから詳細や履歴を確認でき、入力途中の内容は画面を切り替えても残ります。記録の編集・削除はトップのカレンダーで日付をタップして開く日付シートから行います（トレーニング履歴は閲覧専用です）。</div></div>
         <div class="help-item"><div class="help-t">回転メニューと有酸素</div><div class="help-d">Push / Pull / Legs / Other の回転メニューと有酸素記録を管理できます。メニューの編集は筋トレのホーム右上の「編集」から行えます。</div></div>
-      <div class="help-item"><div class="help-t">編集・分析</div><div class="help-d">筋トレ側の「分析」タブで分析カードを確認できます（カレンダーはトップにあります）。分析カードは「週間分析」（月曜始まり）と「月間分析」を切り替えられ、トレ回数（日）・総負荷量・有酸素（合計時間・約kcal）を全部位と PUSH / PULL / LEGS / OTHER 別に集計し、前週・前月（有酸素は先週・先月）との差を「+1日」「-400kg」「+30分」の形で表示します。記録がない場合は「記録なし」と表示します。</div></div>
+      <div class="help-item"><div class="help-t">編集・まとめ</div><div class="help-d">筋トレ側の「まとめ」タブで分析カードを確認できます（カレンダーはトップにあります）。分析カードは「週間まとめ」（月曜始まり）と「月間まとめ」を切り替えられ、トレ回数（日）・総負荷量・有酸素（合計時間・約kcal）を全部位と PUSH / PULL / LEGS / OTHER 別に集計し、前週・前月（有酸素は先週・先月）との差を「+1日」「-400kg」「+30分」の形で表示します。記録がない場合は「記録なし」と表示します。</div></div>
       <div class="help-item"><div class="help-t">月間推移</div><div class="help-d">直近6か月（当月を含む）の「トレ回数」「有酸素」「総負荷量」を切り替えて折れ線グラフで確認できます。切り替えると縦軸の範囲・ラベル・単位も変わります。2か月以上の記録があるとグラフが表示されます。</div></div>
         <div class="help-item"><div class="help-t">グラフと達成表示</div><div class="help-d">種目ごとの推移や推定1RMなどのグラフを確認でき、その日のメニューを完了すると達成表示が出ます。</div></div>
         <div class="help-item"><div class="help-t">テーマと注意点</div><div class="help-d">見た目のテーマは設定から変更できます（グラフの色は固定）。外部サーバーへ自動送信しないため、端末ごとに管理されます。</div></div>
@@ -256,7 +257,7 @@ try { var _t = localStorage.getItem('iron_theme'); if (_t === 'ocean' || _t === 
   <button type="button" data-t="workout" onclick="switchTab('workout')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6.8 6.8v10.4M3.8 9.2v5.6M17.2 6.8v10.4M20.2 9.2v5.6M6.8 12h10.4"/></svg><span>修行</span></button>
   <button type="button" class="nav-c" aria-label="カレンダーへ戻る" onclick="navHome()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5.5" width="16" height="15" rx="2"/><path d="M4 10.2h16"/><path d="M8.5 3.5v4M15.5 3.5v4"/></svg></button>
   <button type="button" data-t="cardio" onclick="switchTab('cardio')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2.5-6 4 12 2.5-6h5"/></svg><span>有酸素</span></button>
-  <button type="button" data-t="settings" onclick="switchTab('settings')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><path d="M7 20v-6M12 20V6M17 20v-9"/></svg><span>分析</span></button>
+  <button type="button" data-t="settings" onclick="switchTab('settings')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><path d="M7 20v-6M12 20V6M17 20v-9"/></svg><span>まとめ</span></button>
 </nav>
 
 <nav id="mealNav">
@@ -267,8 +268,8 @@ try { var _t = localStorage.getItem('iron_theme'); if (_t === 'ocean' || _t === 
   <span class="nav-sp" aria-hidden="true"></span>
 </nav>
 
-<script src="app-core.js?v=163"></script>
-<script src="extras.js?v=163"></script>
+<script src="app-core.js?v=164"></script>
+<script src="extras.js?v=164"></script>
 <script>
 /* サービスワーカー登録：オフラインでも開けるようにする（sw.js） */
 if ('serviceWorker' in navigator) {

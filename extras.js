@@ -405,7 +405,7 @@ function partSetsHtml() {
 function anTabsHtml() {
   const r = anRanges();
   return '<div class="hm-pad"><div class="hm-ord an-tabs" id="anPeriodTabs" role="tablist">' +
-    [['week', '週間分析', fmtD(r.ws) + '〜' + fmtD(r.we)], ['month', '月間分析', fmtD(r.ms) + '〜' + fmtD(r.me)]].map(x =>
+    [['week', '週間まとめ', fmtD(r.ws) + '〜' + fmtD(r.we)], ['month', '月間まとめ', fmtD(r.ms) + '〜' + fmtD(r.me)]].map(x =>
       '<button type="button" role="tab" data-an="period" data-p="' + x[0] + '" class="' + (x[0] === anPeriod ? 'cur' : '') +
       '" aria-selected="' + (x[0] === anPeriod ? 'true' : 'false') + '">' + x[1] + ' ' + x[2] + '</button>').join('') + '</div></div>';
 }
@@ -1121,6 +1121,24 @@ function renderTop() {
     '<span class="tt-row"><span class="tt-main"><span class="tt-part">' + type + '</span><span class="tt-sub">' + (TT_SUB[type] || '') + '</span></span>' +
     '<span class="tt-prog">' + (names.length ? doneN + '/' + names.length + ' 種目完了 ' + pct + '%' : '') + '<span class="tt-chev">›</span></span></span>' +
     (names.length ? '<span class="ml-bar tt-bar"><i style="width:' + pct + '%"></i></span>' : '');
+  const tk = document.getElementById('topTicker');
+  if (tk) {
+    const items = [];
+    if (weightData.length) {
+      const lw = weightData[weightData.length - 1], pw = weightData[weightData.length - 2];
+      let t = '体重 ' + lw.kg + 'kg';
+      if (pw) { const df = Math.round((lw.kg - pw.kg) * 10) / 10; t += '（前回 ' + (df > 0 ? '+' : df < 0 ? '−' : '±') + Math.abs(df).toFixed(1) + '）'; }
+      items.push(t);
+    }
+    if (sleepData.length) items.push('睡眠 ' + sleepData[sleepData.length - 1].h + '時間');
+    if (fatigueData.length) { const fl = ['なし', '少し', '強い'][fatigueData[fatigueData.length - 1].f]; if (fl) items.push('疲労感 ' + fl); }
+    if (items.length) {
+      const txt = items.join('　・　') + '　・　';
+      const dur = Math.max(12, Math.round(txt.length * 0.55));
+      tk.innerHTML = '<span class="tk-track" style="animation-duration:' + dur + 's"><span>' + txt + '</span><span>' + txt + '</span></span>';
+      tk.style.display = '';
+    } else { tk.innerHTML = ''; tk.style.display = 'none'; }
+  }
   const pb = document.getElementById('topProfBadge');
   if (pb) { const nn = achNewCount(achievements()); pb.textContent = nn > 0 ? '＋' + nn : ''; pb.style.display = nn > 0 ? '' : 'none'; }
   const tm = document.getElementById('topMeal');
