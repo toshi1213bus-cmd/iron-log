@@ -957,7 +957,7 @@ button:active { transform: scale(.95); }
 .goal-btn.danger { color: var(--np-red); }
 
 /* ===== プロフィール（実績ページ上部のカード） ===== */
-.pf-card { margin: 14px 14px 0; padding: 14px; background: transparent; border: 1px solid var(--line); border-radius: 3px; }
+.pf-card { margin: 14px 14px 0; padding: 14px; background: transparent; border: none; } /* align4: カードの枠線は廃止（下の仕切り線が区切り） */
 .pf-top { display: flex; gap: 14px; align-items: center; }
 .pf-lv { flex: none; width: 64px; height: 64px; border: 2px solid var(--gold); border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .pf-lvn { font-size: 24px; font-weight: 700; color: var(--gold); line-height: 1; font-family: var(--num); }
