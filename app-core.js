@@ -1200,7 +1200,7 @@ function drawCardioList() {
     const div = document.createElement('div');
     div.className = 'p-3.5 flex justify-between items-center';
     if (dayCardio) {
-      const dayKcal = Math.round(dayCardio.minutes * KCAL_PER_MIN);
+      const dayKcal = Math.round(dayCardio.minutes * ((typeof window.cardioKcalPerMin === 'function') ? window.cardioKcalPerMin() : KCAL_PER_MIN));
       div.innerHTML = `
       <div class="flex items-center gap-2.5">
         <span class="text-sm font-bold text-orange-400">${formatDate(dateStr)}</span>

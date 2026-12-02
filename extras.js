@@ -206,7 +206,7 @@ function paintDataUsage() {
     el.textContent = 'データ使用量：取得できませんでした';
   }
 }
-window.paintDataUsage = paintDataUsage; /* index.html の exportData（最終バックアップ日の保存）からも呼ぶ */
+window.paintDataUsage = paintDataUsage; window.cardioKcalPerMin = cardioKcalPerMin; /* index.html の exportData（最終バックアップ日の保存）からも呼ぶ */
 window.setTheme = function (t) {
   if (THEMES.indexOf(t) < 0) return;
   const prev = document.documentElement.getAttribute('data-theme') || 'gold';
@@ -261,10 +261,20 @@ function trainIn(vol, test) {
   PPL_TYPES.forEach(t => { const b = r.by[t]; b.vol = Math.round(b.vol); r.days += b.days; r.vol += b.vol; });
   return r;
 }
+function cardioKcalPerMin() {
+  /* 有酸素1分あたりの消費kcal。最新の体重記録があれば METs 5（低めの目安）×3.5×体重÷200、無ければ従来の固定値 */
+  try {
+    if (weightData && weightData.length) {
+      const kg = Number(weightData[weightData.length - 1].kg);
+      if (kg > 0) return 5 * 3.5 * kg / 200;
+    }
+  } catch (e) {}
+  return KCAL_PER_MIN;
+}
 function cardioIn(test) {
   let min = 0;
   cardios.forEach(c => { if (test(c.dateStr)) min += c.minutes; });
-  return { min: min, kcal: Math.round(min * KCAL_PER_MIN) };
+  return { min: min, kcal: Math.round(min * cardioKcalPerMin()) };
 }
 function anCell(k, v, u, bd) {
   return '<div class="dt-cell"><div class="hm-lb">' + k + '</div><div class="dt-v">' + v + '<span class="dt-u">' + u + '</span></div>' + bd + '</div>';
@@ -965,7 +975,7 @@ function aiReport() {
 function aiPageHtml() {
   const r = anRanges(), wk = anPeriod === 'week';
   const cf = aiConfidence();
-  const confHtml = cf ? '<div class="ai-conf">分析の信頼度<span class="ai-conf-b">' + cf.lv + '</span><span>記録' + cf.days + '日分をもとに判定</span></div>' : '';
+  const confHtml = cf ? '<div class="ai-conf">データ量<span class="ai-conf-b">' + cf.lv + '</span><span>記録' + cf.days + '日分をもとに判定</span></div>' : '';
   const range = wk ? fmtD(r.ws) + '〜' + fmtD(r.we) : fmtD(r.ms) + '〜' + fmtD(r.me);
   return '<div class="dt-head"><div class="dt-ttl"><div class="dt-name">AI分析</div><div class="hm-en">' + (wk ? '週間' : '月間') + ' ' + range + '</div></div>' +
     '<button type="button" class="dt-x" data-ai="close" aria-label="閉じる">✕</button></div>' +
@@ -3550,7 +3560,7 @@ function sheetHtml(d) {
   h += '<div class="sh-sec">有酸素</div>';
   if (cs.length) {
     h += '<div class="space-y-2">' + cs.map(c => '<div class="flex justify-between items-center bg-gray-900 border border-gray-700 rounded-xl p-3"><span class="text-xs text-white">' +
-      c.minutes + '分 / 約' + Math.round(c.minutes * KCAL_PER_MIN) + 'kcal</span><button type="button" onclick="deleteCardio(\'' + c.id + '\')" class="text-gray-500 hover:text-red-400 p-1">✕</button></div>').join('') + '</div>';
+      c.minutes + '分 / 約' + Math.round(c.minutes * cardioKcalPerMin()) + 'kcal</span><button type="button" onclick="deleteCardio(\'' + c.id + '\')" class="text-gray-500 hover:text-red-400 p-1">✕</button></div>').join('') + '</div>';
   } else {
     h += '<div class="hm-sub">記録なし</div>';
   }
