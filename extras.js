@@ -373,10 +373,33 @@ function anCardHtml() {
   const r = anRanges(), vol = volByDay();
   if (anPeriod === 'month') {
     const mo = d => d.slice(0, 7) === r.ym, pmo = d => d.slice(0, 7) === r.pym;
-    return anSection('差分は前月比（有酸素は先月比）', trainIn(vol, mo), trainIn(vol, pmo), cardioIn(mo), cardioIn(pmo));
+    return anSection('差分は前月比（有酸素は先月比）', trainIn(vol, mo), trainIn(vol, pmo), cardioIn(mo), cardioIn(pmo)) + partSetsHtml();
   }
   const wk = d => d >= r.ws && d <= r.we, pwk = d => d >= r.pws && d <= r.pwe;
-  return anSection('週は月曜始まり・差分は前週比', trainIn(vol, wk), trainIn(vol, pwk), cardioIn(wk), cardioIn(pwk));
+  return anSection('週は月曜始まり・差分は前週比', trainIn(vol, wk), trainIn(vol, pwk), cardioIn(wk), cardioIn(pwk)) + partSetsHtml();
+}
+/* 部位ごとのセット数（週間は目安10〜20との比較つき、月間は数だけ）。OTHERは目安の対象外なので出さない */
+function partSetsHtml() {
+  const r = anRanges(), wkMode = anPeriod !== 'month';
+  const test = wkMode ? (d => d >= r.ws && d <= r.we) : (d => d.slice(0, 7) === r.ym);
+  const c = { PUSH: 0, PULL: 0, LEGS: 0 };
+  workouts.forEach(w => { if (!test(w.dateStr)) return; const p = pplOf(w.dateStr); if (Object.prototype.hasOwnProperty.call(c, p)) c[p] += (w.setList || []).length; });
+  let h = '<div class="bg-gray-800 border border-gray-700 rounded-2xl" style="margin-top:12px"><div class="dt-sec">' + (wkMode ? '今週のセット数' : '今月のセット数') + '</div><div class="dt-n">';
+  ['PUSH', 'PULL', 'LEGS'].forEach(t => {
+    const n = c[t];
+    let st = '';
+    if (wkMode) st = n < 10 ? '<span style="color:#e58984">少なめ</span>' : (n <= 20 ? '<span style="color:var(--gold)">目安内</span>' : '<span style="color:var(--muted)">多め</span>');
+    h += '<div style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;align-items:baseline"><span class="hm-lb">' + t + '</span>' +
+      '<span><span class="dt-v">' + n + '</span><span class="dt-u">セット</span>' + (st ? ' ' + st : '') + '</span></div>';
+    if (wkMode) {
+      const pct = Math.min(n, 25) / 25 * 100;
+      h += '<div style="position:relative;height:6px;border-radius:3px;background:rgba(255,255,255,.08);margin-top:4px">' +
+        '<div style="position:absolute;left:40%;width:40%;top:0;bottom:0;border-radius:3px;background:rgba(var(--gold-rgb),.22)"></div>' +
+        '<div style="position:absolute;left:0;top:0;bottom:0;width:' + pct + '%;border-radius:3px;background:rgba(var(--gold-rgb),.9)"></div></div>';
+    }
+    h += '</div>';
+  });
+  return h + '</div></div>';
 }
 /* 週間分析／月間分析の下線タブ（上サブタブと同じ .hm-ord）。分析の横に対象の日だけを同じ文字サイズで並べる */
 function anTabsHtml() {
