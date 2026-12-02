@@ -1026,7 +1026,8 @@ function aiPageHtml() {
     '<div class="ai-note">この分析は端末内の記録だけから自動生成しています（外部AI・通信は使っていません）。</div></div>';
 }
 window.openAiAnalysis = function () {
-  openLayer('ai', () => !aiEl && !achEl && !detailEl && !sheetEl && !editorOpen(), () => {
+  openLayer('ai', () => !aiEl && !detailEl && !sheetEl && !editorOpen(), () => {
+    if (achEl) removeAch(); /* align5: プロフィールからも開けるよう身体ページと同じ作りに */
     aiEl = document.createElement('div');
     aiEl.id = 'aiPage';
     aiEl.setAttribute('role', 'dialog');
