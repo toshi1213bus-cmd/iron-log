@@ -1073,10 +1073,14 @@ body:has(#mealPage:not([hidden])) #topNav, body:has(#setPage:not([hidden])) #top
    6. #mealSuppTab .stock-acts 系（残量チェッカー）は .ml-acts より詳細度で勝たせるために
       ID付きで書いてある。IDを外さない。 */
 #mealPage .dt-body, #setPage .dt-body, #achPage .dt-body, #bodyPage .dt-body { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
-#topToday { display: flex; width: 100%; align-items: center; justify-content: space-between; background: var(--bg); border: 1px solid var(--gold-line); border-radius: 3px; padding: 10px 14px; color: var(--gold); cursor: pointer; transition: background .15s ease; }
+#topToday { display: block; width: 100%; text-align: left; background: none; border: none; border-top: 1px solid var(--gold-line); margin-top: 14px; padding: 14px 0 0; color: var(--gold); cursor: pointer; transition: background .15s ease; } /* topsec1: カード帯→食事ホーム式セクション */
 #topToday:active { background: rgba(var(--gold-rgb), .08); }
 #topToday .tt-chev { color: var(--gold); font-weight: 700; margin-left: 2px; }
-#topToday .tt-part { font-size: 19px; font-weight: 700; letter-spacing: 0.14em; line-height: 1.15; }
+#topToday .tt-part { font-size: 17px; font-weight: 700; letter-spacing: 0.14em; line-height: 1.15; }
+#topToday .tt-h { display: block; font-size: 12px; letter-spacing: .14em; font-weight: 700; color: var(--gold); margin-bottom: 10px; }
+#topToday .tt-row { display: flex; align-items: baseline; justify-content: space-between; }
+#topToday .tt-sub { font-size: 13px; color: var(--muted); margin-left: 10px; letter-spacing: .06em; }
+#topToday .tt-bar { display: block; }
 #topToday .tt-prog { font-size: 13px; font-weight: 500; letter-spacing: 0.06em; }
 #topNav .ach-new-badge { position: absolute; top: 3px; right: calc(50% - 25px); background: rgba(var(--bg-rgb), .92); }
 .pf-body { margin: 10px 0 2px; }
@@ -1158,7 +1162,7 @@ body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 .hm-util-btn.gold { color: var(--gold); border: none; }
 
 /* ===== 食事管理ページ（ml-）：サンプルv5の形をテーマ変数で ===== */
-#topMeal{cursor:pointer; margin-top:2px;}
+#topMeal{cursor:pointer; margin-top:14px; border-top:1px solid var(--gold-line); padding-top:14px;} /* topsec1: 栄養もセクション形式に */
 .ml-sum{padding:14px 16px 12px; border-bottom:1px solid var(--line);}
 .ml-top{display:flex; align-items:center; gap:10px;}
 .ml-top .ml-kcal{margin-top:0;}

@@ -1115,11 +1115,16 @@ function renderTop() {
   ensureMenu();
   const type = todayType(), names = menuData[type].on, today = dstr(new Date());
   const doneN = names.filter(n => workouts.some(w => w.dateStr === today && w.name.trim() === n)).length;
-  sub.innerHTML = '<span class="tt-part">' + type + '</span><span class="tt-prog">' + (names.length ? doneN + '/' + names.length + ' 完了 ' : '') + '<span class="tt-chev">›</span></span>';
+  const TT_SUB = { PUSH: '胸・肩・三頭', PULL: '背中・二頭', LEGS: '脚', OTHER: 'その他' };
+  const pct = names.length ? Math.round(doneN / names.length * 100) : 0;
+  sub.innerHTML = '<span class="tt-h">今日の部位</span>' +
+    '<span class="tt-row"><span class="tt-main"><span class="tt-part">' + type + '</span><span class="tt-sub">' + (TT_SUB[type] || '') + '</span></span>' +
+    '<span class="tt-prog">' + (names.length ? doneN + '/' + names.length + ' 種目完了 ' + pct + '%' : '') + '<span class="tt-chev">›</span></span></span>' +
+    (names.length ? '<span class="ml-bar tt-bar"><i style="width:' + pct + '%"></i></span>' : '');
   const pb = document.getElementById('topProfBadge');
   if (pb) { const nn = achNewCount(achievements()); pb.textContent = nn > 0 ? '＋' + nn : ''; pb.style.display = nn > 0 ? '' : 'none'; }
   const tm = document.getElementById('topMeal');
-  if (tm) tm.innerHTML = mealSumHtml(dstr(new Date()));
+  if (tm) tm.innerHTML = '<div class="mh-h">今日の栄養摂取</div>' + mealSumHtml(dstr(new Date()));
 }
 function enterTop() {
   exitMealMode();
