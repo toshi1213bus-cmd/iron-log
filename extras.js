@@ -802,7 +802,7 @@ function gorillaWordPick() {
   if (!days.length && !cardios.length) return pick(['最初の一歩が一番重い。軽い日でいい、始めよう。', '記録はゼロでも、やる気はここにある。']);
   if (days.includes(today)) {
     const names = [...new Set(workouts.filter(w => w.dateStr === today).map(w => w.name.trim()))];
-    if (names.some(n => isPR(n, today))) return pick(['新記録だ。昨日の自分を超えた日は、静かに誇っていい。', '記録更新。積み上げてきた者だけが立てる場所だ。', '限界は昨日までの話。今日も強くなった。']);
+    if (names.some(n => isPR4(n, today))) return pick(['新記録だ。昨日の自分を超えた日は、静かに誇っていい。', '記録更新。積み上げてきた者だけが立てる場所だ。', '限界は昨日までの話。今日も強くなった。']);
     const vol = volByDay();
     const prevDay = days.filter(d => d < today).pop();
     if (prevDay && (vol[today] || 0) > (vol[prevDay] || 0)) return pick(['前回より重い一日だった。確実に前に進んでいる。', '総負荷アップ。地味だが、これが一番強い。']);
@@ -2884,18 +2884,66 @@ function dayMetrics(name) {
   workouts.filter(w => w.name.trim() === name).forEach(w => { (map[w.dateStr] = map[w.dateStr] || []).push(...w.setList); });
   return map;
 }
+/* ===== PRの種類判定（pr4）：最大重量／推定1RM／同重量回数（自重は1セット最大回数）／総負荷量 ===== */
+function prStats(sets) {
+  const st = { maxW: 0, rm: est1RM(sets), vol: metric(sets), repsAt: {}, maxRep: 0 };
+  sets.forEach(x => {
+    if (x.weight > st.maxW) st.maxW = x.weight;
+    if (x.reps > st.maxRep) st.maxRep = x.reps;
+    if (x.weight > 0 && x.reps > 0) { const k = String(x.weight); if (!st.repsAt[k] || x.reps > st.repsAt[k]) st.repsAt[k] = x.reps; }
+  });
+  return st;
+}
+function prPastBest(map, self) {
+  const best = { maxW: 0, rm: 0, vol: 0, maxRep: 0, repsAt: {} };
+  let has = false;
+  Object.keys(map).forEach(d => {
+    if (d === self) return;
+    has = true;
+    const st = prStats(map[d]);
+    if (st.maxW > best.maxW) best.maxW = st.maxW;
+    if (st.rm > best.rm) best.rm = st.rm;
+    if (st.vol > best.vol) best.vol = st.vol;
+    if (st.maxRep > best.maxRep) best.maxRep = st.maxRep;
+    Object.keys(st.repsAt).forEach(w => { if (!best.repsAt[w] || st.repsAt[w] > best.repsAt[w]) best.repsAt[w] = st.repsAt[w]; });
+  });
+  return { has: has, best: best };
+}
+const PR_ZERO = { maxW: 0, rm: 0, vol: 0, maxRep: 0, repsAt: {} };
+function prJudgeTypes(now, best, before) {
+  const over = (cur, b, bf) => cur > b && cur > bf;
+  if (over(now.maxW, best.maxW, before.maxW)) return 'maxW';
+  if (over(now.rm, best.rm, before.rm)) return 'rm';
+  if (now.maxW > 0) {
+    const ws = Object.keys(now.repsAt);
+    for (let i = 0; i < ws.length; i++) { if (over(now.repsAt[ws[i]], best.repsAt[ws[i]] || 0, before.repsAt[ws[i]] || 0)) return 'reps'; }
+  } else if (over(now.maxRep, best.maxRep, before.maxRep)) return 'reps';
+  if (over(now.vol, best.vol, before.vol)) return 'vol';
+  return null;
+}
+const PR_TITLES = { maxW: '最大重量PR！', rm: '推定1RM PR！', reps: '回数PR！', vol: '総負荷量PR！' };
 window.prSnap = function (name, dateStr) {
   const map = dayMetrics(name);
-  const others = Object.keys(map).filter(d => d !== dateStr).map(d => metric(map[d]));
-  return { name: name, dateStr: dateStr, hasPrev: others.length > 0, best: others.length ? Math.max(...others) : 0, before: map[dateStr] ? metric(map[dateStr]) : 0 };
+  const past = prPastBest(map, dateStr);
+  return { name: name, dateStr: dateStr, hasPrev: past.has, best: past.best, before: map[dateStr] ? prStats(map[dateStr]) : PR_ZERO };
 };
-window.prCheck = function (snap) {
-  if (!snap || !snap.hasPrev) return false;
+function prJudge(snap) {
+  if (!snap || !snap.hasPrev) return null;
   const sets = dayMetrics(snap.name)[snap.dateStr];
-  if (!sets) return false;
-  const now = metric(sets);
-  return now > snap.best && now > snap.before;
-};
+  if (!sets) return null;
+  return prJudgeTypes(prStats(sets), snap.best, snap.before);
+}
+window.prCheck = function (snap) { return prJudge(snap) !== null; }; /* 診断ページ互換のため真偽値を返す */
+window.prTitle = function (snap) { const t = prJudge(snap); return t ? PR_TITLES[t] : null; };
+/* その日がPR日か（種類不問）：ゴリラのひと言とホームのPRメダルの点灯条件（pr4で新しい判定に統一） */
+function isPR4(name, today) {
+  const map = dayMetrics(name);
+  if (!map[today]) return false;
+  const past = prPastBest(map, today);
+  if (!past.has) return false;
+  return prJudgeTypes(prStats(map[today]), past.best, PR_ZERO) !== null;
+}
+window.isPR4 = isPR4;
 /* 金色のモーダル（画面中央）＋バイブ＋ゴリ朱印の押印アニメ。余計な数値や差分は出さない。タップか約2.4秒で閉じる */
 window.showPRModal = function (title, msg) {
   if (document.getElementById('prModal')) return;
@@ -3176,7 +3224,7 @@ function renderHome() {
     const b = rec ? bestSet(rec.setList) : null;
     const s = series(n);
     const open = homeOpen === n;
-    const pr = !!t && isPR(n, today);
+    const pr = !!t && isPR4(n, today);
     const tr = trendOf(s.map(x => x.v));
     /* 「アップ」は1番上の種目の「入力」ボタンの左。過去最大重量の記録がなければ押せない状態 */
     const up = (i === 0 && !t) ? '<button type="button" class="hm-in hm-up"' + (maxWeightOf(n) > 0 ? ' onclick="homeWarmup()"' : ' disabled aria-disabled="true"') + '>アップ</button>' : '';

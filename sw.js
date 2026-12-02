@@ -15,7 +15,7 @@
    ③ 最初の保存で、ファイルが1つ欠けていても全体が失敗しない。
    ============================================================ */
 
-const CACHE_NAME = 'ppl-cache-v155';   /* ← 名前を変えると、古い保存が全部消える */
+const CACHE_NAME = 'ppl-cache-v156';   /* ← 名前を変えると、古い保存が全部消える */
 const NET_TIMEOUT_MS = 4000;         /* ネットを待つ最大時間（ミリ秒） */
 
 /* 最初に保存しておくアプリ本体のファイル */
@@ -66,7 +66,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
       .then((keys) => Promise.all(
-        keys.filter((key) => key !== CACHE_NAME)
+        keys.filter((key) => key.startsWith('ppl-cache-') && key !== CACHE_NAME) /* 自分のキャッシュだけ消す（同オリジンの別アプリを巻き込まない） */
             .map((key) => caches.delete(key))
       ))
       .then(() => self.clients.claim())

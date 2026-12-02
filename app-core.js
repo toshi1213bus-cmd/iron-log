@@ -926,7 +926,7 @@ function saveWorkout() {
   } catch (e) { console.log(e); }
   savedFeedback(btn);
   /* 2回目以降で過去最高を超えたときだけ、金色の「記録更新！！」モーダルとバイブ（初回記録は出さない） */
-  try { if (prBefore && prCheck(prBefore)) showPRModal(); } catch (e) { console.log(e); }
+  try { if (prBefore && prCheck(prBefore)) showPRModal(prTitle(prBefore)); } catch (e) { console.log(e); }
   if (backToTop && window.enterTop) { try { window.enterTop(); } catch (e) { console.log(e); } }
   return true;
 }
