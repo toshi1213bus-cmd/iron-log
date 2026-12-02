@@ -3440,11 +3440,11 @@ let topOpenPage = ''; /* 最後に開いたトップ側ページ（下バーの�
 function syncTopNav() {
   const tn = document.getElementById('topNav');
   if (!tn) return;
-  const btns = tn.querySelectorAll('button');
-  if (!btns.length) return;
-  btns.forEach(b => b.classList.remove('on'));
-  const t = topOpenPage === 'ai' ? btns[0] : topOpenPage === 'hub' ? btns[1] : topOpenPage === 'ach' ? btns[3] : topOpenPage === 'set' ? btns[4] : btns[2];
-  if (t) t.classList.add('on');
+  const kids = tn.children; /* topfix3: 空き枠（span）を含む子要素で数える。button だけで数えると番号がずれて光とタップ判定が壊れる */
+  if (!kids.length) return;
+  tn.querySelectorAll('button').forEach(b => b.classList.remove('on'));
+  const t = topOpenPage === 'ai' ? kids[0] : topOpenPage === 'hub' ? kids[1] : topOpenPage === 'ach' ? kids[3] : topOpenPage === 'set' ? kids[4] : kids[2];
+  if (t && t.tagName === 'BUTTON') t.classList.add('on');
 }
 function enterLayer(flag) {
   try {
