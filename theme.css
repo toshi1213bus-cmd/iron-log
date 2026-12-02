@@ -451,6 +451,7 @@ button:not(:disabled):active { transform: scale(.98); }
 .hm-chk.f { background: var(--gold); }
 .hm-chk.f::after { content: ''; position: absolute; left: 6px; top: 2px; width: 5px; height: 10px; border-right: 2px solid var(--on-gold); border-bottom: 2px solid var(--on-gold); transform: rotate(45deg); }
 .hm-en { font-size: 14px; font-weight: 500; }
+.dt-ttl > span.hm-en { font-size: 16px; } /* ページタイトルは16pxに統一（deliver-align1）。ホームの種目名（.hm-row2 .hm-en）と英語サブ（div.hm-en）は対象外 */
 .hm-row2 .hm-en { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* 長い種目名は省略。右の操作ボタンを押しのけない */
 .hm-en.dn { color: var(--muted); }
 .hm-mini { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; padding-left: 30px; }
@@ -500,7 +501,7 @@ button:not(:disabled):active { transform: scale(.98); }
 .me-tabs button { padding: 12px 0; font-size: 12px; letter-spacing: 0.12em; color: var(--muted); }
 .me-tabs button.cur { color: var(--gold); box-shadow: inset 0 -2px 0 var(--gold); }
 .me-body, .dt-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
-.me-sec, .dt-sec { padding: 16px 16px 8px; font-size: 11px; letter-spacing: 0.2em; color: var(--muted); }
+.me-sec, .dt-sec { padding: 16px 16px 8px; font-size: 12px; letter-spacing: 0.2em; color: var(--muted); }
 .me-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--line); }
 .me-name { font-size: 14px; font-weight: 500; min-width: 0; word-break: break-all; }
 .me-name.dn { color: var(--muted); }
@@ -1073,7 +1074,7 @@ body:has(#mealPage:not([hidden])) #topNav, body:has(#setPage:not([hidden])) #top
    6. #mealSuppTab .stock-acts 系（残量チェッカー）は .ml-acts より詳細度で勝たせるために
       ID付きで書いてある。IDを外さない。 */
 #mealPage .dt-body, #setPage .dt-body, #achPage .dt-body, #bodyPage .dt-body { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
-#topTicker { display: block; width: 100%; overflow: hidden; white-space: nowrap; background: none; border: none; margin-top: 10px; padding: 2px 0; cursor: pointer; color: var(--gold); font-size: 13px; letter-spacing: .08em; text-align: left; }
+#topTicker { display: block; width: 100%; overflow: hidden; white-space: nowrap; background: none; border: none; border-top: 3px double var(--gold-line); border-bottom: 3px double var(--gold-line); margin-top: 10px; padding: 5px 0; cursor: pointer; color: var(--gold); font-family: 'Barlow Condensed','Noto Sans JP',system-ui,sans-serif; font-size: 13px; letter-spacing: .08em; text-align: left; }
 #topTicker .tk-track { display: inline-flex; animation-name: tkMove; animation-timing-function: linear; animation-iteration-count: infinite; }
 #topTicker .tk-track > span { padding-right: 8px; }
 @keyframes tkMove { from { transform: translateX(0); } to { transform: translateX(-50%); } }
