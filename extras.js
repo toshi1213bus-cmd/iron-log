@@ -719,13 +719,31 @@ function aiMoves(inCur, P) {
     if (!s.length) return;
     const last = s[s.length - 1];
     const ago = Math.round((Date.parse(today) - Date.parse(last.d)) / 86400000);
-    const tr = trendOf(s.map(x => x.v));
+    /* 判定軸はホームと統一：推定1RM（自重種目は総回数）。成長率は表示値の系列で測る：airewrite1 */
+    const useRm = s.some(x => x.rm > 0);
+    const tr = trendOf(s.map(x => useRm ? x.rm : x.v));
+    const vs = useRm ? s.filter(x => x.rm > 0) : s;
+    const lastV = vs[vs.length - 1];
+    const valTxt = useRm ? '推定1RM ' + fmtKg(lastV.rm) + 'kg' : '総回数 ' + Math.round(lastV.v) + '回';
+    let growth = '';
+    if (vs.length >= 4) {
+      const lv = useRm ? lastV.rm : lastV.v;
+      for (let i = vs.length - 2; i >= 0; i--) {
+        const gap = Math.round((Date.parse(lastV.d) - Date.parse(vs[i].d)) / 86400000);
+        if (gap > 35) break;
+        if (gap >= 21) {
+          const bv = useRm ? vs[i].rm : vs[i].v;
+          if (bv > 0 && lv > 0) { const pct = (lv - bv) / bv * 100; growth = '（' + gap + '日間で' + (pct >= 0 ? '+' : '−') + Math.abs(pct).toFixed(1) + '%）'; }
+          break;
+        }
+      }
+    }
     if (tr) {
-      if (tr.cls === 'plat') B.plat.push(escapeHtml(name) + '：プラトー検知！！（直近3回横ばい）');
-      else if (tr.cls === 'hot') B.hot.push(escapeHtml(name) + '：絶好調！！ 推定1RM ' + fmtKg(last.rm) + 'kg');
-      else if (tr.cls === 'down') B.down.push(escapeHtml(name) + '：下降傾向（直近でスコア低下）');
-      else if (tr.cls === 'flat') B.flat.push(escapeHtml(name) + '：停滞注意（前回と横ばい）');
-      else if (tr.cls === 'up') B.up.push(escapeHtml(name) + '：上昇傾向');
+      if (tr.cls === 'plat') B.plat.push(escapeHtml(name) + '：プラトー。' + valTxt + 'が直近3回横ばい');
+      else if (tr.cls === 'hot') B.hot.push(escapeHtml(name) + '：上昇傾向。' + valTxt + growth);
+      else if (tr.cls === 'down') B.down.push(escapeHtml(name) + '：下降傾向。' + valTxt + growth);
+      else if (tr.cls === 'flat') B.flat.push(escapeHtml(name) + '：横ばい。' + valTxt + '（変化なし）');
+      else if (tr.cls === 'up') B.up.push(escapeHtml(name) + '：上昇傾向。' + valTxt + growth);
     }
     const g = goalsData[name];
     if (g) {
