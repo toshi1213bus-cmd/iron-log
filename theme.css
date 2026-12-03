@@ -177,8 +177,9 @@ body textarea::placeholder {
 input.border,
 textarea.border,
 .me-add input {
-  border: 1px solid var(--field-line);
-  border-radius: 3px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: linear-gradient(180deg, rgba(255,255,255,.028), rgba(255,255,255,0) 55%) padding-box, linear-gradient(var(--bg), var(--bg)) padding-box, linear-gradient(180deg, var(--gold-hi), var(--gold-lo)) border-box;
   box-shadow: inset 0 1px 2px rgba(0,0,0,.45), 0 0 0 0 rgba(var(--gold-rgb), 0);
   transition: border-color .28s ease, box-shadow .28s ease;
 }
@@ -187,7 +188,7 @@ textarea.border:focus,
 .me-add input:focus,
 input.np-active {
   outline: none;
-  border-color: var(--gold);
+  border-color: transparent;
   box-shadow: inset 0 1px 2px rgba(0,0,0,.45), 0 0 0 1px rgba(var(--gold-rgb), .55), 0 0 14px rgba(var(--gold-rgb), .18);
 }
 /* 高さ48pxで統一（種目名・kg・回・有酸素の分） */
@@ -635,7 +636,7 @@ button.is-busy,
 /* ================= 追加: 専用テンキー（kg／回／有酸素の分）。既存の変数・金枠をそのまま使う ================= */
 /* 有酸素フォーム：時間入力と保存を横並びに（修行の＋セット/保存と同じ間隔）。1行短くなる分、下も詰める（cardio1） */
 .cd-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.cd-row #cardioMinutes { background: rgba(var(--bg-rgb), .80); border: 1px solid var(--field-line); border-radius: 3px; width: 100%; } /* input2: 枠色を種目名と同じ薄金（--field-line）に */
+.cd-row #cardioMinutes { border: 1px solid transparent; border-radius: 6px; width: 100%; background: linear-gradient(rgba(var(--bg-rgb), .80), rgba(var(--bg-rgb), .80)) padding-box, linear-gradient(180deg, var(--gold-hi), var(--gold-lo)) border-box; } /* input2: 枠色を種目名と同じ薄金（--field-line）に */
 #cardioMinutes { padding-bottom: 6px; }
 /* frame1: 修行フォームの欄＝金のグラデーション枠＋丸角6px。kg・回は右端に単位ラベル固定 */
 #exerciseName, .set-row .weight-input, .set-row .reps-input {
@@ -651,7 +652,7 @@ button.is-busy,
 .act-row > .act-add:hover { border-color: transparent; background: linear-gradient(var(--hover-1), var(--hover-1)) padding-box, linear-gradient(180deg, var(--gold-hi), var(--gold-lo)) border-box; } /* cardio2: 文字が約4px下がって見える分を持ち上げる（実測） */
 input.weight-input, input.reps-input { padding-bottom: 6px; } /* 修行のkg・回も同じズレ（実測 約3.6px） */
 #exerciseName { padding-bottom: 4px; } /* 種目名は実測 約1.6px */
-.cd-row #saveCardioBtn { height: 48px; padding: 0; border-radius: 3px; }
+.cd-row #saveCardioBtn { height: 48px; padding: 0; border-radius: 6px; }
 #tabContentCardio .cd-formwrap { padding-bottom: 6px; }
 #tabContentCardio .cd-formwrap + .card-sep { border-top: none; } /* input1: フォーム直下の薄仕切り線を消す（履歴側は残す） */
 #cardioMinutes { transition: box-shadow .28s ease; }
@@ -1001,7 +1002,7 @@ button:active { transform: scale(.95); }
 /* ===== 種目名の変更（詳細ページ） ===== */
 .dt-ren { flex: none; padding: 6px 10px; background: none; border: 1px solid var(--gold-line); border-radius: 3px; color: var(--gold); font-size: 11px; cursor: pointer; }
 .ren-box { padding: 4px 14px 14px; }
-.ren-input { width: 100%; box-sizing: border-box; padding: 9px 10px; background: var(--bg); border: 1px solid var(--gold-line); border-radius: 3px; color: var(--text); font-size: 14px; }
+.ren-input { width: 100%; box-sizing: border-box; padding: 9px 10px; border: 1px solid transparent; border-radius: 6px; background: linear-gradient(var(--bg), var(--bg)) padding-box, linear-gradient(180deg, var(--gold-hi), var(--gold-lo)) border-box; color: var(--text); font-size: 14px; }
 .ren-note { margin-top: 8px; font-size: 11px; color: var(--muted); line-height: 1.5; }
 .ren-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .ren-chip { padding: 6px 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; color: var(--text); font-size: 12px; cursor: pointer; }
@@ -1023,7 +1024,7 @@ button:active { transform: scale(.95); }
 .snap-btn { flex: none; padding: 5px 12px; background: none; border: 1px solid var(--gold-line); border-radius: 3px; color: var(--gold); font-size: 11px; cursor: pointer; }
 
 /* ================= 身体データページ ================= */
-.bd-input { width: 110px; padding: 6px 8px; background: var(--bg); border: 1px solid var(--gold-line); border-radius: 3px; color: var(--text); font-size: 14px; }
+.bd-input { width: 110px; padding: 6px 8px; border: 1px solid transparent; border-radius: 6px; background: linear-gradient(var(--bg), var(--bg)) padding-box, linear-gradient(180deg, var(--gold-hi), var(--gold-lo)) border-box; color: var(--text); font-size: 14px; }
 .bd-date { font-size: 14px; }
 .bd-chips { display: inline-flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 .bd-saverow { padding: 12px 14px 0; }
@@ -1150,7 +1151,7 @@ body.at-meal #bottomNav { display: none; }
 .ml-nametap{cursor:pointer;}
 .ml-nametap.empty{font-size:12px; color:var(--gold); border-bottom:1px solid var(--gold); padding-bottom:1px; white-space:nowrap;}
 .ml-pname.ml-nametap{border-bottom:1px solid var(--gold-line); padding-bottom:1px;}
-.ml-nameedit{width:130px; height:34px; background:var(--bg); border:1px solid var(--gold); border-radius:3px; color:var(--text); font-size:14px; padding:0 8px; outline:none;}
+.ml-nameedit{width:130px; height:34px; border: 1px solid transparent; border-radius: 6px; background: linear-gradient(var(--bg), var(--bg)) padding-box, linear-gradient(180deg, var(--gold-hi), var(--gold-lo)) border-box; color:var(--text); font-size:14px; padding:0 8px; outline:none;}
 .mh-wform{display:flex; align-items:center; gap:6px;}
 .mh-wform .bd-input{flex:1; min-width:0;}
 .mh-wform .bd-date{white-space:nowrap;}
@@ -1249,13 +1250,13 @@ body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 .ml-go{flex:1; height:48px; background:linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); border:none; color:var(--on-gold); font-size:13px; font-weight:700; letter-spacing:.18em; border-radius:3px; cursor:pointer;}
 .ml-go.big{width:100%; margin-top:16px; height:48px;}
 .ml-frow{display:flex; align-items:center; gap:8px; margin-top:6px;}
-.ml-namein{flex:1; min-width:0; height:44px; background:var(--bg); border:1px solid var(--field-line); border-radius:3px; color:var(--text); font-size:15px; padding:0 10px; outline:none; text-align:center; transition:border-color .28s ease, box-shadow .28s ease;}
-.ml-gin{width:80px; flex:none; height:44px; background:var(--bg); border:1px solid var(--field-line); border-radius:3px; color:var(--text); font-size:15px; padding:0 8px; text-align:center; outline:none; font-variant-numeric:tabular-nums; transition:border-color .28s ease, box-shadow .28s ease;}
+.ml-namein{flex:1; min-width:0; height:44px; border: 1px solid transparent; border-radius: 6px; background: linear-gradient(var(--bg), var(--bg)) padding-box, linear-gradient(180deg, var(--gold-hi), var(--gold-lo)) border-box; color:var(--text); font-size:15px; padding:0 10px; outline:none; text-align:center; transition:border-color .28s ease, box-shadow .28s ease;}
+.ml-gin{width:80px; flex:none; height:44px; border: 1px solid transparent; border-radius: 6px; background: linear-gradient(var(--bg), var(--bg)) padding-box, linear-gradient(180deg, var(--gold-hi), var(--gold-lo)) border-box; color:var(--text); font-size:15px; padding:0 8px; text-align:center; outline:none; font-variant-numeric:tabular-nums; transition:border-color .28s ease, box-shadow .28s ease;}
 .ml-cap{font-size:11px; color:var(--muted); margin:6px 0 8px;}
 .ml-frow3{display:flex; gap:8px; margin-bottom:2px;}
 .ml-pf{flex:1; display:flex; align-items:center; gap:6px; min-width:0;}
 .ml-pf span{font-size:12px; font-weight:700; color:var(--gold);}
-.ml-pf input{flex:1; min-width:0; height:48px; background:var(--bg); border:1px solid var(--field-line); border-radius:3px; color:var(--text); font-size:15px; padding:0 8px; text-align:right; outline:none; font-variant-numeric:tabular-nums; transition:border-color .28s ease, box-shadow .28s ease;}
+.ml-pf input{flex:1; min-width:0; height:48px; border: 1px solid transparent; border-radius: 6px; background: linear-gradient(var(--bg), var(--bg)) padding-box, linear-gradient(180deg, var(--gold-hi), var(--gold-lo)) border-box; color:var(--text); font-size:15px; padding:0 8px; text-align:right; outline:none; font-variant-numeric:tabular-nums; transition:border-color .28s ease, box-shadow .28s ease;}
 #mealSuppTab .ml-draft .ml-bd{padding-left:0; padding-right:0;} /* サプリ：フォームの行を＋プリセットと同幅に */
 #mealSuppTab .ml-draft .ml-hd{padding-left:0; padding-right:0;} /* サプリ：日付も入力欄の左端に揃える */
 .ml-foot{margin-top:24px; font-size:10px; color:var(--muted); line-height:1.7;}
