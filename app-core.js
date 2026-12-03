@@ -532,7 +532,7 @@ function setRowHtml(num, w, r, hideX) {
     '<span class="set-unit"><input ' + SET_INPUT_ATTR + ' value="' + w + '" class="weight-input w-full border px-3 text-center focus:outline-none"><i>kg</i></span>' +
     '<span class="text-gray-500 font-bold">×</span>' +
     '<span class="set-unit"><input ' + SET_INPUT_ATTR + ' value="' + r + '" class="reps-input w-full border px-3 text-center focus:outline-none"><i>回</i></span>' +
-    '<button type="button" onclick="removeSetRow(this)"' + (hideX ? ' style="visibility: hidden;"' : '') + ' class="text-gray-500 hover:text-red-400 p-2">✕</button>' +
+    '<button type="button" onclick="removeSetRow(this)"' + (hideX ? ' style="visibility: hidden;"' : '') + ' class="del-x p-2">✕</button>' +
     '</div>';
 }
 /* 「アップ」入力（ホームの「アップ」ボタン）：種目名の固定文字 */

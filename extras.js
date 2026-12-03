@@ -1990,6 +1990,7 @@ function stockHtml() {
 }
 window.stockToggle = function () {
   stockOpen = !stockOpen;
+  if (!stockOpen) { stockEdit = -1; renderSupp(); return; } /* form3: 閉じたら編集中の下書きを破棄 */
   const card = document.querySelector('#mealSuppTab .stock-card');
   if (!card) { renderSupp(); return; }
   const bd = card.querySelector('.ml-bd'); if (bd) bd.classList.toggle('show', stockOpen);
@@ -3590,7 +3591,7 @@ function renderCalendar() {
   }
   el.innerHTML = '<div class="cal-head"><button type="button" onclick="calShift(-1)">‹</button><div class="cal-title">' + cal.y + '年' + (cal.m + 1) +
     '月</div><button type="button" onclick="calShift(1)"' + (atCur ? ' disabled' : '') + '>›</button></div><div class="cal-grid">' + g +
-    '</div><div class="cal-legend"><span><i class="cal-dot"></i>鍛錬</span><span><i class="cal-ring"></i>有酸素</span><span>🔥 HIIT</span><span>🍚 食事</span><span>💊 サプリ</span></div>';
+    '</div><div class="cal-legend"><span><i class="cal-dot"></i>修行</span><span><i class="cal-ring"></i>有酸素</span><span>🔥 HIIT</span><span>🍚 食事</span><span>💊 サプリ</span></div>';
 }
 
 /* ===== 日付タップ：ボトムシート
@@ -3605,7 +3606,7 @@ function sheetHtml(d) {
   let h = '<div class="sh-head"><span class="text-sm font-bold text-orange-400">' + fmtD(d) + '</span>' +
     '<button type="button" class="ppl-btn" aria-haspopup="dialog" onclick="pickPpl(\'' + d + '\')">' + cur + '</button>' +
     '<button type="button" class="sh-x" data-sh="close" aria-label="閉じる">✕</button></div><div class="sh-body">';
-  h += '<div class="sh-sec">鍛錬</div>';
+  h += '<div class="sh-sec">修行</div>';
   if (items.length) {
     h += '<div class="space-y-2">' + items.map(item => {
       const sets = item.setList.map((s, i) => '<div class="text-xs text-gray-300 font-semibold flex items-center gap-2"><span class="text-gray-500 w-4">' + (i + 1) +
@@ -3615,7 +3616,7 @@ function sheetHtml(d) {
         '<div class="flex items-center gap-2"><span class="text-sm font-bold text-white">' + escapeHtml(item.name) + '</span><span class="text-xs text-gray-500">(' + item.setList.length + 'セット)</span></div>' +
         '<div class="flex items-center gap-2">' +
         '<button type="button" onclick="event.stopPropagation(); sheetEdit(\'' + item.id + '\')" class="ex-edit">編集</button>' +
-        '<button type="button" onclick="event.stopPropagation(); deleteWorkout(\'' + item.id + '\')" class="text-gray-500 hover:text-red-400 p-1">✕</button><span class="text-xs text-gray-400 ex-toggle-icon">▼</span></div></div>' +
+        '<button type="button" onclick="event.stopPropagation(); deleteWorkout(\'' + item.id + '\')" class="del-x p-1">✕</button><span class="text-xs text-gray-400 ex-toggle-icon">▼</span></div></div>' +
         '<div class="ex-content hidden mt-2 pt-2 border-t border-gray-800 space-y-1">' + sets + '</div></div>';
     }).join('') + '</div>';
   } else {
@@ -3624,7 +3625,7 @@ function sheetHtml(d) {
   h += '<div class="sh-sec">有酸素</div>';
   if (cs.length) {
     h += '<div class="space-y-2">' + cs.map(c => '<div class="flex justify-between items-center bg-gray-900 border border-gray-700 rounded-xl p-3"><span class="text-xs text-white">' +
-      c.minutes + '分 / 約' + Math.round(c.minutes * cardioKcalPerMin()) + 'kcal</span><button type="button" onclick="deleteCardio(\'' + c.id + '\')" class="text-gray-500 hover:text-red-400 p-1">✕</button></div>').join('') + '</div>';
+      c.minutes + '分 / 約' + Math.round(c.minutes * cardioKcalPerMin()) + 'kcal</span><button type="button" onclick="deleteCardio(\'' + c.id + '\')" class="del-x p-1">✕</button></div>').join('') + '</div>';
   } else {
     h += '<div class="hm-sub">記録なし</div>';
   }
@@ -3632,7 +3633,7 @@ function sheetHtml(d) {
   const hes = hiitEntriesOn(d);
   if (hes.length) {
     h += '<div class="space-y-2">' + hes.map(x => '<div class="flex justify-between items-center bg-gray-900 border border-gray-700 rounded-xl p-3"><span class="text-xs text-white">🔥 ' +
-      escapeHtml(x.name || 'HIIT') + (typeof x.w === 'number' ? '（' + x.w + '秒/' + x.r + '秒×' + x.n + '）' : '') + '</span><button type="button" data-sh="hdel:' + escapeHtml(x.name) + '" class="text-gray-500 hover:text-red-400 p-1">✕</button></div>').join('') + '</div>';
+      escapeHtml(x.name || 'HIIT') + (typeof x.w === 'number' ? '（' + x.w + '秒/' + x.r + '秒×' + x.n + '）' : '') + '</span><button type="button" data-sh="hdel:' + escapeHtml(x.name) + '" class="del-x p-1">✕</button></div>').join('') + '</div>';
   } else {
     h += '<div class="hm-sub">記録なし</div>';
   }
@@ -3649,7 +3650,7 @@ function sheetHtml(d) {
         '<div class="flex items-center gap-2"><span class="text-sm font-bold text-white">' + (ei + 1) + '</span><span class="text-xs text-white">' + mlFmt(mealItemsKcal(e.items)) + ' kcal</span><span class="text-xs text-gray-500">P' + mlFmt1(eP) + 'g/F' + mlFmt1(eF) + 'g/C' + mlFmt1(eC) + 'g</span></div>' +
         '<div class="flex items-center gap-2">' +
         '<button type="button" onclick="event.stopPropagation(); sheetMealEdit(' + ei + ')" class="ex-edit">編集</button>' +
-        '<button type="button" onclick="event.stopPropagation(); sheetDelMealEntry(\'' + d + '\', ' + ei + ')" class="text-gray-500 hover:text-red-400 p-1">✕</button><span class="text-xs text-gray-400 ex-toggle-icon">▼</span></div></div>' +
+        '<button type="button" onclick="event.stopPropagation(); sheetDelMealEntry(\'' + d + '\', ' + ei + ')" class="del-x p-1">✕</button><span class="text-xs text-gray-400 ex-toggle-icon">▼</span></div></div>' +
         '<div class="ex-content hidden mt-2 pt-2 border-t border-gray-800 space-y-1">' +
         e.items.map(it => '<div class="flex justify-between items-start gap-2"><span class="text-xs text-gray-300 flex-1 min-w-0">' + escapeHtml(it.name) + '（' + escapeHtml(it.label || '') + '） <span class="text-gray-500 whitespace-nowrap">P' + mlFmt1(it.p) + 'g/F' + mlFmt1(it.f) + 'g/C' + mlFmt1(it.c) + 'g</span></span><span class="text-xs text-gray-500 shrink-0">' + mlFmt(mealItemKcal(it)) + '</span></div>').join('') +
         '</div></div>';
@@ -3668,7 +3669,7 @@ function sheetHtml(d) {
         '<div class="flex items-center gap-2"><span class="text-sm font-bold text-white">' + (ei + 1) + '</span><span class="text-xs text-white">' + e.items.length + ' 品</span></div>' +
         '<div class="flex items-center gap-2">' +
         '<button type="button" onclick="event.stopPropagation(); sheetSuppEdit(' + ei + ')" class="ex-edit">編集</button>' +
-        '<button type="button" onclick="event.stopPropagation(); sheetDelSuppEntry(\'' + d + '\', ' + ei + ')" class="text-gray-500 hover:text-red-400 p-1">✕</button><span class="text-xs text-gray-400 ex-toggle-icon">▼</span></div></div>' +
+        '<button type="button" onclick="event.stopPropagation(); sheetDelSuppEntry(\'' + d + '\', ' + ei + ')" class="del-x p-1">✕</button><span class="text-xs text-gray-400 ex-toggle-icon">▼</span></div></div>' +
         '<div class="ex-content hidden mt-2 pt-2 border-t border-gray-800 space-y-1">' +
         e.items.map(it => '<div class="flex justify-between items-start gap-2"><span class="text-xs text-gray-300 flex-1 min-w-0">' + escapeHtml(it.name) + (it.g > 0 ? '（' + it.g + 'g）' : '') + '</span></div>').join('') +
         '</div></div>';
