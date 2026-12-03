@@ -1110,15 +1110,15 @@ body:has(#mealPage:not([hidden])) #topNav, body:has(#setPage:not([hidden])) #top
 #topTicker .tk-track { display: inline-flex; animation-name: tkMove; animation-timing-function: linear; animation-iteration-count: infinite; }
 #topTicker .tk-track > span { padding-right: 8px; }
 @keyframes tkMove { from { transform: translateX(0); } to { transform: translateX(-50%); } }
-#topToday { display: block; width: 100%; text-align: left; background: none; border: none; margin-top: 0; padding: 14px 16px 0; color: var(--gold); cursor: pointer; transition: background .15s ease; } /* topsec1: カード帯→食事ホーム式セクション */
+#topToday { display: block; width: 100%; text-align: left; background: none; border: none; margin-top: 0; padding: 14px 16px 12px; color: var(--gold); cursor: pointer; transition: background .15s ease; } /* topsec1: カード帯→食事ホーム式セクション */
 #topToday:active { background: rgba(var(--gold-rgb), .08); }
 #topToday .tt-chev { color: var(--gold); font-weight: 700; margin-left: 2px; }
-#topToday .tt-part { font-size: 17px; font-weight: 700; letter-spacing: 0.14em; line-height: 1.15; }
+#topToday .tt-part { font-size: 32px; font-weight: 700; letter-spacing: 0.14em; line-height: 1.15; color: var(--text); } /* top1: 部位名は白＋栄養の合計数字と同じ32px */
 #topToday .tt-h { display: block; font-size: 12px; letter-spacing: .14em; font-weight: 700; color: var(--gold); margin-bottom: 10px; }
 #topToday .tt-row { display: flex; align-items: baseline; justify-content: space-between; }
 #topToday .tt-sub { font-size: 13px; color: var(--muted); margin-left: 10px; letter-spacing: .06em; }
 #topToday .tt-bar { display: block; }
-#topToday .tt-prog { font-size: 13px; font-weight: 500; letter-spacing: 0.06em; }
+#topToday .tt-prog { font-size: 13px; font-weight: 500; letter-spacing: 0.06em; color: var(--text); } /* top1: 進捗も白 */
 #topNav .ach-new-badge { position: absolute; top: 3px; right: calc(50% - 25px); background: rgba(var(--bg-rgb), .92); }
 .pf-body { margin: 10px 0 2px; }
 #saveMark { position: fixed; right: 16px; bottom: calc(94px + env(safe-area-inset-bottom, 0px)); z-index: 60; font-size: 10px; letter-spacing: .1em; color: var(--muted); pointer-events: none; } /* 最新の自動控えの日付（snap1）。全画面レイヤー（z-120）の下に隠れる */
@@ -1204,7 +1204,7 @@ body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 .ml-sum{padding:14px 16px 12px; border-bottom:1px solid var(--line);}
 #topMeal .ml-sum{padding-top:4px;} /* water1: 水分行を入れた分、上の余白を詰めて縦幅を変えない */
 #topMeal .mh-water{padding:0 16px; font-size:12px; line-height:1.3; justify-content:flex-start; gap:10px;} /* topfix2: 水分量は左詰め */
-.ml-top{display:flex; align-items:center; gap:10px;}
+.ml-top{display:flex; align-items:baseline; gap:10px;} /* top1: 「合計」を数字・kcal/目標と同じラインに */
 .ml-top .ml-kcal{margin-top:0;}
 .ml-chev{margin-left:auto; color:var(--gold); font-size:20px; font-weight:700; line-height:1;}
 #topMeal{cursor:pointer;}
