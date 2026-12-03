@@ -2510,6 +2510,10 @@ function padPress(k) {
       const next = row && row.querySelector('.reps-input');
       if (next) { openPad(next); return; }
     }
+    if (kind === 'pfc') {
+      const nx = padInput.id === 'mealP' ? document.getElementById('mealF') : padInput.id === 'mealF' ? document.getElementById('mealC') : null;
+      if (nx) { openPad(nx); return; }
+    }
     closePad();
     return;
   }
