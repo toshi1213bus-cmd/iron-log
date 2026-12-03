@@ -1640,7 +1640,7 @@ function renderMeal() {
     '<button type="button" class="ex-edit" onclick="mealCancelPresetEdit()">キャンセル</button></div>'
       : fNew ? '<div class="ml-hd"><span class="ml-no gold">新規セット</span></div>' : '') +
     '<div class="ml-bd show">' +
-    '<div class="ml-frow"><input id="mealName" class="ml-namein" type="text" autocomplete="off">' +
+    '<div class="ml-frow"><input id="mealName" class="ml-namein" type="text" placeholder="食品名" autocomplete="off">' +
     '<span class="set-unit gin-unit"><input id="mealG" class="ml-gin" type="text" readonly inputmode="none"><i>g</i></span></div>' +
     '<div class="ml-cap">食べた量のPFCをそのまま入れてね（kcalは自動計算）</div>' +
     '<div class="ml-frow3">' +
@@ -1899,7 +1899,7 @@ function renderSupp() {
     '<button type="button" class="ex-edit" onclick="suppCancelPresetEdit()">キャンセル</button></div>'
       : fNew ? '<div class="ml-hd"><span class="ml-no gold">新規セット</span></div>' : '') +
     '<div class="ml-bd show">' +
-    '<div class="ml-frow"><input id="suppName" class="ml-namein" type="text" autocomplete="off">' +
+    '<div class="ml-frow"><input id="suppName" class="ml-namein" type="text" placeholder="サプリ名" autocomplete="off">' +
     '<span class="set-unit gin-unit"><input id="suppG" class="ml-gin" type="text" readonly inputmode="none"><i>g</i></span></div>' +
     '<div class="ml-cap">グラムはメモ用です。空でも記録できます</div>' +
     suppItemRows(fItems, fEntry ? 'suppDelEntryEditItem' : fEdit >= 0 ? 'suppDelEditWorkItem' : fNew ? 'suppDelNewPresetItem' : 'suppDelDraftItem') +
