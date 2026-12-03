@@ -555,7 +555,7 @@ button:not(:disabled):active { transform: scale(.98); }
 
 /* ================= 追加: 「＋ セット」と「保存」を横幅2分割で横並び（高さ48pxは従来どおり）。追加は金枠・金文字 ================= */
 .act-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-#tabContentWorkout .act-row > button { height: 48px; padding: 0; font-size: 14px; font-weight: 700; letter-spacing: 0.25em; text-indent: 0.25em; border-radius: 6px; } /* ID付き：保存ボタンの .bg-orange-500（字間 0.3em）に勝つ */
+#tabContentWorkout .act-row > button { height: 48px; padding: 0; font-size: 14px; font-weight: 700; letter-spacing: 0.25em; text-indent: 0.25em; border-radius: 3px; } /* ID付き：保存ボタンの .bg-orange-500（字間 0.3em）に勝つ */
 .act-row > .act-add { background: var(--bg); border: 1px solid var(--gold-line); color: var(--gold); }
 .act-row > .act-add:hover { border-color: var(--gold); background: var(--hover-1); }
 
@@ -636,7 +636,7 @@ button.is-busy,
 /* ================= 追加: 専用テンキー（kg／回／有酸素の分）。既存の変数・金枠をそのまま使う ================= */
 /* 有酸素フォーム：時間入力と保存を横並びに（修行の＋セット/保存と同じ間隔）。1行短くなる分、下も詰める（cardio1） */
 .cd-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.cd-row #cardioMinutes { border: 1px solid transparent; border-radius: 6px; width: 100%; background: linear-gradient(rgba(var(--bg-rgb), .80), rgba(var(--bg-rgb), .80)) padding-box, linear-gradient(180deg, var(--gold-hi), var(--gold-lo)) border-box; } /* input2: 枠色を種目名と同じ薄金（--field-line）に */
+.cd-row #cardioMinutes { border: 1px solid transparent; border-radius: 6px; width: 100%; background: linear-gradient(180deg, rgba(255,255,255,.028), rgba(255,255,255,0) 55%) padding-box, linear-gradient(var(--bg), var(--bg)) padding-box, linear-gradient(180deg, var(--gold-hi), var(--gold-lo)) border-box; } /* frame3: 中の色を種目名に合わせる（透けなし） */ /* input2: 枠色を種目名と同じ薄金（--field-line）に */
 #cardioMinutes { padding-bottom: 6px; }
 /* frame1: 修行フォームの欄＝金のグラデーション枠＋丸角6px。kg・回は右端に単位ラベル固定 */
 #exerciseName, .set-row .weight-input, .set-row .reps-input {
@@ -652,7 +652,7 @@ button.is-busy,
 .act-row > .act-add:hover { border-color: transparent; background: linear-gradient(var(--hover-1), var(--hover-1)) padding-box, linear-gradient(180deg, var(--gold-hi), var(--gold-lo)) border-box; } /* cardio2: 文字が約4px下がって見える分を持ち上げる（実測） */
 input.weight-input, input.reps-input { padding-bottom: 6px; } /* 修行のkg・回も同じズレ（実測 約3.6px） */
 #exerciseName { padding-bottom: 4px; } /* 種目名は実測 約1.6px */
-.cd-row #saveCardioBtn { height: 48px; padding: 0; border-radius: 6px; }
+.cd-row #saveCardioBtn { height: 48px; padding: 0; border-radius: 3px; }
 #tabContentCardio .cd-formwrap { padding-bottom: 6px; }
 #tabContentCardio .cd-formwrap + .card-sep { border-top: none; } /* input1: フォーム直下の薄仕切り線を消す（履歴側は残す） */
 #cardioMinutes { transition: box-shadow .28s ease; }
@@ -1069,7 +1069,7 @@ body::after { content: ''; position: fixed; inset: 0; z-index: -1; pointer-event
 .hiit-v small { font-size: 11px; color: var(--muted); }
 .hiit-total { text-align: center; font-size: 12px; color: var(--muted); margin: 8px 0 6px; }
 .hiit-total b { color: var(--text); font-size: 15px; }
-.hiit-start { width: 100%; border: none; border-radius: 12px; padding: 11px; font-size: 15px; font-weight: 700; letter-spacing: .15em; text-indent: .15em; color: var(--on-gold); background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); }
+.hiit-start { width: 100%; border: none; border-radius: 3px; padding: 11px; font-size: 15px; font-weight: 700; letter-spacing: .15em; text-indent: .15em; color: var(--on-gold); background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); }
 .hiit-phase { text-align: center; font-size: 15px; letter-spacing: .45em; text-indent: .45em; font-weight: 700; color: var(--text); }
 #hiitDisplay { font-family: 'DSEG7', var(--num); text-align: center; font-size: 64px; font-weight: 700; line-height: 1.3; transform: scaleY(1.15); color: var(--gold); }
 .hiit-round { text-align: center; font-size: 13px; color: var(--muted); }
