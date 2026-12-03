@@ -635,7 +635,10 @@ button.is-busy,
 /* ================= 追加: 専用テンキー（kg／回／有酸素の分）。既存の変数・金枠をそのまま使う ================= */
 /* 有酸素フォーム：時間入力と保存を横並びに（修行の＋セット/保存と同じ間隔）。1行短くなる分、下も詰める（cardio1） */
 .cd-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.cd-row #cardioMinutes { background: rgba(var(--bg-rgb), .80); border: 1px solid var(--line); border-radius: 12px; width: 100%; }
+.cd-row #cardioMinutes { background: rgba(var(--bg-rgb), .80); border: 1px solid var(--line); border-radius: 3px; width: 100%; }
+#cardioMinutes { padding-bottom: 6px; } /* cardio2: 文字が約4px下がって見える分を持ち上げる（実測） */
+input.weight-input, input.reps-input { padding-bottom: 6px; } /* 修行のkg・回も同じズレ（実測 約3.6px） */
+#exerciseName { padding-bottom: 4px; } /* 種目名は実測 約1.6px */
 .cd-row #saveCardioBtn { height: 48px; padding: 0; border-radius: 3px; }
 #tabContentCardio .cd-formwrap { padding-bottom: 6px; }
 #cardioMinutes { transition: box-shadow .28s ease; }
