@@ -189,7 +189,7 @@ textarea.border:focus,
 input.np-active {
   outline: none;
   border-color: transparent;
-  box-shadow: inset 0 1px 2px rgba(0,0,0,.45), 0 0 0 1px rgba(var(--gold-rgb), .55), 0 0 14px rgba(var(--gold-rgb), .18);
+  box-shadow: inset 0 1px 2px rgba(0,0,0,.45), 0 0 0 2px rgba(236,232,221, .9), 0 0 14px rgba(236,232,221, .25); /* glow1: 選択中は白で光る（A案） */
 }
 /* 高さ48pxで統一（種目名・kg・回・有酸素の分） */
 input.border,
@@ -654,7 +654,7 @@ input.weight-input, input.reps-input { padding-bottom: 6px; } /* 修行のkg・�
 #tabContentCardio .cd-formwrap { padding-bottom: 6px; }
 #tabContentCardio .cd-formwrap + .card-sep { border-top: none; } /* input1: フォーム直下の薄仕切り線を消す（履歴側は残す） */
 #cardioMinutes { transition: box-shadow .28s ease; }
-#cardioMinutes.np-active { box-shadow: inset 0 0 0 1px var(--gold); } /* 枠は有酸素の入力まとまり（div）が持つ。入力欄のglowではなく内側の金線 */
+#cardioMinutes.np-active { box-shadow: inset 0 1px 2px rgba(0,0,0,.45), 0 0 0 2px rgba(236,232,221, .9), 0 0 14px rgba(236,232,221, .25); } /* glow1: 他の欄と統一（白） */ /* 枠は有酸素の入力まとまり（div）が持つ。入力欄のglowではなく内側の金線 */
 body.np-open { padding-bottom: calc(var(--np-h, 226px) + 16px); }
 #numpad {
   position: fixed;
@@ -980,6 +980,8 @@ button:active { transform: scale(.95); }
 .mh-wform .goal-btn { background: none; border: none; border-bottom: 1px solid var(--gold-line); border-radius: 0; color: var(--text); font-size: 12px; font-weight: 500; letter-spacing: 0.1em; padding: 4px; } /* form2: ハブの記録ボタン（.ex-edit）と同じ金下線に統一 */
 .mh-wform .goal-btn.danger { border-bottom: none; color: var(--np-red); font-size: 15px; }
 .del-x { color: var(--np-red); }
+/* glow1: キーボード入力の欄も選択中は同じ白い輪 */
+.ml-namein:focus, .ml-nameedit:focus, .bd-input:focus, .ren-input:focus, .ml-gin:focus, .ml-pf input:focus { box-shadow: inset 0 1px 2px rgba(0,0,0,.45), 0 0 0 2px rgba(236,232,221, .9), 0 0 14px rgba(236,232,221, .25); outline: none; }
 /* unit1: 単位ラベル（修行の.set-unitと同じ金字・右寄せ中央）を各入力へ */
 .cd-unit { flex: 1; min-width: 0; }
 .mh-wform .mh-unit { flex: 1; min-width: 0; }
