@@ -976,6 +976,9 @@ button:active { transform: scale(.95); }
 .goal-bar i { display: block; height: 100%; background: var(--gold); }
 .goal-edit { display: flex; align-items: center; gap: 6px; }
 .goal-input { width: 84px; padding: 6px 8px; background: var(--bg); border: 1px solid var(--gold-line); border-radius: 3px; color: var(--text); font-size: 14px; }
+#menuEditor .me-ops button, #menuEditor .me-add button { background: #000; } /* form1: 編集ページのボタンは黒背景で視認性アップ */
+.mh-wform .goal-btn { background: none; border: none; border-bottom: 1px solid var(--gold); border-radius: 0; color: var(--gold); font-size: 13px; } /* form1: 体重・睡眠の「記録」は金下線 */
+.mh-wform .goal-btn.danger { border-bottom: none; color: var(--np-red); font-size: 15px; } /* form1: 削除は✕ボタン */
 .goal-btn { padding: 6px 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 3px; color: var(--text); font-size: 12px; cursor: pointer; }
 .goal-btn.danger { color: var(--np-red); }
 
@@ -1015,7 +1018,7 @@ button:active { transform: scale(.95); }
 .ai-dot { color: var(--gold); font-size: 10px; line-height: 2.1; }
 .ai-note { padding: 12px 14px; font-size: 11px; color: var(--muted); line-height: 1.5; }
 /* 目標の未設定チップ（金枠） */
-.goal-chip { display: inline-block; padding: 3px 10px; border: 1px solid var(--gold-line); border-radius: 3px; color: var(--gold); font-size: 12px; }
+.goal-chip { display: inline-block; padding: 3px 10px; background: #000; border: 1px solid var(--gold-line); border-radius: 3px; color: var(--gold); font-size: 12px; }
 
 /* ===== スナップショット（設定の自動バックアップ欄） ===== */
 .snap-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 0; font-size: 12px; color: var(--text); }

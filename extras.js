@@ -1326,8 +1326,8 @@ function weightFormHtml() {
     '<span class="bd-date">' + fmtD(d) + (d === today ? '（今日）' : '') + '</span>' +
     '<button type="button" class="snap-btn" onclick="mhWNext()"' + (d >= today ? ' disabled' : '') + '>▶</button>' +
     '<input id="bdWeight" class="bd-input weight-input" type="text" readonly inputmode="none" placeholder="体重 kg" value="' + (cur !== null ? cur : '') + '">' +
-    '<button type="button" class="goal-btn" onclick="mhWSave()">保存</button>' +
-    (cur !== null ? '<button type="button" class="goal-btn danger" onclick="mhWDel()">削除</button>' : '') + '</div>';
+    '<button type="button" class="goal-btn" onclick="mhWSave()">記録</button>' +
+    (cur !== null ? '<button type="button" class="goal-btn danger" onclick="mhWDel()">✕</button>' : '') + '</div>';
 }
 let mhWeekOff = 0; /* 食事ホームのグラフ表示週：0＝今週、-1＝先週…。表示は常に1週間固定で、週単位でページ送りする（meal65。meal64の期間切替を置き換え） */
 function mhDays() { const end = shiftDate(dstr(new Date()), 7 * mhWeekOff), out = []; for (let i = 6; i >= 0; i--) out.push(shiftDate(end, -i)); return out; }
@@ -1408,8 +1408,8 @@ function sleepFormHtml() {
     '<span class="bd-date">' + fmtD(d) + (d === today ? '（今日）' : '') + '</span>' +
     '<button type="button" class="snap-btn" onclick="hubSlNext()"' + (d >= today ? ' disabled' : '') + '>▶</button>' +
     '<input id="hubSleepIn" class="bd-input weight-input" type="text" readonly inputmode="none" placeholder="睡眠 時間" value="' + (cur !== null ? cur : '') + '">' +
-    '<button type="button" class="goal-btn" onclick="hubSlSave()">保存</button>' +
-    (cur !== null ? '<button type="button" class="goal-btn danger" onclick="hubSlDel()">削除</button>' : '') + '</div>';
+    '<button type="button" class="goal-btn" onclick="hubSlSave()">記録</button>' +
+    (cur !== null ? '<button type="button" class="goal-btn danger" onclick="hubSlDel()">✕</button>' : '') + '</div>';
 }
 const FAT_LB = ['なし', '少し', '強い'];
 function fatigueHtml() {
@@ -3678,7 +3678,7 @@ function sheetHtml(d) {
   }
   h += '</div>';
   if (d <= today) {
-    h += '<div class="sh-foot five"><button type="button" data-sh="addw">鍛錬追加</button><button type="button" data-sh="addc">有酸素追加</button>' +
+    h += '<div class="sh-foot five"><button type="button" data-sh="addw">修行追加</button><button type="button" data-sh="addc">有酸素追加</button>' +
       '<button type="button" data-sh="addh">HIIT追加</button><button type="button" data-sh="addm">食事追加</button><button type="button" data-sh="adds">サプリ追加</button></div>';
   }
   return h;
