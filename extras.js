@@ -710,7 +710,7 @@ function achPageHtml() {
 /* ===== ローカル分析（「分析させる」）：端末内の記録だけから文章を組み立てる。外部AI・通信は一切なし ===== */
 let aiEl = null; /* ローカル分析ページ（全画面） */
 /* 種目の動き：調子ラベル（全種目）・目標・デビュー・長期空きを目立つ順に最大8件 */
-function aiMoves(inCur, P) {
+function aiMoves(inCur, P, wk) {
   const today = dstr(new Date());
   const B = { plat: [], hot: [], goalDone: [], goalNear: [], down: [], flat: [], up: [], debut: [], absent: [] };
   const names = [...new Set(workouts.map(w => w.name.trim()).filter(Boolean))];
@@ -726,17 +726,12 @@ function aiMoves(inCur, P) {
     const lastV = vs[vs.length - 1];
     const valTxt = useRm ? '推定1RM ' + fmtKg(lastV.rm) + 'kg' : '総回数 ' + Math.round(lastV.v) + '回';
     let growth = '';
-    if (vs.length >= 4) {
+    const back = wk ? 1 : 5; /* navfix1: 比率は回数ベース（週間=前回比、月間=5回前比）。判定は今まで通り */
+    if (vs.length > back) {
       const lv = useRm ? lastV.rm : lastV.v;
-      for (let i = vs.length - 2; i >= 0; i--) {
-        const gap = Math.round((Date.parse(lastV.d) - Date.parse(vs[i].d)) / 86400000);
-        if (gap > 35) break;
-        if (gap >= 21) {
-          const bv = useRm ? vs[i].rm : vs[i].v;
-          if (bv > 0 && lv > 0) { const pct = (lv - bv) / bv * 100; growth = '（' + gap + '日間で' + (pct >= 0 ? '+' : '−') + Math.abs(pct).toFixed(1) + '%）'; }
-          break;
-        }
-      }
+      const b0 = vs[vs.length - 1 - back];
+      const bv = useRm ? b0.rm : b0.v;
+      if (bv > 0 && lv > 0) { const pct = (lv - bv) / bv * 100; growth = '（' + (wk ? '前回比 ' : '5回前比 ') + (pct >= 0 ? '+' : '−') + Math.abs(pct).toFixed(1) + '%）'; }
     }
     if (tr) {
       if (tr.cls === 'plat') B.plat.push(escapeHtml(name) + '：プラトー。' + valTxt + 'が直近3回横ばい');
@@ -999,7 +994,7 @@ function aiReport() {
       cl.push('有酸素は' + P + 'まだ実施なし。');
     }
     secs.push({ t: '有酸素', lines: cl });
-    const mv = aiMoves(inCur, P);
+    const mv = aiMoves(inCur, P, wk);
     if (mv.length) secs.push({ t: '種目の動き', lines: mv });
     const hl = aiHighlights(inCur, wk ? r.ws : r.ms);
     if (hl.length) secs.push({ t: 'ハイライト', lines: hl });
@@ -1147,6 +1142,7 @@ function renderTop() {
 }
 function enterTop() {
   exitMealMode();
+  override = null; /* navfix1: トップへ戻ったら部位の閲覧切替を今日に戻す */
   closePad();
   Object.keys(TABS).forEach(k => { const el = document.getElementById(TABS[k]); if (el) el.classList.add('hidden'); });
   document.querySelectorAll('#bottomNav button').forEach(b => b.classList.remove('on'));
@@ -1563,6 +1559,7 @@ function renderHub() {
     '<div class="hub-sec"><div class="hub-h">サプリセット一覧</div>' + hubSuppPresetsHtml() + hubSuppHistoryHtml() + '</div>';
 }
 window.enterMealMode = function (tab, d0) {
+  override = null; /* navfix1 */
   closePad();
   const tp = document.getElementById('topPage'); if (tp) tp.classList.add('hidden');
   const tn = document.getElementById('topNav'); if (tn) tn.classList.add('hidden');
@@ -4156,7 +4153,8 @@ function showTab(name, extra) {
   closePad(); /* 下タブが前面にあっても、移動先にテンキーを残さない */
   if (name !== 'workout') closeHistory(); /* 別ページへ移動したら履歴の種目一覧・セット内訳・グラフを閉じる */
   if (name !== 'cardio') closeHiit(); /* 有酸素以外へ移動したらHIITアコーディオンも閉じる（実行中でも表示だけ閉じる。中身は止めない） */
-  if (name !== 'home') homeOpen = null; /* ホームの種目の展開（グラフ）も閉じる。次にホームへ戻ったときは閉じた状態で描く */
+  if (name !== 'home') homeOpen = null;
+  if (name !== 'home') override = null; /* navfix1: 別ページへ行ったら部位の閲覧切替を今日に戻す */ /* ホームの種目の展開（グラフ）も閉じる。次にホームへ戻ったときは閉じた状態で描く */
   const paging = resetPaging(); /* 履歴の表示件数は基準に戻す（トレーニング＝4件、有酸素＝5件） */
   Object.keys(TABS).forEach(k => {
     const el = document.getElementById(TABS[k]);
