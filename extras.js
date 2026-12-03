@@ -1325,7 +1325,7 @@ function weightFormHtml() {
     '<button type="button" class="snap-btn" onclick="mhWPrev()">◀</button>' +
     '<span class="bd-date">' + fmtD(d) + (d === today ? '（今日）' : '') + '</span>' +
     '<button type="button" class="snap-btn" onclick="mhWNext()"' + (d >= today ? ' disabled' : '') + '>▶</button>' +
-    '<input id="bdWeight" class="bd-input weight-input" type="text" readonly inputmode="none" placeholder="体重 kg" value="' + (cur !== null ? cur : '') + '">' +
+    '<span class="set-unit mh-unit"><input id="bdWeight" class="bd-input weight-input" type="text" readonly inputmode="none" value="' + (cur !== null ? cur : '') + '"><i>kg</i></span>' +
     '<button type="button" class="goal-btn" onclick="mhWSave()">記録</button>' +
     (cur !== null ? '<button type="button" class="goal-btn danger" onclick="mhWDel()">✕</button>' : '') + '</div>';
 }
@@ -1407,7 +1407,7 @@ function sleepFormHtml() {
     '<button type="button" class="snap-btn" onclick="hubSlPrev()">◀</button>' +
     '<span class="bd-date">' + fmtD(d) + (d === today ? '（今日）' : '') + '</span>' +
     '<button type="button" class="snap-btn" onclick="hubSlNext()"' + (d >= today ? ' disabled' : '') + '>▶</button>' +
-    '<input id="hubSleepIn" class="bd-input weight-input" type="text" readonly inputmode="none" placeholder="睡眠 時間" value="' + (cur !== null ? cur : '') + '">' +
+    '<span class="set-unit mh-unit"><input id="hubSleepIn" class="bd-input weight-input" type="text" readonly inputmode="none" value="' + (cur !== null ? cur : '') + '"><i>時間</i></span>' +
     '<button type="button" class="goal-btn" onclick="hubSlSave()">記録</button>' +
     (cur !== null ? '<button type="button" class="goal-btn danger" onclick="hubSlDel()">✕</button>' : '') + '</div>';
 }
@@ -1640,13 +1640,13 @@ function renderMeal() {
     '<button type="button" class="ex-edit" onclick="mealCancelPresetEdit()">キャンセル</button></div>'
       : fNew ? '<div class="ml-hd"><span class="ml-no gold">新規セット</span></div>' : '') +
     '<div class="ml-bd show">' +
-    '<div class="ml-frow"><input id="mealName" class="ml-namein" type="text" placeholder="食品名" autocomplete="off">' +
-    '<input id="mealG" class="ml-gin" type="text" readonly inputmode="none" placeholder="g"></div>' +
+    '<div class="ml-frow"><input id="mealName" class="ml-namein" type="text" autocomplete="off">' +
+    '<span class="set-unit gin-unit"><input id="mealG" class="ml-gin" type="text" readonly inputmode="none"><i>g</i></span></div>' +
     '<div class="ml-cap">食べた量のPFCをそのまま入れてね（kcalは自動計算）</div>' +
     '<div class="ml-frow3">' +
-    '<div class="ml-pf"><span>P</span><input id="mealP" type="text" readonly inputmode="none"></div>' +
-    '<div class="ml-pf"><span>F</span><input id="mealF" type="text" readonly inputmode="none"></div>' +
-    '<div class="ml-pf"><span>C</span><input id="mealC" type="text" readonly inputmode="none"></div></div>' +
+    '<div class="ml-pf"><span>P</span><span class="set-unit pf-unit"><input id="mealP" type="text" readonly inputmode="none"><i>g</i></span></div>' +
+    '<div class="ml-pf"><span>F</span><span class="set-unit pf-unit"><input id="mealF" type="text" readonly inputmode="none"><i>g</i></span></div>' +
+    '<div class="ml-pf"><span>C</span><span class="set-unit pf-unit"><input id="mealC" type="text" readonly inputmode="none"><i>g</i></span></div></div>' +
     mealItemRows(fItems, fEntry ? 'mealDelEntryEditItem' : fEdit >= 0 ? 'mealDelEditWorkItem' : fNew ? 'mealDelNewPresetItem' : 'mealDelDraftItem') +
     (fEntry ? '<div class="ml-acts"><button type="button" class="ml-addbtn" onclick="mealAddManual()">食品追加</button>' +
         '<button type="button" class="ml-go" onclick="mealEntryUpdate()">更新</button></div></div></div>'
@@ -1899,8 +1899,8 @@ function renderSupp() {
     '<button type="button" class="ex-edit" onclick="suppCancelPresetEdit()">キャンセル</button></div>'
       : fNew ? '<div class="ml-hd"><span class="ml-no gold">新規セット</span></div>' : '') +
     '<div class="ml-bd show">' +
-    '<div class="ml-frow"><input id="suppName" class="ml-namein" type="text" placeholder="サプリ名" autocomplete="off">' +
-    '<input id="suppG" class="ml-gin" type="text" readonly inputmode="none" placeholder="g"></div>' +
+    '<div class="ml-frow"><input id="suppName" class="ml-namein" type="text" autocomplete="off">' +
+    '<span class="set-unit gin-unit"><input id="suppG" class="ml-gin" type="text" readonly inputmode="none"><i>g</i></span></div>' +
     '<div class="ml-cap">グラムはメモ用です。空でも記録できます</div>' +
     suppItemRows(fItems, fEntry ? 'suppDelEntryEditItem' : fEdit >= 0 ? 'suppDelEditWorkItem' : fNew ? 'suppDelNewPresetItem' : 'suppDelDraftItem') +
     (fEntry ? '<div class="ml-acts"><button type="button" class="ml-addbtn" onclick="suppAddManual()">サプリ追加</button>' +
@@ -1972,8 +1972,8 @@ function stockHtml() {
   const ed = stockEdit >= 0 && stockStore[stockEdit] ? stockStore[stockEdit] : null;
   const form = '<div class="ml-bd' + (stockOpen ? ' show' : '') + '">' +
     '<div class="ml-frow"><input id="stockName" class="ml-namein" type="text" placeholder="名前（10文字まで）" maxlength="10" autocomplete="off" value="' + (ed ? escapeHtml(ed.name) : '') + '"></div>' +
-    '<div class="ml-frow"><input id="stockTotal" class="ml-namein" type="text" readonly inputmode="none" placeholder="総量 g/粒" value="' + (ed ? ed.total : '') + '">' +
-    '<input id="stockDaily" class="ml-namein" type="text" readonly inputmode="none" placeholder="使用 g/粒" value="' + (ed ? ed.daily : '') + '"></div>' +
+    '<div class="ml-frow"><span class="set-unit stock-unit"><input id="stockTotal" class="ml-namein" type="text" readonly inputmode="none" placeholder="総量" value="' + (ed ? ed.total : '') + '"><i>g/粒</i></span>' +
+    '<span class="set-unit stock-unit"><input id="stockDaily" class="ml-namein" type="text" readonly inputmode="none" placeholder="使用" value="' + (ed ? ed.daily : '') + '"><i>g/粒</i></span></div>' +
     '<div class="ml-cap">登録した日から1日分ずつ自動で減る目安表示です（飲んだ記録とは連動しません）</div>' +
     '<div class="ml-acts stock-acts' + (ed ? ' editing' : '') + '">' + (ed ? '<button type="button" class="ml-addbtn" onclick="stockDelete()">削除</button>' : '') +
     '<button type="button" class="ml-go" onclick="stockSave()">' + (ed ? '登録し直す' : '登録') + '</button></div></div>';

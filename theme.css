@@ -637,7 +637,7 @@ button.is-busy,
 /* 有酸素フォーム：時間入力と保存を横並びに（修行の＋セット/保存と同じ間隔）。1行短くなる分、下も詰める（cardio1） */
 .cd-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .cd-row #cardioMinutes { border: 1px solid transparent; border-radius: 6px; width: 100%; background: linear-gradient(180deg, rgba(255,255,255,.028), rgba(255,255,255,0) 55%) padding-box, linear-gradient(var(--bg), var(--bg)) padding-box, linear-gradient(180deg, var(--gold-hi), var(--gold-lo)) border-box; } /* frame3: 中の色を種目名に合わせる（透けなし） */ /* input2: 枠色を種目名と同じ薄金（--field-line）に */
-#cardioMinutes { padding-bottom: 6px; }
+#cardioMinutes { padding-bottom: 6px; padding-right: 32px; } /* unit1 */
 /* frame1: 修行フォームの欄＝金のグラデーション枠＋丸角6px。kg・回は右端に単位ラベル固定 */
 #exerciseName, .set-row .weight-input, .set-row .reps-input {
   border: 1px solid transparent;
@@ -979,7 +979,20 @@ button:active { transform: scale(.95); }
 #menuEditor .me-ops button, #menuEditor .me-add button { background: #000; } /* form1: 編集ページのボタンは黒背景で視認性アップ */
 .mh-wform .goal-btn { background: none; border: none; border-bottom: 1px solid var(--gold-line); border-radius: 0; color: var(--text); font-size: 12px; font-weight: 500; letter-spacing: 0.1em; padding: 4px; } /* form2: ハブの記録ボタン（.ex-edit）と同じ金下線に統一 */
 .mh-wform .goal-btn.danger { border-bottom: none; color: var(--np-red); font-size: 15px; }
-.del-x { color: var(--np-red); } /* form3: 記録の削除✕は赤で統一 */
+.del-x { color: var(--np-red); }
+/* unit1: 単位ラベル（修行の.set-unitと同じ金字・右寄せ中央）を各入力へ */
+.cd-unit { flex: 1; min-width: 0; }
+.mh-wform .mh-unit { flex: 1; min-width: 0; }
+.mh-unit .bd-input { width: 100%; }
+#bdWeight { padding-right: 30px; }
+#hubSleepIn { padding-right: 42px; }
+.gin-unit { width: 80px; flex: none; }
+.ml-pf .pf-unit { flex: 1; min-width: 0; }
+.stock-unit { flex: 1; min-width: 0; }
+.stock-unit .ml-namein { width: 100%; }
+#stockTotal, #stockDaily { padding-right: 44px; }
+.hiit-unit { display: inline-block; }
+.hiit-in { padding-right: 24px; } /* form3: 記録の削除✕は赤で統一 */
 .stock-acts .ml-addbtn { color: var(--np-red); } /* form3: 残量チェッカーの削除は文字だけ赤 */ /* form1: 削除は✕ボタン */
 .goal-btn { padding: 6px 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 3px; color: var(--text); font-size: 12px; cursor: pointer; }
 .goal-btn.danger { color: var(--np-red); }
@@ -1254,12 +1267,12 @@ body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 .ml-go.big{width:100%; margin-top:16px; height:48px;}
 .ml-frow{display:flex; align-items:center; gap:8px; margin-top:6px;}
 .ml-namein{flex:1; min-width:0; height:44px; border: 1px solid transparent; border-radius: 6px; background: linear-gradient(var(--bg), var(--bg)) padding-box, linear-gradient(180deg, var(--gold-hi), var(--gold-lo)) border-box; color:var(--text); font-size:15px; padding:0 10px; outline:none; text-align:center; transition:border-color .28s ease, box-shadow .28s ease;}
-.ml-gin{width:80px; flex:none; height:44px; border: 1px solid transparent; border-radius: 6px; background: linear-gradient(var(--bg), var(--bg)) padding-box, linear-gradient(180deg, var(--gold-hi), var(--gold-lo)) border-box; color:var(--text); font-size:15px; padding:0 8px; text-align:center; outline:none; font-variant-numeric:tabular-nums; transition:border-color .28s ease, box-shadow .28s ease;}
+.ml-gin{width:100%; height:44px; border: 1px solid transparent; border-radius: 6px; background: linear-gradient(var(--bg), var(--bg)) padding-box, linear-gradient(180deg, var(--gold-hi), var(--gold-lo)) border-box; color:var(--text); font-size:15px; padding:0 20px 0 8px; text-align:center; outline:none; font-variant-numeric:tabular-nums; transition:border-color .28s ease, box-shadow .28s ease;}
 .ml-cap{font-size:11px; color:var(--muted); margin:6px 0 8px;}
 .ml-frow3{display:flex; gap:8px; margin-bottom:2px;}
 .ml-pf{flex:1; display:flex; align-items:center; gap:6px; min-width:0;}
 .ml-pf span{font-size:12px; font-weight:700; color:var(--gold);}
-.ml-pf input{flex:1; min-width:0; height:48px; border: 1px solid transparent; border-radius: 6px; background: linear-gradient(var(--bg), var(--bg)) padding-box, linear-gradient(180deg, var(--gold-hi), var(--gold-lo)) border-box; color:var(--text); font-size:15px; padding:0 8px; text-align:right; outline:none; font-variant-numeric:tabular-nums; transition:border-color .28s ease, box-shadow .28s ease;}
+.ml-pf input{width:100%; height:48px; border: 1px solid transparent; border-radius: 6px; background: linear-gradient(var(--bg), var(--bg)) padding-box, linear-gradient(180deg, var(--gold-hi), var(--gold-lo)) border-box; color:var(--text); font-size:15px; padding:0 22px 0 8px; text-align:right; outline:none; font-variant-numeric:tabular-nums; transition:border-color .28s ease, box-shadow .28s ease;}
 #mealSuppTab .ml-draft .ml-bd{padding-left:0; padding-right:0;} /* サプリ：フォームの行を＋プリセットと同幅に */
 #mealSuppTab .ml-draft .ml-hd{padding-left:0; padding-right:0;} /* サプリ：日付も入力欄の左端に揃える */
 .ml-foot{margin-top:24px; font-size:10px; color:var(--muted); line-height:1.7;}
