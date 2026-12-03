@@ -633,6 +633,11 @@ button.is-busy,
 .help-d { font-size: 12px; line-height: 1.7; color: var(--muted); letter-spacing: 0.03em; }
 
 /* ================= 追加: 専用テンキー（kg／回／有酸素の分）。既存の変数・金枠をそのまま使う ================= */
+/* 有酸素フォーム：時間入力と保存を横並びに（修行の＋セット/保存と同じ間隔）。1行短くなる分、下も詰める（cardio1） */
+.cd-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cd-row #cardioMinutes { background: rgba(var(--bg-rgb), .80); border: 1px solid var(--line); border-radius: 12px; width: 100%; }
+.cd-row #saveCardioBtn { height: 48px; padding: 0; border-radius: 3px; }
+#tabContentCardio .cd-formwrap { padding-bottom: 6px; }
 #cardioMinutes { transition: box-shadow .28s ease; }
 #cardioMinutes.np-active { box-shadow: inset 0 0 0 1px var(--gold); } /* 枠は有酸素の入力まとまり（div）が持つ。入力欄のglowではなく内側の金線 */
 body.np-open { padding-bottom: calc(var(--np-h, 226px) + 16px); }
