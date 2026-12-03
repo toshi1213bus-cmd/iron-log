@@ -529,9 +529,9 @@ const SET_INPUT_ATTR = 'type="text" readonly inputmode="none" autocapitalize="of
 function setRowHtml(num, w, r, hideX) {
   return '<div class="set-row">' +
     '<span class="set-label text-xs font-bold text-gray-400">' + num + '.</span>' +
-    '<input ' + SET_INPUT_ATTR + ' placeholder="kg" value="' + w + '" class="weight-input w-full border px-3 text-center focus:outline-none">' +
+    '<span class="set-unit"><input ' + SET_INPUT_ATTR + ' value="' + w + '" class="weight-input w-full border px-3 text-center focus:outline-none"><i>kg</i></span>' +
     '<span class="text-gray-500 font-bold">×</span>' +
-    '<input ' + SET_INPUT_ATTR + ' placeholder="回" value="' + r + '" class="reps-input w-full border px-3 text-center focus:outline-none">' +
+    '<span class="set-unit"><input ' + SET_INPUT_ATTR + ' value="' + r + '" class="reps-input w-full border px-3 text-center focus:outline-none"><i>回</i></span>' +
     '<button type="button" onclick="removeSetRow(this)"' + (hideX ? ' style="visibility: hidden;"' : '') + ' class="text-gray-500 hover:text-red-400 p-2">✕</button>' +
     '</div>';
 }
