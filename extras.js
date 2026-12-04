@@ -1381,12 +1381,29 @@ window.mhWDel = async function () {
   const ok = transact(['weight'], () => { const i = weightData.findIndex(x => x.d === d); if (i >= 0) weightData.splice(i, 1); });
   if (ok) renderHub();
 };
+function mhPrevDays() { const end = shiftDate(dstr(new Date()), 7 * (mhWeekOff - 1)), out = []; for (let i = 6; i >= 0; i--) out.push(shiftDate(end, -i)); return out; }
+function mhStats(days) { /* sum1: 表示週の数字行用（体重＝記録日の平均、kcal＝記録した日の平均、睡眠＝記録日の平均） */
+  const d0 = days[0], d1 = days[days.length - 1];
+  const w = weightData.filter(x => x.d >= d0 && x.d <= d1);
+  const kd = days.filter(d => mealEntriesOn(d).length);
+  const s = sleepData.filter(x => x.d >= d0 && x.d <= d1);
+  return {
+    w: w.length ? w.reduce((a, x) => a + x.kg, 0) / w.length : null,
+    k: kd.length ? Math.round(kd.reduce((a, d) => a + mealDayKcal(d), 0) / kd.length) : null,
+    s: s.length ? s.reduce((a, x) => a + x.h, 0) / s.length : null
+  };
+}
+function mhDiff(cur, prev, fmt) { if (cur === null || prev === null) return ''; const d = fmt(cur - prev); return '（先週比 ' + (d > 0 ? '+' : '') + d + '）'; }
 function renderMealHome() {
   const el = document.getElementById('mealSumTab');
   if (!el) return;
-  el.innerHTML = '<div class="mh-hrow"><div class="mh-h">体重推移</div><div class="mh-spans">' + mhPagerBtns() + '</div></div>' + weightGraphHtml() +
-    '<div class="mh-sec"><div class="mh-hrow"><div class="mh-h">総摂取kcal</div><div class="mh-spans">' + mhPagerBtns() + '</div></div>' + intakeGraphHtml() + '</div>' +
-    '<div class="mh-sec"><div class="mh-h">回復量</div>' + recoveryHtml() + '</div>';
+  const st = mhStats(mhDays()), pv = mhStats(mhPrevDays());
+  const wStat = st.w === null ? '' : '<div class="mh-stat">平均 ' + fmtKg(st.w) + 'kg' + mhDiff(st.w, pv.w, v => Math.round(v * 10) / 10) + '</div>';
+  const kStat = st.k === null ? '' : '<div class="mh-stat">平均 ' + nf(st.k) + 'kcal' + mhDiff(st.k, pv.k, v => Math.round(v)) + '</div>';
+  const sStat = st.s === null ? '' : '<div class="mh-stat">睡眠 平均 ' + String(Math.round(st.s * 10) / 10) + '時間</div>';
+  el.innerHTML = '<div class="mh-hrow"><div class="mh-h">体重推移</div><div class="mh-spans">' + mhPagerBtns() + '</div></div>' + wStat + weightGraphHtml() +
+    '<div class="mh-sec"><div class="mh-hrow"><div class="mh-h">総摂取kcal</div><div class="mh-spans">' + mhPagerBtns() + '</div></div>' + kStat + intakeGraphHtml() + '</div>' +
+    '<div class="mh-sec"><div class="mh-h">回復量</div>' + sStat + recoveryHtml() + '</div>';
 }
 
 /* ===== 入力ハブ（トップの下タブ「入力」から開く全画面：体重・睡眠・疲労感の入力＋食事/サプリのプリセット記録と履歴） ===== */
@@ -4421,8 +4438,7 @@ function intakeGraphHtml() {
   g += '<text x="0" y="' + (H - 3) + '" font-size="10.5" fill="#ddd6c4">' + fmtD(days[0]) + '</text>' +
     '<text x="' + (W / 2) + '" y="' + (H - 3) + '" text-anchor="middle" font-size="10.5" fill="#ddd6c4">' + fmtD(days[Math.floor(N / 2)]) + '</text>' +
     '<text x="' + W + '" y="' + (H - 3) + '" text-anchor="end" font-size="10.5" fill="#ddd6c4">' + fmtD(days[N - 1]) + '</text></svg>';
-  const avg = Math.round(rec.reduce((a, b) => a + b, 0) / rec.length);
-  return '<div class="bd-graph">' + g + '</div><div class="hm-sub">' + (mhWeekOff === 0 ? '直近1週間' : fmtD(days[0]) + '〜' + fmtD(days[N - 1])) + '・記録 ' + rec.length + '日・平均 ' + nf(avg) + 'kcal（記録した日の平均）</div>';
+  return '<div class="bd-graph">' + g + '</div><div class="hm-sub">' + (mhWeekOff === 0 ? '直近1週間' : fmtD(days[0]) + '〜' + fmtD(days[N - 1])) + '・記録 ' + rec.length + '日</div>';
 }
 function bodyPageHtml() {
   const b = bodyData, f = bodyState.form, c = bodyCalc(), lw = latestWeight();
@@ -4456,13 +4472,13 @@ function bodyPageHtml() {
     '<button type="button" class="gr-btn' + (val === o[0] ? ' on' : '') + '" data-bd="' + key + '" data-v="' + o[0] + '">' + o[1] + '</button>').join('') + '</span>';
   const frow = (k, inner) => '<div class="dt-row"><div class="hm-lb">' + k + '</div><div>' + inner + '</div></div>';
   h += '<div class="dt-sec">設定</div>' +
-    frow('身長', '<input id="bdHeight" class="bd-input reps-input" type="text" readonly inputmode="none" placeholder="cm" value="' + f.height + '"> cm') +
-    frow('年齢', '<input id="bdAge" class="bd-input reps-input" type="text" readonly inputmode="none" placeholder="歳" value="' + f.age + '"> 歳') +
+    frow('身長', '<span class="set-unit"><input id="bdHeight" class="bd-input reps-input" type="text" readonly inputmode="none" value="' + f.height + '"><i>cm</i></span>') +
+    frow('年齢', '<span class="set-unit"><input id="bdAge" class="bd-input reps-input" type="text" readonly inputmode="none" value="' + f.age + '"><i>歳</i></span>') +
     frow('性別', chips('sex', [['m', '男'], ['f', '女']], f.sex)) +
     frow('目標', chips('goal', [['cut', '減量'], ['bulk', '増量'], ['recomp', 'リコンプ']], f.goal)) +
     frow('日常の動き', chips('life', [['low', '座り中心'], ['mid', '普通'], ['high', 'よく動く']], f.life)) +
-    frow('目標体重', '<input id="bdTarget" class="bd-input weight-input" type="text" readonly inputmode="none" placeholder="kg" value="' + f.target + '"> kg') +
-    frow('目標カロリー', '<input id="bdKcal" class="bd-input reps-input" type="text" readonly inputmode="none" placeholder="自動" value="' + f.kcal + '"> kcal') +
+    frow('目標体重', '<span class="set-unit"><input id="bdTarget" class="bd-input weight-input" type="text" readonly inputmode="none" value="' + f.target + '"><i>kg</i></span>') +
+    frow('目標カロリー', '<span class="set-unit"><input id="bdKcal" class="bd-input reps-input" type="text" readonly inputmode="none" placeholder="自動" value="' + f.kcal + '"><i>kcal</i></span>') +
     '<div class="bd-saverow"><button type="button" class="goal-btn" data-bd="save">設定を保存</button></div>' +
     '<div class="ai-note">目標カロリーを空にすると自動計算になります。手入力した間は自動補正（第2弾）も止まります。</div>';
   /* 推奨 */

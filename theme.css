@@ -438,6 +438,10 @@ button:not(:disabled):active { transform: scale(.98); }
 .hm-medal .md { display: block; width: 40px; height: 40px; filter: drop-shadow(0 1px 2px rgba(0,0,0,.65)); }
 .hm-medal-lb { font-family: var(--num); font-size: 10px; font-weight: 600; letter-spacing: 0.2em; text-indent: 0.2em; line-height: 1; color: var(--gold); }
 .hm-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.mh-stat { font-size: 12px; color: var(--muted); margin-bottom: 10px; } /* sum1: まとめタブの数字行（見出しとグラフの間） */
+#setPage .set-blk { background: var(--bg) !important; } /* sum1: 設定ページの復元ボタンを黒背景に（Tailwind再塗装に勝つため !important） */
+#snapList .snap-btn { background: var(--bg); } /* sum1: スナップショットの復元ボタンも黒背景 */
+.dt-row .set-unit .bd-input { padding-right: 36px; } /* sum1: 身体データの単位ラベルに数字が潜らないよう右を開ける */
 /* 部位選択（PUSH/PULL/LEGS/OTHER）：下タブ・種目編集タブと同じ下線のみのタブ。非選択＝下線なし／選択中＝金文字＋2px金下線 */
 .hm-ord { display: flex; gap: 0; margin-top: 10px; border-bottom: 1px solid var(--line); }
 .hm-ord button { flex: 1; font-size: 11px; letter-spacing: 0.12em; padding: 8px 0; margin-bottom: -1px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: var(--muted); background: none; }
