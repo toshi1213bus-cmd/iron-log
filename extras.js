@@ -393,9 +393,9 @@ function partSetsHtml() {
       '<span><span class="dt-v">' + n + '</span><span class="dt-u">セット</span>' + (st ? ' ' + st : '') + '</span></div>';
     if (wkMode) {
       const pct = Math.min(n, 25) / 25 * 100;
-      h += '<div style="position:relative;height:6px;border-radius:3px;background:rgba(255,255,255,.08);margin-top:4px">' +
-        '<div style="position:absolute;left:40%;width:40%;top:0;bottom:0;border-radius:3px;background:rgba(var(--gold-rgb),.22)"></div>' +
-        '<div style="position:absolute;left:0;top:0;bottom:0;width:' + pct + '%;border-radius:3px;background:rgba(var(--gold-rgb),.9)"></div></div>';
+      h += '<div style="position:relative;height:6px;border-radius:3px;background:var(--line);margin-top:4px">' +
+        '<div style="position:absolute;left:40%;width:40%;top:0;bottom:0;border-radius:3px;background:var(--band)"></div>' +
+        '<div style="position:absolute;left:0;top:0;bottom:0;width:' + pct + '%;border-radius:3px;background:linear-gradient(180deg,var(--gold-hi),var(--gold-lo))"></div></div>';
     }
     h += '</div>';
   });
@@ -421,26 +421,29 @@ function muscleAggPeriod(period) {
 }
 let musUnList = []; /* 未分類チップ→詳細ページ用：直近に描いた未分類の種目名 */
 function fmtMuscleSets(v) { const r = Math.round(v * 10) / 10; return Number.isInteger(r) ? String(r) : String(r); }
-/* 部位ごとの有効セット数（週間はバーだけ・判定ラベルは付けない＝承認ポイントB。月間は数だけ）。未設定の種目は末尾に「未分類」で出す */
+/* 部位ごとの有効セット数（muscle3で専用グリッド化＋PPLと完全一致のラベル付きに変更：週間はバー＋少なめ/目安内/多め、月間は数だけ。ひでぴが決定Bを覆して承認。bar1で2列→1列に変更：長い部位名でラベルが2行に落ちるため）。未設定の種目は末尾に「未分類」で出す */
 function muscleSetsHtml() {
   const wkMode = anPeriod !== 'month';
   const agg = muscleAggPeriod(anPeriod);
   musUnList = agg.names;
-  let h = '<div class="bg-gray-800 border border-gray-700 rounded-2xl" style="margin-top:12px"><div class="dt-sec">' + (wkMode ? '今週の部位別セット数' : '今月の部位別セット数') + '</div><div class="dt-n">';
+  let h = '<div class="bg-gray-800 border border-gray-700 rounded-2xl" style="margin-top:12px"><div class="dt-sec">' + (wkMode ? '今週の部位別セット数' : '今月の部位別セット数') + '</div><div class="mus-grid">';
   MUSCLES.forEach(m => {
     const v = agg.tot[m.id];
-    h += '<div style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;align-items:baseline"><span class="hm-lb">' + m.name + '</span>' +
-      '<span><span class="dt-v">' + fmtMuscleSets(v) + '</span><span class="dt-u">セット</span></span></div>';
+    let st = '';
+    /* ラベルと部位名にだけ nowrap を足す：2列幅では「5文字の部位名＋小数値＋3文字ラベル」が数px溢れて単語の途中で折れるため。収まる時は PPL と見た目同一、溢れる時だけラベルが丸ごと2行目に落ちる */
+    if (wkMode) st = v < 10 ? '<span style="color:#e58984;white-space:nowrap">少なめ</span>' : (v <= 20 ? '<span style="color:var(--gold);white-space:nowrap">目安内</span>' : '<span style="color:var(--muted);white-space:nowrap">多め</span>');
+    h += '<div style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;align-items:baseline"><span class="hm-lb" style="white-space:nowrap">' + m.name + '</span>' +
+      '<span><span class="dt-v">' + fmtMuscleSets(v) + '</span><span class="dt-u">セット</span>' + (st ? ' ' + st : '') + '</span></div>';
     if (wkMode) {
       const pct = Math.min(v, 25) / 25 * 100;
-      h += '<div style="position:relative;height:6px;border-radius:3px;background:rgba(255,255,255,.08);margin-top:4px">' +
-        '<div style="position:absolute;left:40%;width:40%;top:0;bottom:0;border-radius:3px;background:rgba(var(--gold-rgb),.22)"></div>' +
-        '<div style="position:absolute;left:0;top:0;bottom:0;width:' + pct + '%;border-radius:3px;background:rgba(var(--gold-rgb),.9)"></div></div>';
+      h += '<div style="position:relative;height:6px;border-radius:3px;background:var(--line);margin-top:4px">' +
+        '<div style="position:absolute;left:40%;width:40%;top:0;bottom:0;border-radius:3px;background:var(--band)"></div>' +
+        '<div style="position:absolute;left:0;top:0;bottom:0;width:' + pct + '%;border-radius:3px;background:linear-gradient(180deg,var(--gold-hi),var(--gold-lo))"></div></div>';
     }
     h += '</div>';
   });
   if (agg.un > 0) {
-    h += '<div style="margin-top:2px"><div style="display:flex;justify-content:space-between;align-items:baseline"><span class="hm-lb">未分類</span>' +
+    h += '<div style="grid-column:1/-1;margin-top:2px"><div style="display:flex;justify-content:space-between;align-items:baseline"><span class="hm-lb">未分類</span>' +
       '<span><span class="dt-v">' + agg.un + '</span><span class="dt-u">セット</span></span></div>' +
       '<div class="ren-chips" style="margin-top:6px">' + agg.names.map((n, i) => '<button type="button" class="ren-chip" data-an="musopen" data-i="' + i + '">' + escapeHtml(n) + '</button>').join('') + '</div></div>';
   }
@@ -2046,7 +2049,6 @@ function stockHtml() {
     const c = stockCalc(it);
     return '<button type="button" class="stock-row" onclick="stockEditOpen(' + i + ')">' +
       '<span class="stock-nm">' + escapeHtml(it.name) + '</span>' +
-      '<span class="rc-bar"><i style="width:' + c.pct + '%"></i></span>' +
       '<span class="stock-st' + (c.remain <= 0 ? ' zero' : '') + '">' + (c.remain <= 0 ? 'なくなりました' : '残り約' + mlFmt(c.remain) + '・あと約' + c.daysLeft + '日分') + '</span><span class="ex-edit">編集</span></button>';
   }).join('');
   return '<div class="stock-card">' +

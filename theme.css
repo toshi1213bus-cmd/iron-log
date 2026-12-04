@@ -28,6 +28,7 @@
   --gold-hi-h: #e6cd95;
   --gold-lo-h: #bd9a5e;
   --gold-rgb: 201,169,106;
+  --band: #7a6a4b;   /* bar1: セット数バーの目安帯（ベタ色）＝地（--line）と金（--gold）の中間トーン */
   --gold-line: rgba(var(--gold-rgb), .6);   /* ボタンなどの金枠 */
   --field-line: rgba(var(--gold-rgb), .4);  /* 入力欄の細い金枠（標準状態）。フォーカス時は --gold */
   --on-gold: #0a0a0b;
@@ -56,6 +57,7 @@
   --gold-hi-h: #b4ebf8;
   --gold-lo-h: #3fb0d6;
   --gold-rgb: 92,200,230;
+  --band: #3d7d97;   /* bar1: 目安帯（ベタ色）＝地と金の中間トーン */
   --on-gold: #04121c;
   --hover-1: #102234;
   --hover-2: #0f2031;
@@ -80,6 +82,7 @@
   --gold-hi-h: #bbf2d3;
   --gold-lo-h: #4fae7a;
   --gold-rgb: 114,214,160;
+  --band: #4c8766;   /* bar1: 目安帯（ベタ色）＝地と金の中間トーン */
   --on-gold: #06140c;
   --hover-1: #16251c;
   --hover-2: #15231b;
@@ -609,6 +612,7 @@ button.is-busy,
 .dt-date { font-size: 12px; color: var(--muted); margin-left: 10px; }
 .dt-sec-row { display: flex; align-items: center; justify-content: space-between; }
 .dt-n { display: flex; gap: 14px; letter-spacing: 0; }
+.mus-grid { display: grid; grid-template-columns: 1fr; column-gap: 14px; letter-spacing: 0; } /* muscle3: 部位別セット数の専用グリッド（.dt-n の flex 流用で16項目が潰れたバグの修正）／bar1: 2列→1列に変更（長い部位名でラベルが2行に落ちるため、ひでぴ判断） */
 .dt-graph { padding: 4px 14px 14px; }
 .dt-cmp { display: grid; grid-template-columns: repeat(3, 1fr); }
 .dt-cmp .dt-cell + .dt-cell { border-left: 1px solid var(--line); }
@@ -942,6 +946,7 @@ button:active { transform: scale(.95); }
 .pt-sel-rm { fill: none; stroke: #d96b66; stroke-width: 1.4; }
 .an-pers { margin-top: 8px; }
 #anCard .dt-n { padding: 0 14px; } /* align6: 週間セット数の行を上のカードの中身（14px）に合わせる */
+#anCard .mus-grid { padding: 0 14px; } /* muscle3: 部位別グリッドも同じ14pxに合わせる */
 #analysisBody .an-modes, #analysisBody .an-pers { padding-left: 14px; padding-right: 14px; } /* align6: 月間推移のボタン行も14pxに */
 .pt-hit { cursor: pointer; }
 
@@ -977,7 +982,7 @@ button:active { transform: scale(.95); }
 .goal-done { color: var(--gold); font-weight: 700; }
 .goal-sub { color: var(--text); opacity: .85; }
 .goal-bar { height: 4px; margin: 0 14px 4px; background: var(--line); border-radius: 2px; overflow: hidden; }
-.goal-bar i { display: block; height: 100%; background: var(--gold); }
+.goal-bar i { display: block; height: 100%; background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); } /* bar1: 中身は全バー共通の金グラデに統一（高さ4px・角丸2pxは据え置き） */
 .goal-edit { display: flex; align-items: center; gap: 6px; }
 .goal-input { width: 84px; padding: 6px 8px; background: var(--bg); border: 1px solid var(--gold-line); border-radius: 3px; color: var(--text); font-size: 14px; }
 #menuEditor .me-ops button, #menuEditor .me-add button { background: #000; } /* form1: 編集ページのボタンは黒背景で視認性アップ */
@@ -1013,7 +1018,7 @@ button:active { transform: scale(.95); }
 .pf-title { font-size: 17px; font-weight: 700; color: var(--text); }
 .pf-xp { font-size: 11px; color: var(--muted); margin-top: 3px; }
 .pf-bar { height: 6px; margin-top: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
-.pf-bar i { display: block; height: 100%; background: var(--gold); }
+.pf-bar i { display: block; height: 100%; background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); } /* bar1: 中身は全バー共通の金グラデに統一 */
 .pf-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 8px; margin-top: 14px; }
 .pf-sv { font-size: 15px; font-weight: 600; color: var(--text); font-family: var(--num); }
 .pf-line { margin-top: 12px; font-size: 12px; color: var(--text); }
@@ -1111,7 +1116,7 @@ body::after { content: ''; position: fixed; inset: 0; z-index: -1; pointer-event
 .hiit-round { text-align: center; font-size: 13px; color: var(--muted); }
 .hiit-round b { color: var(--text); font-size: 16px; }
 .hiit-bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; margin: 12px 4px 0; }
-.hiit-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--gold-lo), var(--gold-hi)); }
+.hiit-bar i { display: block; height: 100%; width: 0; background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); } /* bar1: 横グラデ→全バー共通の縦グラデに統一 */
 .hiit-ctrls { display: flex; gap: 12px; justify-content: center; margin-top: 18px; }
 .hiit-cbtn { width: 60px; height: 60px; border-radius: 50%; font-size: 11px; background: transparent; }
 .hiit-pause { border: 2px solid var(--gold); color: var(--gold); }
@@ -1204,16 +1209,15 @@ body.at-meal #bottomNav { display: none; }
 #mealSuppTab .stock-card .ml-bd{padding-left:14px; padding-right:14px;}
 .stock-row{display:flex; align-items:center; gap:10px; width:100%; background:none; border:0; border-bottom:1px solid rgba(255,255,255,.06); padding:11px 2px; font:inherit; cursor:pointer; text-align:left;}
 .stock-nm{font-size:13px; font-weight:700; color:var(--text); white-space:nowrap;}
-.stock-row .rc-bar{flex:1;}
-.stock-st{font-size:12px; color:var(--muted); white-space:nowrap;}
+.stock-st{font-size:12px; color:var(--muted); white-space:nowrap; margin-left:auto;} /* bar1: 残量バーを廃止した分、残り日数を右寄せにする（旧 .stock-row .rc-bar{flex:1} の押し出し役を置換） */
 .stock-st.zero{color:#e58984;}
 .hist-date{font-size:14px; font-weight:700; color:var(--gold);}
 .hist-vol{font-size:12px; font-weight:700; color:#fff;}
 .rc-row{display:flex; align-items:center; gap:10px; padding:7px 0;}
 .rc-row + .rc-row{border-top:1px solid rgba(255,255,255,.05);}
 .rc-pt{font-size:12px; font-weight:700; letter-spacing:.14em; width:52px; flex:none;}
-.rc-bar{flex:1; height:6px; border-radius:99px; background:rgba(255,255,255,.10); overflow:hidden;}
-.rc-bar i{display:block; height:100%; background:linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); border-radius:99px;}
+.rc-bar{flex:1; height:6px; border-radius:3px; background:var(--line); overflow:hidden;} /* bar1: 地をベタに・角丸3pxに統一 */
+.rc-bar i{display:block; height:100%; background:linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); border-radius:3px;}
 .rc-st{font-size:12px; color:var(--muted); white-space:nowrap; min-width:104px; text-align:right;}
 .rc-st.rest{color:#e58984;}
 #mealNav button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 8px 0 9px; background: none; border: none; font-size: 12px; font-weight: 500; letter-spacing: 0.1em; color: var(--muted); cursor: pointer; }
@@ -1246,8 +1250,8 @@ body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 .ml-kcal{margin-top:2px; font-size:14px; color:var(--muted);}
 .ml-kcal b{font-size:32px; font-weight:700; color:var(--text);}
 .ml-kcal span{font-size:12px;}
-.ml-bar{height:6px; border-radius:99px; background:rgba(255,255,255,.10); overflow:hidden; margin:8px 0 4px;}
-.ml-bar i{display:block; height:100%; width:0%; background:linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); border-radius:99px; transition:width .35s ease;}
+.ml-bar{height:6px; border-radius:3px; background:var(--line); overflow:hidden; margin:8px 0 4px;} /* bar1: 地をベタに・角丸3pxに統一（中身の金グラデが全バーの基準） */
+.ml-bar i{display:block; height:100%; width:0%; background:linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); border-radius:3px; transition:width .35s ease;}
 .ml-pfc1{display:flex; gap:14px; margin-top:8px;}
 .ml-pf1{flex:1; display:flex; align-items:center; gap:6px; min-width:0;}
 .ml-pf1 span{font-size:11px; font-weight:700; color:var(--gold);}
