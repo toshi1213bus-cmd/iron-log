@@ -240,6 +240,131 @@ async function main() {
     const d = T.data();
     return d.workouts.every(w => w.name === 'ラットプル') && eq(d.goalsData, { 'ラットプル': 70 });
   });
+  test('部位対応データの検証', () => {
+    const stat = { skipped: 0 };
+    const out = T.sanitizeMuscle({
+      'ベンチプレス': { chest: 1, upperChest: 0.34, triceps: '0.5', badId: 1, zero: 0 },
+      '壊れ': 'x',
+      '空': {},
+      '範囲外': { chest: 1.5 },
+      '': { chest: 1 }
+    }, stat);
+    return eq(out, { 'ベンチプレス': { chest: 1, upperChest: 0.3, triceps: 0.5 } }) && stat.skipped === 5;
+  });
+  test('部位候補の推測（現行17種目）', () => {
+    const cases = {
+      'ベンチプレス': { chest: 1, upperChest: 0.3, triceps: 0.5, deltFront: 0.4 },
+      'インクラインプレス': { upperChest: 1, chest: 0.6, triceps: 0.5, deltFront: 0.6 },
+      'ランドマインプレス': { deltFront: 1, upperChest: 0.8, triceps: 0.5, chest: 0.4 },
+      'プレスダウン': { triceps: 1 },
+      'サイドレイズ': { deltSide: 1, deltFront: 0.2 },
+      'ワイドラットプル': { lats: 1, upperBack: 0.4, deltRear: 0.3, biceps: 0.3 },
+      'パラレルラットプル': { lats: 1, biceps: 0.6, upperBack: 0.4, deltRear: 0.3 },
+      'ベントオーバーロー': { upperBack: 1, lats: 0.8, biceps: 0.5, deltRear: 0.5, erector: 0.4 },
+      'リアレイズ': { deltRear: 1, upperBack: 0.3 },
+      'ゾットマンカール': { biceps: 1, forearm: 0.9 },
+      'ブルガリアンスクワット': { glutes: 1, quads: 0.9, hams: 0.4 },
+      'ルーマニアンデッドリフト': { hams: 1, glutes: 0.9, erector: 0.7, forearm: 0.4 },
+      'スクワット': { quads: 1, glutes: 0.8, hams: 0.4, erector: 0.4 },
+      'シュラッグ': { upperBack: 1, forearm: 0.4 },
+      'カーフレイズ': { calves: 1 },
+      'レッグレイズ': { abs: 1 },
+      'ハンギングツイスト': { abs: 1, forearm: 0.4 }
+    };
+    return Object.keys(cases).every(n => eq(T.muscleSuggest(n), cases[n]));
+  });
+  test('部位候補の推測（表記ゆれ・曖昧）', () => {
+    return eq(T.muscleSuggest('ベントオーバーロウ'), T.muscleSuggest('ベントオーバーロー'))
+      && eq(T.muscleSuggest('サイドレーズ'), { deltSide: 1, deltFront: 0.2 })
+      && T.muscleSuggest('エクステンション') === null
+      && T.muscleSuggest('謎の種目') === null;
+  });
+  test('部位別集計（週間・月間）', () => {
+    const sets = n => Array.from({ length: n }, () => ({ weight: 50, reps: 10 }));
+    T.swap({
+      workouts: [
+        { id: 'm1', name: 'ベンチプレス', dateStr: iso(0), setList: sets(4) },
+        { id: 'm2', name: 'プレスダウン', dateStr: iso(0), setList: sets(2) },
+        { id: 'm3', name: '謎種目', dateStr: iso(0), setList: sets(3) },
+        { id: 'm4', name: 'ベンチプレス', dateStr: iso(-40), setList: sets(5) }
+      ],
+      cardios: [], dayPplMap: {}, goalsData: {},
+      muscleData: { 'ベンチプレス': { chest: 1, upperChest: 0.3, triceps: 0.5, deltFront: 0.4 }, 'プレスダウン': { triceps: 1 } }
+    });
+    const wk = T.muscleAggPeriod('week'), mo = T.muscleAggPeriod('month');
+    const ok = wk.tot.chest === 4 && Math.abs(wk.tot.upperChest - 1.2) < 1e-9 && wk.tot.triceps === 4 && wk.tot.deltFront === 1.6 && wk.un === 3 && eq(wk.names, ['謎種目'])
+      && mo.tot.chest === 4 && mo.tot.triceps === 4 && mo.un === 3;
+    T.swap({ ...fx, muscleData: {} });
+    return ok;
+  });
+  test('部位対応の名前変更・統合', () => {
+    T.swap({
+      workouts: [
+        { id: 'n1', name: '種目A', dateStr: iso(0), setList: [{ weight: 10, reps: 10 }] },
+        { id: 'n2', name: '種目B', dateStr: iso(0), setList: [{ weight: 10, reps: 10 }] }
+      ],
+      cardios: [], dayPplMap: {}, goalsData: {},
+      muscleData: { '種目A': { chest: 1 }, '種目B': { lats: 1 } }
+    });
+    T.applyRename('種目A', '種目C', ['種目A']);
+    let ok = eq(T.data().muscleData, { '種目B': { lats: 1 }, '種目C': { chest: 1 } });
+    T.applyRename('種目C', '種目B', ['種目C']); /* 統合：新名側（種目B）の対応が優先され、旧名側は消える */
+    ok = ok && eq(T.data().muscleData, { '種目B': { lats: 1 } });
+    T.swap({ ...fx, muscleData: {} });
+    return ok;
+  });
+  test('部位対応の保存失敗時の巻き戻し', () => {
+    T.swap({ ...fx, muscleData: { 'ベンチプレス': { chest: 1 } } });
+    const beforeMem = JSON.stringify(T.data().muscleData);
+    const beforeRaw = localStorage.getItem('simple_muscle');
+    const proto = W.Storage.prototype;
+    const origSet = proto.setItem, origAlert = W.alert;
+    let ok = null;
+    proto.setItem = function () { throw new Error('quota'); };
+    W.alert = function () {};
+    try {
+      ok = W.transact(['muscle'], () => { T.data().muscleData['ベンチプレス'] = { lats: 1 }; });
+    } finally { proto.setItem = origSet; W.alert = origAlert; }
+    const res = ok === false && JSON.stringify(T.data().muscleData) === beforeMem && localStorage.getItem('simple_muscle') === beforeRaw;
+    T.swap({ ...fx, muscleData: {} });
+    return res;
+  });
+  test('バックアップに部位対応が含まれる', () => {
+    T.swap({ ...fx, muscleData: { 'ベンチプレス': { chest: 1, triceps: 0.5 } } });
+    const d = T.buildBackupData();
+    const ok = d.version === 1 && eq(d.muscle, { 'ベンチプレス': { chest: 1, triceps: 0.5 } });
+    T.swap({ ...fx, muscleData: {} });
+    return ok;
+  });
+  test('部位対応の復元（旧バックアップでは消えない）', async () => {
+    T.swap({
+      workouts: [{ id: 'q1', name: 'ベンチプレス', dateStr: iso(0), setList: [{ weight: 40, reps: 10 }] }],
+      cardios: [], dayPplMap: {}, goalsData: {}, muscleData: { 'ベンチプレス': { chest: 1 } }
+    });
+    const origAsk = W.askConfirm;
+    W.askConfirm = () => Promise.resolve(true);
+    const el = W.document.getElementById('importText');
+    try {
+      el.value = JSON.stringify({ version: 1, workouts: [{ id: 'q2', name: 'スクワット', dateStr: iso(0), setList: [{ weight: 60, reps: 5 }] }], cardios: [], dayPplMap: {} }); /* muscle を含まない旧形式 */
+      await W.importFromJsonText();
+      let ok = eq(T.data().muscleData, { 'ベンチプレス': { chest: 1 } }) && T.data().workouts.length === 1 && T.data().workouts[0].name === 'スクワット';
+      el.value = JSON.stringify({ version: 1, workouts: [{ id: 'q3', name: 'スクワット', dateStr: iso(0), setList: [{ weight: 60, reps: 5 }] }], cardios: [], dayPplMap: {}, muscle: { 'スクワット': { quads: 1 } } });
+      await W.importFromJsonText();
+      ok = ok && eq(T.data().muscleData, { 'スクワット': { quads: 1 } });
+      T.swap({ ...fx, muscleData: {} });
+      return ok;
+    } finally { W.askConfirm = origAsk; if (el) el.value = ''; }
+  });
+  test('部位別ブロックの描画（未設定のみ）', () => {
+    T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {}, muscleData: {} });
+    let h = T.muscleSetsHtml();
+    const okEmpty = h.includes('今週の部位別セット数') && !h.includes('未分類');
+    T.swap({ workouts: [{ id: 'u1', name: '謎種目', dateStr: iso(0), setList: [{ weight: 10, reps: 10 }] }], cardios: [], dayPplMap: {}, goalsData: {}, muscleData: {} });
+    h = T.muscleSetsHtml();
+    const okUn = h.includes('未分類') && h.includes('謎種目');
+    T.swap({ ...fx, muscleData: {} });
+    return okEmpty && okUn;
+  });
   test('スナップショットから復元', async () => {
     T.swap({
       workouts: [{ id: 's1', name: 'デッドリフト', dateStr: iso(-3), setList: [{ weight: 100, reps: 5 }] }],

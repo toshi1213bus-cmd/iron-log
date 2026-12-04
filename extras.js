@@ -373,10 +373,10 @@ function anCardHtml() {
   const r = anRanges(), vol = volByDay();
   if (anPeriod === 'month') {
     const mo = d => d.slice(0, 7) === r.ym, pmo = d => d.slice(0, 7) === r.pym;
-    return anSection('差分は前月比（有酸素は先月比）', trainIn(vol, mo), trainIn(vol, pmo), cardioIn(mo), cardioIn(pmo)) + partSetsHtml();
+    return anSection('差分は前月比（有酸素は先月比）', trainIn(vol, mo), trainIn(vol, pmo), cardioIn(mo), cardioIn(pmo)) + partSetsHtml() + muscleSetsHtml();
   }
   const wk = d => d >= r.ws && d <= r.we, pwk = d => d >= r.pws && d <= r.pwe;
-  return anSection('週は月曜始まり・差分は前週比', trainIn(vol, wk), trainIn(vol, pwk), cardioIn(wk), cardioIn(pwk)) + partSetsHtml();
+  return anSection('週は月曜始まり・差分は前週比', trainIn(vol, wk), trainIn(vol, pwk), cardioIn(wk), cardioIn(pwk)) + partSetsHtml() + muscleSetsHtml();
 }
 /* 部位ごとのセット数（週間は目安10〜20との比較つき、月間は数だけ）。OTHERは目安の対象外なので出さない */
 function partSetsHtml() {
@@ -399,6 +399,51 @@ function partSetsHtml() {
     }
     h += '</div>';
   });
+  return h + '</div></div>';
+}
+/* 部位別の有効セット数の集計（muscle1）：期間の判定関数 test を渡し、部位ごとの合計・未分類のセット数と種目名を返す */
+function muscleAgg(test) {
+  const tot = {};
+  MUSCLES.forEach(m => { tot[m.id] = 0; });
+  let un = 0;
+  const names = [];
+  workouts.forEach(w => {
+    if (!test(w.dateStr)) return;
+    const n = (w.setList || []).length, nm = w.name.trim(), mp = muscleData[nm];
+    if (!mp) { un += n; if (!names.includes(nm)) names.push(nm); return; }
+    Object.keys(mp).forEach(id => { if (Object.prototype.hasOwnProperty.call(tot, id)) tot[id] += n * mp[id]; });
+  });
+  return { tot: tot, un: un, names: names };
+}
+function muscleAggPeriod(period) {
+  const r = anRanges();
+  return muscleAgg(period === 'month' ? (d => d.slice(0, 7) === r.ym) : (d => d >= r.ws && d <= r.we));
+}
+let musUnList = []; /* 未分類チップ→詳細ページ用：直近に描いた未分類の種目名 */
+function fmtMuscleSets(v) { const r = Math.round(v * 10) / 10; return Number.isInteger(r) ? String(r) : String(r); }
+/* 部位ごとの有効セット数（週間はバーだけ・判定ラベルは付けない＝承認ポイントB。月間は数だけ）。未設定の種目は末尾に「未分類」で出す */
+function muscleSetsHtml() {
+  const wkMode = anPeriod !== 'month';
+  const agg = muscleAggPeriod(anPeriod);
+  musUnList = agg.names;
+  let h = '<div class="bg-gray-800 border border-gray-700 rounded-2xl" style="margin-top:12px"><div class="dt-sec">' + (wkMode ? '今週の部位別セット数' : '今月の部位別セット数') + '</div><div class="dt-n">';
+  MUSCLES.forEach(m => {
+    const v = agg.tot[m.id];
+    h += '<div style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;align-items:baseline"><span class="hm-lb">' + m.name + '</span>' +
+      '<span><span class="dt-v">' + fmtMuscleSets(v) + '</span><span class="dt-u">セット</span></span></div>';
+    if (wkMode) {
+      const pct = Math.min(v, 25) / 25 * 100;
+      h += '<div style="position:relative;height:6px;border-radius:3px;background:rgba(255,255,255,.08);margin-top:4px">' +
+        '<div style="position:absolute;left:40%;width:40%;top:0;bottom:0;border-radius:3px;background:rgba(var(--gold-rgb),.22)"></div>' +
+        '<div style="position:absolute;left:0;top:0;bottom:0;width:' + pct + '%;border-radius:3px;background:rgba(var(--gold-rgb),.9)"></div></div>';
+    }
+    h += '</div>';
+  });
+  if (agg.un > 0) {
+    h += '<div style="margin-top:2px"><div style="display:flex;justify-content:space-between;align-items:baseline"><span class="hm-lb">未分類</span>' +
+      '<span><span class="dt-v">' + agg.un + '</span><span class="dt-u">セット</span></span></div>' +
+      '<div class="ren-chips" style="margin-top:6px">' + agg.names.map((n, i) => '<button type="button" class="ren-chip" data-an="musopen" data-i="' + i + '">' + escapeHtml(n) + '</button>').join('') + '</div></div>';
+  }
   return h + '</div></div>';
 }
 /* 週間分析／月間分析の下線タブ（上サブタブと同じ .hm-ord）。分析の横に対象の日だけを同じ文字サイズで並べる */
@@ -453,6 +498,9 @@ document.addEventListener('click', e => {
     if ((p !== 'week' && p !== 'month') || p === anPeriod) return;
     anPeriod = p;
     paintAnCard();
+  } else if (b.dataset.an === 'musopen') {
+    const n = musUnList[parseInt(b.dataset.i, 10)];
+    if (n) openDetail(n); /* 未分類の種目：詳細ページの「効く部位」から設定できる */
   }
 });
 /* ===== プロフィール（経験値・レベル・称号・得意種目。全部「記録から計算」する＝記録そのものが成長になる） =====
@@ -3175,6 +3223,102 @@ PARTS.goals = {
   set: v => { goalsData = (v && typeof v === 'object' && !Array.isArray(v)) ? v : {}; },
   save: () => writeJson('simple_goals', goalsData)
 };
+/* ===== 種目→効く部位の対応（simple_muscle：{ 種目名: { 部位ID: 係数 } }）。保存の窓口（transact）へ登録（muscle1）
+   判定の正はこの保存データ。名前からの推測は初回の候補出し専用で、ユーザーが確認して保存するまでは使わない ===== */
+const MUSCLES = [
+  { id: 'chest', name: '胸' }, { id: 'upperChest', name: '上部胸' },
+  { id: 'deltFront', name: '三角筋前部' }, { id: 'deltSide', name: '三角筋中部' }, { id: 'deltRear', name: '三角筋後部' },
+  { id: 'triceps', name: '三頭' }, { id: 'lats', name: '広背筋' }, { id: 'upperBack', name: '背中上部' },
+  { id: 'erector', name: '脊柱起立筋' }, { id: 'biceps', name: '二頭' }, { id: 'forearm', name: '前腕' },
+  { id: 'quads', name: '大腿四頭' }, { id: 'hams', name: 'ハム' }, { id: 'glutes', name: '臀筋' },
+  { id: 'calves', name: 'カーフ' }, { id: 'abs', name: '腹筋' }
+];
+function muscleName(id) { const m = MUSCLES.find(x => x.id === id); return m ? m.name : id; }
+const rawMuscleMap = loadJson('simple_muscle', {});
+let muscleData = {};
+if (!rawMuscleMap || typeof rawMuscleMap !== 'object' || Array.isArray(rawMuscleMap)) { if (rawMuscleMap) keepBroken('simple_muscle', rawMuscleMap); }
+else if (typeof sanitizeMuscle === 'function') { const mst = { skipped: 0 }; muscleData = sanitizeMuscle(rawMuscleMap, mst); if (mst.skipped > 0) keepBroken('simple_muscle', rawMuscleMap); } /* 起動時も復元時と同じ検証をかける。捨てた分があれば退避 */
+PARTS.muscle = {
+  keys: ['simple_muscle'],
+  get: () => muscleData,
+  set: v => { muscleData = (v && typeof v === 'object' && !Array.isArray(v)) ? v : {}; },
+  save: () => writeJson('simple_muscle', muscleData)
+};
+/* 候補推測のための名前の正規化：全角英数→半角、半角カタカナ→全角、空白・中点の除去、ロウ→ロー／レーズ→レイズの表記ゆれ吸収 */
+function muscleNormName(name) {
+  let s = String(name == null ? '' : name);
+  s = s.split('ｰ').join('ー');
+  s = s.replace(/[Ａ-Ｚａ-ｚ０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
+  const HWK = 'ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜｦﾝｧｨｩｪｫｯｬｭｮ';
+  const FWK = 'アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲンァィゥェォッャュョ';
+  const DAKU = { 'カ': 'ガ', 'キ': 'ギ', 'ク': 'グ', 'ケ': 'ゲ', 'コ': 'ゴ', 'サ': 'ザ', 'シ': 'ジ', 'ス': 'ズ', 'セ': 'ゼ', 'ソ': 'ゾ', 'タ': 'ダ', 'チ': 'ヂ', 'ツ': 'ヅ', 'テ': 'デ', 'ト': 'ド', 'ハ': 'バ', 'ヒ': 'ビ', 'フ': 'ブ', 'ヘ': 'ベ', 'ホ': 'ボ', 'ウ': 'ヴ' };
+  const HANDA = { 'ハ': 'パ', 'ヒ': 'ピ', 'フ': 'プ', 'ヘ': 'ペ', 'ホ': 'ポ' };
+  let out = '';
+  for (let i = 0; i < s.length; i++) {
+    const idx = HWK.indexOf(s[i]);
+    let c = idx >= 0 ? FWK[idx] : s[i];
+    if (idx >= 0 && i + 1 < s.length && (s[i + 1] === 'ﾞ' || s[i + 1] === 'ﾟ')) {
+      const comb = s[i + 1] === 'ﾞ' ? DAKU[c] : HANDA[c];
+      if (comb) { c = comb; i++; }
+    }
+    out += c;
+  }
+  return out.replace(/[\s　・]+/g, '').toUpperCase().split('ロウ').join('ロー').split('レーズ').join('レイズ').replace(/ー+$/, '');
+}
+/* キーワード表（specific なものから順に照合し、最初に当たったものを候補にする。「エクステンション」単独は腕・脚で逆になるため候補を出さない＝承認ポイントC） */
+const MUSCLE_RULES = [
+  ['インクライン', { upperChest: 1, chest: 0.6, triceps: 0.5, deltFront: 0.6 }],
+  ['ワイドラット', { lats: 1, upperBack: 0.4, deltRear: 0.3, biceps: 0.3 }],
+  ['パラレルラット', { lats: 1, biceps: 0.6, upperBack: 0.4, deltRear: 0.3 }],
+  ['ラット', { lats: 1, biceps: 0.5, deltRear: 0.3 }],
+  ['ハンギングツイスト', { abs: 1, forearm: 0.4 }],
+  ['ハンギング', { abs: 0.9, forearm: 0.4 }],
+  ['ルーマニアン', { hams: 1, glutes: 0.9, erector: 0.7, forearm: 0.4 }],
+  ['ブルガリアン', { glutes: 1, quads: 0.9, hams: 0.4 }],
+  ['ゾットマン', { biceps: 1, forearm: 0.9 }],
+  ['ベントオーバー', { upperBack: 1, lats: 0.8, biceps: 0.5, deltRear: 0.5, erector: 0.4 }],
+  ['ワンハンド', { lats: 1, upperBack: 0.6, biceps: 0.4, deltRear: 0.4 }],
+  ['シーテッド', { upperBack: 0.9, lats: 0.7, biceps: 0.5, deltRear: 0.5 }],
+  ['レッグカール', { hams: 1 }],
+  ['レッグエクステンション', { quads: 1 }],
+  ['レッグプレス', { quads: 1, glutes: 0.6, hams: 0.3 }],
+  ['レッグレイズ', { abs: 1 }],
+  ['ヒップスラスト', { glutes: 1, hams: 0.5 }],
+  ['デッドリフト', { glutes: 1, erector: 1, hams: 0.9, upperBack: 0.6, forearm: 0.5, lats: 0.4 }],
+  ['スクワット', { quads: 1, glutes: 0.8, hams: 0.4, erector: 0.4 }],
+  ['ランジ', { glutes: 1, quads: 0.8, hams: 0.4 }],
+  ['カーフ', { calves: 1 }],
+  ['ナロー', { triceps: 1, chest: 0.6, deltFront: 0.4 }],
+  ['ダンベルベンチ', { chest: 1, upperChest: 0.3, triceps: 0.4, deltFront: 0.3 }],
+  ['ベンチ', { chest: 1, upperChest: 0.3, triceps: 0.5, deltFront: 0.4 }],
+  ['ランドマイン', { deltFront: 1, upperChest: 0.8, triceps: 0.5, chest: 0.4 }],
+  ['ディップス', { chest: 1, triceps: 0.7, deltFront: 0.3 }],
+  ['フライ', { chest: 1, upperChest: 0.3, deltFront: 0.2 }],
+  ['ショルダー', { deltFront: 1, deltSide: 0.7, triceps: 0.5 }],
+  ['サイドレイズ', { deltSide: 1, deltFront: 0.2 }],
+  ['リアレイズ', { deltRear: 1, upperBack: 0.3 }],
+  ['リア', { deltRear: 1, upperBack: 0.3 }],
+  ['フェイスプル', { deltRear: 1, upperBack: 0.6, deltSide: 0.4 }],
+  ['シュラッグ', { upperBack: 1, forearm: 0.4 }],
+  ['プレスダウン', { triceps: 1 }],
+  ['スカルクラッシャー', { triceps: 1 }],
+  ['ハンマーカール', { forearm: 1, biceps: 0.8 }],
+  ['カール', { biceps: 1, forearm: 0.3 }],
+  ['懸垂', { lats: 1, biceps: 0.6, upperBack: 0.4, deltRear: 0.4 }],
+  ['チンニング', { lats: 1, biceps: 0.6, upperBack: 0.4, deltRear: 0.4 }],
+  ['プルアップ', { lats: 1, biceps: 0.6, upperBack: 0.4, deltRear: 0.4 }],
+  ['ロー', { upperBack: 0.9, lats: 0.8, biceps: 0.5, deltRear: 0.4 }],
+  ['レイズ', { deltSide: 0.8, deltFront: 0.4 }],
+  ['クランチ', { abs: 1 }],
+  ['ツイスト', { abs: 1 }]
+];
+/* 名前から候補を推測する（候補出し専用。当たらなければ null。返り値は毎回新しいオブジェクト） */
+function muscleSuggest(name) {
+  const n = muscleNormName(name);
+  if (!n) return null;
+  for (const r of MUSCLE_RULES) { if (n.includes(r[0])) return Object.assign({}, r[1]); }
+  return null;
+}
 /* ===== 身体データ（simple_body：設定／simple_weight：体重ログ）。保存の窓口（transact）へ登録 ===== */
 let bodyData = loadJson('simple_body', null);
 if (!bodyData || typeof bodyData !== 'object' || Array.isArray(bodyData)) { if (bodyData) keepBroken('simple_body', bodyData); bodyData = {}; } /* 形が違う保存値は退避（項目ごとの丸めは通常の整形なので対象外） */
@@ -3988,13 +4132,17 @@ function renameInMenu(oldName, newName) {
   });
   syncMenuFromTpl();
 }
-/* 名前書き換えの実処理（記録・目標・メニュー）。呼び出し側の transact の中で使う */
+/* 名前書き換えの実処理（記録・目標・メニュー・部位対応）。呼び出し側の transact の中で使う */
 function applyRename(oldName, newName, goalKeys) {
   workouts.forEach(w => { if (w.name.trim() === oldName) w.name = newName; });
   (goalKeys || [oldName]).forEach(k => {
     if (Object.prototype.hasOwnProperty.call(goalsData, k)) {
       if (!Object.prototype.hasOwnProperty.call(goalsData, newName)) goalsData[newName] = goalsData[k];
       delete goalsData[k];
+    }
+    if (Object.prototype.hasOwnProperty.call(muscleData, k)) { /* 部位対応も目標と同じ規則で一緒に移る（統合時は新名側を優先） */
+      if (!Object.prototype.hasOwnProperty.call(muscleData, newName)) muscleData[newName] = muscleData[k];
+      delete muscleData[k];
     }
   });
   renameInMenu(oldName, newName);
@@ -4009,13 +4157,14 @@ async function renameExercise(rawName, newName) {
     : '『' + escapeHtml(oldName) + '』の記録 ' + oldCount + '件の名前を『' + escapeHtml(newName) + '』に変更します。よろしいですか？';
   if (!(await ask(msg, merging ? '統合' : '変更'))) return;
   const goalKeys = [...new Set([rawName, oldName])];
-  const ok = transact(['workouts', 'goals', 'menu'], () => {
-    if (!writeJson('simple_pre_restore', { workouts: workouts, cardios: cardios, dayPplMap: dayPplMap, menu: menuData, goals: goalsData })) return false;
+  const ok = transact(['workouts', 'goals', 'menu', 'muscle'], () => {
+    if (!writeJson('simple_pre_restore', { workouts: workouts, cardios: cardios, dayPplMap: dayPplMap, menu: menuData, goals: goalsData, muscle: muscleData })) return false;
     applyRename(oldName, newName, goalKeys);
   }, { failMsg: '名前の変更に失敗しました。元のデータに戻しました。' });
   if (ok) {
     detailState.name = newName;
     detailState.rename = false;
+    detailState.muscleEdit = false;
     detailState.g = null;
     renderDetail();
     requestRender('all');
@@ -4043,13 +4192,37 @@ function goalRowHtml(st) {
   return '<div class="dt-row goal-row" data-dt="goal" role="button"><div class="hm-lb">目標</div><div><span class="dt-v">' + fmtKg(g) + 'kg</span>' + sub + '</div></div>' +
     '<div class="goal-bar"><i style="width:' + Math.min(100, pct) + '%"></i></div>';
 }
+/* 効く部位の行（muscle1：目標行の下に1行だけ。タップで編集に切り替わる） */
+function muscleRowHtml() {
+  if (detailState.muscleEdit) return muscleEditorHtml();
+  const mp = muscleData[detailState.name.trim()];
+  if (!mp || !Object.keys(mp).length) {
+    return '<div class="dt-row goal-row mus-line" data-dt="muscle" role="button"><div class="hm-lb">効く部位</div><div><span class="goal-chip">未設定</span></div></div>';
+  }
+  const ents = Object.keys(mp).map(id => [id, mp[id]]).sort((a, b) => b[1] - a[1]);
+  let s = ents.slice(0, 2).map(e => muscleName(e[0]) + ' ' + e[1].toFixed(1)).join('・');
+  if (ents.length > 2) s += ' ほか';
+  return '<div class="dt-row goal-row mus-line" data-dt="muscle" role="button"><div class="hm-lb">効く部位</div><div><span style="font-size:14px">' + s + '</span></div></div>';
+}
+/* 効く部位の編集（16部位×なし/0.3/0.5/1.0。候補の 0.4 等はボタンを押すまで現在値として保持する＝承認ポイントA） */
+function muscleEditorHtml() {
+  const draft = detailState.musDraft || {};
+  let h = '<div class="dt-sec">効く部位</div><div class="ren-box">';
+  if (detailState.musSuggest) h += '<div class="ren-note">候補から作りました。違ったら直してください。</div>';
+  MUSCLES.forEach(m => {
+    const cur = draft[m.id];
+    h += '<div class="mus-row"><span class="hm-lb">' + m.name + '</span><span class="mus-cur">' + (cur === undefined ? '' : cur.toFixed(1)) + '</span><span class="mus-btns">' +
+      [0, 0.3, 0.5, 1].map(v => '<button type="button" class="gr-btn' + ((cur === undefined ? 0 : cur) === v ? ' on' : '') + '" data-dt="mus-set" data-m="' + m.id + '" data-v="' + v + '">' + (v === 0 ? 'なし' : (v === 1 ? '1.0' : String(v))) + '</button>').join('') + '</span></div>';
+  });
+  return h + '<div class="ren-btns"><button type="button" class="goal-btn" data-dt="mus-save">保存</button><button type="button" class="goal-btn" data-dt="mus-cancel">取消</button></div></div>';
+}
 function renderDetail() {
   if (!detailEl || !detailState) return;
   const st = detailStats(detailState.name);
   let h = '<div class="dt-head"><div class="dt-ttl"><span class="hm-en">' + escapeHtml(detailState.name) + '</span>' + lastDoneHtml(st) + '</div>' +
     '<button type="button" class="dt-ren" data-dt="rename">名前変更</button><button type="button" class="dt-x" data-dt="close" aria-label="閉じる">✕</button></div><div class="dt-body">';
   if (!st.days.length) {
-    detailEl.innerHTML = h + (detailState.rename ? renameEditorHtml() : '') + '<div class="hm-sub dt-pad">この種目の記録がまだありません。</div></div>';
+    detailEl.innerHTML = h + (detailState.rename ? renameEditorHtml() : '') + muscleRowHtml() + '<div class="hm-sub dt-pad">この種目の記録がまだありません。</div></div>';
     return;
   }
   const best = x => x ? '<div class="dt-row"><div class="hm-lb">' + x.k + '</div><div><span class="dt-v">' + x.v + '</span><span class="dt-date">' + fmtD(x.d) + '</span></div></div>' : '';
@@ -4061,6 +4234,7 @@ function renderDetail() {
     best(st.p1 && { k: '推定1RM', v: st.p1.v + 'kg', d: st.p1.d }) +
     best(st.ps && { k: '1日スコア', v: st.ps.v, d: st.ps.d }) +
     goalRowHtml(st) +
+    muscleRowHtml() +
     '<div class="dt-sec dt-sec-row"><span>グラフ・推移</span><div class="dt-n">' +
     DETAIL_COUNTS.map(n => '<button type="button" class="gr-btn' + (n === detailState.n ? ' on' : '') + '" data-dt="n" data-n="' + n + '" aria-pressed="' + (n === detailState.n ? 'true' : 'false') + '">' + n + '件</button>').join('') +
     '</div></div><div class="dt-graph" id="dtGraph">' + detailGraphHtml(detailState.name, detailState.n) + '</div><div class="gr-info" id="dtInfo">' + detailInfoHtml(detailState.name, detailState.n) + '</div>' +
@@ -4096,6 +4270,8 @@ function onDetailClick(e) {
     if (!isNaN(i)) { detailState.g = i; paintDetailGraph(); }
   } else if (a === 'rename') {
     detailState.rename = true;
+    detailState.muscleEdit = false;
+    detailState.musDraft = null;
     renderDetail();
     const rin = detailEl.querySelector('#renInput');
     if (rin) { rin.value = detailState.name; rin.focus(); }
@@ -4114,6 +4290,8 @@ function onDetailClick(e) {
     renameExercise(detailState.name, newName);
   } else if (a === 'goal') {
     detailState.goalEdit = true;
+    detailState.muscleEdit = false;
+    detailState.musDraft = null;
     renderDetail();
     const inp = detailEl.querySelector('#goalInput');
     if (inp) { inp.focus(); inp.select(); }
@@ -4129,6 +4307,33 @@ function onDetailClick(e) {
   } else if (a === 'goal-del') {
     const nm = detailState.name;
     if (transact(['goals'], () => { delete goalsData[nm]; })) { detailState.goalEdit = false; renderDetail(); }
+  } else if (a === 'muscle') {
+    detailState.goalEdit = false;
+    detailState.rename = false;
+    detailState.muscleEdit = true;
+    const cur = muscleData[detailState.name.trim()];
+    if (cur && Object.keys(cur).length) { detailState.musDraft = Object.assign({}, cur); detailState.musSuggest = false; }
+    else { const sug = muscleSuggest(detailState.name); detailState.musDraft = sug || {}; detailState.musSuggest = !!sug; } /* 未設定なら候補を初期値にする（保存はまだしない） */
+    renderDetail();
+  } else if (a === 'mus-set') {
+    const id = b.dataset.m, v = parseFloat(b.dataset.v);
+    if (!MUSCLES.some(m => m.id === id) || isNaN(v)) return;
+    if (!detailState.musDraft) detailState.musDraft = {};
+    if (v > 0) detailState.musDraft[id] = v; else delete detailState.musDraft[id];
+    const row = b.closest('.mus-row'); /* 描き直さず、その行のボタンの光と現在値だけ更新する（スクロール位置を保つ） */
+    if (row) {
+      row.querySelectorAll('[data-dt="mus-set"]').forEach(x => x.classList.toggle('on', parseFloat(x.dataset.v) === v));
+      const curEl = row.querySelector('.mus-cur');
+      if (curEl) curEl.textContent = v > 0 ? v.toFixed(1) : '';
+    }
+  } else if (a === 'mus-save') {
+    const nm = detailState.name.trim(), draft = detailState.musDraft || {}, clean = {};
+    Object.keys(draft).forEach(id => { if (draft[id] > 0) clean[id] = Math.round(draft[id] * 10) / 10; });
+    if (transact(['muscle'], () => { if (Object.keys(clean).length) muscleData[nm] = clean; else delete muscleData[nm]; })) { detailState.muscleEdit = false; detailState.musDraft = null; renderDetail(); }
+  } else if (a === 'mus-cancel') {
+    detailState.muscleEdit = false;
+    detailState.musDraft = null; /* 取消は下書きを破棄（保存しない） */
+    renderDetail();
   } else if (a === 'day') {
     const body = b.nextElementSibling, ic = b.querySelector('.ex-toggle-icon');
     if (!body) return;
@@ -4139,7 +4344,7 @@ function onDetailClick(e) {
 function openDetail(name) {
   if (name === undefined) return;
   openLayer('ex', () => !detailEl && !sheetEl && !editorOpen(), () => {
-    detailState = { name: name, n: DETAIL_COUNTS[0], g: null }; /* グラフ件数は 5 件から。g は選択中の点（null＝最新） */
+    detailState = { name: name, n: DETAIL_COUNTS[0], g: null, muscleEdit: false, musDraft: null, musSuggest: false }; /* グラフ件数は 5 件から。g は選択中の点（null＝最新） */
     detailEl = document.createElement('div');
     detailEl.id = 'exDetail';
     detailEl.setAttribute('role', 'dialog');
@@ -4158,6 +4363,7 @@ function removeDetail() {
   detailState = null;
   homeOpen = null;
   requestRender({ view: 'home' });
+  safe(paintAnCard); /* muscle1：分析の未分類から開いて部位対応を変えた場合に、分析カードの集計も最新にする（隠れている間は描き直しても見た目は変わらない） */
 }
 function leaveDetail() {
   if (!detailEl) return;
@@ -4767,6 +4973,8 @@ window.PPLTest = {
   achievements: achievements, profileStats: profileStats,
   loadSnaps: loadSnaps, ensureDailySnapshot: ensureDailySnapshot,
   sanitizeGoals: (typeof sanitizeGoals === 'function') ? sanitizeGoals : null,
+  sanitizeMuscle: (typeof sanitizeMuscle === 'function') ? sanitizeMuscle : null,
+  muscleSuggest: muscleSuggest, muscleAgg: muscleAgg, muscleAggPeriod: muscleAggPeriod, muscleSetsHtml: muscleSetsHtml,
   sanitizeWorkouts: (typeof sanitizeWorkouts === 'function') ? sanitizeWorkouts : null,
   sanitizeCardios: (typeof sanitizeCardios === 'function') ? sanitizeCardios : null,
   sanitizeHiitDays: (typeof sanitizeHiitDays === 'function') ? sanitizeHiitDays : null,
@@ -4778,16 +4986,18 @@ window.PPLTest = {
   bodyCalc: bodyCalc, weeklyAvgWeight: weeklyAvgWeight, bodyAdjustCalc: bodyAdjustCalc, aiReport: aiReport, aiBody: aiBody, aiConfidence: aiConfidence, gorillaWord: gorillaWord, plateauEx: plateauEx, gorillaHeads: gorillaHeads, trendWord: trendWord, snapData: snapData, buildBackupData: (typeof buildBackupData === 'function') ? buildBackupData : null, usageWarn: usageWarn, KCAL_PER_MIN: typeof KCAL_PER_MIN !== 'undefined' ? KCAL_PER_MIN : null,
   sanitizeBody: (typeof sanitizeBody === 'function') ? sanitizeBody : null,
   sanitizeWeightLog: (typeof sanitizeWeightLog === 'function') ? sanitizeWeightLog : null,
-  data: function () { return { workouts: workouts, cardios: cardios, dayPplMap: dayPplMap, goalsData: goalsData, bodyData: bodyData, weightData: weightData }; },
+  data: function () { return { workouts: workouts, cardios: cardios, dayPplMap: dayPplMap, goalsData: goalsData, muscleData: muscleData, bodyData: bodyData, weightData: weightData }; },
   swap: function (fx) {
-    const keep = { w: workouts, c: cardios, p: dayPplMap, g: goalsData, b: bodyData, wt: weightData };
+    const keep = { w: workouts, c: cardios, p: dayPplMap, g: goalsData, m: muscleData, b: bodyData, wt: weightData };
     workouts = fx.workouts || []; cardios = fx.cardios || []; dayPplMap = fx.dayPplMap || {}; goalsData = fx.goalsData || {};
+    if (fx.muscleData !== undefined) muscleData = fx.muscleData;
     if (fx.bodyData !== undefined) bodyData = fx.bodyData;
     if (fx.weightData !== undefined) weightData = fx.weightData;
     return keep;
   },
   restore: function (keep) {
     workouts = keep.w; cardios = keep.c; dayPplMap = keep.p; goalsData = keep.g;
+    if (keep.m !== undefined) muscleData = keep.m;
     if (keep.b !== undefined) bodyData = keep.b;
     if (keep.wt !== undefined) weightData = keep.wt;
   }

@@ -1029,6 +1029,15 @@ button:active { transform: scale(.95); }
 .ren-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .ren-chip { padding: 6px 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; color: var(--text); font-size: 12px; cursor: pointer; }
 .ren-btns { display: flex; gap: 8px; margin-top: 12px; }
+/* ===== 効く部位（詳細ページ・muscle1） ===== */
+/* 通常表示の1行は細めにする：詳細ページは基準時点で余白が約33pxしかなく、目標行と同じ厚さ（47px）だとスクロールが発生するため */
+.mus-line { padding-top: 3px; padding-bottom: 3px; line-height: 1.25; }
+.mus-line .goal-chip { padding-top: 1px; padding-bottom: 1px; font-size: 11px; } /* 未設定チップもこの行の中だけ薄くして、詳細ページのスクロールなしを保つ（目標ありの詳細でも基準の余白約29pxに収まる厚さにする） */
+/* 編集：1部位1行、右に現在値と段階ボタン（.gr-btn） */
+.mus-row { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-top: 1px solid var(--line); }
+.mus-row .hm-lb { flex: 1; }
+.mus-cur { flex: none; min-width: 24px; text-align: right; color: var(--gold); font-size: 13px; }
+.mus-btns { flex: none; display: flex; gap: 12px; }
 
 /* ===== ローカル分析（「分析させる」ボタンとAI分析ページ） ===== */
 .ai-btn { display: block; width: 100%; height: 48px; margin: 12px 0; border: none; border-radius: 3px; background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); color: var(--on-gold); font-size: 15px; font-weight: 700; cursor: pointer; }
