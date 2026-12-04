@@ -4063,7 +4063,7 @@ function detailGraphHtml(name, n) {
   const s = seriesAll(name).slice(-n);
   if (s.length < 2) return '<div class="hm-sub">2回以上の記録でグラフが出ます。</div>';
   const sel = detailState && detailState.g != null && detailState.g < s.length ? detailState.g : s.length - 1;
-  return line(s.map(x => x.v), 320, 138, s.map(x => x.d), s.map(x => x.rm), null, null, { a: 'dt', sel: sel }, goalsData[name] || null);
+  return line(s.map(x => x.v), 320, 132, s.map(x => x.d), s.map(x => x.rm), null, null, { a: 'dt', sel: sel }, goalsData[name] || null); /* muscle2：グラフ高さ 138→132（詳細ページの余白詰め） */
 }
 /* 詳細グラフ下の固定欄：選択中の日（初期は最新日）の詳細 */
 function detailInfoHtml(name, n) {
@@ -4225,7 +4225,7 @@ function renderDetail() {
     detailEl.innerHTML = h + (detailState.rename ? renameEditorHtml() : '') + muscleRowHtml() + '<div class="hm-sub dt-pad">この種目の記録がまだありません。</div></div>';
     return;
   }
-  const best = x => x ? '<div class="dt-row"><div class="hm-lb">' + x.k + '</div><div><span class="dt-v">' + x.v + '</span><span class="dt-date">' + fmtD(x.d) + '</span></div></div>' : '';
+  const best = x => x ? '<div class="dt-row pr-row"><div class="hm-lb">' + x.k + '</div><div><span class="dt-v">' + x.v + '</span><span class="dt-date">' + fmtD(x.d) + '</span></div></div>' : '';
   const cellv = (k, v, u) => '<div class="dt-cell"><div class="hm-lb">' + k + '</div><div class="dt-v">' + v + '<span class="dt-u">' + u + '</span></div></div>';
   h += (detailState.rename ? renameEditorHtml() : '') + '<div class="dt-sec">基本サマリー</div><div class="dt-grid">' +
     cellv('総実施回数', st.days.length, '回') + cellv('累計総負荷', Math.round(st.vol).toLocaleString(), 'kg') + '</div>' +

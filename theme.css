@@ -1030,14 +1030,19 @@ button:active { transform: scale(.95); }
 .ren-chip { padding: 6px 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; color: var(--text); font-size: 12px; cursor: pointer; }
 .ren-btns { display: flex; gap: 8px; margin-top: 12px; }
 /* ===== 効く部位（詳細ページ・muscle1） ===== */
-/* 通常表示の1行は細めにする：詳細ページは基準時点で余白が約33pxしかなく、目標行と同じ厚さ（47px）だとスクロールが発生するため */
-.mus-line { padding-top: 3px; padding-bottom: 3px; line-height: 1.25; }
-.mus-line .goal-chip { padding-top: 1px; padding-bottom: 1px; font-size: 11px; } /* 未設定チップもこの行の中だけ薄くして、詳細ページのスクロールなしを保つ（目標ありの詳細でも基準の余白約29pxに収まる厚さにする） */
+/* 通常表示の1行は目標行と同じ標準の厚さ（.dt-row＋標準チップ）。muscle1 の細め圧縮は muscle2 で廃止し、増えた分は下の「詳細ページの余白詰め」で相殺する */
 /* 編集：1部位1行、右に現在値と段階ボタン（.gr-btn） */
 .mus-row { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-top: 1px solid var(--line); }
 .mus-row .hm-lb { flex: 1; }
 .mus-cur { flex: none; min-width: 24px; text-align: right; color: var(--gold); font-size: 13px; }
 .mus-btns { flex: none; display: flex; gap: 12px; }
+
+/* ===== 詳細ページの余白詰め（muscle2：効く部位行を標準の厚さに戻した分を全体で相殺。#exDetail 内だけに効かせ、他ページ共用の素のルールは変えない） ===== */
+#exDetail .dt-sec { padding-top: 14px; padding-bottom: 7px; } /* 見出し4か所：16/8→14/7（−12px） */
+#exDetail .dt-cell { padding-top: 10px; padding-bottom: 10px; } /* 基本サマリー＋前回比較のセル：12→10（−8px） */
+#exDetail .dt-row.pr-row { padding-top: 9px; padding-bottom: 9px; } /* 自己ベスト3行：10→9（−6px）。目標・効く部位行は対象外 */
+#exDetail .dt-graph { padding-bottom: 10px; } /* グラフ下余白：14→10（−4px）。分析側の .dt-graph は変えない */
+#exDetail .gr-info { padding-top: 7px; padding-bottom: 7px; } /* グラフ下の情報欄：9→7（−4px）。分析側の .gr-info は変えない */
 
 /* ===== ローカル分析（「分析させる」ボタンとAI分析ページ） ===== */
 .ai-btn { display: block; width: 100%; height: 48px; margin: 12px 0; border: none; border-radius: 3px; background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); color: var(--on-gold); font-size: 15px; font-weight: 700; cursor: pointer; }
