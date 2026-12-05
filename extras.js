@@ -263,20 +263,26 @@ function trainIn(vol, test) {
   PPL_TYPES.forEach(t => { const b = r.by[t]; b.vol = Math.round(b.vol); r.days += b.days; r.vol += b.vol; });
   return r;
 }
-function cardioKcalPerMin() {
-  /* 有酸素1分あたりの消費kcal。最新の体重記録があれば METs 5（低めの目安）×3.5×体重÷200、無ければ従来の固定値 */
+function cardioKcalPerMin(kind) {
+  /* 有酸素1分あたりの消費kcal。種目の MET（低めの目安）×3.5×最新体重÷200。体重記録が無ければ固定値を種目比で換算（その他＝従来値と一致）。kind 省略時は 'other'（MET 5＝従来の統一値） */
+  const met = (typeof window.cardioMetOf === 'function') ? window.cardioMetOf(kind) : 5;
   try {
     if (weightData && weightData.length) {
       const kg = Number(weightData[weightData.length - 1].kg);
-      if (kg > 0) return 5 * 3.5 * kg / 200;
+      if (kg > 0) return met * 3.5 * kg / 200;
     }
   } catch (e) {}
-  return KCAL_PER_MIN;
+  return KCAL_PER_MIN * met / 5;
 }
+function cardioKindLabelOf(c) { return (typeof window.cardioLabelOf === 'function') ? window.cardioLabelOf(c && c.kind) : 'その他'; }
+function cardioKindIdOf(c) { return (typeof window.cardioKindOf === 'function') ? window.cardioKindOf(c) : 'other'; }
 function cardioIn(test) {
-  let min = 0;
-  cardios.forEach(c => { if (test(c.dateStr)) min += c.minutes; });
-  return { min: min, kcal: Math.round(min * cardioKcalPerMin()) };
+  /* kcal は種目ごとに分数を合計してから丸める（旧記録は全部 'other' なので従来の計算と完全一致する） */
+  let min = 0; const perKind = {};
+  cardios.forEach(c => { if (test(c.dateStr)) { min += c.minutes; const k = cardioKindIdOf(c); perKind[k] = (perKind[k] || 0) + c.minutes; } });
+  let kcal = 0;
+  Object.keys(perKind).forEach(k => { kcal += Math.round(perKind[k] * cardioKcalPerMin(k)); });
+  return { min: min, kcal: kcal };
 }
 function anCell(k, v, u, bd) {
   return '<div class="dt-cell"><div class="hm-lb">' + k + '</div><div class="dt-v">' + v + '<span class="dt-u">' + u + '</span></div>' + bd + '</div>';
@@ -3861,7 +3867,7 @@ function sheetHtml(d) {
   h += '<div class="sh-sec">有酸素</div>';
   if (cs.length) {
     h += '<div class="space-y-2">' + cs.map(c => '<div class="flex justify-between items-center bg-gray-900 border border-gray-700 rounded-xl p-3"><span class="text-xs text-white">' +
-      c.minutes + '分 / 約' + Math.round(c.minutes * cardioKcalPerMin()) + 'kcal</span><button type="button" onclick="deleteCardio(\'' + c.id + '\')" class="del-x p-1">✕</button></div>').join('') + '</div>';
+      cardioKindLabelOf(c) + ' ' + c.minutes + '分 / 約' + Math.round(c.minutes * cardioKcalPerMin(cardioKindIdOf(c))) + 'kcal</span><button type="button" onclick="deleteCardio(\'' + c.id + '\')" class="del-x p-1">✕</button></div>').join('') + '</div>';
   } else {
     h += '<div class="hm-sub">記録なし</div>';
   }
@@ -4454,6 +4460,7 @@ function showTab(name, extra) {
   closePad(); /* 下タブが前面にあっても、移動先にテンキーを残さない */
   if (name !== 'workout') closeHistory(); /* 別ページへ移動したら履歴の種目一覧・セット内訳・グラフを閉じる */
   if (name !== 'cardio') closeHiit(); /* 有酸素以外へ移動したらHIITアコーディオンも閉じる（実行中でも表示だけ閉じる。中身は止めない） */
+  if (name !== 'cardio' && typeof window.resetCardioKindSel === 'function') window.resetCardioKindSel(); /* 有酸素を離れたら種目選択は初期（ウォーク）に戻す */
   if (name !== 'home') homeOpen = null;
   if (name !== 'home') override = null; /* 別ページへ行ったら部位の閲覧切替を今日に戻す */ /* ホームの種目の展開（グラフ）も閉じる。次にホームへ戻ったときは閉じた状態で描く */
   const paging = resetPaging(); /* 履歴の表示件数は基準に戻す（トレーニング＝4件、有酸素＝5件） */
@@ -5044,7 +5051,7 @@ function hiitFinish() {
 window.PPLTest = {
   version: 'extras v58',
   dstr: dstr, fmtD: fmtD, trendOf: trendOf, seriesAll: seriesAll, maxWeightOf: maxWeightOf,
-  volByDay: volByDay, trainIn: trainIn, cardioIn: cardioIn,
+  volByDay: volByDay, trainIn: trainIn, cardioIn: cardioIn, cardioKcalPerMin: cardioKcalPerMin,
   achievements: achievements, profileStats: profileStats,
   loadSnaps: loadSnaps, ensureDailySnapshot: ensureDailySnapshot,
   sanitizeGoals: (typeof sanitizeGoals === 'function') ? sanitizeGoals : null,

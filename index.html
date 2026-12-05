@@ -110,6 +110,12 @@ try { var _t = localStorage.getItem('iron_theme'); if (_t === 'ocean' || _t === 
     <div class="dt-sec" style="padding:16px 14px 0">有酸素</div>
     <div class="p-3.5 cd-formwrap">
       <div id="cardioDateBanner"></div>
+      <div class="hiit-presets" id="cardioKindRow">
+        <button type="button" class="hiit-chip on" data-ck="walk" onclick="setCardioKind('walk')"><b>ウォーク</b></button>
+        <button type="button" class="hiit-chip" data-ck="run" onclick="setCardioKind('run')"><b>ラン</b></button>
+        <button type="button" class="hiit-chip" data-ck="bike" onclick="setCardioKind('bike')"><b>バイク</b></button>
+        <button type="button" class="hiit-chip" data-ck="other" onclick="setCardioKind('other')"><b>その他</b></button>
+      </div>
       <div class="cd-row">
         <span class="set-unit cd-unit"><input type="text" readonly id="cardioMinutes" inputmode="none" class="px-4 text-center focus:outline-none"><i>分</i></span>
         <button type="button" id="saveCardioBtn" onclick="saveCardio()" class="bg-orange-500 hover:bg-orange-600 text-white font-bold transition active:scale-[0.98]">保存</button>

@@ -233,6 +233,18 @@ function sanitizeWorkouts(rawWorkouts, stat) {
   });
   return Array.from(uniqueMap.values());
 }
+/* 有酸素の種目（並び順＝チップの並び）。MET は低めの目安。旧記録（kind なし）は 'other'（MET 5＝従来の統一値）として扱い、計算結果を変えない */
+const CARDIO_KINDS = [
+  { id: 'walk', label: 'ウォーク', met: 3 },
+  { id: 'run', label: 'ラン', met: 7 },
+  { id: 'bike', label: 'バイク', met: 5 },
+  { id: 'other', label: 'その他', met: 5 }
+];
+function cardioKindId(v) { return CARDIO_KINDS.some(k => k.id === v) ? v : 'other'; }
+function cardioKindOf(rec) { return cardioKindId(rec && rec.kind); }
+function cardioMetOf(kind) { const k = CARDIO_KINDS.find(k => k.id === cardioKindId(kind)); return k ? k.met : 5; }
+function cardioLabelOf(kind) { const k = CARDIO_KINDS.find(k => k.id === cardioKindId(kind)); return k ? k.label : 'その他'; }
+window.cardioMetOf = cardioMetOf; window.cardioLabelOf = cardioLabelOf; window.cardioKindOf = cardioKindOf;
 function sanitizeCardios(rawCardios, stat) {
   if (!Array.isArray(rawCardios)) { if (stat) stat.skipped++; return []; }
   const uniqueMap = new Map();
@@ -244,7 +256,7 @@ function sanitizeCardios(rawCardios, stat) {
     const minutes = cleanNum(item.minutes, true);
     if (minutes < 1) { if (stat) stat.skipped++; return; } /* 不正な分数は0分の記録にせず、記録ごと捨てる */
     const id = cleanId(item.id);
-    uniqueMap.set(id, { id: id, minutes: minutes, dateStr: String(item.dateStr) });
+    uniqueMap.set(id, { id: id, minutes: minutes, dateStr: String(item.dateStr), kind: cardioKindId(item.kind) });
   });
   return Array.from(uniqueMap.values());
 }
@@ -989,6 +1001,13 @@ function removeHiitDay(dateStr, name) {
   if (idx < 0) return true;
   return transact(['hiit'], () => { hiitDays = hiitDays.filter((_, i) => i !== idx); });
 }
+/* 有酸素の種目選択（ページを離れたら初期＝ウォークに戻す。保存では戻さない） */
+let cardioKindSel = 'walk';
+function paintCardioKindChips() {
+  document.querySelectorAll('#cardioKindRow .hiit-chip').forEach(ch => ch.classList.toggle('on', ch.dataset.ck === cardioKindSel));
+}
+window.setCardioKind = function (k) { cardioKindSel = cardioKindId(k); paintCardioKindChips(); };
+window.resetCardioKindSel = function () { cardioKindSel = 'walk'; paintCardioKindChips(); };
 function saveCardio() {
   const btn = byId('saveCardioBtn');
   if (btn && btn.disabled) return false;
@@ -1002,11 +1021,11 @@ function saveCardio() {
   const dateStr = cardioDate || todayStr();
   if (typeof ensureDailySnapshot === 'function') ensureDailySnapshot(); /* スナップショットは保存「前」の状態で作る（その日1回だけ） */
   const ok = transact(['cardios'], () => {
-    const existingCardio = cardios.find(i => i.dateStr === dateStr);
+    const existingCardio = cardios.find(i => i.dateStr === dateStr && cardioKindOf(i) === cardioKindSel);
     if (existingCardio) {
       existingCardio.minutes += minutes;
     } else {
-      cardios.push({ id: Date.now().toString(), minutes: minutes, dateStr: dateStr });
+      cardios.push({ id: Date.now().toString(), minutes: minutes, dateStr: dateStr, kind: cardioKindSel });
     }
   });
   if (!ok) {
@@ -1228,16 +1247,20 @@ function drawCardioList() {
   const displayDates = sortedDates.slice(0, visibleCardioDaysCount);
 
   displayDates.forEach(dateStr => {
-    const dayCardio = cardios.find(i => i.dateStr === dateStr);
+    const dayCardios = cardios.filter(i => i.dateStr === dateStr).sort((a, b) => Number(a.id) - Number(b.id));
     const div = document.createElement('div');
-    div.className = 'p-3.5 flex justify-between items-center';
-    if (dayCardio) {
-      const dayKcal = Math.round(dayCardio.minutes * ((typeof window.cardioKcalPerMin === 'function') ? window.cardioKcalPerMin() : KCAL_PER_MIN));
+    div.className = 'p-3.5';
+    if (dayCardios.length) {
+      const lines = dayCardios.map(c => {
+        const kpm = (typeof window.cardioKcalPerMin === 'function') ? window.cardioKcalPerMin(cardioKindOf(c)) : KCAL_PER_MIN;
+        return `<div class="text-xs text-white">${cardioLabelOf(c.kind)} ${c.minutes}分 / 約${Math.round(c.minutes * kpm)}kcal</div>`;
+      }).join('');
       div.innerHTML = `
       <div class="flex items-center gap-2.5">
         <span class="text-sm font-bold text-orange-400">${formatDate(dateStr)}</span>
-        <span class="text-xs text-white">${dayCardio.minutes}分 / 約${dayKcal}kcal${hiitDoneOn(dateStr) ? ' 🔥' : ''}</span>
+        ${hiitDoneOn(dateStr) ? '<span class="text-xs">🔥</span>' : ''}
       </div>
+      <div class="mt-1 space-y-1">${lines}</div>
     `;
     } else {
       div.innerHTML = `

@@ -119,6 +119,9 @@ async function main() {
   test('総負荷の集計', () => T.volByDay()[iso(0)] === 1200);
   test('期間集計（今日）', () => { const r = T.trainIn(T.volByDay(), ds => ds === iso(0)); return r.days === 1 && r.vol === 1200; });
   test('有酸素の集計', () => { T.swap({ ...fx, weightData: [{ d: iso(0), kg: 70 }] }); const r = T.cardioIn(() => true); T.swap(fx); return r.min === 50 && r.kcal === 306; }); /* 体重70kg×MET5＝6.125kcal/分×50分＝306 */
+  test('有酸素の種目別集計', () => { T.swap({ ...fx, weightData: [{ d: iso(0), kg: 70 }], cardios: [{ id: 'k1', minutes: 30, dateStr: iso(0), kind: 'walk' }, { id: 'k2', minutes: 20, dateStr: iso(0), kind: 'run' }] }); const r = T.cardioIn(() => true); T.swap(fx); return r.min === 50 && r.kcal === 282; }); /* ウォーク30分×3.675＝110、ラン20分×8.575＝172、合計282 */
+  test('有酸素の種目別1分kcal', () => { T.swap({ ...fx, weightData: [{ d: iso(0), kg: 70 }] }); const w = T.cardioKcalPerMin('walk'), r = T.cardioKcalPerMin('run'), o = T.cardioKcalPerMin('other'); T.swap(fx); return Math.abs(w - 3.675) < 1e-9 && Math.abs(r - 8.575) < 1e-9 && o === 6.125; });
+  test('有酸素の種目検証', () => { const stat = { skipped: 0 }; const out = T.sanitizeCardios([{ id: 'k1', minutes: 10, dateStr: iso(0), kind: 'run' }, { id: 'k2', minutes: 10, dateStr: iso(0), kind: 'xxx' }, { id: 'k3', minutes: 10, dateStr: iso(0) }], stat); return out.length === 3 && out[0].kind === 'run' && out[1].kind === 'other' && out[2].kind === 'other'; });
   test('プロフィール計算', () => { const p = T.profileStats(); return p.days === 4 && p.vol === 3650 && p.prTotal === 2 && p.xp === 541 && p.lv === 1 && p.title === '駆け出し'; });
   test('実績メダルの進捗', () => {
     const a = T.achievements();
