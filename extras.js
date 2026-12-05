@@ -382,25 +382,23 @@ function anSummaryHtml() {
 function anLowerHtml() {
   return partSetsHtml() + '<div id="musBlock">' + muscleBlockHtml() + '</div>';
 }
-/* 部位ごとのセット数（週間は目安10〜20との比較つき、月間は数だけ）。OTHERは目安の対象外なので出さない */
+/* 部位ごとのセット数（目安との比較つき。週間は目安10〜20／物差し25、月間は目安40〜80／物差し100：vol3で月間もゲージ＋ラベルを付けて統一）。OTHERは目安の対象外なので出さない */
 function partSetsHtml() {
   const r = anRanges(), wkMode = anPeriod !== 'month';
   const test = wkMode ? (d => d >= r.ws && d <= r.we) : (d => d.slice(0, 7) === r.ym);
+  const lo = wkMode ? 10 : 40, hi = wkMode ? 20 : 80, scale = wkMode ? 25 : 100;
   const c = { PUSH: 0, PULL: 0, LEGS: 0 };
   workouts.forEach(w => { if (!test(w.dateStr)) return; const p = pplOf(w.dateStr); if (Object.prototype.hasOwnProperty.call(c, p)) c[p] += (w.setList || []).length; });
   let h = '<div class="bg-gray-800 border border-gray-700 rounded-2xl" style="margin-top:12px"><div class="dt-sec">' + (wkMode ? '今週のセット数' : '今月のセット数') + '</div><div class="dt-n">';
   ['PUSH', 'PULL', 'LEGS'].forEach(t => {
     const n = c[t];
-    let st = '';
-    if (wkMode) st = n < 10 ? '<span style="color:#e58984">少なめ</span>' : (n <= 20 ? '<span style="color:var(--gold)">目安内</span>' : '<span style="color:var(--muted)">多め</span>');
+    const st = n < lo ? '<span style="color:#e58984">少なめ</span>' : (n <= hi ? '<span style="color:var(--gold)">目安内</span>' : '<span style="color:var(--muted)">多め</span>');
     h += '<div style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;align-items:baseline"><span class="hm-lb">' + t + '</span>' +
       '<span><span class="dt-v">' + n + '</span><span class="dt-u">セット</span>' + (st ? ' ' + st : '') + '</span></div>';
-    if (wkMode) {
-      const pct = Math.min(n, 25) / 25 * 100;
-      h += '<div style="position:relative;height:6px;border-radius:3px;background:var(--line);margin-top:4px">' +
-        '<div style="position:absolute;left:40%;width:40%;top:0;bottom:0;border-radius:3px;background:var(--band)"></div>' +
-        '<div style="position:absolute;left:0;top:0;bottom:0;width:' + pct + '%;border-radius:3px;background:linear-gradient(180deg,var(--gold-hi),var(--gold-lo))"></div></div>';
-    }
+    const pct = Math.min(n, scale) / scale * 100;
+    h += '<div style="position:relative;height:6px;border-radius:3px;background:var(--line);margin-top:4px">' +
+      '<div style="position:absolute;left:40%;width:40%;top:0;bottom:0;border-radius:3px;background:var(--band)"></div>' +
+      '<div style="position:absolute;left:0;top:0;bottom:0;width:' + pct + '%;border-radius:3px;background:linear-gradient(180deg,var(--gold-hi),var(--gold-lo))"></div></div>';
     h += '</div>';
   });
   return h + '</div></div>';
@@ -423,35 +421,18 @@ function muscleAggPeriod(period) {
   const r = anRanges();
   return muscleAgg(period === 'month' ? (d => d.slice(0, 7) === r.ym) : (d => d >= r.ws && d <= r.we));
 }
-/* その日以前で直近の体重（as-of 参照）。その日以前に記録が無ければ一番古い記録、体重記録自体が無ければ null を返す（vol1：自重セットの負荷代用に使う） */
-function weightAsOf(ds) {
-  if (!weightData || !weightData.length) return null;
-  let best = null, first = null;
-  weightData.forEach(e => {
-    if (!first || e.d < first.d) first = e;
-    if (e.d <= ds && (!best || e.d > best.d)) best = e;
-  });
-  const e = best || first, kg = e ? Number(e.kg) : NaN;
-  return isFinite(kg) ? kg : null;
-}
 /* 部位別の負荷量の集計（vol1）：期間の判定関数 test を渡し、部位ごとの Σ（セット負荷 × reps × 係数）を返す。
-   セット負荷は原則 weight。weight = 0 のセット（自重）は、その日の体重（weightAsOf）× reps × 係数で代用する（セット単位判定）。
+   セット負荷は記録した重量のみ（vol3：自重セットの体重代用は廃止。重量0のセットは負荷量0だが、記録として残り、セット数には muscleAgg 側で従来どおり数える）。
    対応の無い種目はどの部位にも入れない（未分類の知らせは muscleAgg 側が担う）。内部値は丸めず、表示時に nf() で丸める */
 function muscleVolAgg(test) {
   const tot = {};
   MUSCLES.forEach(m => { tot[m.id] = 0; });
-  const bwCache = {};
   workouts.forEach(w => {
     if (!test(w.dateStr)) return;
     const mp = muscleData[w.name.trim()];
     if (!mp) return;
     (w.setList || []).forEach(s => {
-      let load = s.weight || 0;
-      if (load === 0) {
-        if (!(w.dateStr in bwCache)) { const kg = weightAsOf(w.dateStr); bwCache[w.dateStr] = kg || 0; }
-        load = bwCache[w.dateStr];
-      }
-      const v = load * (s.reps || 0);
+      const v = (s.weight || 0) * (s.reps || 0);
       if (!v) return;
       Object.keys(mp).forEach(id => { if (Object.prototype.hasOwnProperty.call(tot, id)) tot[id] += v * mp[id]; });
     });
@@ -469,16 +450,17 @@ function muscleVolAggPrev(period) {
 }
 let musUnList = []; /* 未分類チップ→詳細ページ用：直近に描いた未分類の種目名 */
 function fmtMuscleSets(v) { const r = Math.round(v * 10) / 10; return Number.isInteger(r) ? String(r) : String(r); }
-/* 部位別ブロックの部位行（vol2：1段目に 部位名→セット数→ラベル（週間のみ）→負荷量→前期間比 を左寄せで1行に流し、2段目にセット数のゲージ。.mus-grid の中身だけ。未分類行は含まない） */
+/* 部位別ブロックの部位行（vol2：1段目に 部位名→セット数→ラベル→負荷量→前期間比 を左寄せで1行に流し、2段目にセット数のゲージ。vol3：月間もゲージ＋ラベルを付け、週間と見た目を統一。.mus-grid の中身だけ。未分類行は含まない） */
 function muscleRowsHtml(agg, volAgg, prevVolAgg) {
   const wkMode = anPeriod !== 'month';
+  /* 目安と物差し：週間は 10〜20／25満タン、月間は 40〜80／100満タン（目安帯はどちらも 40%〜80% の位置） */
+  const lo = wkMode ? 10 : 40, hi = wkMode ? 20 : 80, scale = wkMode ? 25 : 100;
   let h = '';
   MUSCLES.forEach(m => {
     const v = agg.tot[m.id];
     const vol = volAgg.tot[m.id], pv = prevVolAgg.tot[m.id];
-    let st = '';
     /* ラベルは色・条件は現行どおり。1行に収めるため文字サイズだけ 13px に詰める（vol2） */
-    if (wkMode) st = v < 10 ? '<span style="margin-left:5px;font-size:13px;color:#e58984;white-space:nowrap">少なめ</span>' : (v <= 20 ? '<span style="margin-left:5px;font-size:13px;color:var(--gold);white-space:nowrap">目安内</span>' : '<span style="margin-left:5px;font-size:13px;color:var(--muted);white-space:nowrap">多め</span>');
+    const st = v < lo ? '<span style="margin-left:5px;font-size:13px;color:#e58984;white-space:nowrap">少なめ</span>' : (v <= hi ? '<span style="margin-left:5px;font-size:13px;color:var(--gold);white-space:nowrap">目安内</span>' : '<span style="margin-left:5px;font-size:13px;color:var(--muted);white-space:nowrap">多め</span>');
     /* 比率：前の期間の負荷量が0なら出さない。今が0で前があれば −100%（0%はアプリの差分作法に合わせて ±0）。括弧は幅を詰めるため半角・12px（中の文字サイズは仕様どおり） */
     let ratio = '';
     if (pv > 0) {
@@ -490,12 +472,10 @@ function muscleRowsHtml(agg, volAgg, prevVolAgg) {
       '<span class="hm-lb" style="white-space:nowrap">' + m.name + '</span>' +
       '<span style="margin-left:8px;white-space:nowrap"><span class="dt-v">' + fmtMuscleSets(v) + '</span><span class="dt-u">セット</span></span>' + st +
       '<span style="margin-left:8px;white-space:nowrap"><span class="dt-v">' + nf(vol) + '</span><span class="dt-u">kg</span></span>' + ratio + '</div>';
-    if (wkMode) {
-      const pct = Math.min(v, 25) / 25 * 100;
-      h += '<div style="position:relative;height:6px;border-radius:3px;background:var(--line);margin-top:4px">' +
-        '<div style="position:absolute;left:40%;width:40%;top:0;bottom:0;border-radius:3px;background:var(--band)"></div>' +
-        '<div style="position:absolute;left:0;top:0;bottom:0;width:' + pct + '%;border-radius:3px;background:linear-gradient(180deg,var(--gold-hi),var(--gold-lo))"></div></div>';
-    }
+    const pct = Math.min(v, scale) / scale * 100;
+    h += '<div style="position:relative;height:6px;border-radius:3px;background:var(--line);margin-top:4px">' +
+      '<div style="position:absolute;left:40%;width:40%;top:0;bottom:0;border-radius:3px;background:var(--band)"></div>' +
+      '<div style="position:absolute;left:0;top:0;bottom:0;width:' + pct + '%;border-radius:3px;background:linear-gradient(180deg,var(--gold-hi),var(--gold-lo))"></div></div>';
     h += '</div>';
   });
   return h;
@@ -513,12 +493,12 @@ function muscleBlockHtml() {
   musUnList = agg.names;
   const volAgg = muscleVolAggPeriod(anPeriod);
   const prevVolAgg = muscleVolAggPrev(anPeriod);
-  let h = '<div class="bg-gray-800 border border-gray-700 rounded-2xl" style="margin-top:12px"><div class="dt-sec">' + (wkMode ? '今週の部位別セット数/負荷量' : '今月の部位別セット数/負荷量') + '</div><div class="mus-grid" style="padding:0 10px">';
+  let h = '<div class="bg-gray-800 border border-gray-700 rounded-2xl" style="margin-top:12px"><div class="dt-sec">' + (wkMode ? '今週の部位別セット数/負荷量' : '今月の部位別セット数/負荷量') + '</div><div class="mus-grid" style="padding:0 10px 10px">';
   h += muscleRowsHtml(agg, volAgg, prevVolAgg);
   if (agg.un > 0) {
     h += '<div style="grid-column:1/-1;margin-top:2px">' + muscleUnInnerHtml(agg) + '</div>';
   }
-  h += '</div><div class="hm-sub" style="padding:2px 14px 12px">自重種目は体重換算で含みます</div></div>';
+  h += '</div></div>';
   return h;
 }
 /* 部位ごとの負荷量の推移（vol1）：直近3か月（暦月）の月別負荷量を行一覧＋部位内最大＝100% のミニバーで出す。期間切替の影響を受けないため renderAnalysis でのみ描く。記録が無ければ出さない */
@@ -870,12 +850,13 @@ function aiMoves(inCur, P, wk) {
     if (!s.length) return;
     const last = s[s.length - 1];
     const ago = Math.round((Date.parse(today) - Date.parse(last.d)) / 86400000);
-    /* 判定軸はホームと統一：推定1RM（自重種目は総回数）。成長率は表示値の系列で測る：airewrite1 */
+    /* 判定軸はホームと統一：推定1RM（自重種目はスコア系列。vol3で metric が全種目統一式になったため、総回数の表示は実回数を別途数える）。成長率は表示値の系列で測る：airewrite1 */
     const useRm = s.some(x => x.rm > 0);
     const tr = trendOf(s.map(x => useRm ? x.rm : x.v));
     const vs = useRm ? s.filter(x => x.rm > 0) : s;
     const lastV = vs[vs.length - 1];
-    const valTxt = useRm ? '推定1RM ' + fmtKg(lastV.rm) + 'kg' : '総回数 ' + Math.round(lastV.v) + '回';
+    const repsSum = workouts.filter(w => w.name.trim() === name && w.dateStr === lastV.d).reduce((a, w) => a + (w.setList || []).reduce((b, x) => b + (x.reps || 0), 0), 0);
+    const valTxt = useRm ? '推定1RM ' + fmtKg(lastV.rm) + 'kg' : '総回数 ' + repsSum + '回';
     let growth = '';
     const back = wk ? 1 : 5; /* navfix1: 比率は回数ベース（週間=前回比、月間=5回前比）。判定は今まで通り */
     if (vs.length > back) {
@@ -3057,9 +3038,8 @@ function line(v, w, h, dates, rm, lab, ax, tap, goal) {
   return s + hits + '</svg>';
 }
 
-/* ===== 現行の推移と同じ計算式（重量あり＝Σ(重量+回数×0.1)、重量なし＝回数合計） ===== */
+/* ===== 推移の計算式（vol3：総回数フォールバックを廃止し、全種目を Σ(重量+回数×0.1) で統一。自重種目も他の種目と足並みを揃える） ===== */
 function metric(sets) {
-  if (!sets.some(s => s.weight > 0)) return sets.reduce((a, s) => a + s.reps, 0);
   return Number(sets.reduce((a, s) => a + s.weight + s.reps * 0.1, 0).toFixed(1));
 }
 
@@ -3562,7 +3542,7 @@ function renderHome() {
     const b = rec ? bestSet(rec.setList) : null;
     const s = series(n);
     const sAll = seriesAll(n);
-    const useRm = sAll.some(x => x.rm > 0); /* 調子言葉の主軸は推定1RM（自重種目は総負荷＝総回数）：trendrm1 */
+    const useRm = sAll.some(x => x.rm > 0); /* 調子言葉の主軸は推定1RM（自重種目は総負荷スコア。vol3で metric 統一）：trendrm1 */
     const open = homeOpen === n;
     const pr = !!t && isPR4(n, today);
     const tr = trendOf(s.map(x => useRm ? x.rm : x.v));
@@ -5069,7 +5049,7 @@ function hiitFinish() {
 })();
 
 window.PPLTest = {
-  version: 'extras v56',
+  version: 'extras v57',
   dstr: dstr, fmtD: fmtD, trendOf: trendOf, seriesAll: seriesAll, maxWeightOf: maxWeightOf,
   volByDay: volByDay, trainIn: trainIn, cardioIn: cardioIn,
   achievements: achievements, profileStats: profileStats,
@@ -5077,7 +5057,7 @@ window.PPLTest = {
   sanitizeGoals: (typeof sanitizeGoals === 'function') ? sanitizeGoals : null,
   sanitizeMuscle: (typeof sanitizeMuscle === 'function') ? sanitizeMuscle : null,
   muscleSuggest: muscleSuggest, muscleAgg: muscleAgg, muscleAggPeriod: muscleAggPeriod,
-  weightAsOf: weightAsOf, muscleVolAgg: muscleVolAgg, muscleVolAggPeriod: muscleVolAggPeriod, muscleVolAggPrev: muscleVolAggPrev,
+  muscleVolAgg: muscleVolAgg, muscleVolAggPeriod: muscleVolAggPeriod, muscleVolAggPrev: muscleVolAggPrev,
   muscleBlockHtml: muscleBlockHtml, muscleVolTrendHtml: muscleVolTrendHtml, renderAnalysis: renderAnalysis,
   getAnPeriod: function () { return anPeriod; },
   sanitizeWorkouts: (typeof sanitizeWorkouts === 'function') ? sanitizeWorkouts : null,

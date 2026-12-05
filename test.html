@@ -381,26 +381,44 @@ async function main() {
     T.swap({ ...fx, muscleData: {}, weightData: [] });
     return ok;
   });
-  test('部位別負荷量の自重代用', () => {
+  test('部位別負荷量は記録重量のみ（自重代用なし）', () => {
     const base = {
       workouts: [{ id: 'w1', name: 'レッグレイズ', dateStr: iso(0), setList: [{ weight: 0, reps: 10 }] }],
       cardios: [], dayPplMap: {}, goalsData: {},
       muscleData: { 'レッグレイズ': { abs: 1 } }
     };
+    /* 体重記録があっても代用しない：0kg×10回は負荷量0（weightAsOf 自体も廃止） */
     T.swap({ ...base, weightData: [{ d: iso(-1), kg: 80 }] });
-    let ok = T.weightAsOf(iso(0)) === 80 && T.muscleVolAggPeriod('week').tot.abs === 800; /* 前日の体重で換算 */
-    T.swap({ ...base, weightData: [{ d: iso(0), kg: 75 }] });
-    ok = ok && T.muscleVolAggPeriod('week').tot.abs === 750; /* 当日の体重 */
-    T.swap({ ...base, weightData: [{ d: iso(3), kg: 70 }] });
-    ok = ok && T.weightAsOf(iso(0)) === 70 && T.muscleVolAggPeriod('week').tot.abs === 700; /* その日以前の記録が無い→最古の記録で代用 */
-    T.swap({ ...base, weightData: [] });
-    ok = ok && T.weightAsOf(iso(0)) === null && T.muscleVolAggPeriod('week').tot.abs === 0; /* 体重記録なし→0 */
+    let ok = T.weightAsOf === undefined && T.muscleVolAggPeriod('week').tot.abs === 0;
+    /* 荷重セットは記録した重量だけ：5kg×10回×係数1.0＝50kg */
     T.swap({
-      workouts: [{ id: 'w2', name: '加重テスト', dateStr: iso(0), setList: [{ weight: 0, reps: 10 }, { weight: 50, reps: 5 }] }],
+      workouts: [{ id: 'w2', name: 'レッグレイズ', dateStr: iso(0), setList: [{ weight: 5, reps: 10 }] }],
       cardios: [], dayPplMap: {}, goalsData: {}, weightData: [{ d: iso(0), kg: 80 }],
-      muscleData: { '加重テスト': { chest: 1 } }
+      muscleData: { 'レッグレイズ': { abs: 1 } }
     });
-    ok = ok && T.muscleVolAggPeriod('week').tot.chest === 80 * 10 + 50 * 5; /* 自重セットと加重セットの混在 */
+    ok = ok && T.muscleVolAggPeriod('week').tot.abs === 50;
+    /* 荷重→自重の混在：負荷量は荷重セット分だけ（50）。セット数には自重セットも数える（2セット） */
+    T.swap({
+      workouts: [{ id: 'w3', name: 'レッグレイズ', dateStr: iso(0), setList: [{ weight: 5, reps: 10 }, { weight: 0, reps: 15 }] }],
+      cardios: [], dayPplMap: {}, goalsData: {}, weightData: [{ d: iso(0), kg: 80 }],
+      muscleData: { 'レッグレイズ': { abs: 1 } }
+    });
+    ok = ok && T.muscleVolAggPeriod('week').tot.abs === 50 && T.muscleAggPeriod('week').tot.abs === 2;
+    T.swap({ ...fx, muscleData: {}, weightData: [] });
+    return ok;
+  });
+  test('スコア計算の統一（総回数フォールバック廃止）', () => {
+    T.swap({
+      workouts: [
+        { id: 'm1', name: 'レッグレイズ', dateStr: iso(-2), setList: [{ weight: 0, reps: 15 }, { weight: 0, reps: 15 }] },
+        { id: 'm2', name: 'レッグレイズ', dateStr: iso(-1), setList: [{ weight: 5, reps: 10 }, { weight: 0, reps: 15 }] },
+        { id: 'm3', name: 'レッグレイズ', dateStr: iso(0), setList: [{ weight: 5, reps: 10 }] }
+      ],
+      cardios: [], dayPplMap: {}, goalsData: {}, muscleData: {}, weightData: []
+    });
+    const s = T.seriesAll('レッグレイズ');
+    /* 自重だけの日：(0＋15×0.1)×2＝3（旧ルールの総回数30ではない）。荷重＋自重の混在日：(5＋10×0.1)＋(0＋15×0.1)＝7.5。荷重のみ：5＋10×0.1＝6 */
+    const ok = s.length === 3 && s[0].v === 3 && s[1].v === 7.5 && s[2].v === 6 && s.every(x => isFinite(x.v) && isFinite(x.rm));
     T.swap({ ...fx, muscleData: {}, weightData: [] });
     return ok;
   });
@@ -419,7 +437,7 @@ async function main() {
     const ok = block.includes('今週の部位別セット数/負荷量') && !block.includes('data-an="musmode"')
       && block.includes('<span class="dt-v">12</span>') && block.includes('<span class="dt-v">7,200</span>')
       && block.includes('先週比') && block.includes('+1340') && block.includes('目安内') && block.includes('var(--band)')
-      && block.includes('自重種目は体重換算で含みます')
+      && !block.includes('自重種目は体重換算で含みます')
       && block.includes('未分類') && block.includes('謎種目');
     T.swap({ ...fx, muscleData: {}, weightData: [] });
     return ok;
@@ -471,6 +489,30 @@ async function main() {
     ok = ok && mo.includes('今月の部位別セット数/負荷量') && mo.includes('先月比') && mo.includes('+20');
     body.querySelector('[data-an="period"][data-p="week"]').click();
     ok = ok && T.getAnPeriod() === 'week' && body.querySelector('#musBlock').textContent.includes('今週の部位別セット数/負荷量');
+    T.swap({ ...fx, muscleData: {}, weightData: [] });
+    return ok;
+  });
+  test('月間のゲージ（部位別・PPL）', () => {
+    T.swap({
+      workouts: [
+        { id: 'p1', name: 'ベンチプレス', dateStr: iso(0), setList: Array.from({ length: 45 }, () => ({ weight: 60, reps: 10 })) }
+      ],
+      cardios: [], dayPplMap: {}, goalsData: {}, weightData: [],
+      muscleData: { 'ベンチプレス': { chest: 1 } }
+    });
+    const doc = W.document, body = doc.getElementById('analysisBody');
+    T.renderAnalysis();
+    body.querySelector('[data-an="period"][data-p="month"]').click();
+    const pplSec = Array.from(body.querySelectorAll('.dt-sec')).find(e => e.textContent.includes('今月のセット数'));
+    const pplCard = pplSec ? pplSec.closest('.rounded-2xl') : null;
+    /* PPL（dayPplMapなし＝全てPUSH）：45セットは月間の目安内（40〜80）。ゲージ＋目安帯（40%〜80%）が出る */
+    let ok = !!pplCard && pplCard.textContent.includes('45') && pplCard.textContent.includes('目安内')
+      && pplCard.innerHTML.includes('var(--band)') && pplCard.innerHTML.includes('left:40%');
+    /* 部位別：胸45セットも目安内。16部位ぶんのゲージ（目安帯16本）が出る＝行が2段になる */
+    const mb = body.querySelector('#musBlock');
+    ok = ok && !!mb && mb.textContent.includes('今月の部位別セット数/負荷量') && mb.textContent.includes('目安内')
+      && (mb.innerHTML.match(/var\(--band\)/g) || []).length >= 16 && mb.innerHTML.includes('left:40%');
+    body.querySelector('[data-an="period"][data-p="week"]').click();
     T.swap({ ...fx, muscleData: {}, weightData: [] });
     return ok;
   });
