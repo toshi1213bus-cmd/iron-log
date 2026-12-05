@@ -945,8 +945,8 @@ button:active { transform: scale(.95); }
 .pt-sel { fill: none; stroke: var(--gold); stroke-width: 1.6; }
 .pt-sel-rm { fill: none; stroke: #d96b66; stroke-width: 1.4; }
 .an-pers { margin-top: 8px; }
-#anCard .dt-n { padding: 0 14px; } /* align6: 週間セット数の行を上のカードの中身（14px）に合わせる */
-#anCard .mus-grid { padding: 0 14px; } /* muscle3: 部位別グリッドも同じ14pxに合わせる */
+#anLower .dt-n { padding: 0 14px; } /* align6: 週間セット数の行を上のカードの中身（14px）に合わせる。vol1: 並び順変更でコンテナが #anCard→#anLower に分かれたため追随 */
+#anLower .mus-grid { padding: 0 14px; } /* muscle3: 部位別グリッドも同じ14pxに合わせる。vol1: 同上 */
 #analysisBody .an-modes, #analysisBody .an-pers { padding-left: 14px; padding-right: 14px; } /* align6: 月間推移のボタン行も14pxに */
 .pt-hit { cursor: pointer; }
 

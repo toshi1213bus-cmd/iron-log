@@ -365,6 +365,118 @@ async function main() {
     T.swap({ ...fx, muscleData: {} });
     return okEmpty && okUn;
   });
+  test('部位別負荷量の集計', () => {
+    T.swap({
+      workouts: [
+        { id: 'v1', name: 'ベンチプレス', dateStr: iso(0), setList: [{ weight: 60, reps: 10 }, { weight: 60, reps: 10 }] },
+        { id: 'v2', name: '謎種目', dateStr: iso(0), setList: [{ weight: 50, reps: 10 }] },
+        { id: 'v3', name: 'ベンチプレス', dateStr: iso(-40), setList: [{ weight: 100, reps: 10 }] }
+      ],
+      cardios: [], dayPplMap: {}, goalsData: {}, weightData: [],
+      muscleData: { 'ベンチプレス': { chest: 1, triceps: 0.5 } }
+    });
+    const wk = T.muscleVolAggPeriod('week'), mo = T.muscleVolAggPeriod('month');
+    /* 胸＝60×10×2セット＝1200、三頭＝その0.5＝600。未設定の謎種目は入らない。40日前は週間・月間のどちらにも入らない */
+    const ok = wk.tot.chest === 1200 && wk.tot.triceps === 600 && wk.tot.lats === 0 && mo.tot.chest === 1200 && mo.tot.triceps === 600;
+    T.swap({ ...fx, muscleData: {}, weightData: [] });
+    return ok;
+  });
+  test('部位別負荷量の自重代用', () => {
+    const base = {
+      workouts: [{ id: 'w1', name: 'レッグレイズ', dateStr: iso(0), setList: [{ weight: 0, reps: 10 }] }],
+      cardios: [], dayPplMap: {}, goalsData: {},
+      muscleData: { 'レッグレイズ': { abs: 1 } }
+    };
+    T.swap({ ...base, weightData: [{ d: iso(-1), kg: 80 }] });
+    let ok = T.weightAsOf(iso(0)) === 80 && T.muscleVolAggPeriod('week').tot.abs === 800; /* 前日の体重で換算 */
+    T.swap({ ...base, weightData: [{ d: iso(0), kg: 75 }] });
+    ok = ok && T.muscleVolAggPeriod('week').tot.abs === 750; /* 当日の体重 */
+    T.swap({ ...base, weightData: [{ d: iso(3), kg: 70 }] });
+    ok = ok && T.weightAsOf(iso(0)) === 70 && T.muscleVolAggPeriod('week').tot.abs === 700; /* その日以前の記録が無い→最古の記録で代用 */
+    T.swap({ ...base, weightData: [] });
+    ok = ok && T.weightAsOf(iso(0)) === null && T.muscleVolAggPeriod('week').tot.abs === 0; /* 体重記録なし→0 */
+    T.swap({
+      workouts: [{ id: 'w2', name: '加重テスト', dateStr: iso(0), setList: [{ weight: 0, reps: 10 }, { weight: 50, reps: 5 }] }],
+      cardios: [], dayPplMap: {}, goalsData: {}, weightData: [{ d: iso(0), kg: 80 }],
+      muscleData: { '加重テスト': { chest: 1 } }
+    });
+    ok = ok && T.muscleVolAggPeriod('week').tot.chest === 80 * 10 + 50 * 5; /* 自重セットと加重セットの混在 */
+    T.swap({ ...fx, muscleData: {}, weightData: [] });
+    return ok;
+  });
+  test('部位別ブロック（セット数モードは現行どおり）', () => {
+    T.swap({
+      workouts: [
+        { id: 's1', name: 'ベンチプレス', dateStr: iso(0), setList: [{ weight: 60, reps: 10 }] },
+        { id: 's2', name: '謎種目', dateStr: iso(0), setList: [{ weight: 10, reps: 10 }, { weight: 10, reps: 10 }] }
+      ],
+      cardios: [], dayPplMap: {}, goalsData: {}, weightData: [],
+      muscleData: { 'ベンチプレス': { chest: 1, triceps: 0.5 } }
+    });
+    T.setMusMode('sets');
+    const block = T.muscleBlockHtml(), legacy = T.muscleSetsHtml();
+    /* 現行 muscleSetsHtml と同じ見出し・同じ部位行の値・同じ未分類行が、切り替えバー付きで出る */
+    const ok = block.includes('今週の部位別セット数') && block.includes('data-an="musmode"')
+      && block.includes('未分類') && block.includes('謎種目')
+      && legacy.includes('今週の部位別セット数') && legacy.includes('未分類')
+      && block.includes('<span class="dt-v">1</span>') && legacy.includes('<span class="dt-v">1</span>');
+    T.setMusMode('vol');
+    const vol = T.muscleBlockHtml();
+    const okVol = vol.includes('今週の部位別負荷量') && vol.includes('600') && vol.includes('自重種目は体重換算で含みます')
+      && vol.includes('未分類') && !vol.includes('目安内'); /* 負荷量モード：kg・未分類は常時表示・ラベルなし */
+    T.setMusMode('sets');
+    T.swap({ ...fx, muscleData: {}, weightData: [] });
+    return ok && okVol;
+  });
+  test('部位別ブロックの切り替えと並び順', () => {
+    T.swap({
+      workouts: [
+        { id: 't1', name: 'ベンチプレス', dateStr: iso(0), setList: [{ weight: 60, reps: 10 }] },
+        { id: 't2', name: '謎種目', dateStr: iso(0), setList: [{ weight: 10, reps: 10 }] }
+      ],
+      cardios: [], dayPplMap: {}, goalsData: {}, weightData: [],
+      muscleData: { 'ベンチプレス': { chest: 1, triceps: 0.5 } }
+    });
+    const doc = W.document, body = doc.getElementById('analysisBody');
+    T.renderAnalysis();
+    const secs = () => Array.from(body.querySelectorAll('.dt-sec')).map(e => e.textContent);
+    const idx = t => secs().findIndex(x => x.includes(t));
+    let ok = T.getMusMode() === 'sets' && body.querySelector('#musBlock').textContent.includes('今週の部位別セット数');
+    /* 並び順：まとめ→月間推移→PPL→部位別→部位別推移 */
+    ok = ok && idx('月間推移') > -1 && idx('今週のセット数') > idx('月間推移')
+      && idx('今週の部位別セット数') > idx('今週のセット数') && idx('部位別負荷量の推移') > idx('今週の部位別セット数');
+    body.querySelector('[data-an="musmode"][data-m="vol"]').click(); /* 負荷量へ切り替え */
+    const blk = body.querySelector('#musBlock');
+    ok = ok && T.getMusMode() === 'vol' && blk.textContent.includes('今週の部位別負荷量') && blk.textContent.includes('600')
+      && blk.textContent.includes('未分類') && blk.textContent.includes('謎種目');
+    body.querySelector('[data-an="period"][data-p="month"]').click(); /* 期間切替ではモード保持 */
+    ok = ok && T.getMusMode() === 'vol' && body.querySelector('#musBlock').textContent.includes('今月の部位別負荷量');
+    body.querySelector('[data-an="period"][data-p="week"]').click();
+    T.renderAnalysis(); /* 開き直すとセット数へ戻る */
+    ok = ok && T.getMusMode() === 'sets' && T.getAnPeriod() === 'week' && body.querySelector('#musBlock').textContent.includes('今週の部位別セット数');
+    T.swap({ ...fx, muscleData: {}, weightData: [] });
+    return ok;
+  });
+  test('部位別負荷量の推移', () => {
+    const dstrOf = off => { const d = new Date(); d.setDate(15); d.setMonth(d.getMonth() + off); const p = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-15'; };
+    T.swap({
+      workouts: [
+        { id: 'g1', name: 'ベンチプレス', dateStr: dstrOf(-2), setList: [{ weight: 100, reps: 10 }] },
+        { id: 'g2', name: 'ベンチプレス', dateStr: dstrOf(0), setList: [{ weight: 50, reps: 10 }] }
+      ],
+      cardios: [], dayPplMap: {}, goalsData: {}, weightData: [],
+      muscleData: { 'ベンチプレス': { chest: 1 } }
+    });
+    const ymOf = off => dstrOf(off).slice(0, 7);
+    const aggM = ym => T.muscleVolAgg(d => d.slice(0, 7) === ym).tot.chest;
+    let ok = aggM(ymOf(-2)) === 1000 && aggM(ymOf(-1)) === 0 && aggM(ymOf(0)) === 500; /* 記録のない月は0 */
+    const h = T.muscleVolTrendHtml();
+    ok = ok && h.includes('部位別負荷量の推移') && (h.match(/mvt-row/g) || []).length === 16 && h.includes('1,000') && h.includes('500');
+    T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {}, muscleData: {}, weightData: [] });
+    ok = ok && T.muscleVolTrendHtml() === ''; /* トレ記録が無ければカード自体を出さない */
+    T.swap({ ...fx, muscleData: {}, weightData: [] });
+    return ok;
+  });
   test('スナップショットから復元', async () => {
     T.swap({
       workouts: [{ id: 's1', name: 'デッドリフト', dateStr: iso(-3), setList: [{ weight: 100, reps: 5 }] }],

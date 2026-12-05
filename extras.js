@@ -235,6 +235,7 @@ let anMode = 'days'; /* 月間推移グラフの表示：'days'＝トレ回数 �
 let anMonths = 3; /* 推移グラフの表示月数：3／6／12（初期は3） */
 let anSel = null; /* 推移グラフで選択中の月（ym）。null＝最新月 */
 let anPeriod = 'week'; /* 分析カードの期間：'week'＝週間分析（初期） ／ 'month'＝月間分析 */
+let musMode = 'sets'; /* 部位別ブロックの表示：'sets'＝セット数（初期） ／ 'vol'＝負荷量。保存はせず、分析を開き直すたびに 'sets' へ戻る（vol1） */
 const nf = n => Math.round(n).toLocaleString();
 const sgn = (v, u) => v === 0 ? '±0' + u : (v > 0 ? '+' : '-') + Math.abs(v).toLocaleString() + u;
 function bdg(cur, prev, u) {
@@ -368,15 +369,19 @@ function anRanges() {
     ym: y + '-' + pad(m + 1), pym: pl.getFullYear() + '-' + pad(pl.getMonth() + 1)
   };
 }
-/* 分析カード（週間／月間）。期間の日付は上のタブに出るのでカード内には出さない */
-function anCardHtml() {
+/* 分析のまとめ部分（週間／月間）。期間の日付は上のタブに出るのでカード内には出さない（vol1：並び順変更で anCardHtml から分割） */
+function anSummaryHtml() {
   const r = anRanges(), vol = volByDay();
   if (anPeriod === 'month') {
     const mo = d => d.slice(0, 7) === r.ym, pmo = d => d.slice(0, 7) === r.pym;
-    return anSection('差分は前月比（有酸素は先月比）', trainIn(vol, mo), trainIn(vol, pmo), cardioIn(mo), cardioIn(pmo)) + partSetsHtml() + muscleSetsHtml();
+    return anSection('差分は前月比（有酸素は先月比）', trainIn(vol, mo), trainIn(vol, pmo), cardioIn(mo), cardioIn(pmo));
   }
   const wk = d => d >= r.ws && d <= r.we, pwk = d => d >= r.pws && d <= r.pwe;
-  return anSection('週は月曜始まり・差分は前週比', trainIn(vol, wk), trainIn(vol, pwk), cardioIn(wk), cardioIn(pwk)) + partSetsHtml() + muscleSetsHtml();
+  return anSection('週は月曜始まり・差分は前週比', trainIn(vol, wk), trainIn(vol, pwk), cardioIn(wk), cardioIn(pwk));
+}
+/* 分析の下段（PPLセット数＋部位別ブロック）。月間推移グラフの下に置く（vol1） */
+function anLowerHtml() {
+  return partSetsHtml() + '<div id="musBlock">' + muscleBlockHtml() + '</div>';
 }
 /* 部位ごとのセット数（週間は目安10〜20との比較つき、月間は数だけ）。OTHERは目安の対象外なので出さない */
 function partSetsHtml() {
@@ -419,14 +424,51 @@ function muscleAggPeriod(period) {
   const r = anRanges();
   return muscleAgg(period === 'month' ? (d => d.slice(0, 7) === r.ym) : (d => d >= r.ws && d <= r.we));
 }
+/* その日以前で直近の体重（as-of 参照）。その日以前に記録が無ければ一番古い記録、体重記録自体が無ければ null を返す（vol1：自重セットの負荷代用に使う） */
+function weightAsOf(ds) {
+  if (!weightData || !weightData.length) return null;
+  let best = null, first = null;
+  weightData.forEach(e => {
+    if (!first || e.d < first.d) first = e;
+    if (e.d <= ds && (!best || e.d > best.d)) best = e;
+  });
+  const e = best || first, kg = e ? Number(e.kg) : NaN;
+  return isFinite(kg) ? kg : null;
+}
+/* 部位別の負荷量の集計（vol1）：期間の判定関数 test を渡し、部位ごとの Σ（セット負荷 × reps × 係数）を返す。
+   セット負荷は原則 weight。weight = 0 のセット（自重）は、その日の体重（weightAsOf）× reps × 係数で代用する（セット単位判定）。
+   対応の無い種目はどの部位にも入れない（未分類の知らせは muscleAgg 側が担う）。内部値は丸めず、表示時に nf() で丸める */
+function muscleVolAgg(test) {
+  const tot = {};
+  MUSCLES.forEach(m => { tot[m.id] = 0; });
+  const bwCache = {};
+  workouts.forEach(w => {
+    if (!test(w.dateStr)) return;
+    const mp = muscleData[w.name.trim()];
+    if (!mp) return;
+    (w.setList || []).forEach(s => {
+      let load = s.weight || 0;
+      if (load === 0) {
+        if (!(w.dateStr in bwCache)) { const kg = weightAsOf(w.dateStr); bwCache[w.dateStr] = kg || 0; }
+        load = bwCache[w.dateStr];
+      }
+      const v = load * (s.reps || 0);
+      if (!v) return;
+      Object.keys(mp).forEach(id => { if (Object.prototype.hasOwnProperty.call(tot, id)) tot[id] += v * mp[id]; });
+    });
+  });
+  return { tot: tot };
+}
+function muscleVolAggPeriod(period) {
+  const r = anRanges();
+  return muscleVolAgg(period === 'month' ? (d => d.slice(0, 7) === r.ym) : (d => d >= r.ws && d <= r.we));
+}
 let musUnList = []; /* 未分類チップ→詳細ページ用：直近に描いた未分類の種目名 */
 function fmtMuscleSets(v) { const r = Math.round(v * 10) / 10; return Number.isInteger(r) ? String(r) : String(r); }
-/* 部位ごとの有効セット数（muscle3で専用グリッド化＋PPLと完全一致のラベル付きに変更：週間はバー＋少なめ/目安内/多め、月間は数だけ。ひでぴが決定Bを覆して承認。bar1で2列→1列に変更：長い部位名でラベルが2行に落ちるため）。未設定の種目は末尾に「未分類」で出す */
-function muscleSetsHtml() {
+/* セット数モードの部位行（.mus-grid の中身だけ。未分類行は含まない） */
+function muscleSetsRowsHtml(agg) {
   const wkMode = anPeriod !== 'month';
-  const agg = muscleAggPeriod(anPeriod);
-  musUnList = agg.names;
-  let h = '<div class="bg-gray-800 border border-gray-700 rounded-2xl" style="margin-top:12px"><div class="dt-sec">' + (wkMode ? '今週の部位別セット数' : '今月の部位別セット数') + '</div><div class="mus-grid">';
+  let h = '';
   MUSCLES.forEach(m => {
     const v = agg.tot[m.id];
     let st = '';
@@ -442,12 +484,93 @@ function muscleSetsHtml() {
     }
     h += '</div>';
   });
+  return h;
+}
+/* 未分類行の中身（数はセット数。チップは musUnList と対応させる） */
+function muscleUnInnerHtml(agg) {
+  return '<div style="display:flex;justify-content:space-between;align-items:baseline"><span class="hm-lb">未分類</span>' +
+    '<span><span class="dt-v">' + agg.un + '</span><span class="dt-u">セット</span></span></div>' +
+    '<div class="ren-chips" style="margin-top:6px">' + agg.names.map((n, i) => '<button type="button" class="ren-chip" data-an="musopen" data-i="' + i + '">' + escapeHtml(n) + '</button>').join('') + '</div>';
+}
+/* 部位ごとの有効セット数（muscle3で専用グリッド化＋PPLと完全一致のラベル付きに変更：週間はバー＋少なめ/目安内/多め、月間は数だけ。ひでぴが決定Bを覆して承認。bar1で2列→1列に変更：長い部位名でラベルが2行に落ちるため）。未設定の種目は末尾に「未分類」で出す */
+function muscleSetsHtml() {
+  const wkMode = anPeriod !== 'month';
+  const agg = muscleAggPeriod(anPeriod);
+  musUnList = agg.names;
+  let h = '<div class="bg-gray-800 border border-gray-700 rounded-2xl" style="margin-top:12px"><div class="dt-sec">' + (wkMode ? '今週の部位別セット数' : '今月の部位別セット数') + '</div><div class="mus-grid">';
+  h += muscleSetsRowsHtml(agg);
   if (agg.un > 0) {
-    h += '<div style="grid-column:1/-1;margin-top:2px"><div style="display:flex;justify-content:space-between;align-items:baseline"><span class="hm-lb">未分類</span>' +
-      '<span><span class="dt-v">' + agg.un + '</span><span class="dt-u">セット</span></span></div>' +
-      '<div class="ren-chips" style="margin-top:6px">' + agg.names.map((n, i) => '<button type="button" class="ren-chip" data-an="musopen" data-i="' + i + '">' + escapeHtml(n) + '</button>').join('') + '</div></div>';
+    h += '<div style="grid-column:1/-1;margin-top:2px">' + muscleUnInnerHtml(agg) + '</div>';
   }
   return h + '</div></div>';
+}
+/* 負荷量モードの部位行（.mus-grid ごと返す）：週間はその期間の最大部位＝100% の相対バー（目安帯・ラベルなし）、月間は数字だけ */
+function muscleVolGridHtml() {
+  const wkMode = anPeriod !== 'month';
+  const agg = muscleVolAggPeriod(anPeriod);
+  let max = 0;
+  MUSCLES.forEach(m => { max = Math.max(max, agg.tot[m.id]); });
+  let h = '<div class="mus-grid">';
+  MUSCLES.forEach(m => {
+    const v = agg.tot[m.id];
+    h += '<div style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;align-items:baseline"><span class="hm-lb" style="white-space:nowrap">' + m.name + '</span>' +
+      '<span><span class="dt-v">' + nf(v) + '</span><span class="dt-u">kg</span></span></div>';
+    if (wkMode) {
+      const pct = max > 0 ? v / max * 100 : 0;
+      h += '<div style="position:relative;height:6px;border-radius:3px;background:var(--line);margin-top:4px">' +
+        '<div style="position:absolute;left:0;top:0;bottom:0;width:' + pct + '%;border-radius:3px;background:linear-gradient(180deg,var(--gold-hi),var(--gold-lo))"></div></div>';
+    }
+    h += '</div>';
+  });
+  return h + '</div>';
+}
+/* 部位別ブロック（vol1：セット数／負荷量の切り替え式）。見出し＋切り替えバー＋モード別の部位行＋未分類行（両モード常時表示・数はセット数）を1カードで出す */
+function muscleBlockHtml() {
+  const wkMode = anPeriod !== 'month';
+  const isVol = musMode === 'vol';
+  const agg = muscleAggPeriod(anPeriod);
+  musUnList = agg.names;
+  let h = '<div class="bg-gray-800 border border-gray-700 rounded-2xl" style="margin-top:12px"><div class="dt-sec">' +
+    (isVol ? (wkMode ? '今週の部位別負荷量' : '今月の部位別負荷量') : (wkMode ? '今週の部位別セット数' : '今月の部位別セット数')) + '</div>';
+  /* 切り替えバー：期間タブと同じ .hm-ord を流用（選択中＝金文字＋金の下線、未選択＝灰色） */
+  h += '<div style="padding:0 14px"><div class="hm-ord" style="margin-top:0" role="tablist">' +
+    [['sets', 'セット数'], ['vol', '負荷量']].map(x => '<button type="button" role="tab" data-an="musmode" data-m="' + x[0] + '" class="' + (musMode === x[0] ? 'cur' : '') + '" aria-selected="' + (musMode === x[0] ? 'true' : 'false') + '">' + x[1] + '</button>').join('') + '</div></div>';
+  h += isVol ? muscleVolGridHtml() : ('<div class="mus-grid">' + muscleSetsRowsHtml(agg) + '</div>');
+  if (agg.un > 0) {
+    h += '<div style="padding:0 14px 12px"><div style="margin-top:2px">' + muscleUnInnerHtml(agg) + '</div></div>';
+  }
+  if (isVol) h += '<div class="hm-sub" style="padding:2px 14px 12px">自重種目は体重換算で含みます</div>';
+  return h + '</div>';
+}
+/* 部位別ブロックだけ描き直す（切り替え）。分析ページ全体・他のカード・スクロール位置は触らない */
+function paintMuscleBlock() {
+  const el = document.getElementById('musBlock');
+  if (el) el.innerHTML = muscleBlockHtml();
+}
+/* 部位ごとの負荷量の推移（vol1）：直近3か月（暦月）の月別負荷量を行一覧＋部位内最大＝100% のミニバーで出す。期間切替の影響を受けないため renderAnalysis でのみ描く。記録が無ければ出さない */
+function muscleVolTrendHtml() {
+  if (!workouts.length) return '';
+  const n = new Date(), months = [];
+  for (let i = 2; i >= 0; i--) {
+    const dt = new Date(n.getFullYear(), n.getMonth() - i, 1);
+    months.push({ ym: dt.getFullYear() + '-' + pad(dt.getMonth() + 1), lb: (dt.getMonth() + 1) + '月' });
+  }
+  const aggs = months.map(mo => muscleVolAgg(d => d.slice(0, 7) === mo.ym).tot);
+  const bar = (v, max) => '<div style="flex:1;height:6px;border-radius:3px;background:var(--line);overflow:hidden"><div style="height:100%;width:' + (max > 0 ? Math.round(v / max * 100) : 0) + '%;border-radius:3px;background:linear-gradient(180deg,var(--gold-hi),var(--gold-lo))"></div></div>';
+  let h = '<div class="bg-gray-800 border border-gray-700 rounded-2xl" style="margin-top:12px"><div class="dt-sec">部位別負荷量の推移</div>';
+  h += '<div style="display:flex;gap:6px;padding:2px 14px 4px">' + months.map(mo => '<span class="hm-lb" style="flex:1;text-align:right">' + mo.lb + '</span>').join('') + '</div>';
+  MUSCLES.forEach(m => {
+    const vs = aggs.map(t => t[m.id]);
+    const mx = Math.max(vs[0], vs[1], vs[2]);
+    h += '<div class="mvt-row" style="padding:8px 14px;border-top:1px solid var(--line)">' +
+      '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span class="hm-lb" style="white-space:nowrap">' + m.name + '</span>' +
+      '<span style="white-space:nowrap">' + months.map((mo, i) => i < 2
+        ? '<span class="hm-sub" style="margin-right:8px">' + nf(vs[i]) + 'kg</span>'
+        : '<span class="dt-v">' + nf(vs[i]) + '</span><span class="dt-u">kg</span>').join('') + '</span></div>' +
+      '<div style="display:flex;gap:6px;margin-top:5px">' + vs.map(v => bar(v, mx)).join('') + '</div></div>';
+  });
+  h += '<div class="hm-sub" style="padding:0 14px 12px">バーは部位ごとの3か月の最大を100%とした割合です</div></div>';
+  return h;
 }
 /* 週間分析／月間分析の下線タブ（上サブタブと同じ .hm-ord）。分析の横に対象の日だけを同じ文字サイズで並べる */
 function anTabsHtml() {
@@ -457,10 +580,12 @@ function anTabsHtml() {
       '<button type="button" role="tab" data-an="period" data-p="' + x[0] + '" class="' + (x[0] === anPeriod ? 'cur' : '') +
       '" aria-selected="' + (x[0] === anPeriod ? 'true' : 'false') + '">' + x[1] + ' ' + x[2] + '</button>').join('') + '</div></div>';
 }
-/* 分析カードだけ描き直す（週間／月間の切替）。月間推移グラフ・スクロール位置は触らない */
+/* 分析の期間依存部分（まとめ＋下段）だけ描き直す（週間／月間の切替）。月間推移グラフ・部位別推移・スクロール位置は触らない */
 function paintAnCard() {
-  const c = document.getElementById('anCard');
-  if (c) c.innerHTML = anCardHtml();
+  const s = document.getElementById('anSummary');
+  if (s) s.innerHTML = anSummaryHtml();
+  const l = document.getElementById('anLower');
+  if (l) l.innerHTML = anLowerHtml();
   document.querySelectorAll('#analysisBody [data-an="period"]').forEach(b => {
     const on = b.dataset.p === anPeriod;
     b.classList.toggle('cur', on);
@@ -470,11 +595,13 @@ function paintAnCard() {
 function renderAnalysis() {
   const el = document.getElementById('analysisBody');
   if (!el) return;
-  const trend = '<div class="bg-gray-800 border border-gray-700 rounded-2xl"><div class="dt-sec">月間推移（直近' + anMonths + 'か月）</div><div class="dt-n an-modes">' +
+  musMode = 'sets'; /* 部位別ブロックは、分析を開き直すたびにセット数から（vol1） */
+  const trend = '<div class="bg-gray-800 border border-gray-700 rounded-2xl" style="margin-top:12px"><div class="dt-sec">月間推移（直近' + anMonths + 'か月）</div><div class="dt-n an-modes">' +
     Object.keys(AN_MODES).map(k => '<button type="button" class="gr-btn' + (k === anMode ? ' on' : '') + '" data-an="mode" data-m="' + k +
       '" aria-pressed="' + (k === anMode ? 'true' : 'false') + '">' + AN_MODES[k].label + '</button>').join('') +
     '</div><div class="dt-n an-pers">' + [3, 6, 12].map(m => '<button type="button" class="gr-btn' + (m === anMonths ? ' on' : '') + '" data-an="span" data-m="' + m + '" aria-pressed="' + (m === anMonths ? 'true' : 'false') + '">' + m + 'か月</button>').join('') + '</div><div class="dt-graph" id="anGraph">' + anGraphHtml() + '</div><div class="gr-info" id="anInfo">' + anInfoHtml() + '</div></div>';
-  el.innerHTML = anTabsHtml() + '<div id="anCard">' + anCardHtml() + '</div>' + trend; /* プロフィールはカレンダー直下。月間推移は週間・月間どちらでも常時表示（「分析させる」は廃止し、入口はトップの下タブ「分析」へ：navmode1） */
+  /* 並び（vol1）：期間タブ → まとめ → 月間推移 → PPL＋部位別 → 部位別負荷量の推移。月間推移は週間・月間どちらでも常時表示（「分析させる」は廃止し、入口はトップの下タブ「分析」へ：navmode1） */
+  el.innerHTML = anTabsHtml() + '<div id="anSummary">' + anSummaryHtml() + '</div>' + trend + '<div id="anLower">' + anLowerHtml() + '</div>' + muscleVolTrendHtml();
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-an]');
@@ -501,6 +628,11 @@ document.addEventListener('click', e => {
     if ((p !== 'week' && p !== 'month') || p === anPeriod) return;
     anPeriod = p;
     paintAnCard();
+  } else if (b.dataset.an === 'musmode') {
+    const m = b.dataset.m;
+    if ((m !== 'sets' && m !== 'vol') || m === musMode) return;
+    musMode = m;
+    paintMuscleBlock(); /* 部位別ブロックだけ描き直す。期間切替と違い、ここではモードを保持したまま切り替える */
   } else if (b.dataset.an === 'musopen') {
     const n = musUnList[parseInt(b.dataset.i, 10)];
     if (n) openDetail(n); /* 未分類の種目：詳細ページの「効く部位」から設定できる */
@@ -4969,7 +5101,7 @@ function hiitFinish() {
 })();
 
 window.PPLTest = {
-  version: 'extras v54',
+  version: 'extras v55',
   dstr: dstr, fmtD: fmtD, trendOf: trendOf, seriesAll: seriesAll, maxWeightOf: maxWeightOf,
   volByDay: volByDay, trainIn: trainIn, cardioIn: cardioIn,
   achievements: achievements, profileStats: profileStats,
@@ -4977,6 +5109,10 @@ window.PPLTest = {
   sanitizeGoals: (typeof sanitizeGoals === 'function') ? sanitizeGoals : null,
   sanitizeMuscle: (typeof sanitizeMuscle === 'function') ? sanitizeMuscle : null,
   muscleSuggest: muscleSuggest, muscleAgg: muscleAgg, muscleAggPeriod: muscleAggPeriod, muscleSetsHtml: muscleSetsHtml,
+  weightAsOf: weightAsOf, muscleVolAgg: muscleVolAgg, muscleVolAggPeriod: muscleVolAggPeriod,
+  muscleBlockHtml: muscleBlockHtml, muscleVolTrendHtml: muscleVolTrendHtml, renderAnalysis: renderAnalysis, paintMuscleBlock: paintMuscleBlock,
+  getMusMode: function () { return musMode; }, setMusMode: function (m) { musMode = m; },
+  getAnPeriod: function () { return anPeriod; },
   sanitizeWorkouts: (typeof sanitizeWorkouts === 'function') ? sanitizeWorkouts : null,
   sanitizeCardios: (typeof sanitizeCardios === 'function') ? sanitizeCardios : null,
   sanitizeHiitDays: (typeof sanitizeHiitDays === 'function') ? sanitizeHiitDays : null,
