@@ -382,7 +382,7 @@ function anSummaryHtml() {
 function anLowerHtml() {
   return partSetsHtml() + '<div id="musBlock">' + muscleBlockHtml() + '</div>';
 }
-/* 部位ごとのセット数（目安との比較つき。週間は目安10〜20／物差し25、月間は目安40〜80／物差し100：vol3で月間もゲージ＋ラベルを付けて統一）。OTHERは目安の対象外なので出さない */
+/* 部位ごとのセット数（目安との比較つき。週間は目安10〜20／物差し25、月間は目安40〜80／物差し100：vol3で月間もゲージ＋ラベルを付けて統一。vol4：行を 部位名／セット数＋ラベル／ゲージ の3段に組み替え、ラベルはまとめの差分チップ（.an-bd）と同物に。負荷量は週間・月間とも出さない）。OTHERは目安の対象外なので出さない */
 function partSetsHtml() {
   const r = anRanges(), wkMode = anPeriod !== 'month';
   const test = wkMode ? (d => d >= r.ws && d <= r.we) : (d => d.slice(0, 7) === r.ym);
@@ -392,9 +392,10 @@ function partSetsHtml() {
   let h = '<div class="bg-gray-800 border border-gray-700 rounded-2xl" style="margin-top:12px"><div class="dt-sec">' + (wkMode ? '今週のセット数' : '今月のセット数') + '</div><div class="dt-n">';
   ['PUSH', 'PULL', 'LEGS'].forEach(t => {
     const n = c[t];
-    const st = n < lo ? '<span style="color:#e58984">少なめ</span>' : (n <= hi ? '<span style="color:var(--gold)">目安内</span>' : '<span style="color:var(--muted)">多め</span>');
-    h += '<div style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;align-items:baseline"><span class="hm-lb">' + t + '</span>' +
-      '<span><span class="dt-v">' + n + '</span><span class="dt-u">セット</span>' + (st ? ' ' + st : '') + '</span></div>';
+    /* ラベルはチップ化（vol4）：少なめ=down（赤字赤枠）／目安内=up（金枠金字）／多め=same（薄灰の枠と字） */
+    const st = n < lo ? '<span class="an-bd down">少なめ</span>' : (n <= hi ? '<span class="an-bd up">目安内</span>' : '<span class="an-bd same">多め</span>');
+    h += '<div style="margin-bottom:10px"><div><span class="hm-lb">' + t + '</span></div>' +
+      '<div style="display:flex;align-items:center;margin-top:2px"><span style="white-space:nowrap"><span class="dt-v">' + n + '</span><span class="dt-u">セット</span></span><span style="margin-left:8px">' + st + '</span></div>';
     const pct = Math.min(n, scale) / scale * 100;
     h += '<div style="position:relative;height:6px;border-radius:3px;background:var(--line);margin-top:4px">' +
       '<div style="position:absolute;left:40%;width:40%;top:0;bottom:0;border-radius:3px;background:var(--band)"></div>' +
@@ -450,7 +451,7 @@ function muscleVolAggPrev(period) {
 }
 let musUnList = []; /* 未分類チップ→詳細ページ用：直近に描いた未分類の種目名 */
 function fmtMuscleSets(v) { const r = Math.round(v * 10) / 10; return Number.isInteger(r) ? String(r) : String(r); }
-/* 部位別ブロックの部位行（vol2：1段目に 部位名→セット数→ラベル→負荷量→前期間比 を左寄せで1行に流し、2段目にセット数のゲージ。vol3：月間もゲージ＋ラベルを付け、週間と見た目を統一。.mus-grid の中身だけ。未分類行は含まない） */
+/* 部位別ブロックの部位行（vol4：1行目＝部位名だけ、2行目＝セット数・ラベル（チップ）・負荷量・比率（チップ）、3行目＝ゲージ。2行目の数字は17px（theme.css の .mus-grid .mv-row .dt-v）。vol3：月間もゲージ＋ラベルを付け、週間と見た目を統一。.mus-grid の中身だけ。未分類行は含まない） */
 function muscleRowsHtml(agg, volAgg, prevVolAgg) {
   const wkMode = anPeriod !== 'month';
   /* 目安と物差し：週間は 10〜20／25満タン、月間は 40〜80／100満タン（目安帯はどちらも 40%〜80% の位置） */
@@ -459,19 +460,21 @@ function muscleRowsHtml(agg, volAgg, prevVolAgg) {
   MUSCLES.forEach(m => {
     const v = agg.tot[m.id];
     const vol = volAgg.tot[m.id], pv = prevVolAgg.tot[m.id];
-    /* ラベルは色・条件は現行どおり。1行に収めるため文字サイズだけ 13px に詰める（vol2） */
-    const st = v < lo ? '<span style="margin-left:5px;font-size:13px;color:#e58984;white-space:nowrap">少なめ</span>' : (v <= hi ? '<span style="margin-left:5px;font-size:13px;color:var(--gold);white-space:nowrap">目安内</span>' : '<span style="margin-left:5px;font-size:13px;color:var(--muted);white-space:nowrap">多め</span>');
-    /* 比率：前の期間の負荷量が0なら出さない。今が0で前があれば −100%（0%はアプリの差分作法に合わせて ±0）。括弧は幅を詰めるため半角・12px（中の文字サイズは仕様どおり） */
+    /* ラベルはまとめの差分チップ（.an-bd）と同物のチップ（vol4）：少なめ=down／目安内=up／多め=same。条件は現行どおり */
+    const st = v < lo ? '<span class="an-bd down">少なめ</span>' : (v <= hi ? '<span class="an-bd up">目安内</span>' : '<span class="an-bd same">多め</span>');
+    /* 比率もチップ化（vol4）：直前に「先週比／先月比」の小さい薄字を置き、チップの中身は符号付き%。前の期間の負荷量が0なら出さない。今が0で前があれば −100%（0%はアプリの差分作法に合わせて ±0%） */
     let ratio = '';
     if (pv > 0) {
       const pct = Math.round((vol - pv) / pv * 100);
-      const rs = pct === 0 ? '±0' : (pct > 0 ? '+' + pct : '−' + Math.abs(pct));
-      ratio = '<span style="margin-left:5px;font-size:12px;white-space:nowrap">(<span class="dt-u" style="margin-left:0">' + (wkMode ? '先週比' : '先月比') + '</span><span class="dt-v">' + rs + '</span><span class="dt-u">%</span>)</span>';
+      const rs = pct === 0 ? '±0%' : (pct > 0 ? '+' + pct + '%' : '−' + Math.abs(pct) + '%');
+      const rc = pct === 0 ? 'same' : (pct > 0 ? 'up' : 'down');
+      ratio = '<span style="margin-left:10px;white-space:nowrap"><span class="dt-u" style="margin-left:0">' + (wkMode ? '先週比' : '先月比') + '</span> <span class="an-bd ' + rc + '">' + rs + '</span></span>';
     }
-    h += '<div style="margin-bottom:10px"><div class="mv-row" style="display:flex;align-items:baseline;flex-wrap:nowrap">' +
-      '<span class="hm-lb" style="white-space:nowrap">' + m.name + '</span>' +
-      '<span style="margin-left:8px;white-space:nowrap"><span class="dt-v">' + fmtMuscleSets(v) + '</span><span class="dt-u">セット</span></span>' + st +
-      '<span style="margin-left:8px;white-space:nowrap"><span class="dt-v">' + nf(vol) + '</span><span class="dt-u">kg</span></span>' + ratio + '</div>';
+    h += '<div style="margin-bottom:10px"><div><span class="hm-lb" style="white-space:nowrap">' + m.name + '</span></div>' +
+      '<div class="mv-row" style="display:flex;align-items:center;flex-wrap:nowrap;margin-top:2px">' +
+      '<span style="white-space:nowrap"><span class="dt-v">' + fmtMuscleSets(v) + '</span><span class="dt-u">セット</span></span>' +
+      '<span style="margin-left:8px">' + st + '</span>' +
+      '<span style="margin-left:10px;white-space:nowrap"><span class="dt-v">' + nf(vol) + '</span><span class="dt-u">kg</span></span>' + ratio + '</div>';
     const pct = Math.min(v, scale) / scale * 100;
     h += '<div style="position:relative;height:6px;border-radius:3px;background:var(--line);margin-top:4px">' +
       '<div style="position:absolute;left:40%;width:40%;top:0;bottom:0;border-radius:3px;background:var(--band)"></div>' +
@@ -501,31 +504,6 @@ function muscleBlockHtml() {
   h += '</div></div>';
   return h;
 }
-/* 部位ごとの負荷量の推移（vol1）：直近3か月（暦月）の月別負荷量を行一覧＋部位内最大＝100% のミニバーで出す。期間切替の影響を受けないため renderAnalysis でのみ描く。記録が無ければ出さない */
-function muscleVolTrendHtml() {
-  if (!workouts.length) return '';
-  const n = new Date(), months = [];
-  for (let i = 2; i >= 0; i--) {
-    const dt = new Date(n.getFullYear(), n.getMonth() - i, 1);
-    months.push({ ym: dt.getFullYear() + '-' + pad(dt.getMonth() + 1), lb: (dt.getMonth() + 1) + '月' });
-  }
-  const aggs = months.map(mo => muscleVolAgg(d => d.slice(0, 7) === mo.ym).tot);
-  const bar = (v, max) => '<div style="flex:1;height:6px;border-radius:3px;background:var(--line);overflow:hidden"><div style="height:100%;width:' + (max > 0 ? Math.round(v / max * 100) : 0) + '%;border-radius:3px;background:linear-gradient(180deg,var(--gold-hi),var(--gold-lo))"></div></div>';
-  let h = '<div class="bg-gray-800 border border-gray-700 rounded-2xl" style="margin-top:12px"><div class="dt-sec">部位別負荷量の推移</div>';
-  h += '<div style="display:flex;gap:6px;padding:2px 14px 4px">' + months.map(mo => '<span class="hm-lb" style="flex:1;text-align:right">' + mo.lb + '</span>').join('') + '</div>';
-  MUSCLES.forEach(m => {
-    const vs = aggs.map(t => t[m.id]);
-    const mx = Math.max(vs[0], vs[1], vs[2]);
-    h += '<div class="mvt-row" style="padding:8px 14px;border-top:1px solid var(--line)">' +
-      '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span class="hm-lb" style="white-space:nowrap">' + m.name + '</span>' +
-      '<span style="white-space:nowrap">' + months.map((mo, i) => i < 2
-        ? '<span class="hm-sub" style="margin-right:8px">' + nf(vs[i]) + 'kg</span>'
-        : '<span class="dt-v">' + nf(vs[i]) + '</span><span class="dt-u">kg</span>').join('') + '</span></div>' +
-      '<div style="display:flex;gap:6px;margin-top:5px">' + vs.map(v => bar(v, mx)).join('') + '</div></div>';
-  });
-  h += '<div class="hm-sub" style="padding:0 14px 12px">バーは部位ごとの3か月の最大を100%とした割合です</div></div>';
-  return h;
-}
 /* 週間分析／月間分析の下線タブ（上サブタブと同じ .hm-ord）。分析の横に対象の日だけを同じ文字サイズで並べる */
 function anTabsHtml() {
   const r = anRanges();
@@ -534,7 +512,7 @@ function anTabsHtml() {
       '<button type="button" role="tab" data-an="period" data-p="' + x[0] + '" class="' + (x[0] === anPeriod ? 'cur' : '') +
       '" aria-selected="' + (x[0] === anPeriod ? 'true' : 'false') + '">' + x[1] + ' ' + x[2] + '</button>').join('') + '</div></div>';
 }
-/* 分析の期間依存部分（まとめ＋下段）だけ描き直す（週間／月間の切替）。月間推移グラフ・部位別推移・スクロール位置は触らない */
+/* 分析の期間依存部分（まとめ＋下段）だけ描き直す（週間／月間の切替）。月間推移グラフ・スクロール位置は触らない */
 function paintAnCard() {
   const s = document.getElementById('anSummary');
   if (s) s.innerHTML = anSummaryHtml();
@@ -553,8 +531,8 @@ function renderAnalysis() {
     Object.keys(AN_MODES).map(k => '<button type="button" class="gr-btn' + (k === anMode ? ' on' : '') + '" data-an="mode" data-m="' + k +
       '" aria-pressed="' + (k === anMode ? 'true' : 'false') + '">' + AN_MODES[k].label + '</button>').join('') +
     '</div><div class="dt-n an-pers">' + [3, 6, 12].map(m => '<button type="button" class="gr-btn' + (m === anMonths ? ' on' : '') + '" data-an="span" data-m="' + m + '" aria-pressed="' + (m === anMonths ? 'true' : 'false') + '">' + m + 'か月</button>').join('') + '</div><div class="dt-graph" id="anGraph">' + anGraphHtml() + '</div><div class="gr-info" id="anInfo">' + anInfoHtml() + '</div></div>';
-  /* 並び（vol1）：期間タブ → まとめ → 月間推移 → PPL＋部位別 → 部位別負荷量の推移。月間推移は週間・月間どちらでも常時表示（「分析させる」は廃止し、入口はトップの下タブ「分析」へ：navmode1） */
-  el.innerHTML = anTabsHtml() + '<div id="anSummary">' + anSummaryHtml() + '</div>' + trend + '<div id="anLower">' + anLowerHtml() + '</div>' + muscleVolTrendHtml();
+  /* 並び（vol4）：期間タブ → まとめ → 月間推移 → PPL＋部位別（部位別負荷量の推移カードは vol4 で廃止）。月間推移は週間・月間どちらでも常時表示（「分析させる」は廃止し、入口はトップの下タブ「分析」へ：navmode1） */
+  el.innerHTML = anTabsHtml() + '<div id="anSummary">' + anSummaryHtml() + '</div>' + trend + '<div id="anLower">' + anLowerHtml() + '</div>';
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-an]');
@@ -5049,7 +5027,7 @@ function hiitFinish() {
 })();
 
 window.PPLTest = {
-  version: 'extras v57',
+  version: 'extras v58',
   dstr: dstr, fmtD: fmtD, trendOf: trendOf, seriesAll: seriesAll, maxWeightOf: maxWeightOf,
   volByDay: volByDay, trainIn: trainIn, cardioIn: cardioIn,
   achievements: achievements, profileStats: profileStats,
@@ -5058,7 +5036,7 @@ window.PPLTest = {
   sanitizeMuscle: (typeof sanitizeMuscle === 'function') ? sanitizeMuscle : null,
   muscleSuggest: muscleSuggest, muscleAgg: muscleAgg, muscleAggPeriod: muscleAggPeriod,
   muscleVolAgg: muscleVolAgg, muscleVolAggPeriod: muscleVolAggPeriod, muscleVolAggPrev: muscleVolAggPrev,
-  muscleBlockHtml: muscleBlockHtml, muscleVolTrendHtml: muscleVolTrendHtml, renderAnalysis: renderAnalysis,
+  muscleBlockHtml: muscleBlockHtml, renderAnalysis: renderAnalysis,
   getAnPeriod: function () { return anPeriod; },
   sanitizeWorkouts: (typeof sanitizeWorkouts === 'function') ? sanitizeWorkouts : null,
   sanitizeCardios: (typeof sanitizeCardios === 'function') ? sanitizeCardios : null,

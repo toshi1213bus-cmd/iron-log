@@ -613,8 +613,8 @@ button.is-busy,
 .dt-sec-row { display: flex; align-items: center; justify-content: space-between; }
 .dt-n { display: flex; gap: 14px; letter-spacing: 0; }
 .mus-grid { display: grid; grid-template-columns: 1fr; column-gap: 14px; letter-spacing: 0; } /* muscle3: 部位別セット数の専用グリッド（.dt-n の flex 流用で16項目が潰れたバグの修正）／bar1: 2列→1列に変更（長い部位名でラベルが2行に落ちるため、ひでぴ判断） */
-.mus-grid .mv-row .dt-v, .mus-grid .mv-row .dt-u { letter-spacing: 0; } /* vol2: 部位行（名前＋セット数＋負荷量＋比率）を1行に収めるため、数字と単位の字間だけ詰める。文字サイズは変えない */
-.mus-grid .mv-row .hm-lb { letter-spacing: .02em; } /* vol2: 同上。部位名の字間だけ詰める */
+.mus-grid .mv-row .dt-v, .mus-grid .mv-row .dt-u { letter-spacing: 0; } /* vol2→vol4: 部位行2行目（セット数＋負荷量＋比率）の数字と単位の字間だけ詰める */
+.mus-grid .mv-row .dt-v { font-size: 17px; } /* vol4: 部位別ブロック2行目の数字（セット数・負荷量）は、まとめPPL行の日数（.an-part .dt-v）と同じ17pxに。未分類行（.mv-row の外）は対象外で現行のまま */
 .dt-graph { padding: 4px 14px 14px; }
 .dt-cmp { display: grid; grid-template-columns: repeat(3, 1fr); }
 .dt-cmp .dt-cell + .dt-cell { border-left: 1px solid var(--line); }

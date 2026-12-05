@@ -433,10 +433,12 @@ async function main() {
       muscleData: { 'ベンチプレス': { chest: 1, triceps: 0.5 } }
     });
     const block = T.muscleBlockHtml();
-    /* 見出しは統合形、切り替えバーは無い。胸は 12セット・7,200kg・先週比+1340%（7,200 vs 先週500）、ラベルと目安帯つきゲージも出る */
+    /* 見出しは統合形、切り替えバーは無い。胸は 12セット・7,200kg・先週比+1340%（7,200 vs 先週500）。
+       vol4：ラベルと比率はまとめの差分チップ（.an-bd）と同物のチップで出す（目安内=up／+1340%=up） */
     const ok = block.includes('今週の部位別セット数/負荷量') && !block.includes('data-an="musmode"')
       && block.includes('<span class="dt-v">12</span>') && block.includes('<span class="dt-v">7,200</span>')
-      && block.includes('先週比') && block.includes('+1340') && block.includes('目安内') && block.includes('var(--band)')
+      && block.includes('先週比') && block.includes('<span class="an-bd up">+1340%</span>') && block.includes('<span class="an-bd up">目安内</span>')
+      && block.includes('<span class="an-bd down">少なめ</span>') && block.includes('var(--band)')
       && !block.includes('自重種目は体重換算で含みます')
       && block.includes('未分類') && block.includes('謎種目');
     T.swap({ ...fx, muscleData: {}, weightData: [] });
@@ -448,16 +450,19 @@ async function main() {
     /* 先週0 → 比率は出さない */
     T.swap({ workouts: [one('r1', 0, 60)], cardios: [], dayPplMap: {}, goalsData: {}, weightData: [], muscleData: md });
     let ok = !T.muscleBlockHtml().includes('先週比');
-    /* 今週0・先週あり → −100% */
+    /* 今週0・先週あり → −100%（vol4：赤チップ down で出す） */
     T.swap({ workouts: [one('r2', -7, 50)], cardios: [], dayPplMap: {}, goalsData: {}, weightData: [], muscleData: md });
     const h2 = T.muscleBlockHtml();
-    ok = ok && h2.includes('先週比') && h2.includes('−100');
-    /* 増加：1200 vs 500 → +140% */
+    ok = ok && h2.includes('先週比') && h2.includes('<span class="an-bd down">−100%</span>');
+    /* 増加：1200 vs 500 → +140%（金チップ up） */
     T.swap({ workouts: [{ id: 'r3', name: 'ベンチプレス', dateStr: iso(0), setList: [{ weight: 60, reps: 10 }, { weight: 60, reps: 10 }] }, one('r4', -7, 50)], cardios: [], dayPplMap: {}, goalsData: {}, weightData: [], muscleData: md });
-    ok = ok && T.muscleBlockHtml().includes('+140');
-    /* 減少：400 vs 500 → −20% */
+    ok = ok && T.muscleBlockHtml().includes('<span class="an-bd up">+140%</span>');
+    /* 減少：400 vs 500 → −20%（赤チップ down） */
     T.swap({ workouts: [one('r5', 0, 40), one('r6', -7, 50)], cardios: [], dayPplMap: {}, goalsData: {}, weightData: [], muscleData: md });
-    ok = ok && T.muscleBlockHtml().includes('−20');
+    ok = ok && T.muscleBlockHtml().includes('<span class="an-bd down">−20%</span>');
+    /* 同値：500 vs 500 → ±0%（薄灰チップ same） */
+    T.swap({ workouts: [one('r7', 0, 50), one('r8', -7, 50)], cardios: [], dayPplMap: {}, goalsData: {}, weightData: [], muscleData: md });
+    ok = ok && T.muscleBlockHtml().includes('<span class="an-bd same">±0%</span>');
     /* 前期間の集計も muscleVolAgg と同じ計算（先週＝iso(-7) の週） */
     ok = ok && T.muscleVolAggPrev('week').tot.chest === 500 && T.muscleVolAggPrev('month').tot.chest >= 0;
     T.swap({ ...fx, muscleData: {}, weightData: [] });
@@ -480,9 +485,10 @@ async function main() {
     const idx = t => secs().findIndex(x => x.includes(t));
     let ok = body.querySelector('#musBlock').textContent.includes('今週の部位別セット数/負荷量')
       && body.querySelector('[data-an="musmode"]') === null; /* 切り替えバーは廃止 */
-    /* 並び順：まとめ→月間推移→PPL→部位別→部位別推移 */
+    /* 並び順：まとめ→月間推移→PPL→部位別（部位別負荷量の推移カードは vol4 で廃止） */
     ok = ok && idx('月間推移') > -1 && idx('今週のセット数') > idx('月間推移')
-      && idx('今週の部位別セット数/負荷量') > idx('今週のセット数') && idx('部位別負荷量の推移') > idx('今週の部位別セット数/負荷量');
+      && idx('今週の部位別セット数/負荷量') > idx('今週のセット数') && idx('部位別負荷量の推移') === -1
+      && !body.innerHTML.includes('mvt-row');
     ok = ok && body.querySelector('#musBlock').textContent.includes('未分類') && body.querySelector('#musBlock').textContent.includes('謎種目');
     body.querySelector('[data-an="period"][data-p="month"]').click(); /* 月間：見出し切替＋先月比（600 vs 先月500 → +20%） */
     const mo = body.querySelector('#musBlock').textContent;
@@ -516,7 +522,7 @@ async function main() {
     T.swap({ ...fx, muscleData: {}, weightData: [] });
     return ok;
   });
-  test('部位別負荷量の推移', () => {
+  test('部位別負荷量の推移カード廃止（vol4）', () => {
     const dstrOf = off => { const d = new Date(); d.setDate(15); d.setMonth(d.getMonth() + off); const p = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-15'; };
     T.swap({
       workouts: [
@@ -528,11 +534,75 @@ async function main() {
     });
     const ymOf = off => dstrOf(off).slice(0, 7);
     const aggM = ym => T.muscleVolAgg(d => d.slice(0, 7) === ym).tot.chest;
+    /* muscleVolAgg 本体は部位別ブロック用に残る（月別集計も従来どおり） */
     let ok = aggM(ymOf(-2)) === 1000 && aggM(ymOf(-1)) === 0 && aggM(ymOf(0)) === 500; /* 記録のない月は0 */
-    const h = T.muscleVolTrendHtml();
-    ok = ok && h.includes('部位別負荷量の推移') && (h.match(/mvt-row/g) || []).length === 16 && h.includes('1,000') && h.includes('500');
-    T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {}, muscleData: {}, weightData: [] });
-    ok = ok && T.muscleVolTrendHtml() === ''; /* トレ記録が無ければカード自体を出さない */
+    /* 推移カードの生成関数・窓口は廃止され、分析ページにもカードが出ない */
+    ok = ok && typeof T.muscleVolTrendHtml === 'undefined';
+    const body = W.document.getElementById('analysisBody');
+    T.renderAnalysis();
+    ok = ok && !body.textContent.includes('部位別負荷量の推移') && body.querySelector('.mvt-row') === null;
+    T.swap({ ...fx, muscleData: {}, weightData: [] });
+    return ok;
+  });
+  test('チップと行構成（PPL・部位別、vol4）', () => {
+    const sets = (n, w, r) => Array.from({ length: n }, () => ({ weight: w, reps: r }));
+    T.swap({
+      workouts: [
+        { id: 'c1', name: 'ベンチプレス', dateStr: iso(0), setList: sets(12, 60, 10) },
+        { id: 'c0', name: 'ベンチプレス', dateStr: iso(-7), setList: sets(1, 50, 10) },
+        { id: 'c2', name: 'スクワット', dateStr: iso(0), setList: sets(30, 10, 10) },
+        { id: 'c3', name: 'スクワット', dateStr: iso(-7), setList: sets(5, 100, 10) },
+        { id: 'c4', name: 'カーフレイズ', dateStr: iso(0), setList: sets(2, 50, 10) },
+        { id: 'c5', name: 'カーフレイズ', dateStr: iso(-7), setList: sets(2, 50, 10) }
+      ],
+      cardios: [], dayPplMap: {}, goalsData: {}, weightData: [],
+      muscleData: { 'ベンチプレス': { chest: 1, triceps: 0.5 }, 'スクワット': { quads: 1 }, 'カーフレイズ': { calves: 1 } }
+    });
+    const doc = W.document, body = doc.getElementById('analysisBody');
+    T.renderAnalysis();
+    const gcs = el => W.getComputedStyle(el);
+    /* チップの基準：まとめの差分チップ（.an-bd）そのものの computed style */
+    const ref = {};
+    ['down', 'up', 'same'].forEach(cls => {
+      const s = doc.createElement('span'); s.className = 'an-bd ' + cls; s.textContent = '基準'; body.appendChild(s);
+      const cs = gcs(s);
+      ref[cls] = [cs.fontSize, cs.padding, cs.color, cs.borderTopColor, cs.borderTopWidth, cs.borderRadius].join('|');
+      s.remove();
+    });
+    const chipStyle = el => { const cs = gcs(el); return [cs.fontSize, cs.padding, cs.color, cs.borderTopColor, cs.borderTopWidth, cs.borderRadius].join('|'); };
+    /* 部位別：16行すべて 部位名／数字行／ゲージ の3段。チップは down/up/same の全種が基準と完全一致 */
+    const mb = body.querySelector('#musBlock');
+    const rows = mb.querySelectorAll('.mus-grid > div');
+    let ok = rows.length === 16;
+    rows.forEach(r => { ok = ok && r.children.length === 3 && r.children[1].classList.contains('mv-row'); });
+    ['down', 'up', 'same'].forEach(cls => {
+      const chip = mb.querySelector('.an-bd.' + cls);
+      ok = ok && !!chip && chipStyle(chip) === ref[cls];
+    });
+    /* 比率チップ：胸 +1340%（up）／大腿四頭 −40%（down）／カーフ ±0%（same） */
+    ok = ok && !!mb.querySelector('.an-bd.up') && mb.textContent.includes('先週比');
+    const ratioTexts = Array.from(mb.querySelectorAll('.an-bd')).map(e => e.textContent);
+    ok = ok && ratioTexts.includes('+1340%') && ratioTexts.includes('−40%') && ratioTexts.includes('±0%');
+    /* 部位別2行目の数字は17px */
+    ok = ok && gcs(mb.querySelector('.mv-row .dt-v')).fontSize === '17px';
+    /* PPL週間：3行とも3段、セット数の数字は従来どおり22px、ラベルはチップ */
+    const pplSec = Array.from(body.querySelectorAll('.dt-sec')).find(e => e.textContent.includes('今週のセット数'));
+    const pplCard = pplSec ? pplSec.closest('.rounded-2xl') : null;
+    ok = ok && !!pplCard;
+    if (pplCard) {
+      const prs = pplCard.querySelectorAll('.dt-n > div');
+      ok = ok && prs.length === 3;
+      prs.forEach(r => { ok = ok && r.children.length === 3; });
+      ok = ok && gcs(pplCard.querySelector('.dt-v')).fontSize === '22px' && !!pplCard.querySelector('.an-bd');
+    }
+    /* 月間：PPLカードに行内の kg 表示が無い。部位別は先月比チップの形のまま */
+    body.querySelector('[data-an="period"][data-p="month"]').click();
+    const mpSec = Array.from(body.querySelectorAll('.dt-sec')).find(e => e.textContent.includes('今月のセット数'));
+    const mpCard = mpSec ? mpSec.closest('.rounded-2xl') : null;
+    ok = ok && !!mpCard && !mpCard.textContent.includes('kg');
+    const mb2 = body.querySelector('#musBlock'); /* 期間切替で #musBlock は作り直されるので再取得 */
+    ok = ok && !!mb2 && gcs(mb2.querySelector('.mv-row .dt-v')).fontSize === '17px';
+    body.querySelector('[data-an="period"][data-p="week"]').click();
     T.swap({ ...fx, muscleData: {}, weightData: [] });
     return ok;
   });
