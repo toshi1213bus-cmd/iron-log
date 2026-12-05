@@ -808,7 +808,7 @@ function achPageHtml() {
   let total = 0, gotN = 0;
   cats.forEach(c => c.items.forEach(x => { total++; if (x.got) gotN++; }));
   let h = '<div class="dt-head"><div class="dt-ttl"><span class="hm-en">プロフィール</span><span class="ach-count">実績 ' + gotN + '/' + total + '</span></div>' +
-    '</div><div class="dt-body">' + profileCardHtml();
+    '<button type="button" class="dt-x" data-ach="close" aria-label="閉じる">✕</button></div><div class="dt-body">' + profileCardHtml();
   const newNames = achNewSnapshot || new Set();
   cats.forEach(c => {
     h += '<div class="dt-sec">' + c.label + '</div><div class="ach-grid">' + c.items.map(x =>
@@ -1825,6 +1825,7 @@ function mealHistoryHtml() {
   if (!dates.length) return h + '<div class="ml-empty">まだ記録がない</div>';
   h += '<div class="hist-pager"><button type="button" class="hist-pbtn"' + (mealHistDays <= 5 ? ' disabled' : '') + ' onclick="mealHistStep(-5)">− 5日</button>' +
     '<button type="button" class="hist-pbtn"' + (mealHistDays >= dates.length ? ' disabled' : '') + ' onclick="mealHistStep(5)">＋ 5日</button></div>';
+  h += '<div class="ml-note">記録の修正・削除は、トップのカレンダーで日付をタップ</div>';
   h += dates.slice(0, mealHistDays).map(d => {
     let K = 0, P = 0, F = 0, C = 0;
     mealStore.days[d].forEach(e => e.items.forEach(it => { K += it.kcal || 0; P += it.p || 0; F += it.f || 0; C += it.c || 0; }));
@@ -2079,6 +2080,7 @@ function suppHistoryHtml() {
   if (!dates.length) return h + '<div class="ml-empty">まだ記録がない</div>';
   h += '<div class="hist-pager"><button type="button" class="hist-pbtn"' + (suppHistDays <= 5 ? ' disabled' : '') + ' onclick="suppHistStep(-5)">− 5日</button>' +
     '<button type="button" class="hist-pbtn"' + (suppHistDays >= dates.length ? ' disabled' : '') + ' onclick="suppHistStep(5)">＋ 5日</button></div>';
+  h += '<div class="ml-note">記録の修正・削除は、トップのカレンダーで日付をタップ</div>';
   h += dates.slice(0, suppHistDays).map(d => {
     const names = [];
     suppStore.days[d].forEach(e => e.items.forEach(it => names.push(it.name)));

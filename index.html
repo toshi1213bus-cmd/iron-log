@@ -89,6 +89,7 @@ try { var _t = localStorage.getItem('iron_theme'); if (_t === 'ocean' || _t === 
   <div class="bg-gray-800 border border-gray-700 rounded-2xl overflow-hidden">
     <div id="workoutListWrapper" class="hidden">
       <div id="workoutMoreContainer"></div>
+      <div class="hm-sub" style="padding:10px 14px 8px">記録の修正・削除は、トップのカレンダーで日付をタップ</div>
       <div id="workoutList" class="divide-y divide-gray-700"></div>
     </div>
     <div id="emptyMessage" class="hidden">
@@ -145,6 +146,7 @@ try { var _t = localStorage.getItem('iron_theme'); if (_t === 'ocean' || _t === 
     </div>
     <div id="cardioListWrapper" class="card-sep hidden">
       <div id="cardioMoreContainer"></div>
+      <div class="hm-sub" style="padding:10px 14px 8px">記録の修正・削除は、トップのカレンダーで日付をタップ</div>
       <div id="cardioList" class="divide-y divide-gray-700"></div>
     </div>
     <div id="emptyCardioMessage" class="card-sep hidden">
@@ -165,7 +167,7 @@ try { var _t = localStorage.getItem('iron_theme'); if (_t === 'ocean' || _t === 
 
 <!-- ================= 共通設定ページ（トップから開く。バックアップ・テーマ・ヘルプ） ================= -->
 <div id="setPage" class="full-page" hidden>
-  <div class="dt-head"><div class="dt-ttl"><span class="hm-en">設定</span></div></div>
+  <div class="dt-head"><div class="dt-ttl"><span class="hm-en">設定</span></div><button type="button" class="dt-x" onclick="leaveSetPage()" aria-label="閉じる">✕</button></div>
   <div class="dt-body">
 <div class="bg-gray-800 border border-gray-700 rounded-2xl p-3.5 space-y-3">
       <h2 class="text-sm font-semibold text-orange-400 uppercase tracking-wider">バックアップ出力/復元</h2>
