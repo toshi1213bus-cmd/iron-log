@@ -434,7 +434,7 @@ body .ex-toggle-icon.is-open {
 .ai-conf-b, .goal-chip { text-shadow: none; }
 .hm-word { font-size: 12px; color: var(--text-3); margin-top: 6px; line-height: 1.55; }
 .hm-word-lb { font-size: 11px; letter-spacing: 0.1em; color: var(--gold); margin-right: 6px; }
-.ai-conf { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); margin-bottom: 10px; padding: 0 14px; } /* 左端をカード（14px）に合わせる */
+.ai-conf { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); margin-top: 10px; margin-bottom: 10px; padding: 0 14px; } /* 左端をカード（14px）に合わせる */
 .ai-conf-b { color: var(--on-gold); background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); border-radius: 3px; padding: 1px 9px; font-weight: 600; font-size: 12px; }
 button:not(:disabled):active { transform: scale(.98); }
 @media (prefers-reduced-motion: reduce) { .pr-box, .hm-medal { animation: none; } .pr-dust, .pr-burst { display: none; } .pr-seal { animation: none; transform: rotate(-10deg); } button { transition: none; } button:not(:disabled):active { transform: none; } }
