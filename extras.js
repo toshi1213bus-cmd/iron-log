@@ -3639,7 +3639,7 @@ function renderEditor() {
   const offs = m.off.map((n, i) => '<div class="me-row"><div class="me-name dn">' + escapeHtml(n) + '</div><div class="me-ops"><button type="button" data-act="restore" data-i="' + i + '">戻す</button></div></div>').join('');
   const past = meSugHtml();
   o.innerHTML = '<div class="me-head"><div class="hm-lb">種目の編集</div><div class="me-tabs">' + tabs + '</div></div><div class="me-body">' +
-    '<div class="me-sec">テンプレート名（全角5文字まで）</div><div class="me-add"><input type="text" readonly inputmode="none" id="meName" placeholder="枠の名前" autocomplete="off" value="' +
+    '<div class="me-sec">テンプレート名（全角5文字まで）</div><div class="me-add"><input type="text" readonly inputmode="none" id="meName" placeholder="テンプレート名" autocomplete="off" value="' +
     escapeHtml(m.name) + '"></div>' +
     '<div class="me-sec">メニュー（上から順に表示）</div>' + rows +
     '<div class="me-sec">種目を追加</div><div class="me-add"><input type="text" readonly inputmode="none" id="meInput" placeholder="種目名を入力" autocomplete="off" value="' + escapeHtml(keep) +
@@ -4529,12 +4529,21 @@ function paintSaveMark() { /* トップ右下の「○/○ 保存済」：最新
   try { const lim = Math.floor(730 * 0.8); if (Object.keys(mealStore.days).length >= lim || Object.keys(suppStore.days).length >= lim) warn = '<span style="color:#e5484d">（警告 保存上限8割）</span>'; } catch (e) {} /* 食事・サプリの記録日数が上限730日の8割で警告 */
   el.innerHTML = (snaps.length ? fmtD(snaps[snaps.length - 1].date) + ' 保存済' : '') + warn;
 }
+function paintPersist() {
+  /* 永続化の状態表示（トップ右下の保存日の下＋設定のスナップショット欄）。されていなければ赤字・太字（.persist-warn）で目立たせる */
+  const targets = [document.getElementById('persistMark'), document.getElementById('snapPersistInfo')];
+  if (!targets.some(Boolean)) return;
+  const apply = p => {
+    /* トップ右下は短い文言で1行（括弧の説明は設定側だけに残す） */
+    const shortTxt = p ? 'データ保持：永続化されています' : 'データ保持：永続化されていません';
+    const fullTxt = p ? 'データ保持：永続化されています' : 'データ保持：永続化されていません（ブラウザの判断で消える場合があります）';
+    targets.forEach(el => { if (!el) return; el.textContent = el.id === 'persistMark' ? shortTxt : fullTxt; el.classList.toggle('persist-warn', !p); });
+  };
+  if (navigator.storage && navigator.storage.persisted) navigator.storage.persisted().then(apply).catch(() => {});
+}
 function paintSnapshots() {
   paintSaveMark();
-  const pin = document.getElementById('snapPersistInfo');
-  if (pin && navigator.storage && navigator.storage.persisted) {
-    navigator.storage.persisted().then(p => { pin.textContent = p ? 'データ保持：永続化されています' : 'データ保持：永続化されていません（ブラウザの判断で消える場合があります）'; }).catch(() => {});
-  }
+  paintPersist();
   const list = document.getElementById('snapList');
   if (!list) return;
   const snaps = loadSnaps();
@@ -4890,7 +4899,7 @@ function hiitPaintChips() {
   const w = parseInt(document.getElementById('hiitWork').value, 10);
   const r = parseInt(document.getElementById('hiitRest').value, 10);
   const n = parseInt(document.getElementById('hiitRounds').value, 10);
-  document.querySelectorAll('#hiitBody .hiit-chip').forEach(ch => {
+  document.querySelectorAll('.hiit-chip').forEach(ch => {
     const pp = HIIT_PRESETS[+ch.dataset.hp];
     ch.classList.toggle('on', !!pp && pp.work === w && pp.rest === r && pp.rounds === n);
   });
@@ -4929,7 +4938,6 @@ function closeHiit() {
     body.classList.add('hidden');
     const ch = document.getElementById('hiitChev');
     if (ch) ch.classList.remove('is-open');
-    if (typeof window.resetCardioKindSel === 'function') window.resetCardioKindSel(); /* HIITを閉じたら有酸素の種目選択は初期（ウォーク）に戻す */
   }
 }
 window.toggleHiit = function () {
@@ -4937,9 +4945,7 @@ window.toggleHiit = function () {
   if (!body) return;
   const nowHidden = body.classList.toggle('hidden');
   document.getElementById('hiitChev').classList.toggle('is-open', !nowHidden);
-  if (nowHidden) { if (typeof window.resetCardioKindSel === 'function') window.resetCardioKindSel(); /* HIITを閉じたら有酸素の種目選択は初期（ウォーク）に戻す */ }
-  else if (hiitState) hiitRenderRun();
-  else window.hiitPreset(0); /* HIITを開き直したら選択は1番左（タバタ）に戻す */
+  if (!nowHidden) { if (hiitState) hiitRenderRun(); else hiitSyncSetup(); }
 };
 function hiitLockWake() {
   try {
