@@ -510,7 +510,7 @@ button:not(:disabled):active { transform: scale(.98); }
 .me-tabs button { padding: 12px 0; font-size: 12px; letter-spacing: 0.12em; color: var(--muted); }
 .me-tabs button.cur { color: var(--gold); box-shadow: inset 0 -2px 0 var(--gold); }
 .me-body, .dt-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
-.me-sec, .dt-sec { padding: 16px 16px 8px; font-size: 12px; letter-spacing: 0.2em; color: var(--muted); }
+.me-sec, .dt-sec { padding: 16px 16px 8px; font-size: 12px; letter-spacing: .14em; font-weight: 700; color: var(--muted); }
 .me-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--line); }
 .me-name { font-size: 14px; font-weight: 500; min-width: 0; word-break: break-all; }
 .me-name.dn { color: var(--muted); }
