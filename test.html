@@ -357,10 +357,10 @@ async function main() {
   });
   test('部位別ブロックの描画（未設定のみ）', () => {
     T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {}, muscleData: {} });
-    let h = T.muscleSetsHtml();
-    const okEmpty = h.includes('今週の部位別セット数') && !h.includes('未分類');
+    let h = T.muscleBlockHtml();
+    const okEmpty = h.includes('今週の部位別セット数/負荷量') && !h.includes('未分類') && !h.includes('data-an="musmode"');
     T.swap({ workouts: [{ id: 'u1', name: '謎種目', dateStr: iso(0), setList: [{ weight: 10, reps: 10 }] }], cardios: [], dayPplMap: {}, goalsData: {}, muscleData: {} });
-    h = T.muscleSetsHtml();
+    h = T.muscleBlockHtml();
     const okUn = h.includes('未分類') && h.includes('謎種目');
     T.swap({ ...fx, muscleData: {} });
     return okEmpty && okUn;
@@ -404,34 +404,53 @@ async function main() {
     T.swap({ ...fx, muscleData: {}, weightData: [] });
     return ok;
   });
-  test('部位別ブロック（セット数モードは現行どおり）', () => {
+  test('部位別ブロックの行構成', () => {
     T.swap({
       workouts: [
-        { id: 's1', name: 'ベンチプレス', dateStr: iso(0), setList: [{ weight: 60, reps: 10 }] },
+        { id: 's1', name: 'ベンチプレス', dateStr: iso(0), setList: Array.from({ length: 12 }, () => ({ weight: 60, reps: 10 })) },
+        { id: 's0', name: 'ベンチプレス', dateStr: iso(-7), setList: [{ weight: 50, reps: 10 }] },
         { id: 's2', name: '謎種目', dateStr: iso(0), setList: [{ weight: 10, reps: 10 }, { weight: 10, reps: 10 }] }
       ],
       cardios: [], dayPplMap: {}, goalsData: {}, weightData: [],
       muscleData: { 'ベンチプレス': { chest: 1, triceps: 0.5 } }
     });
-    T.setMusMode('sets');
-    const block = T.muscleBlockHtml(), legacy = T.muscleSetsHtml();
-    /* 現行 muscleSetsHtml と同じ見出し・同じ部位行の値・同じ未分類行が、切り替えバー付きで出る */
-    const ok = block.includes('今週の部位別セット数') && block.includes('data-an="musmode"')
-      && block.includes('未分類') && block.includes('謎種目')
-      && legacy.includes('今週の部位別セット数') && legacy.includes('未分類')
-      && block.includes('<span class="dt-v">1</span>') && legacy.includes('<span class="dt-v">1</span>');
-    T.setMusMode('vol');
-    const vol = T.muscleBlockHtml();
-    const okVol = vol.includes('今週の部位別負荷量') && vol.includes('600') && vol.includes('自重種目は体重換算で含みます')
-      && vol.includes('未分類') && !vol.includes('目安内'); /* 負荷量モード：kg・未分類は常時表示・ラベルなし */
-    T.setMusMode('sets');
+    const block = T.muscleBlockHtml();
+    /* 見出しは統合形、切り替えバーは無い。胸は 12セット・7,200kg・先週比+1340%（7,200 vs 先週500）、ラベルと目安帯つきゲージも出る */
+    const ok = block.includes('今週の部位別セット数/負荷量') && !block.includes('data-an="musmode"')
+      && block.includes('<span class="dt-v">12</span>') && block.includes('<span class="dt-v">7,200</span>')
+      && block.includes('先週比') && block.includes('+1340') && block.includes('目安内') && block.includes('var(--band)')
+      && block.includes('自重種目は体重換算で含みます')
+      && block.includes('未分類') && block.includes('謎種目');
     T.swap({ ...fx, muscleData: {}, weightData: [] });
-    return ok && okVol;
+    return ok;
   });
-  test('部位別ブロックの切り替えと並び順', () => {
+  test('部位別ブロックの比率ルール', () => {
+    const md = { 'ベンチプレス': { chest: 1 } };
+    const one = (id, off, w) => ({ id: id, name: 'ベンチプレス', dateStr: iso(off), setList: [{ weight: w, reps: 10 }] });
+    /* 先週0 → 比率は出さない */
+    T.swap({ workouts: [one('r1', 0, 60)], cardios: [], dayPplMap: {}, goalsData: {}, weightData: [], muscleData: md });
+    let ok = !T.muscleBlockHtml().includes('先週比');
+    /* 今週0・先週あり → −100% */
+    T.swap({ workouts: [one('r2', -7, 50)], cardios: [], dayPplMap: {}, goalsData: {}, weightData: [], muscleData: md });
+    const h2 = T.muscleBlockHtml();
+    ok = ok && h2.includes('先週比') && h2.includes('−100');
+    /* 増加：1200 vs 500 → +140% */
+    T.swap({ workouts: [{ id: 'r3', name: 'ベンチプレス', dateStr: iso(0), setList: [{ weight: 60, reps: 10 }, { weight: 60, reps: 10 }] }, one('r4', -7, 50)], cardios: [], dayPplMap: {}, goalsData: {}, weightData: [], muscleData: md });
+    ok = ok && T.muscleBlockHtml().includes('+140');
+    /* 減少：400 vs 500 → −20% */
+    T.swap({ workouts: [one('r5', 0, 40), one('r6', -7, 50)], cardios: [], dayPplMap: {}, goalsData: {}, weightData: [], muscleData: md });
+    ok = ok && T.muscleBlockHtml().includes('−20');
+    /* 前期間の集計も muscleVolAgg と同じ計算（先週＝iso(-7) の週） */
+    ok = ok && T.muscleVolAggPrev('week').tot.chest === 500 && T.muscleVolAggPrev('month').tot.chest >= 0;
+    T.swap({ ...fx, muscleData: {}, weightData: [] });
+    return ok;
+  });
+  test('部位別ブロックと並び順', () => {
+    const prevMonth15 = (() => { const d = new Date(); d.setDate(15); d.setMonth(d.getMonth() - 1); const p = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-15'; })();
     T.swap({
       workouts: [
         { id: 't1', name: 'ベンチプレス', dateStr: iso(0), setList: [{ weight: 60, reps: 10 }] },
+        { id: 't0', name: 'ベンチプレス', dateStr: prevMonth15, setList: [{ weight: 50, reps: 10 }] },
         { id: 't2', name: '謎種目', dateStr: iso(0), setList: [{ weight: 10, reps: 10 }] }
       ],
       cardios: [], dayPplMap: {}, goalsData: {}, weightData: [],
@@ -441,19 +460,17 @@ async function main() {
     T.renderAnalysis();
     const secs = () => Array.from(body.querySelectorAll('.dt-sec')).map(e => e.textContent);
     const idx = t => secs().findIndex(x => x.includes(t));
-    let ok = T.getMusMode() === 'sets' && body.querySelector('#musBlock').textContent.includes('今週の部位別セット数');
+    let ok = body.querySelector('#musBlock').textContent.includes('今週の部位別セット数/負荷量')
+      && body.querySelector('[data-an="musmode"]') === null; /* 切り替えバーは廃止 */
     /* 並び順：まとめ→月間推移→PPL→部位別→部位別推移 */
     ok = ok && idx('月間推移') > -1 && idx('今週のセット数') > idx('月間推移')
-      && idx('今週の部位別セット数') > idx('今週のセット数') && idx('部位別負荷量の推移') > idx('今週の部位別セット数');
-    body.querySelector('[data-an="musmode"][data-m="vol"]').click(); /* 負荷量へ切り替え */
-    const blk = body.querySelector('#musBlock');
-    ok = ok && T.getMusMode() === 'vol' && blk.textContent.includes('今週の部位別負荷量') && blk.textContent.includes('600')
-      && blk.textContent.includes('未分類') && blk.textContent.includes('謎種目');
-    body.querySelector('[data-an="period"][data-p="month"]').click(); /* 期間切替ではモード保持 */
-    ok = ok && T.getMusMode() === 'vol' && body.querySelector('#musBlock').textContent.includes('今月の部位別負荷量');
+      && idx('今週の部位別セット数/負荷量') > idx('今週のセット数') && idx('部位別負荷量の推移') > idx('今週の部位別セット数/負荷量');
+    ok = ok && body.querySelector('#musBlock').textContent.includes('未分類') && body.querySelector('#musBlock').textContent.includes('謎種目');
+    body.querySelector('[data-an="period"][data-p="month"]').click(); /* 月間：見出し切替＋先月比（600 vs 先月500 → +20%） */
+    const mo = body.querySelector('#musBlock').textContent;
+    ok = ok && mo.includes('今月の部位別セット数/負荷量') && mo.includes('先月比') && mo.includes('+20');
     body.querySelector('[data-an="period"][data-p="week"]').click();
-    T.renderAnalysis(); /* 開き直すとセット数へ戻る */
-    ok = ok && T.getMusMode() === 'sets' && T.getAnPeriod() === 'week' && body.querySelector('#musBlock').textContent.includes('今週の部位別セット数');
+    ok = ok && T.getAnPeriod() === 'week' && body.querySelector('#musBlock').textContent.includes('今週の部位別セット数/負荷量');
     T.swap({ ...fx, muscleData: {}, weightData: [] });
     return ok;
   });
