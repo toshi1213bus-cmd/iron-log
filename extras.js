@@ -297,7 +297,7 @@ function anSection(note, cur, prev, cc, cp) {
     anCell('消費（約）', nf(cc.kcal), 'kcal', bdg(cc.kcal, cp.kcal, 'kcal')) + '</div></div>';
   return h;
 }
-/* 直近6か月（当月を含む）の月別：トレ実施日数・有酸素の合計分・総負荷量（全記録の1日あたり合計 weight × reps を月ごとに合算） */
+/* 指定した月数（当月を含む）の月別：トレ実施日数・有酸素の合計分・総負荷量（全記録の1日あたり合計 weight × reps を月ごとに合算） */
 function anSeries(months) {
   const n = new Date(), vol = volByDay(), out = [];
   for (let i = (months || 6) - 1; i >= 0; i--) {

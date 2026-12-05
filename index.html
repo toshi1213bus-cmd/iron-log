@@ -105,6 +105,7 @@ try { var _t = localStorage.getItem('iron_theme'); if (_t === 'ocean' || _t === 
 <!-- ================= 2. 有酸素タブ ================= -->
 <div id="tabContentCardio" class="hidden">
   <div class="bg-gray-800 border border-gray-700 rounded-2xl">
+    <div class="dt-sec" style="padding:16px 14px 0">有酸素</div>
     <div class="p-3.5 cd-formwrap">
       <div id="cardioDateBanner"></div>
       <div class="cd-row">
@@ -211,7 +212,7 @@ try { var _t = localStorage.getItem('iron_theme'); if (_t === 'ocean' || _t === 
         <div class="help-item"><div class="help-t">入力・修正・削除</div><div class="help-d">種目や記録のタップから詳細や履歴を確認でき、入力途中の内容は画面を切り替えても残ります。記録の編集・削除はトップのカレンダーで日付をタップして開く日付シートから行います（トレーニング履歴は閲覧専用です）。</div></div>
         <div class="help-item"><div class="help-t">回転メニューと有酸素</div><div class="help-d">Push / Pull / Legs / Other の回転メニューと有酸素記録を管理できます。メニューの編集は筋トレのホーム右上の「編集」から行えます。</div></div>
       <div class="help-item"><div class="help-t">編集・まとめ</div><div class="help-d">筋トレ側の「まとめ」タブで分析カードを確認できます（カレンダーはトップにあります）。分析カードは「週間まとめ」（月曜始まり）と「月間まとめ」を切り替えられ、トレ回数（日）・総負荷量・有酸素（合計時間・約kcal）を全部位と PUSH / PULL / LEGS / OTHER 別に集計し、前週・前月（有酸素は先週・先月）との差を「+1日」「-400kg」「+30分」の形で表示します。記録がない場合は「記録なし」と表示します。</div></div>
-      <div class="help-item"><div class="help-t">月間推移</div><div class="help-d">直近6か月（当月を含む）の「トレ回数」「有酸素」「総負荷量」を切り替えて折れ線グラフで確認できます。切り替えると縦軸の範囲・ラベル・単位も変わります。2か月以上の記録があるとグラフが表示されます。</div></div>
+      <div class="help-item"><div class="help-t">月間推移</div><div class="help-d">直近3か月（当月を含む）の「トレ回数」「有酸素」「総負荷量」を切り替えて折れ線グラフで確認できます。期間は3・6・12か月に切り替えられます。切り替えると縦軸の範囲・ラベル・単位も変わります。2か月以上の記録があるとグラフが表示されます。</div></div>
         <div class="help-item"><div class="help-t">グラフと達成表示</div><div class="help-d">種目ごとの推移や推定1RMなどのグラフを確認でき、その日のメニューを完了すると達成表示が出ます。</div></div>
         <div class="help-item"><div class="help-t">テーマと注意点</div><div class="help-d">見た目のテーマは設定から変更できます（グラフの色は固定）。外部サーバーへ自動送信しないため、端末ごとに管理されます。</div></div>
       </div>
