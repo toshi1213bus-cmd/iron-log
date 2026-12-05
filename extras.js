@@ -4899,7 +4899,7 @@ function hiitPaintChips() {
   const w = parseInt(document.getElementById('hiitWork').value, 10);
   const r = parseInt(document.getElementById('hiitRest').value, 10);
   const n = parseInt(document.getElementById('hiitRounds').value, 10);
-  document.querySelectorAll('.hiit-chip').forEach(ch => {
+  document.querySelectorAll('#hiitBody .hiit-chip').forEach(ch => { /* HIIT内だけ。有酸素の種目チップ（同じクラス）を巻き込まない */
     const pp = HIIT_PRESETS[+ch.dataset.hp];
     ch.classList.toggle('on', !!pp && pp.work === w && pp.rest === r && pp.rounds === n);
   });
@@ -4939,13 +4939,18 @@ function closeHiit() {
     const ch = document.getElementById('hiitChev');
     if (ch) ch.classList.remove('is-open');
   }
+  if (typeof window.resetCardioKindSel === 'function') window.resetCardioKindSel(); /* 別ページへ行ったら有酸素の種目選択は初期（ウォーク）に戻す */
+  if (document.getElementById('hiitWork')) window.hiitPreset(0); /* アコーディオンを閉じたらHIIT選択は1番左（タバタ）に戻す（実行中のタイマーは止めない） */
 }
 window.toggleHiit = function () {
   const body = document.getElementById('hiitBody');
   if (!body) return;
   const nowHidden = body.classList.toggle('hidden');
   document.getElementById('hiitChev').classList.toggle('is-open', !nowHidden);
-  if (!nowHidden) { if (hiitState) hiitRenderRun(); else hiitSyncSetup(); }
+  if (typeof window.resetCardioKindSel === 'function') window.resetCardioKindSel(); /* HIITの開け閉めで有酸素の種目選択は初期（ウォーク）に戻す */
+  if (nowHidden) window.hiitPreset(0); /* 閉じたらHIIT選択は1番左（タバタ）に戻す */
+  else if (hiitState) hiitRenderRun();
+  else window.hiitPreset(0); /* 開き直したらHIIT選択は1番左（タバタ）に戻す */
 };
 function hiitLockWake() {
   try {
