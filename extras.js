@@ -1230,6 +1230,15 @@ function renderTop() {
   const tk = document.getElementById('topTicker');
   if (tk) {
     const items = [];
+    const warns = []; /* ticker1: サプリ残量の警告（残り14日分以下を先頭に流す。注文が届くまでの時間を見込む） */
+    if (typeof stockStore !== 'undefined' && Array.isArray(stockStore)) {
+      stockStore.forEach(it => {
+        if (!it) return;
+        const c = stockCalc(it);
+        if (c.remain <= 0) warns.push('<span class="tk-warn">' + escapeHtml(String(it.name || '')) + ' なくなった</span>');
+        else if (c.daysLeft <= 14) warns.push('<span class="tk-warn">' + escapeHtml(String(it.name || '')) + ' 残りあと' + c.daysLeft + '日分</span>');
+      });
+    }
     if (weightData.length) {
       const lw = weightData[weightData.length - 1], pw = weightData[weightData.length - 2];
       let t = '体重 ' + lw.kg + 'kg';
@@ -1238,10 +1247,12 @@ function renderTop() {
     }
     if (sleepData.length) items.push('睡眠 ' + sleepData[sleepData.length - 1].h + '時間');
     if (fatigueData.length) { const fl = ['なし', '少し', '強い'][fatigueData[fatigueData.length - 1].f]; if (fl) items.push('疲労感 ' + fl); }
-    if (items.length) {
-      const txt = items.join('　・　') + '　・　';
-      const dur = Math.max(12, Math.round(txt.length * 0.55));
-      tk.innerHTML = '<span class="tk-track" style="animation-duration:' + dur + 's"><span>' + txt + '</span><span>' + txt + '</span></span>';
+    const parts = warns.concat(items);
+    if (parts.length) {
+      const html = parts.join('　・　') + '　・　';
+      const plainLen = parts.map(x => x.replace(/<[^>]*>/g, '')).join('　・　').length + 3;
+      const dur = Math.max(10, Math.round(plainLen * 0.44)); /* ticker1: 流れる速さは今までより約2割速く */
+      tk.innerHTML = '<span class="tk-track" style="animation-duration:' + dur + 's"><span>' + html + '</span><span>' + html + '</span></span>';
       tk.style.display = '';
     } else { tk.innerHTML = ''; tk.style.display = 'none'; }
   }

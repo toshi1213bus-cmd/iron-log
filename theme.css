@@ -1149,7 +1149,9 @@ body:has(#mealPage:not([hidden])) #topNav, body:has(#setPage:not([hidden])) #top
 #calendarCard { border-bottom: none; } /* align2: 下辺の薄い線は掲示板の二重線に任せる */
 #topTicker { display: block; width: 100%; overflow: hidden; white-space: nowrap; background: none; border: none; border-top: 3px double var(--gold-line); border-bottom: 3px double var(--gold-line); margin-top: 0; padding: 5px 0; cursor: pointer; color: var(--gold); font-family: 'Barlow Condensed','Noto Sans JP',system-ui,sans-serif; font-size: 13px; letter-spacing: .08em; text-align: left; }
 #topTicker .tk-track { display: inline-flex; animation-name: tkMove; animation-timing-function: linear; animation-iteration-count: infinite; }
-#topTicker .tk-track > span { padding-right: 8px; }
+#topTicker .tk-track > span { padding-right: 8px; text-shadow: none; background: linear-gradient(100deg, var(--gold) 0%, var(--gold) 42%, var(--gold-hi) 50%, var(--gold) 58%, var(--gold) 100%); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent; animation: tkShine 7s linear infinite; } /* ticker1: 他の金の光と同じトーンで、光の帯が文字の中を流れる */
+#topTicker .tk-warn { color: #e58984; -webkit-text-fill-color: #e58984; } /* ticker1: 警告だけ残量チェッカーの「なくなりました」と同じ柔らかい赤 */
+@keyframes tkShine { from { background-position: 120% 0; } to { background-position: -120% 0; } }
 @keyframes tkMove { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 #topToday { display: block; width: 100%; text-align: left; background: none; border: none; margin-top: 0; padding: 14px 16px 12px; color: var(--gold); cursor: pointer; transition: background .15s ease; } /* topsec1: カード帯→食事ホーム式セクション */
 #topToday:active { background: rgba(var(--gold-rgb), .08); }
