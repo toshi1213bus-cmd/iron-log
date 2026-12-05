@@ -118,7 +118,7 @@ async function main() {
   test('トレンド判定（停滞）', () => T.trendOf([5, 5, 5, 5]).txt === 'プラトー検知！！' && T.trendOf([1]) === null);
   test('総負荷の集計', () => T.volByDay()[iso(0)] === 1200);
   test('期間集計（今日）', () => { const r = T.trainIn(T.volByDay(), ds => ds === iso(0)); return r.days === 1 && r.vol === 1200; });
-  test('有酸素の集計', () => { T.swap({ ...fx, weightData: [{ d: iso(0), kg: 70 }] }); const r = T.cardioIn(() => true); T.swap(fx); return r.min === 50 && r.kcal === 306; }); /* kcal1: 体重70kg×MET5＝6.125kcal/分×50分＝306 */
+  test('有酸素の集計', () => { T.swap({ ...fx, weightData: [{ d: iso(0), kg: 70 }] }); const r = T.cardioIn(() => true); T.swap(fx); return r.min === 50 && r.kcal === 306; }); /* 体重70kg×MET5＝6.125kcal/分×50分＝306 */
   test('プロフィール計算', () => { const p = T.profileStats(); return p.days === 4 && p.vol === 3650 && p.prTotal === 2 && p.xp === 541 && p.lv === 1 && p.title === '駆け出し'; });
   test('実績メダルの進捗', () => {
     const a = T.achievements();
@@ -213,6 +213,23 @@ async function main() {
       { id: 'c2', minutes: 25, dateStr: '2026-02-30' }
     ], stat);
     return out.length === 1 && out[0].minutes === 30 && stat.skipped === 1;
+  });
+  test('記録データの検証（筋トレ・不正セットはそのセットだけ）', () => {
+    const stat = { skipped: 0 };
+    const out = T.sanitizeWorkouts([
+      { id: 'w1', name: 'ベンチプレス', dateStr: iso(-1), setList: [{ weight: 50, reps: 10 }, { weight: -5, reps: 10 }, { weight: 60, reps: 5 }] },
+      { id: 'w2', name: 'a'.repeat(61), dateStr: iso(-1), setList: [{ weight: 20, reps: 5 }] }
+    ], stat);
+    return out.length === 2 && out[0].setList.length === 2 && out[1].name.length === 60 && stat.skipped === 1;
+  });
+  test('記録データの検証（有酸素・0分は捨てる）', () => {
+    const stat = { skipped: 0 };
+    const out = T.sanitizeCardios([
+      { id: 'c1', minutes: 30, dateStr: iso(-1) },
+      { id: 'c2', minutes: 0, dateStr: iso(-1) },
+      { id: 'c3', minutes: 'abc', dateStr: iso(-1) }
+    ], stat);
+    return out.length === 1 && out[0].minutes === 30 && stat.skipped === 2;
   });
   test('HIIT実施日の検証', () => eq(T.sanitizeHiitDays(['2026-11-27', { d: '2026-11-26', name: 'タバタ' }, '2026-02-30', { d: '2026-11-27', name: 'ハード' }, 20261127]),
     [{ d: '2026-11-26', name: 'タバタ' }, { d: '2026-11-27', name: '' }, { d: '2026-11-27', name: 'ハード' }]));
@@ -450,7 +467,7 @@ async function main() {
     /* 先週0 → 比率は出さない */
     T.swap({ workouts: [one('r1', 0, 60)], cardios: [], dayPplMap: {}, goalsData: {}, weightData: [], muscleData: md });
     let ok = !T.muscleBlockHtml().includes('先週比');
-    /* 今週0・先週あり → −100%（vol4：赤チップ down で出す） */
+    /* 今週0・先週あり → −100%（赤チップ down で出す） */
     T.swap({ workouts: [one('r2', -7, 50)], cardios: [], dayPplMap: {}, goalsData: {}, weightData: [], muscleData: md });
     const h2 = T.muscleBlockHtml();
     ok = ok && h2.includes('先週比') && h2.includes('<span class="an-bd down">−100%</span>');
@@ -485,7 +502,7 @@ async function main() {
     const idx = t => secs().findIndex(x => x.includes(t));
     let ok = body.querySelector('#musBlock').textContent.includes('今週の部位別セット数/負荷量')
       && body.querySelector('[data-an="musmode"]') === null; /* 切り替えバーは廃止 */
-    /* 並び順：まとめ→月間推移→PPL→部位別（部位別負荷量の推移カードは vol4 で廃止） */
+    /* 並び順：まとめ→月間推移→PPL→部位別（部位別負荷量の推移カードは廃止） */
     ok = ok && idx('月間推移') > -1 && idx('今週のセット数') > idx('月間推移')
       && idx('今週の部位別セット数/負荷量') > idx('今週のセット数') && idx('部位別負荷量の推移') === -1
       && !body.innerHTML.includes('mvt-row');

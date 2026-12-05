@@ -92,6 +92,8 @@ window.showUndoToast = function (msg, onUndo) {
   undoShown = null; /* 新しく積んだ末尾を必ず表示し直す */
   paintUndo();
 };
+/* ask のルール：msg はHTMLとしてそのまま出す。呼び出し側は、ユーザー由来の文字列を必ず escapeHtml してから渡すこと。
+   <br> など意図的なHTMLは呼び出し側が書いたリテラルだけにする（生のユーザー入力をそのまま渡さない） */
 function ask(msg, ok) {
   return new Promise(resolve => {
     const o = document.createElement('div');
@@ -368,7 +370,7 @@ function anRanges() {
     ym: y + '-' + pad(m + 1), pym: pl.getFullYear() + '-' + pad(pl.getMonth() + 1)
   };
 }
-/* 分析のまとめ部分（週間／月間）。期間の日付は上のタブに出るのでカード内には出さない（vol1：並び順変更で anCardHtml から分割） */
+/* 分析のまとめ部分（週間／月間）。期間の日付は上のタブに出るのでカード内には出さない（並び順変更で anCardHtml から分割） */
 function anSummaryHtml() {
   const r = anRanges(), vol = volByDay();
   if (anPeriod === 'month') {
@@ -378,11 +380,11 @@ function anSummaryHtml() {
   const wk = d => d >= r.ws && d <= r.we, pwk = d => d >= r.pws && d <= r.pwe;
   return anSection('週は月曜始まり・差分は前週比', trainIn(vol, wk), trainIn(vol, pwk), cardioIn(wk), cardioIn(pwk));
 }
-/* 分析の下段（PPLセット数＋部位別ブロック）。月間推移グラフの下に置く（vol1） */
+/* 分析の下段（PPLセット数＋部位別ブロック）。月間推移グラフの下に置く */
 function anLowerHtml() {
   return partSetsHtml() + '<div id="musBlock">' + muscleBlockHtml() + '</div>';
 }
-/* 部位ごとのセット数（目安との比較つき。週間は目安10〜20／物差し25、月間は目安40〜80／物差し100：vol3で月間もゲージ＋ラベルを付けて統一。vol4：行を 部位名／セット数＋ラベル／ゲージ の3段に組み替え、ラベルはまとめの差分チップ（.an-bd）と同物に。負荷量は週間・月間とも出さない）。OTHERは目安の対象外なので出さない */
+/* 部位ごとのセット数（目安との比較つき。週間は目安10〜20／物差し25、月間は目安40〜80／物差し100：月間もゲージ＋ラベルを付けて統一。行を 部位名／セット数＋ラベル／ゲージ の3段に組み替え、ラベルはまとめの差分チップ（.an-bd）と同物に。負荷量は週間・月間とも出さない）。OTHERは目安の対象外なので出さない */
 function partSetsHtml() {
   const r = anRanges(), wkMode = anPeriod !== 'month';
   const test = wkMode ? (d => d >= r.ws && d <= r.we) : (d => d.slice(0, 7) === r.ym);
@@ -392,7 +394,7 @@ function partSetsHtml() {
   let h = '<div class="bg-gray-800 border border-gray-700 rounded-2xl" style="margin-top:12px"><div class="dt-sec">' + (wkMode ? '今週のセット数' : '今月のセット数') + '</div><div class="dt-n">';
   ['PUSH', 'PULL', 'LEGS'].forEach(t => {
     const n = c[t];
-    /* ラベルはチップ化（vol4）：少なめ=down（赤字赤枠）／目安内=up（金枠金字）／多め=same（薄灰の枠と字） */
+    /* ラベルはチップ化：少なめ=down（赤字赤枠）／目安内=up（金枠金字）／多め=same（薄灰の枠と字） */
     const st = n < lo ? '<span class="an-bd down">少なめ</span>' : (n <= hi ? '<span class="an-bd up">目安内</span>' : '<span class="an-bd same">多め</span>');
     h += '<div style="margin-bottom:10px"><div><span class="hm-lb">' + t + '</span></div>' +
       '<div style="display:flex;align-items:center;margin-top:2px"><span style="white-space:nowrap"><span class="dt-v">' + n + '</span><span class="dt-u">セット</span></span><span style="margin-left:8px">' + st + '</span></div>';
@@ -404,7 +406,7 @@ function partSetsHtml() {
   });
   return h + '</div></div>';
 }
-/* 部位別の有効セット数の集計（muscle1）：期間の判定関数 test を渡し、部位ごとの合計・未分類のセット数と種目名を返す */
+/* 部位別の有効セット数の集計：期間の判定関数 test を渡し、部位ごとの合計・未分類のセット数と種目名を返す */
 function muscleAgg(test) {
   const tot = {};
   MUSCLES.forEach(m => { tot[m.id] = 0; });
@@ -422,8 +424,8 @@ function muscleAggPeriod(period) {
   const r = anRanges();
   return muscleAgg(period === 'month' ? (d => d.slice(0, 7) === r.ym) : (d => d >= r.ws && d <= r.we));
 }
-/* 部位別の負荷量の集計（vol1）：期間の判定関数 test を渡し、部位ごとの Σ（セット負荷 × reps × 係数）を返す。
-   セット負荷は記録した重量のみ（vol3：自重セットの体重代用は廃止。重量0のセットは負荷量0だが、記録として残り、セット数には muscleAgg 側で従来どおり数える）。
+/* 部位別の負荷量の集計：期間の判定関数 test を渡し、部位ごとの Σ（セット負荷 × reps × 係数）を返す。
+   セット負荷は記録した重量のみ（自重セットの体重代用は廃止。重量0のセットは負荷量0だが、記録として残り、セット数には muscleAgg 側で従来どおり数える）。
    対応の無い種目はどの部位にも入れない（未分類の知らせは muscleAgg 側が担う）。内部値は丸めず、表示時に nf() で丸める */
 function muscleVolAgg(test) {
   const tot = {};
@@ -444,14 +446,14 @@ function muscleVolAggPeriod(period) {
   const r = anRanges();
   return muscleVolAgg(period === 'month' ? (d => d.slice(0, 7) === r.ym) : (d => d >= r.ws && d <= r.we));
 }
-/* 前の期間（先週／先月）の部位別負荷量（vol2：部位別ブロックの前期間比に使う。計算は当期間と全く同じ muscleVolAgg） */
+/* 前の期間（先週／先月）の部位別負荷量（部位別ブロックの前期間比に使う。計算は当期間と全く同じ muscleVolAgg） */
 function muscleVolAggPrev(period) {
   const r = anRanges();
   return muscleVolAgg(period === 'month' ? (d => d.slice(0, 7) === r.pym) : (d => d >= r.pws && d <= r.pwe));
 }
 let musUnList = []; /* 未分類チップ→詳細ページ用：直近に描いた未分類の種目名 */
 function fmtMuscleSets(v) { const r = Math.round(v * 10) / 10; return Number.isInteger(r) ? String(r) : String(r); }
-/* 部位別ブロックの部位行（vol4：1行目＝部位名だけ、2行目＝セット数・ラベル（チップ）・負荷量・比率（チップ）、3行目＝ゲージ。2行目の数字は17px（theme.css の .mus-grid .mv-row .dt-v）。vol3：月間もゲージ＋ラベルを付け、週間と見た目を統一。.mus-grid の中身だけ。未分類行は含まない） */
+/* 部位別ブロックの部位行（1行目＝部位名だけ、2行目＝セット数・ラベル（チップ）・負荷量・比率（チップ）、3行目＝ゲージ。2行目の数字は17px（theme.css の .mus-grid .mv-row .dt-v）。月間もゲージ＋ラベルを付け、週間と見た目を統一。.mus-grid の中身だけ。未分類行は含まない） */
 function muscleRowsHtml(agg, volAgg, prevVolAgg) {
   const wkMode = anPeriod !== 'month';
   /* 目安と物差し：週間は 10〜20／25満タン、月間は 40〜80／100満タン（目安帯はどちらも 40%〜80% の位置） */
@@ -460,9 +462,9 @@ function muscleRowsHtml(agg, volAgg, prevVolAgg) {
   MUSCLES.forEach(m => {
     const v = agg.tot[m.id];
     const vol = volAgg.tot[m.id], pv = prevVolAgg.tot[m.id];
-    /* ラベルはまとめの差分チップ（.an-bd）と同物のチップ（vol4）：少なめ=down／目安内=up／多め=same。条件は現行どおり */
+    /* ラベルはまとめの差分チップ（.an-bd）と同物のチップ：少なめ=down／目安内=up／多め=same。条件は現行どおり */
     const st = v < lo ? '<span class="an-bd down">少なめ</span>' : (v <= hi ? '<span class="an-bd up">目安内</span>' : '<span class="an-bd same">多め</span>');
-    /* 比率もチップ化（vol4）：直前に「先週比／先月比」の小さい薄字を置き、チップの中身は符号付き%。前の期間の負荷量が0なら出さない。今が0で前があれば −100%（0%はアプリの差分作法に合わせて ±0%） */
+    /* 比率もチップ化：直前に「先週比／先月比」の小さい薄字を置き、チップの中身は符号付き%。前の期間の負荷量が0なら出さない。今が0で前があれば −100%（0%はアプリの差分作法に合わせて ±0%） */
     let ratio = '';
     if (pv > 0) {
       const pct = Math.round((vol - pv) / pv * 100);
@@ -489,7 +491,7 @@ function muscleUnInnerHtml(agg) {
     '<span><span class="dt-v">' + agg.un + '</span><span class="dt-u">セット</span></span></div>' +
     '<div class="ren-chips" style="margin-top:6px">' + agg.names.map((n, i) => '<button type="button" class="ren-chip" data-an="musopen" data-i="' + i + '">' + escapeHtml(n) + '</button>').join('') + '</div>';
 }
-/* 部位別ブロック（vol2：切り替え式をやめ、セット数のゲージ＋負荷量と前期間比の数字を1ブロックに統合。バーだらけで見にくいという指摘への対応）。未設定の種目は末尾に「未分類」で出す */
+/* 部位別ブロック（切り替え式をやめ、セット数のゲージ＋負荷量と前期間比の数字を1ブロックに統合。バーだらけで見にくいという指摘への対応）。未設定の種目は末尾に「未分類」で出す */
 function muscleBlockHtml() {
   const wkMode = anPeriod !== 'month';
   const agg = muscleAggPeriod(anPeriod);
@@ -531,7 +533,7 @@ function renderAnalysis() {
     Object.keys(AN_MODES).map(k => '<button type="button" class="gr-btn' + (k === anMode ? ' on' : '') + '" data-an="mode" data-m="' + k +
       '" aria-pressed="' + (k === anMode ? 'true' : 'false') + '">' + AN_MODES[k].label + '</button>').join('') +
     '</div><div class="dt-n an-pers">' + [3, 6, 12].map(m => '<button type="button" class="gr-btn' + (m === anMonths ? ' on' : '') + '" data-an="span" data-m="' + m + '" aria-pressed="' + (m === anMonths ? 'true' : 'false') + '">' + m + 'か月</button>').join('') + '</div><div class="dt-graph" id="anGraph">' + anGraphHtml() + '</div><div class="gr-info" id="anInfo">' + anInfoHtml() + '</div></div>';
-  /* 並び（vol4）：期間タブ → まとめ → 月間推移 → PPL＋部位別（部位別負荷量の推移カードは vol4 で廃止）。月間推移は週間・月間どちらでも常時表示（「分析させる」は廃止し、入口はトップの下タブ「分析」へ：navmode1） */
+  /* 並び：期間タブ → まとめ → 月間推移 → PPL＋部位別（部位別負荷量の推移カードは廃止）。月間推移は週間・月間どちらでも常時表示（「分析させる」は廃止し、入口はトップの下タブ「分析」へ） */
   el.innerHTML = anTabsHtml() + '<div id="anSummary">' + anSummaryHtml() + '</div>' + trend + '<div id="anLower">' + anLowerHtml() + '</div>';
 }
 document.addEventListener('click', e => {
@@ -828,7 +830,7 @@ function aiMoves(inCur, P, wk) {
     if (!s.length) return;
     const last = s[s.length - 1];
     const ago = Math.round((Date.parse(today) - Date.parse(last.d)) / 86400000);
-    /* 判定軸はホームと統一：推定1RM（自重種目はスコア系列。vol3で metric が全種目統一式になったため、総回数の表示は実回数を別途数える）。成長率は表示値の系列で測る：airewrite1 */
+    /* 判定軸はホームと統一：推定1RM（自重種目はスコア系列。metric が全種目統一式になったため、総回数の表示は実回数を別途数える）。成長率は表示値の系列で測る */
     const useRm = s.some(x => x.rm > 0);
     const tr = trendOf(s.map(x => useRm ? x.rm : x.v));
     const vs = useRm ? s.filter(x => x.rm > 0) : s;
@@ -836,7 +838,7 @@ function aiMoves(inCur, P, wk) {
     const repsSum = workouts.filter(w => w.name.trim() === name && w.dateStr === lastV.d).reduce((a, w) => a + (w.setList || []).reduce((b, x) => b + (x.reps || 0), 0), 0);
     const valTxt = useRm ? '推定1RM ' + fmtKg(lastV.rm) + 'kg' : '総回数 ' + repsSum + '回';
     let growth = '';
-    const back = wk ? 1 : 5; /* navfix1: 比率は回数ベース（週間=前回比、月間=5回前比）。判定は今まで通り */
+    const back = wk ? 1 : 5; /* 比率は回数ベース（週間=前回比、月間=5回前比）。判定は今まで通り */
     if (vs.length > back) {
       const lv = useRm ? lastV.rm : lastV.v;
       const b0 = vs[vs.length - 1 - back];
@@ -1132,7 +1134,7 @@ function aiPageHtml() {
 }
 window.openAiAnalysis = function () {
   openLayer('ai', () => !aiEl && !detailEl && !sheetEl && !editorOpen(), () => {
-    if (achEl) removeAch(); /* align5: プロフィールからも開けるよう身体ページと同じ作りに */
+    if (achEl) removeAch(); /* プロフィールからも開けるよう身体ページと同じ作りに */
     aiEl = document.createElement('div');
     aiEl.id = 'aiPage';
     aiEl.setAttribute('role', 'dialog');
@@ -1225,12 +1227,12 @@ function renderTop() {
   const pct = names.length ? Math.round(doneN / names.length * 100) : 0;
   sub.innerHTML = '<span class="tt-h">今日の部位</span>' +
     '<span class="tt-row"><span class="tt-main"><span class="tt-part">' + type + '</span><span class="tt-sub">' + (TT_SUB[type] || '') + '</span></span>' +
-    '<span class="tt-prog">' + (names.length ? doneN + '/' + names.length + ' 種目完了' : '') /* topfix2: %表示は廃止（ゲージはそのまま） */ + '<span class="tt-chev">›</span></span></span>' +
+    '<span class="tt-prog">' + (names.length ? doneN + '/' + names.length + ' 種目完了' : '') /* %表示は廃止（ゲージはそのまま） */ + '<span class="tt-chev">›</span></span></span>' +
     (names.length ? '<span class="ml-bar tt-bar"><i style="width:' + pct + '%"></i></span>' : '');
   const tk = document.getElementById('topTicker');
   if (tk) {
     const items = [];
-    const warns = []; /* ticker1: サプリ残量の警告（残り14日分以下を先頭に流す。注文が届くまでの時間を見込む） */
+    const warns = []; /* サプリ残量の警告（残り14日分以下を先頭に流す。注文が届くまでの時間を見込む） */
     if (typeof stockStore !== 'undefined' && Array.isArray(stockStore)) {
       stockStore.forEach(it => {
         if (!it) return;
@@ -1251,7 +1253,7 @@ function renderTop() {
     if (parts.length) {
       const html = parts.join('　・　') + '　・　';
       const plainLen = parts.map(x => x.replace(/<[^>]*>/g, '')).join('　・　').length + 3;
-      const dur = Math.max(10, Math.round(plainLen * 0.44)); /* ticker1: 流れる速さは今までより約2割速く */
+      const dur = Math.max(10, Math.round(plainLen * 0.44)); /* 流れる速さは今までより約2割速く */
       tk.innerHTML = '<span class="tk-track" style="animation-duration:' + dur + 's"><span>' + html + '</span><span>' + html + '</span></span>';
       tk.style.display = '';
     } else { tk.innerHTML = ''; tk.style.display = 'none'; }
@@ -1259,11 +1261,11 @@ function renderTop() {
   const pb = document.getElementById('topProfBadge');
   if (pb) { const nn = achNewCount(achievements()); pb.textContent = nn > 0 ? '＋' + nn : ''; pb.style.display = nn > 0 ? '' : 'none'; }
   const tm = document.getElementById('topMeal');
-  if (tm) tm.innerHTML = '<div class="mh-h">今日の栄養摂取</div>' + waterHtml() + mealSumHtml(dstr(new Date())); /* water1: 水分量はトップへ移動 */
+  if (tm) tm.innerHTML = '<div class="mh-h">今日の栄養摂取</div>' + waterHtml() + mealSumHtml(dstr(new Date())); /* 水分量はトップへ移動 */
 }
 function enterTop() {
   exitMealMode();
-  override = null; /* navfix1: トップへ戻ったら部位の閲覧切替を今日に戻す */
+  override = null; /* トップへ戻ったら部位の閲覧切替を今日に戻す */
   closePad();
   Object.keys(TABS).forEach(k => { const el = document.getElementById(TABS[k]); if (el) el.classList.add('hidden'); });
   document.querySelectorAll('#bottomNav button').forEach(b => b.classList.remove('on'));
@@ -1397,7 +1399,7 @@ window.mealTab = function (tab, d0) {
     if (home) home.hidden = tab !== 'home';
     if (supp) supp.hidden = true;
     if (sum) sum.hidden = true;
-    if (tab === 'home') { sleepDate = dstr(new Date()); safe(renderHub); } /* navmove1: 入力は食事ホームの中へ */
+    if (tab === 'home') { sleepDate = dstr(new Date()); safe(renderHub); } /* 入力は食事ホームの中へ */
   }
   window.scrollTo(0, 0);
 };
@@ -1450,7 +1452,7 @@ function weightFormHtml() {
     '<button type="button" class="goal-btn" onclick="mhWSave()">記録</button>' +
     (cur !== null ? '<button type="button" class="goal-btn danger" onclick="mhWDel()">✕</button>' : '') + '</div>';
 }
-let mhWeekOff = 0; /* 食事ホームのグラフ表示週：0＝今週、-1＝先週…。表示は常に1週間固定で、週単位でページ送りする（meal65。meal64の期間切替を置き換え） */
+let mhWeekOff = 0; /* 食事ホームのグラフ表示週：0＝今週、-1＝先週…。表示は常に1週間固定で、週単位でページ送りする */
 function mhDays() { const end = shiftDate(dstr(new Date()), 7 * mhWeekOff), out = []; for (let i = 6; i >= 0; i--) out.push(shiftDate(end, -i)); return out; }
 function mhEarliest() { /* 体重・食事を通じた最古の記録日（なければ null） */
   let e = null;
@@ -1503,7 +1505,7 @@ window.mhWDel = async function () {
   if (ok) renderHub();
 };
 function mhPrevDays() { const end = shiftDate(dstr(new Date()), 7 * (mhWeekOff - 1)), out = []; for (let i = 6; i >= 0; i--) out.push(shiftDate(end, -i)); return out; }
-function mhStats(days) { /* sum1: 表示週の数字行用（体重＝記録日の平均、kcal＝記録した日の平均、睡眠＝記録日の平均） */
+function mhStats(days) { /* 表示週の数字行用（体重＝記録日の平均、kcal＝記録した日の平均、睡眠＝記録日の平均） */
   const d0 = days[0], d1 = days[days.length - 1];
   const w = weightData.filter(x => x.d >= d0 && x.d <= d1);
   const kd = days.filter(d => mealEntriesOn(d).length);
@@ -1529,10 +1531,10 @@ function renderMealHome() {
 
 /* ===== 入力ハブ（トップの下タブ「入力」から開く全画面：体重・睡眠・疲労感の入力＋食事/サプリのプリセット記録と履歴） ===== */
 let hubEl = null;
-function removeHubPage() { if (!hubEl) return; hubEl.hidden = true; hubEl = null; hubAcc = { meal: false, supp: false }; hubPAcc = { m: -1, s: -1 }; } /* navmove1: レイヤー掃除・復元ガードからの呼び出し用に残す（hubEl は常時 null で無動作） */
+function removeHubPage() { if (!hubEl) return; hubEl.hidden = true; hubEl = null; hubAcc = { meal: false, supp: false }; hubPAcc = { m: -1, s: -1 }; } /* レイヤー掃除・復元ガードからの呼び出し用に残す（hubEl は常時 null で無動作） */
 let sleepDate = null;            /* 睡眠フォームの日付（開くたび今日） */
 let hubAcc = { meal: false, supp: false }; /* 履歴アコーディオンの開閉（ページを離れたら閉じる） */
-let hubPAcc = { m: -1, s: -1 }; /* セットの中身アコーディオン（hub5・見るだけ。ページを離れたら閉じる） */
+let hubPAcc = { m: -1, s: -1 }; /* セットの中身アコーディオン（見るだけ。ページを離れたら閉じる） */
 function hubNameOf(pr) {
   if (pr.name) return escapeHtml(pr.name);
   if (!pr.items.length) return '（中身なし）';
@@ -1611,9 +1613,9 @@ function hubSuppPresetsHtml() {
     '</div><div class="ml-bd hub-pbd' + (open ? ' show' : '') + '" id="hubSuppPBd' + pi + '">' + (open ? suppItemRows(pr.items, null) : '') + '</div></div>';
   }).join('');
 }
-/* セット行タップでも開閉（hub6）：ボタン類（記録・シェブロン）のタップは元の動作だけにする（二重開閉の防止） */
+/* セット行タップでも開閉：ボタン類（記録・シェブロン）のタップは元の動作だけにする（二重開閉の防止） */
 window.hubRowTap = function (e, kind, pi) { if (e.target.closest('button')) return; hubTogglePreset(kind, pi); };
-/* セットの中身アコーディオンの開閉（hub5）：履歴と同じく、その場でクラスを切り替えて回転アニメを効かせる */
+/* セットの中身アコーディオンの開閉：履歴と同じく、その場でクラスを切り替えて回転アニメを効かせる */
 window.hubTogglePreset = function (kind, pi) {
   const pre = kind === 'm' ? 'hubMealP' : 'hubSuppP';
   const cur = hubPAcc[kind];
@@ -1697,7 +1699,7 @@ function renderHub() {
     '<div class="hub-sec"><div class="hub-h">サプリセット一覧</div>' + hubSuppPresetsHtml() + hubSuppHistoryHtml() + '</div>';
 }
 window.enterMealMode = function (tab, d0) {
-  override = null; /* navfix1 */
+  override = null;
   closePad();
   const tp = document.getElementById('topPage'); if (tp) tp.classList.add('hidden');
   const tn = document.getElementById('topNav'); if (tn) tn.classList.add('hidden');
@@ -1717,7 +1719,7 @@ function exitMealMode() {
   const home = document.getElementById('mealHomeTab'), supp = document.getElementById('mealSuppTab'), sum = document.getElementById('mealSumTab');
   if (home) home.hidden = true;
   if (supp) supp.hidden = true;
-  if (sum) sum.hidden = true; /* navmove1: まとめタブも隠す */
+  if (sum) sum.hidden = true; /* まとめタブも隠す */
 }
 function removeMealPage() {
   if (mealMode) return; /* 食事モード中はタブ側で出し入れする（戻る操作で消さない） */
@@ -1790,7 +1792,7 @@ function renderMeal() {
         '<button type="button" class="ml-go" onclick="mealEntryUpdate()">更新</button></div></div></div>'
       : '<div class="ml-acts"><button type="button" class="ml-addbtn" onclick="mealAddManual()">食品追加</button>' +
         '<button type="button" class="ml-go" onclick="mealFormDone()">' + ((fEdit >= 0 || fNew) ? '完了' : '記録') + '</button></div></div></div>');
-  h += (mealStore.presets.length ? '<div class="hub-h ml-pset-h">セット一覧</div>' : '') + mealStore.presets.map((pr, pi) => { /* preset1: 見出し追加 */
+  h += (mealStore.presets.length ? '<div class="hub-h ml-pset-h">セット一覧</div>' : '') + mealStore.presets.map((pr, pi) => { /* 見出し追加 */
     const open = mealAcc.p === pi;
     if (mealNameEdit === pi) return '<div class="ml-card ml-pcard"><div class="ml-hd"><span class="ml-no">' + (pi + 1) + '</span>' +
       '<input id="mealNameEditIn" class="ml-nameedit" type="text" maxlength="4" value="' + escapeHtml(pr.name || '') + '" onblur="mealNameSave(' + pi + ')" onkeydown="if(event.key===\'Enter\'){this.blur();}">' +
@@ -2045,7 +2047,7 @@ function renderSupp() {
         '<button type="button" class="ml-go" onclick="suppEntryUpdate()">更新</button></div></div></div>'
       : '<div class="ml-acts"><button type="button" class="ml-addbtn" onclick="suppAddManual()">サプリ追加</button>' +
         '<button type="button" class="ml-go" onclick="suppFormDone()">' + ((fEdit >= 0 || fNew) ? '完了' : '記録') + '</button></div></div></div>');
-  h += (suppStore.presets.length ? '<div class="hub-h ml-pset-h">セット一覧</div>' : '') + suppStore.presets.map((pr, pi) => { /* preset1 */
+  h += (suppStore.presets.length ? '<div class="hub-h ml-pset-h">セット一覧</div>' : '') + suppStore.presets.map((pr, pi) => {
     const open = suppAcc.p === pi;
     if (suppNameEdit === pi) return '<div class="ml-card ml-pcard"><div class="ml-hd"><span class="ml-no">' + (pi + 1) + '</span>' +
       '<input id="suppNameEditIn" class="ml-nameedit" type="text" maxlength="4" value="' + escapeHtml(pr.name || '') + '" onblur="suppNameSave(' + pi + ')" onkeydown="if(event.key===\'Enter\'){this.blur();}">' +
@@ -2127,7 +2129,7 @@ function stockHtml() {
 }
 window.stockToggle = function () {
   stockOpen = !stockOpen;
-  if (!stockOpen) { stockEdit = -1; renderSupp(); return; } /* form3: 閉じたら編集中の下書きを破棄 */
+  if (!stockOpen) { stockEdit = -1; renderSupp(); return; } /* 閉じたら編集中の下書きを破棄 */
   const card = document.querySelector('#mealSuppTab .stock-card');
   if (!card) { renderSupp(); return; }
   const bd = card.querySelector('.ml-bd'); if (bd) bd.classList.toggle('show', stockOpen);
@@ -2150,7 +2152,7 @@ window.stockSave = function () {
 };
 window.stockDelete = async function () {
   if (stockEdit < 0 || !stockStore[stockEdit]) return;
-  if (!(await window.askConfirm('「' + stockStore[stockEdit].name + '」を削除しますか？'))) return;
+  if (!(await window.askConfirm('「' + escapeHtml(stockStore[stockEdit].name) + '」を削除しますか？'))) return;
   if (transact(['stocks'], () => { stockStore.splice(stockEdit, 1); })) { stockEdit = -1; renderSupp(); }
 };
 window.suppDelEntryEditItem = function (ii) { if (suppEditEntry) { suppEditEntry.items.splice(ii, 1); renderSupp(); } };
@@ -2474,7 +2476,7 @@ function closeHistory() {
 const disp = document.getElementById('timerDisplay');
 const card = disp ? disp.closest('.bg-gray-800') : null;
 const tmCenter = disp ? disp.closest('.tm-center') : null;
-if (card) setInterval(() => { card.classList.toggle('timer-done', !!alarmInterval); }, 200);
+/* 終了時の発光（timer-done）は timerSync が状態変化のときに切り替える（常時ポーリングしない） */
 /* 中央の枠いっぱいに '00:00' が収まる文字サイズを決める。
    埋め込みフォント（DSEG7）で '00:00' を 100px 表示したときの幅は 346.4px（実測値）で固定のため、
    フォントの読み込み完了を待たず、最初からこの比率で計算する（待ち時間なし・はみ出しなし）。
@@ -2554,7 +2556,21 @@ function paintRing() {
   ringTicks.forEach((t, i) => { const on = i >= off; t.classList.toggle('on', on); t.classList.toggle('hd', on && i === off); });
 }
 safe(buildRing);
-setInterval(() => safe(paintRing), 100);
+/* タイマーの状態が変わったときだけ呼ばれる（app-core.js の syncTimerUi）。
+   カウントダウン中だけ 100ms ごとにリングを描き、止まったらタイマーも止める */
+let ringTimer = null;
+function timerSync() {
+  safe(paintRing);
+  if (card) card.classList.toggle('timer-done', !!alarmInterval);
+  if (targetEndTime) {
+    if (!ringTimer) ringTimer = setInterval(() => { if (!targetEndTime) timerSync(); else safe(paintRing); }, 100);
+  } else if (ringTimer) {
+    clearInterval(ringTimer);
+    ringTimer = null;
+  }
+}
+window.timerSync = timerSync;
+timerSync();
 
 /* ===== 専用テンキー（kg／回／有酸素の分。OSのキーボードは出さない） =====
    ・入力欄は readonly。タップで金枠ハイライト＋画面下にテンキー
@@ -3027,7 +3043,7 @@ function line(v, w, h, dates, rm, lab, ax, tap, goal) {
   return s + hits + '</svg>';
 }
 
-/* ===== 推移の計算式（vol3：総回数フォールバックを廃止し、全種目を Σ(重量+回数×0.1) で統一。自重種目も他の種目と足並みを揃える） ===== */
+/* ===== 推移の計算式（総回数フォールバックを廃止し、全種目を Σ(重量+回数×0.1) で統一。自重種目も他の種目と足並みを揃える） ===== */
 function metric(sets) {
   return Number(sets.reduce((a, s) => a + s.weight + s.reps * 0.1, 0).toFixed(1));
 }
@@ -3073,29 +3089,12 @@ function trendOf(v) {
   return { cls: 'down', txt: '下降傾向' };
 }
 
-/* ===== PR判定：今日（同日全セット合算）の metric が、昨日以前の1日単位の最高値を上回ったら true。
-   過去記録がゼロ（初回）なら対象外 ===== */
-function isPR(name, today) {
-  const prev = {};
-  workouts.filter(w => w.name.trim() === name && w.dateStr < today)
-    .forEach(w => { (prev[w.dateStr] = prev[w.dateStr] || []).push(...w.setList); });
-  const days = Object.keys(prev);
-  if (!days.length) return false;
-  const todaySets = [];
-  workouts.filter(w => w.name.trim() === name && w.dateStr === today).forEach(w => todaySets.push(...w.setList));
-  if (!todaySets.length) return false;
-  const best = Math.max(...days.map(d => metric(prev[d])));
-  return metric(todaySets) > best;
-}
-/* ===== 保存時のPR演出（saveWorkout から呼ばれる）
-   prSnap(name, dateStr) … 保存の前に呼ぶ。「その日以外の記録日があるか」「その最高値」「その日の保存前の値」を控える
-   prCheck(snap)         … 保存の後に呼ぶ。他の日の記録があり、その日の値が過去最高を超え、かつ保存前より上がっていれば true（初回記録は false） */
 function dayMetrics(name) {
   const map = {};
   workouts.filter(w => w.name.trim() === name).forEach(w => { (map[w.dateStr] = map[w.dateStr] || []).push(...w.setList); });
   return map;
 }
-/* ===== PRの種類判定（pr4）：最大重量／推定1RM／同重量回数（自重は1セット最大回数）／総負荷量 ===== */
+/* ===== PRの種類判定：最大重量／推定1RM／同重量回数（自重は1セット最大回数）／総負荷量 ===== */
 function prStats(sets) {
   const st = { maxW: 0, rm: est1RM(sets), vol: metric(sets), repsAt: {}, maxRep: 0 };
   sets.forEach(x => {
@@ -3133,6 +3132,9 @@ function prJudgeTypes(now, best, before) {
   return null;
 }
 const PR_TITLES = { maxW: '最大重量PR！', rm: '推定1RM PR！', reps: '回数PR！', vol: '総負荷量PR！' };
+/* ===== 保存時のPR演出（saveWorkout から呼ばれる）
+   prSnap(name, dateStr) … 保存の前に呼ぶ。「その日以外の記録日があるか」「その最高値」「その日の保存前の値」を控える
+   prCheck(snap)         … 保存の後に呼ぶ。他の日の記録があり、その日の値が過去最高を超え、かつ保存前より上がっていれば true（初回記録は false） */
 window.prSnap = function (name, dateStr) {
   const map = dayMetrics(name);
   const past = prPastBest(map, dateStr);
@@ -3146,7 +3148,7 @@ function prJudge(snap) {
 }
 window.prCheck = function (snap) { return prJudge(snap) !== null; }; /* 診断ページ互換のため真偽値を返す */
 window.prTitle = function (snap) { const t = prJudge(snap); return t ? PR_TITLES[t] : null; };
-/* その日がPR日か（種類不問）：ゴリラのひと言とホームのPRメダルの点灯条件（pr4で新しい判定に統一） */
+/* その日がPR日か（種類不問）：ゴリラのひと言とホームのPRメダルの点灯条件（新しい判定に統一） */
 function isPR4(name, today) {
   const map = dayMetrics(name);
   if (!map[today]) return false;
@@ -3172,7 +3174,7 @@ window.showPRModal = function (title, msg) {
   document.body.appendChild(o);
   try { navigator.vibrate && navigator.vibrate([80, 50, 80, 50, 160]); } catch (err) {}
 };
-/* 有酸素の保存ご褒美（reward1）：PRと同じハンコ演出、文字は「有酸素 +やった分！」だけ */
+/* 有酸素の保存ご褒美：PRと同じハンコ演出、文字は「有酸素 +やった分！」だけ */
 window.showCardioModal = function (minutes) { showPRModal('有酸素 +' + minutes + '分！', null); };
 const fmtSet = s => (s.weight ? s.weight + 'kg × ' + s.reps + '回' : s.reps + '回');
 const bestSet = sets => sets.reduce((b, s) => (!b || s.weight > b.weight || (s.weight === b.weight && s.reps > b.reps)) ? s : b, null);
@@ -3183,7 +3185,7 @@ let override = null;
 const dayList = () => [...new Set(workouts.map(w => w.dateStr))].sort();
 function todayType(noOverride) {
   const today = dstr(new Date());
-  if (!noOverride && override && override.day === today) return override.type; /* ホームの閲覧切替（homeType）はトップの「今日の部位」には効かせない（topfix1） */
+  if (!noOverride && override && override.day === today) return override.type; /* ホームの閲覧切替（homeType）はトップの「今日の部位」には効かせない */
   const days = dayList();
   if (days.includes(today)) return pplOf(today);
   const last = days.filter(d => d < today).pop();
@@ -3294,7 +3296,7 @@ PARTS.goals = {
   set: v => { goalsData = (v && typeof v === 'object' && !Array.isArray(v)) ? v : {}; },
   save: () => writeJson('simple_goals', goalsData)
 };
-/* ===== 種目→効く部位の対応（simple_muscle：{ 種目名: { 部位ID: 係数 } }）。保存の窓口（transact）へ登録（muscle1）
+/* ===== 種目→効く部位の対応（simple_muscle：{ 種目名: { 部位ID: 係数 } }）。保存の窓口（transact）へ登録
    判定の正はこの保存データ。名前からの推測は初回の候補出し専用で、ユーザーが確認して保存するまでは使わない ===== */
 const MUSCLES = [
   { id: 'chest', name: '胸' }, { id: 'upperChest', name: '上部胸' },
@@ -3531,7 +3533,7 @@ function renderHome() {
     const b = rec ? bestSet(rec.setList) : null;
     const s = series(n);
     const sAll = seriesAll(n);
-    const useRm = sAll.some(x => x.rm > 0); /* 調子言葉の主軸は推定1RM（自重種目は総負荷スコア。vol3で metric 統一）：trendrm1 */
+    const useRm = sAll.some(x => x.rm > 0); /* 調子言葉の主軸は推定1RM（自重種目は総負荷スコア。metric 統一） */
     const open = homeOpen === n;
     const pr = !!t && isPR4(n, today);
     const tr = trendOf(s.map(x => useRm ? x.rm : x.v));
@@ -3672,7 +3674,7 @@ let topOpenPage = ''; /* 最後に開いたトップ側ページ（下バーの�
 function syncTopNav() {
   const tn = document.getElementById('topNav');
   if (!tn) return;
-  const kids = tn.children; /* topfix3: 空き枠（span）を含む子要素で数える。button だけで数えると番号がずれて光とタップ判定が壊れる */
+  const kids = tn.children; /* 空き枠（span）を含む子要素で数える。button だけで数えると番号がずれて光とタップ判定が壊れる */
   if (!kids.length) return;
   tn.querySelectorAll('button').forEach(b => b.classList.remove('on'));
   const t = topOpenPage === 'ai' ? kids[0] : topOpenPage === 'hub' ? kids[1] : topOpenPage === 'ach' ? kids[3] : topOpenPage === 'set' ? kids[4] : kids[2];
@@ -4134,7 +4136,7 @@ function detailGraphHtml(name, n) {
   const s = seriesAll(name).slice(-n);
   if (s.length < 2) return '<div class="hm-sub">2回以上の記録でグラフが出ます。</div>';
   const sel = detailState && detailState.g != null && detailState.g < s.length ? detailState.g : s.length - 1;
-  return line(s.map(x => x.v), 320, 132, s.map(x => x.d), s.map(x => x.rm), null, null, { a: 'dt', sel: sel }, goalsData[name] || null); /* muscle2：グラフ高さ 138→132（詳細ページの余白詰め） */
+  return line(s.map(x => x.v), 320, 132, s.map(x => x.d), s.map(x => x.rm), null, null, { a: 'dt', sel: sel }, goalsData[name] || null); /* グラフ高さ 138→132（詳細ページの余白詰め） */
 }
 /* 詳細グラフ下の固定欄：選択中の日（初期は最新日）の詳細 */
 function detailInfoHtml(name, n) {
@@ -4263,7 +4265,7 @@ function goalRowHtml(st) {
   return '<div class="dt-row goal-row" data-dt="goal" role="button"><div class="hm-lb">目標</div><div><span class="dt-v">' + fmtKg(g) + 'kg</span>' + sub + '</div></div>' +
     '<div class="goal-bar"><i style="width:' + Math.min(100, pct) + '%"></i></div>';
 }
-/* 効く部位の行（muscle1：目標行の下に1行だけ。タップで編集に切り替わる） */
+/* 効く部位の行（目標行の下に1行だけ。タップで編集に切り替わる） */
 function muscleRowHtml() {
   if (detailState.muscleEdit) return muscleEditorHtml();
   const mp = muscleData[detailState.name.trim()];
@@ -4434,7 +4436,7 @@ function removeDetail() {
   detailState = null;
   homeOpen = null;
   requestRender({ view: 'home' });
-  safe(paintAnCard); /* muscle1：分析の未分類から開いて部位対応を変えた場合に、分析カードの集計も最新にする（隠れている間は描き直しても見た目は変わらない） */
+  safe(paintAnCard); /* 分析の未分類から開いて部位対応を変えた場合に、分析カードの集計も最新にする（隠れている間は描き直しても見た目は変わらない） */
 }
 function leaveDetail() {
   if (!detailEl) return;
@@ -4451,7 +4453,7 @@ function showTab(name, extra) {
   if (name !== 'workout') closeHistory(); /* 別ページへ移動したら履歴の種目一覧・セット内訳・グラフを閉じる */
   if (name !== 'cardio') closeHiit(); /* 有酸素以外へ移動したらHIITアコーディオンも閉じる（実行中でも表示だけ閉じる。中身は止めない） */
   if (name !== 'home') homeOpen = null;
-  if (name !== 'home') override = null; /* navfix1: 別ページへ行ったら部位の閲覧切替を今日に戻す */ /* ホームの種目の展開（グラフ）も閉じる。次にホームへ戻ったときは閉じた状態で描く */
+  if (name !== 'home') override = null; /* 別ページへ行ったら部位の閲覧切替を今日に戻す */ /* ホームの種目の展開（グラフ）も閉じる。次にホームへ戻ったときは閉じた状態で描く */
   const paging = resetPaging(); /* 履歴の表示件数は基準に戻す（トレーニング＝4件、有酸素＝5件） */
   Object.keys(TABS).forEach(k => {
     const el = document.getElementById(TABS[k]);
@@ -4510,12 +4512,12 @@ async function restoreSnapshot(date) {
   paintSnapshots();
 }
 window.restoreSnapshot = restoreSnapshot; /* 設定のスナップショット欄の「復元」ボタン（onclick）から呼ぶため */
-function paintSaveMark() { /* トップ右下の「○/○ 保存済」：最新の自動控えの日付（snap1） */
+function paintSaveMark() { /* トップ右下の「○/○ 保存済」：最新の自動控えの日付 */
   const el = document.getElementById('saveMark');
   if (!el) return;
   const snaps = loadSnaps();
   let warn = '';
-  try { const lim = Math.floor(730 * 0.8); if (Object.keys(mealStore.days).length >= lim || Object.keys(suppStore.days).length >= lim) warn = '<span style="color:#e5484d">（警告 保存上限8割）</span>'; } catch (e) {} /* 食事・サプリの記録日数が上限730日の8割で警告（capwarn1） */
+  try { const lim = Math.floor(730 * 0.8); if (Object.keys(mealStore.days).length >= lim || Object.keys(suppStore.days).length >= lim) warn = '<span style="color:#e5484d">（警告 保存上限8割）</span>'; } catch (e) {} /* 食事・サプリの記録日数が上限730日の8割で警告 */
   el.innerHTML = (snaps.length ? fmtD(snaps[snaps.length - 1].date) + ' 保存済' : '') + warn;
 }
 function paintSnapshots() {
@@ -4743,7 +4745,7 @@ function bodyPageHtml() {
   } else {
     h += '<div class="ai-card"><div class="ai-line"><span>まだ体重の記録がありません。入力ページから入れてください。</span></div></div>';
   }
-  /* 体重の記録フォームと推移グラフは食事ホームへ移設（meal58） */
+  /* 体重の記録フォームと推移グラフは食事ホームへ移設 */
   /* 設定 */
   const chips = (key, opts, val) => '<span class="bd-chips">' + opts.map(o =>
     '<button type="button" class="gr-btn' + (val === o[0] ? ' on' : '') + '" data-bd="' + key + '" data-v="' + o[0] + '">' + o[1] + '</button>').join('') + '</span>';
@@ -5028,7 +5030,7 @@ function hiitFinish() {
   hiitShowSetup();
   markHiitDay(d, st.cfg.name, { w: st.cfg.work, r: st.cfg.rest, n: st.cfg.rounds });
   requestRender('all');
-  /* HIIT完了のご褒美（reward2）：トーストの代わりにPRと同じハンコ演出。文字は「HIIT完了！○ラウンド！」だけ */
+  /* HIIT完了のご褒美：トーストの代わりにPRと同じハンコ演出。文字は「HIIT完了！○ラウンド！」だけ */
   try { showPRModal('HIIT完了！' + st.cfg.rounds + 'ラウンド！', null); } catch (e) { console.log(e); }
 }
 (function hiitInit() {

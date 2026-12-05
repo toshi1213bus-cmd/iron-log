@@ -54,9 +54,12 @@ function blurActive() {
 const padClose = () => { if (window.Numpad) window.Numpad.close(); };
 
 /* ===================== 保存領域（localStorage） ===================== */
+/* 保存キーの名前ルール：既存キー（simple_* / iron_*）は互換のため変更しない。新規キーは simple_ で始め、
+   集計対象（extras.js の USAGE_PREFIXES）に入っている接頭辞だけを使う。キャッシュ名は sw.js の ppl-cache-v数字 の形を維持する */
 /* 保存データの読み込み：壊れていても起動できる（壊れた中身は「キー名_broken」に退避） */
 function loadJson(key, fallback) {
-  const raw = localStorage.getItem(key);
+  let raw;
+  try { raw = localStorage.getItem(key); } catch (e) { return fallback; } /* 保存領域が使えない環境（プライベートモード等）でも起動できる */
   if (raw === null) return fallback;
   try {
     const v = JSON.parse(raw);
@@ -133,7 +136,7 @@ function sanitizeGoals(raw, stat) {
   return out;
 }
 
-/* 部位別セット数（muscle1）：部位の内部ID（固定16種。表示名は extras.js の MUSCLES が持つ） */
+/* 部位別セット数：部位の内部ID（固定16種。表示名は extras.js の MUSCLES が持つ） */
 const MUSCLE_IDS = ['chest', 'upperChest', 'deltFront', 'deltSide', 'deltRear', 'triceps', 'lats', 'upperBack', 'erector', 'biceps', 'forearm', 'quads', 'hams', 'glutes', 'calves', 'abs'];
 /* 種目→効く部位の対応（{ 種目名: { 部位ID: 係数 } }）の検証：知らない部位ID・範囲外の係数は捨て、部位が1つも残らない種目は入れない（未設定として扱う） */
 function sanitizeMuscle(raw, stat) {
@@ -215,17 +218,16 @@ function sanitizeWorkouts(rawWorkouts, stat) {
     const bad = () => { if (stat) stat.skipped++; };
     if (!item || typeof item !== 'object') return bad();
     if (!isRealDate(item.dateStr)) return bad();
-    const name = String(item.name == null ? '' : item.name).trim() || '不明な種目';
-    if (name.length > LIMITS.name) return bad();
+    const name = (String(item.name == null ? '' : item.name).trim() || '不明な種目').slice(0, LIMITS.name); /* 名前は他の検証と揃えて切り詰める（長くても記録ごと捨てない） */
     const rawSets = Array.isArray(item.setList) ? item.setList : [];
     const setList = [];
     for (const s of rawSets) {
-      if (!s || typeof s !== 'object') return bad();
+      if (!s || typeof s !== 'object') { bad(); continue; }
       const w = Number(s.weight), r = Math.round(Number(s.reps));
-      if (!isValidSet(w, r)) return bad();
+      if (!isValidSet(w, r)) { bad(); continue; } /* 不正なセットだけ捨てる（記録全体は捨てない） */
       setList.push({ weight: w, reps: r });
     }
-    if (setList.length === 0) return bad();
+    if (setList.length === 0) { if (!rawSets.length) bad(); return; } /* セットが全部不正だった分は上の bad() で数え済み（二重に数えない） */
     const id = cleanId(item.id);
     uniqueMap.set(id, { id: id, name: name, dateStr: String(item.dateStr), setList: setList });
   });
@@ -239,8 +241,10 @@ function sanitizeCardios(rawCardios, stat) {
       if (stat) stat.skipped++;
       return;
     }
+    const minutes = cleanNum(item.minutes, true);
+    if (minutes < 1) { if (stat) stat.skipped++; return; } /* 不正な分数は0分の記録にせず、記録ごと捨てる */
     const id = cleanId(item.id);
-    uniqueMap.set(id, { id: id, minutes: cleanNum(item.minutes, true), dateStr: String(item.dateStr) });
+    uniqueMap.set(id, { id: id, minutes: minutes, dateStr: String(item.dateStr) });
   });
   return Array.from(uniqueMap.values());
 }
@@ -482,12 +486,17 @@ function clearTimerRun() {
     alarmInterval = null;
   }
   targetEndTime = null;
+  syncTimerUi();
 }
+/* タイマーの見た目（目盛りリング・終了時の発光）を更新する窓口。extras.js が timerSync を登録する。
+   状態が変わるときだけ呼ぶ（常時ポーリングはしない） */
+function syncTimerUi() { try { if (window.timerSync) window.timerSync(); } catch (e) {} }
 /* ＋/−：1分単位。動作中・アラーム中でも止めてセットし直し、STARTまで待機 */
 function adjustTimer(deltaMin) {
   clearTimerRun();
   lastTimerSec = Math.max(0, Math.min(TIMER_MAX_SEC, lastTimerSec + deltaMin * 60));
   setTimerDisplay(lastTimerSec);
+  syncTimerUi();
 }
 /* START：セット済みの時間からカウントダウン（0秒なら開始しない） */
 function startTimer() {
@@ -496,6 +505,7 @@ function startTimer() {
   targetEndTime = Date.now() + lastTimerSec * 1000;
   updateTimerDisplay();
   timerInterval = setInterval(updateTimerDisplay, 200);
+  syncTimerUi();
 }
 function updateTimerDisplay() {
   if (!targetEndTime) return;
@@ -512,6 +522,7 @@ function updateTimerDisplay() {
       playSingleBeep();
       alarmInterval = setInterval(playSingleBeep, 400);
     }
+    syncTimerUi();
     return;
   }
   setTimerDisplay(Math.ceil(diff / 1000));
@@ -1010,7 +1021,7 @@ function saveCardio() {
     blurActive();
   } catch (e) { console.log(e); }
   savedFeedback(btn);
-  /* 有酸素の保存ご褒美（reward1）：PRと同じハンコ演出を毎回出す */
+  /* 有酸素の保存ご褒美：PRと同じハンコ演出を毎回出す */
   try { if (typeof showCardioModal === 'function') showCardioModal(minutes); } catch (e) { console.log(e); }
   return true;
 }

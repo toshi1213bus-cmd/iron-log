@@ -28,7 +28,7 @@
   --gold-hi-h: #e6cd95;
   --gold-lo-h: #bd9a5e;
   --gold-rgb: 201,169,106;
-  --band: #7a6a4b;   /* bar1: セット数バーの目安帯（ベタ色）＝地（--line）と金（--gold）の中間トーン */
+  --band: #7a6a4b;   /* セット数バーの目安帯（ベタ色）＝地（--line）と金（--gold）の中間トーン */
   --gold-line: rgba(var(--gold-rgb), .6);   /* ボタンなどの金枠 */
   --field-line: rgba(var(--gold-rgb), .4);  /* 入力欄の細い金枠（標準状態）。フォーカス時は --gold */
   --on-gold: #0a0a0b;
@@ -57,7 +57,7 @@
   --gold-hi-h: #b4ebf8;
   --gold-lo-h: #3fb0d6;
   --gold-rgb: 92,200,230;
-  --band: #3d7d97;   /* bar1: 目安帯（ベタ色）＝地と金の中間トーン */
+  --band: #3d7d97;   /* 目安帯（ベタ色）＝地と金の中間トーン */
   --on-gold: #04121c;
   --hover-1: #102234;
   --hover-2: #0f2031;
@@ -82,7 +82,7 @@
   --gold-hi-h: #bbf2d3;
   --gold-lo-h: #4fae7a;
   --gold-rgb: 114,214,160;
-  --band: #4c8766;   /* bar1: 目安帯（ベタ色）＝地と金の中間トーン */
+  --band: #4c8766;   /* 目安帯（ベタ色）＝地と金の中間トーン */
   --on-gold: #06140c;
   --hover-1: #16251c;
   --hover-2: #15231b;
@@ -192,7 +192,7 @@ textarea.border:focus,
 input.np-active {
   outline: none;
   border-color: transparent;
-  box-shadow: inset 0 1px 2px rgba(0,0,0,.45), 0 0 0 2px rgba(236,232,221, .9), 0 0 14px rgba(236,232,221, .25); /* glow1: 選択中は白で光る（A案） */
+  box-shadow: inset 0 1px 2px rgba(0,0,0,.45), 0 0 0 2px rgba(236,232,221, .9), 0 0 14px rgba(236,232,221, .25); /* 選択中は白で光る（A案） */
 }
 /* 高さ48pxで統一（種目名・kg・回・有酸素の分） */
 input.border,
@@ -410,7 +410,7 @@ body .ex-toggle-icon.is-open {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   align-items: center;
-  background: rgba(66, 26, 22, .95); /* バーはモード色（トレーニング=赤）：navmode1 */
+  background: rgba(66, 26, 22, .95); /* バーはモード色（トレーニング=赤） */
   border: 1px solid rgba(198, 96, 90, .6);
   border-radius: 24px;
   box-shadow: 0 10px 28px rgba(0,0,0,.5);
@@ -431,20 +431,20 @@ body .ex-toggle-icon.is-open {
 @keyframes medalFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
 /* 一枚絵の上の文字：柔らかい影で浮かせる（アート上のテキスト範囲のみ。金ボタン系は除外） */
 #tabContentHome, #tabContentWorkout, #tabContentCardio, #tabContentSettings, #topPage, .full-page, #aiPage, #bodyPage, #achPage, #exDetail, #menuEditor, #daySheet { text-shadow: 0 1px 3px rgba(0,0,0,.55), 0 0 8px rgba(0,0,0,.30); }
-.ai-btn, .ai-conf-b, .goal-chip { text-shadow: none; }
+.ai-conf-b, .goal-chip { text-shadow: none; }
 .hm-word { font-size: 12px; color: var(--text-3); margin-top: 6px; line-height: 1.55; }
 .hm-word-lb { font-size: 11px; letter-spacing: 0.1em; color: var(--gold); margin-right: 6px; }
-.ai-conf { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); margin-bottom: 10px; padding: 0 14px; } /* align6: 左端をカード（14px）に合わせる */
+.ai-conf { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); margin-bottom: 10px; padding: 0 14px; } /* 左端をカード（14px）に合わせる */
 .ai-conf-b { color: var(--on-gold); background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); border-radius: 3px; padding: 1px 9px; font-weight: 600; font-size: 12px; }
 button:not(:disabled):active { transform: scale(.98); }
 @media (prefers-reduced-motion: reduce) { .pr-box, .hm-medal { animation: none; } .pr-dust, .pr-burst { display: none; } .pr-seal { animation: none; transform: rotate(-10deg); } button { transition: none; } button:not(:disabled):active { transform: none; } }
 .hm-medal .md { display: block; width: 40px; height: 40px; filter: drop-shadow(0 1px 2px rgba(0,0,0,.65)); }
 .hm-medal-lb { font-family: var(--num); font-size: 10px; font-weight: 600; letter-spacing: 0.2em; text-indent: 0.2em; line-height: 1; color: var(--gold); }
 .hm-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
-.mh-stat { font-size: 12px; color: var(--muted); margin-bottom: 10px; } /* sum1: まとめタブの数字行（見出しとグラフの間） */
-#setPage .set-blk { background: var(--bg) !important; } /* sum1: 設定ページの復元ボタンを黒背景に（Tailwind再塗装に勝つため !important） */
-#snapList .snap-btn { background: var(--bg); } /* sum1: スナップショットの復元ボタンも黒背景 */
-.dt-row .set-unit .bd-input { padding-right: 36px; } /* sum1: 身体データの単位ラベルに数字が潜らないよう右を開ける */
+.mh-stat { font-size: 12px; color: var(--muted); margin-bottom: 10px; } /* まとめタブの数字行（見出しとグラフの間） */
+#setPage .set-blk { background: var(--bg) !important; } /* 設定ページの復元ボタンを黒背景に（Tailwind再塗装に勝つため !important） */
+#snapList .snap-btn { background: var(--bg); } /* スナップショットの復元ボタンも黒背景 */
+.dt-row .set-unit .bd-input { padding-right: 36px; } /* 身体データの単位ラベルに数字が潜らないよう右を開ける */
 /* 部位選択（PUSH/PULL/LEGS/OTHER）：下タブ・種目編集タブと同じ下線のみのタブ。非選択＝下線なし／選択中＝金文字＋2px金下線 */
 .hm-ord { display: flex; gap: 0; margin-top: 10px; border-bottom: 1px solid var(--line); }
 .hm-ord button { flex: 1; font-size: 11px; letter-spacing: 0.12em; padding: 8px 0; margin-bottom: -1px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: var(--muted); background: none; }
@@ -459,7 +459,7 @@ button:not(:disabled):active { transform: scale(.98); }
 .hm-chk.f { background: var(--gold); }
 .hm-chk.f::after { content: ''; position: absolute; left: 6px; top: 2px; width: 5px; height: 10px; border-right: 2px solid var(--on-gold); border-bottom: 2px solid var(--on-gold); transform: rotate(45deg); }
 .hm-en { font-size: 14px; font-weight: 500; }
-.dt-ttl > span.hm-en { font-size: 16px; } /* ページタイトルは16pxに統一（deliver-align1）。ホームの種目名（.hm-row2 .hm-en）と英語サブ（div.hm-en）は対象外 */
+.dt-ttl > span.hm-en { font-size: 16px; } /* ページタイトルは16pxに統一。ホームの種目名（.hm-row2 .hm-en）と英語サブ（div.hm-en）は対象外 */
 .hm-row2 .hm-en { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* 長い種目名は省略。右の操作ボタンを押しのけない */
 .hm-en.dn { color: var(--muted); }
 .hm-mini { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; padding-left: 30px; }
@@ -504,7 +504,7 @@ button:not(:disabled):active { transform: scale(.98); }
 .ms-t { flex: none; width: 52px; font-size: 11px; letter-spacing: 0.2em; color: var(--gold); font-weight: 500; }
 #menuEditor, #exDetail, #achPage, #aiPage, #bodyPage { position: fixed; inset: 0; max-width: 28rem; margin: 0 auto; background: var(--bgimg); z-index: 120; display: flex; flex-direction: column; }
 #menuEditor, #exDetail { background: var(--bgimg-cardio, var(--bgimg)); background-size: cover; background-position: center; } /* トレーニング側の詳細ページは雄叫びゴリラに統一 */
-#aiPage { background: var(--bgimg-settings, var(--bgimg)); background-size: cover; background-position: center; } /* AI分析はゴリラなしの飛沫（align3） */
+#aiPage { background: var(--bgimg-settings, var(--bgimg)); background-size: cover; background-position: center; } /* AI分析はゴリラなしの飛沫 */
 .me-head { padding: 14px 16px 0; border-bottom: 1px solid var(--line); }
 .me-tabs { display: grid; grid-template-columns: repeat(4, 1fr); margin: 12px -16px 0; }
 .me-tabs button { padding: 12px 0; font-size: 12px; letter-spacing: 0.12em; color: var(--muted); }
@@ -612,9 +612,9 @@ button.is-busy,
 .dt-date { font-size: 12px; color: var(--muted); margin-left: 10px; }
 .dt-sec-row { display: flex; align-items: center; justify-content: space-between; }
 .dt-n { display: flex; gap: 14px; letter-spacing: 0; }
-.mus-grid { display: grid; grid-template-columns: 1fr; column-gap: 14px; letter-spacing: 0; } /* muscle3: 部位別セット数の専用グリッド（.dt-n の flex 流用で16項目が潰れたバグの修正）／bar1: 2列→1列に変更（長い部位名でラベルが2行に落ちるため、ひでぴ判断） */
-.mus-grid .mv-row .dt-v, .mus-grid .mv-row .dt-u { letter-spacing: 0; } /* vol2→vol4: 部位行2行目（セット数＋負荷量＋比率）の数字と単位の字間だけ詰める */
-.mus-grid .mv-row .dt-v { font-size: 17px; } /* vol4: 部位別ブロック2行目の数字（セット数・負荷量）は、まとめPPL行の日数（.an-part .dt-v）と同じ17pxに。未分類行（.mv-row の外）は対象外で現行のまま */
+.mus-grid { display: grid; grid-template-columns: 1fr; column-gap: 14px; letter-spacing: 0; } /* 部位別セット数の専用グリッド（.dt-n の flex 流用で16項目が潰れたバグの修正）／2列→1列に変更（長い部位名でラベルが2行に落ちるため、ひでぴ判断） */
+.mus-grid .mv-row .dt-v, .mus-grid .mv-row .dt-u { letter-spacing: 0; } /* 部位行2行目（セット数＋負荷量＋比率）の数字と単位の字間だけ詰める */
+.mus-grid .mv-row .dt-v { font-size: 17px; } /* 部位別ブロック2行目の数字（セット数・負荷量）は、まとめPPL行の日数（.an-part .dt-v）と同じ17pxに。未分類行（.mv-row の外）は対象外で現行のまま */
 .dt-graph { padding: 4px 14px 14px; }
 .dt-cmp { display: grid; grid-template-columns: repeat(3, 1fr); }
 .dt-cmp .dt-cell + .dt-cell { border-left: 1px solid var(--line); }
@@ -644,11 +644,11 @@ button.is-busy,
 .help-d { font-size: 12px; line-height: 1.7; color: var(--muted); letter-spacing: 0.03em; }
 
 /* ================= 追加: 専用テンキー（kg／回／有酸素の分）。既存の変数・金枠をそのまま使う ================= */
-/* 有酸素フォーム：時間入力と保存を横並びに（修行の＋セット/保存と同じ間隔）。1行短くなる分、下も詰める（cardio1） */
+/* 有酸素フォーム：時間入力と保存を横並びに（修行の＋セット/保存と同じ間隔）。1行短くなる分、下も詰める */
 .cd-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.cd-row #cardioMinutes { border: 1px solid transparent; border-radius: 6px; width: 100%; background: linear-gradient(180deg, rgba(255,255,255,.028), rgba(255,255,255,0) 55%) padding-box, linear-gradient(var(--bg), var(--bg)) padding-box, linear-gradient(180deg, var(--gold-hi), var(--gold-lo)) border-box; } /* frame3: 中の色を種目名に合わせる（透けなし） */ /* input2: 枠色を種目名と同じ薄金（--field-line）に */
-#cardioMinutes { padding-bottom: 6px; padding-right: 32px; } /* unit1 */
-/* frame1: 修行フォームの欄＝金のグラデーション枠＋丸角6px。kg・回は右端に単位ラベル固定 */
+.cd-row #cardioMinutes { border: 1px solid transparent; border-radius: 6px; width: 100%; background: linear-gradient(180deg, rgba(255,255,255,.028), rgba(255,255,255,0) 55%) padding-box, linear-gradient(var(--bg), var(--bg)) padding-box, linear-gradient(180deg, var(--gold-hi), var(--gold-lo)) border-box; } /* 中の色を種目名に合わせる（透けなし） */ /* 枠色を種目名と同じ薄金（--field-line）に */
+#cardioMinutes { padding-bottom: 6px; padding-right: 32px; }
+/* 修行フォームの欄＝金のグラデーション枠＋丸角6px。kg・回は右端に単位ラベル固定 */
 #exerciseName, .set-row .weight-input, .set-row .reps-input {
   border: 1px solid transparent;
   border-radius: 6px;
@@ -657,14 +657,14 @@ button.is-busy,
 .set-row .weight-input, .set-row .reps-input { padding: 0 26px 6px; }
 #exerciseName:focus, .set-row .weight-input.np-active, .set-row .reps-input.np-active { border-color: transparent; }
 .set-unit { position: relative; display: block; min-width: 0; }
-.set-unit i { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-style: normal; font-size: 12px; font-weight: 700; color: var(--gold); pointer-events: none; } /* frame4: セット追加はグラデーションなし（元の金枠に戻す） */ /* cardio2: 文字が約4px下がって見える分を持ち上げる（実測） */
+.set-unit i { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-style: normal; font-size: 12px; font-weight: 700; color: var(--gold); pointer-events: none; } /* セット追加はグラデーションなし（元の金枠に戻す） */ /* 文字が約4px下がって見える分を持ち上げる（実測） */
 input.weight-input, input.reps-input { padding-bottom: 6px; } /* 修行のkg・回も同じズレ（実測 約3.6px） */
 #exerciseName { padding-bottom: 4px; } /* 種目名は実測 約1.6px */
 .cd-row #saveCardioBtn { height: 48px; padding: 0; border-radius: 3px; }
 #tabContentCardio .cd-formwrap { padding-bottom: 6px; }
-#tabContentCardio .cd-formwrap + .card-sep { border-top: none; } /* input1: フォーム直下の薄仕切り線を消す（履歴側は残す） */
+#tabContentCardio .cd-formwrap + .card-sep { border-top: none; } /* フォーム直下の薄仕切り線を消す（履歴側は残す） */
 #cardioMinutes { transition: box-shadow .28s ease; }
-#cardioMinutes.np-active { box-shadow: inset 0 1px 2px rgba(0,0,0,.45), 0 0 0 2px rgba(236,232,221, .9), 0 0 14px rgba(236,232,221, .25); } /* glow1: 他の欄と統一（白） */ /* 枠は有酸素の入力まとまり（div）が持つ。入力欄のglowではなく内側の金線 */
+#cardioMinutes.np-active { box-shadow: inset 0 1px 2px rgba(0,0,0,.45), 0 0 0 2px rgba(236,232,221, .9), 0 0 14px rgba(236,232,221, .25); } /* 他の欄と統一（白） */ /* 枠は有酸素の入力まとまり（div）が持つ。入力欄のglowではなく内側の金線 */
 body.np-open { padding-bottom: calc(var(--np-h, 226px) + 16px); }
 #numpad {
   position: fixed;
@@ -895,7 +895,7 @@ body.tp-open { padding-bottom: calc(var(--tp-h, 340px) + 16px); }
 #toast .toast-undo { font-variant-numeric: tabular-nums; margin-left: 14px; background: none; border: none; color: var(--gold); font-weight: 700; font-size: 13px; letter-spacing: 0.05em; white-space: nowrap; flex: none; cursor: pointer; padding: 4px 2px; text-decoration: underline; }
 #toast.undoable span { white-space: nowrap; }
 
-/* ================= UI/UX仕上げ（v24）：雰囲気合わせ＋動き＋空状態＋タブアイコン ================= */
+/* ================= UI/UX仕上げ：雰囲気合わせ＋動き＋空状態＋タブアイコン ================= */
 /* --- 雰囲気合わせ：Tailwind側の色だけをテーマ変数へ寄せる（文字サイズ・余白は変更しない） --- */
 .bg-gray-900 { background-color: rgba(var(--bg-rgb), .80) !important; }
 .bg-gray-800 { background-color: transparent !important; }
@@ -913,7 +913,7 @@ body.tp-open { padding-bottom: calc(var(--tp-h, 340px) + 16px); }
 
 /* --- 動き：詳細・エディタはスライドイン、日付シートは下からしっかり --- */
 @keyframes pplSheetIn { from { transform: translateY(34px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
-#exDetail, #menuEditor, #achPage, #aiPage { animation: none; } /* 全ページ即表示（meal32） */
+#exDetail, #menuEditor, #achPage, #aiPage { animation: none; } /* 全ページ即表示 */
 #daySheet .sheet-box { animation: sheetUp .38s cubic-bezier(.16,.84,.3,1); }
 
 /* --- 動き：タブ切替のフェード --- */
@@ -937,7 +937,7 @@ button:active { transform: scale(.95); }
 .empty-s { font-size: 12px; color: var(--muted); margin-bottom: 16px; }
 .empty-btn { background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); color: var(--on-gold); border: none; font-weight: 700; font-size: 13px; letter-spacing: .08em; padding: 10px 26px; border-radius: 3px; cursor: pointer; }
 
-/* ================= シャープ統一＋グラフ固定欄（v27） ================= */
+/* ================= シャープ統一＋グラフ固定欄 ================= */
 .rounded-2xl { border-color: var(--line) !important; border-radius: 3px !important; }
 .empty-box { border-radius: 3px; }
 .gr-info { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; padding: 9px 12px; border: 1px solid var(--line); border-radius: 3px; background: transparent; font-size: 12px; letter-spacing: .04em; color: var(--muted); }
@@ -948,9 +948,9 @@ button:active { transform: scale(.95); }
 .pt-sel { fill: none; stroke: var(--gold); stroke-width: 1.6; }
 .pt-sel-rm { fill: none; stroke: #d96b66; stroke-width: 1.4; }
 .an-pers { margin-top: 8px; }
-#anLower .dt-n { padding: 0 14px; } /* align6: 週間セット数の行を上のカードの中身（14px）に合わせる。vol1: 並び順変更でコンテナが #anCard→#anLower に分かれたため追随 */
-#anLower .mus-grid { padding: 0 14px; } /* muscle3: 部位別グリッドも同じ14pxに合わせる。vol1: 同上 */
-#analysisBody .an-modes, #analysisBody .an-pers { padding-left: 14px; padding-right: 14px; } /* align6: 月間推移のボタン行も14pxに */
+#anLower .dt-n { padding: 0 14px; } /* 週間セット数の行を上のカードの中身（14px）に合わせる。並び順変更でコンテナが #anCard→#anLower に分かれたため追随 */
+#anLower .mus-grid { padding: 0 14px; } /* 部位別グリッドも同じ14pxに合わせる。同上 */
+#analysisBody .an-modes, #analysisBody .an-pers { padding-left: 14px; padding-right: 14px; } /* 月間推移のボタン行も14pxに */
 .pt-hit { cursor: pointer; }
 
 /* ===== 実績（分析タブの入り口行＋専用ページ） ===== */
@@ -959,9 +959,9 @@ button:active { transform: scale(.95); }
 .ach-entry-n { font-size: 12px; color: var(--muted); }
 .ach-entry-ar { color: var(--gold); font-size: 16px; }
 .ach-count { margin-left: 10px; font-size: 12px; color: var(--muted); }
-.pf-card + .dt-sec { border-top: 1px solid var(--line); } /* align3: カード直下に端まで薄い仕切り線 */
-#achPage .dt-sec { padding-left: 16px; padding-right: 16px; } /* align5: 実績見出しの左右は入力ページ（16px）に統一 */
-/* align6: 得意種目はカードの中身が16pxになったので補正不要 */
+.pf-card + .dt-sec { border-top: 1px solid var(--line); } /* カード直下に端まで薄い仕切り線 */
+#achPage .dt-sec { padding-left: 16px; padding-right: 16px; } /* 実績見出しの左右は入力ページ（16px）に統一 */
+/* 得意種目はカードの中身が16pxになったので補正不要 */
 .ach-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px 8px; padding: 2px 14px 20px; }
 .ach-item { text-align: center; }
 .ach-medal { display: inline-block; width: 44px; height: 44px; background: url("data:image/png;base64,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") center / contain no-repeat; }
@@ -985,16 +985,16 @@ button:active { transform: scale(.95); }
 .goal-done { color: var(--gold); font-weight: 700; }
 .goal-sub { color: var(--text); opacity: .85; }
 .goal-bar { height: 4px; margin: 0 14px 4px; background: var(--line); border-radius: 2px; overflow: hidden; }
-.goal-bar i { display: block; height: 100%; background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); } /* bar1: 中身は全バー共通の金グラデに統一（高さ4px・角丸2pxは据え置き） */
+.goal-bar i { display: block; height: 100%; background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); } /* 中身は全バー共通の金グラデに統一（高さ4px・角丸2pxは据え置き） */
 .goal-edit { display: flex; align-items: center; gap: 6px; }
 .goal-input { width: 84px; padding: 6px 8px; background: var(--bg); border: 1px solid var(--gold-line); border-radius: 3px; color: var(--text); font-size: 14px; }
-#menuEditor .me-ops button, #menuEditor .me-add button { background: #000; } /* form1: 編集ページのボタンは黒背景で視認性アップ */
-.mh-wform .goal-btn { background: none; border: none; border-bottom: 1px solid var(--gold-line); border-radius: 0; color: var(--text); font-size: 12px; font-weight: 500; letter-spacing: 0.1em; padding: 4px; } /* form2: ハブの記録ボタン（.ex-edit）と同じ金下線に統一 */
+#menuEditor .me-ops button, #menuEditor .me-add button { background: #000; } /* 編集ページのボタンは黒背景で視認性アップ */
+.mh-wform .goal-btn { background: none; border: none; border-bottom: 1px solid var(--gold-line); border-radius: 0; color: var(--text); font-size: 12px; font-weight: 500; letter-spacing: 0.1em; padding: 4px; } /* ハブの記録ボタン（.ex-edit）と同じ金下線に統一 */
 .mh-wform .goal-btn.danger { border-bottom: none; color: var(--np-red); font-size: 15px; }
 .del-x { color: var(--np-red); }
-/* glow1: キーボード入力の欄も選択中は同じ白い輪 */
+/* キーボード入力の欄も選択中は同じ白い輪 */
 .ml-namein:focus, .ml-nameedit:focus, .bd-input:focus, .ren-input:focus, .ml-gin:focus, .ml-pf input:focus { box-shadow: inset 0 1px 2px rgba(0,0,0,.45), 0 0 0 2px rgba(236,232,221, .9), 0 0 14px rgba(236,232,221, .25); outline: none; }
-/* unit1: 単位ラベル（修行の.set-unitと同じ金字・右寄せ中央）を各入力へ */
+/* 単位ラベル（修行の.set-unitと同じ金字・右寄せ中央）を各入力へ */
 .cd-unit { flex: 1; min-width: 0; }
 .mh-wform .mh-unit { flex: 1; min-width: 0; }
 .mh-unit .bd-input { width: 100%; }
@@ -1006,13 +1006,13 @@ button:active { transform: scale(.95); }
 .stock-unit .ml-namein { width: 100%; }
 #stockTotal, #stockDaily { padding-right: 44px; }
 .hiit-unit { display: inline-block; }
-.hiit-in { padding-right: 24px; } /* form3: 記録の削除✕は赤で統一 */
-.stock-acts .ml-addbtn { color: var(--np-red); } /* form3: 残量チェッカーの削除は文字だけ赤 */ /* form1: 削除は✕ボタン */
+.hiit-in { padding-right: 24px; } /* 記録の削除✕は赤で統一 */
+.stock-acts .ml-addbtn { color: var(--np-red); } /* 残量チェッカーの削除は文字だけ赤 */ /* 削除は✕ボタン */
 .goal-btn { padding: 6px 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 3px; color: var(--text); font-size: 12px; cursor: pointer; }
 .goal-btn.danger { color: var(--np-red); }
 
 /* ===== プロフィール（実績ページ上部のカード） ===== */
-.pf-card { margin: 14px 14px 0; padding: 14px 2px; background: transparent; border: none; } /* align6: 中身の左右を16pxに統一 */ /* align4: カードの枠線は廃止（下の仕切り線が区切り） */
+.pf-card { margin: 14px 14px 0; padding: 14px 2px; background: transparent; border: none; } /* 中身の左右を16pxに統一 */ /* カードの枠線は廃止（下の仕切り線が区切り） */
 .pf-top { display: flex; gap: 14px; align-items: center; }
 .pf-lv { flex: none; width: 64px; height: 64px; border: 2px solid var(--gold); border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .pf-lvn { font-size: 24px; font-weight: 700; color: var(--gold); line-height: 1; font-family: var(--num); }
@@ -1021,12 +1021,12 @@ button:active { transform: scale(.95); }
 .pf-title { font-size: 17px; font-weight: 700; color: var(--text); }
 .pf-xp { font-size: 11px; color: var(--muted); margin-top: 3px; }
 .pf-bar { height: 6px; margin-top: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
-.pf-bar i { display: block; height: 100%; background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); } /* bar1: 中身は全バー共通の金グラデに統一 */
+.pf-bar i { display: block; height: 100%; background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); } /* 中身は全バー共通の金グラデに統一 */
 .pf-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 8px; margin-top: 14px; }
 .pf-sv { font-size: 15px; font-weight: 600; color: var(--text); font-family: var(--num); }
 .pf-line { margin-top: 12px; font-size: 12px; color: var(--text); }
 .pf-sec { margin-top: 14px; font-size: 11px; letter-spacing: .2em; color: var(--gold); }
-.pf-ex { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding-top: 7px; padding-left: 8px; font-size: 13px; color: var(--text); } /* align7: 種目行は見出し（16px）より少し内側の24pxに */
+.pf-ex { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding-top: 7px; padding-left: 8px; font-size: 13px; color: var(--text); } /* 種目行は見出し（16px）より少し内側の24pxに */
 .pf-exd { font-size: 11px; color: var(--muted); white-space: nowrap; }
 
 /* ===== 種目名の変更（詳細ページ） ===== */
@@ -1037,23 +1037,22 @@ button:active { transform: scale(.95); }
 .ren-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .ren-chip { padding: 6px 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; color: var(--text); font-size: 12px; cursor: pointer; }
 .ren-btns { display: flex; gap: 8px; margin-top: 12px; }
-/* ===== 効く部位（詳細ページ・muscle1） ===== */
-/* 通常表示の1行は目標行と同じ標準の厚さ（.dt-row＋標準チップ）。muscle1 の細め圧縮は muscle2 で廃止し、増えた分は下の「詳細ページの余白詰め」で相殺する */
+/* ===== 効く部位（詳細ページ） ===== */
+/* 通常表示の1行は目標行と同じ標準の厚さ（.dt-row＋標準チップ）。増えた分は下の「詳細ページの余白詰め」で相殺する */
 /* 編集：1部位1行、右に現在値と段階ボタン（.gr-btn） */
 .mus-row { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-top: 1px solid var(--line); }
 .mus-row .hm-lb { flex: 1; }
 .mus-cur { flex: none; min-width: 24px; text-align: right; color: var(--gold); font-size: 13px; }
 .mus-btns { flex: none; display: flex; gap: 12px; }
 
-/* ===== 詳細ページの余白詰め（muscle2：効く部位行を標準の厚さに戻した分を全体で相殺。#exDetail 内だけに効かせ、他ページ共用の素のルールは変えない） ===== */
+/* ===== 詳細ページの余白詰め（効く部位行を標準の厚さに戻した分を全体で相殺。#exDetail 内だけに効かせ、他ページ共用の素のルールは変えない） ===== */
 #exDetail .dt-sec { padding-top: 14px; padding-bottom: 7px; } /* 見出し4か所：16/8→14/7（−12px） */
 #exDetail .dt-cell { padding-top: 10px; padding-bottom: 10px; } /* 基本サマリー＋前回比較のセル：12→10（−8px） */
 #exDetail .dt-row.pr-row { padding-top: 9px; padding-bottom: 9px; } /* 自己ベスト3行：10→9（−6px）。目標・効く部位行は対象外 */
 #exDetail .dt-graph { padding-bottom: 10px; } /* グラフ下余白：14→10（−4px）。分析側の .dt-graph は変えない */
 #exDetail .gr-info { padding-top: 7px; padding-bottom: 7px; } /* グラフ下の情報欄：9→7（−4px）。分析側の .gr-info は変えない */
 
-/* ===== ローカル分析（「分析させる」ボタンとAI分析ページ） ===== */
-.ai-btn { display: block; width: 100%; height: 48px; margin: 12px 0; border: none; border-radius: 3px; background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); color: var(--on-gold); font-size: 15px; font-weight: 700; cursor: pointer; }
+/* ===== ローカル分析（AI分析ページ） ===== */
 .ai-per { display: flex; gap: 8px; padding: 12px 14px 0; }
 .ai-card { margin: 2px 14px 0; padding: 14px; background: var(--surface); border: 1px solid var(--gold-line); border-radius: 3px; }
 .ai-line { display: flex; gap: 8px; font-size: 14px; line-height: 1.6; color: var(--text); }
@@ -1119,7 +1118,7 @@ body::after { content: ''; position: fixed; inset: 0; z-index: -1; pointer-event
 .hiit-round { text-align: center; font-size: 13px; color: var(--muted); }
 .hiit-round b { color: var(--text); font-size: 16px; }
 .hiit-bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; margin: 12px 4px 0; }
-.hiit-bar i { display: block; height: 100%; width: 0; background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); } /* bar1: 横グラデ→全バー共通の縦グラデに統一 */
+.hiit-bar i { display: block; height: 100%; width: 0; background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); } /* 横グラデ→全バー共通の縦グラデに統一 */
 .hiit-ctrls { display: flex; gap: 12px; justify-content: center; margin-top: 18px; }
 .hiit-cbtn { width: 60px; height: 60px; border-radius: 50%; font-size: 11px; background: transparent; }
 .hiit-pause { border: 2px solid var(--gold); color: var(--gold); }
@@ -1146,27 +1145,27 @@ body:has(#mealPage:not([hidden])) #topNav, body:has(#setPage:not([hidden])) #top
    6. #mealSuppTab .stock-acts 系（残量チェッカー）は .ml-acts より詳細度で勝たせるために
       ID付きで書いてある。IDを外さない。 */
 #mealPage .dt-body, #setPage .dt-body, #achPage .dt-body, #bodyPage .dt-body { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
-#calendarCard { border-bottom: none; } /* align2: 下辺の薄い線は掲示板の二重線に任せる */
+#calendarCard { border-bottom: none; } /* 下辺の薄い線は掲示板の二重線に任せる */
 #topTicker { display: block; width: 100%; overflow: hidden; white-space: nowrap; background: none; border: none; border-top: 3px double var(--gold-line); border-bottom: 3px double var(--gold-line); margin-top: 0; padding: 5px 0; cursor: pointer; color: var(--gold); font-family: 'Barlow Condensed','Noto Sans JP',system-ui,sans-serif; font-size: 13px; letter-spacing: .08em; text-align: left; }
 #topTicker .tk-track { display: inline-flex; animation-name: tkMove; animation-timing-function: linear; animation-iteration-count: infinite; }
-#topTicker .tk-track > span { padding-right: 8px; text-shadow: none; background: linear-gradient(100deg, var(--gold) 0%, var(--gold) 42%, var(--gold-hi) 50%, var(--gold) 58%, var(--gold) 100%); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent; animation: tkShine 7s linear infinite; } /* ticker1: 他の金の光と同じトーンで、光の帯が文字の中を流れる */
-#topTicker .tk-warn { color: #e58984; -webkit-text-fill-color: #e58984; } /* ticker1: 警告だけ残量チェッカーの「なくなりました」と同じ柔らかい赤 */
+#topTicker .tk-track > span { padding-right: 8px; text-shadow: none; background: linear-gradient(100deg, var(--gold) 0%, var(--gold) 42%, var(--gold-hi) 50%, var(--gold) 58%, var(--gold) 100%); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent; animation: tkShine 7s linear infinite; } /* 他の金の光と同じトーンで、光の帯が文字の中を流れる */
+#topTicker .tk-warn { color: #e58984; -webkit-text-fill-color: #e58984; } /* 警告だけ残量チェッカーの「なくなりました」と同じ柔らかい赤 */
 @keyframes tkShine { from { background-position: 120% 0; } to { background-position: -120% 0; } }
 @keyframes tkMove { from { transform: translateX(0); } to { transform: translateX(-50%); } }
-#topToday { display: block; width: 100%; text-align: left; background: none; border: none; margin-top: 0; padding: 14px 16px 12px; color: var(--gold); cursor: pointer; transition: background .15s ease; } /* topsec1: カード帯→食事ホーム式セクション */
+#topToday { display: block; width: 100%; text-align: left; background: none; border: none; margin-top: 0; padding: 14px 16px 12px; color: var(--gold); cursor: pointer; transition: background .15s ease; } /* カード帯→食事ホーム式セクション */
 #topToday:active { background: rgba(var(--gold-rgb), .08); }
 #topToday .tt-chev { color: var(--gold); font-weight: 700; margin-left: 2px; }
-#topToday .tt-part { font-size: 32px; font-weight: 700; letter-spacing: 0.14em; line-height: 1.15; color: var(--text); } /* top1: 部位名は白＋栄養の合計数字と同じ32px */
+#topToday .tt-part { font-size: 32px; font-weight: 700; letter-spacing: 0.14em; line-height: 1.15; color: var(--text); } /* 部位名は白＋栄養の合計数字と同じ32px */
 #topToday .tt-h { display: block; font-size: 12px; letter-spacing: .14em; font-weight: 700; color: var(--gold); margin-bottom: 10px; }
 #topToday .tt-row { display: flex; align-items: baseline; justify-content: space-between; }
 #topToday .tt-sub { font-size: 13px; color: var(--muted); margin-left: 10px; letter-spacing: .06em; }
 #topToday .tt-bar { display: block; }
-#topToday .tt-prog { font-size: 13px; font-weight: 500; letter-spacing: 0.06em; color: var(--text); } /* top1: 進捗も白 */
+#topToday .tt-prog { font-size: 13px; font-weight: 500; letter-spacing: 0.06em; color: var(--text); } /* 進捗も白 */
 #topNav .ach-new-badge { position: absolute; top: 3px; right: calc(50% - 25px); background: rgba(var(--bg-rgb), .92); }
 .pf-body { margin: 10px 0 2px; }
-#saveMark { position: fixed; right: 16px; bottom: calc(94px + env(safe-area-inset-bottom, 0px)); z-index: 60; font-size: 10px; letter-spacing: .1em; color: var(--muted); pointer-events: none; } /* 最新の自動控えの日付（snap1）。全画面レイヤー（z-120）の下に隠れる */
+#saveMark { position: fixed; right: 16px; bottom: calc(94px + env(safe-area-inset-bottom, 0px)); z-index: 60; font-size: 10px; letter-spacing: .1em; color: var(--muted); pointer-events: none; } /* 最新の自動控えの日付。全画面レイヤー（z-120）の下に隠れる */
 body:not(.at-top) #saveMark { display: none; } /* トップ以外（フィットネス・食事モード）では出さない */
-#topNav { position: fixed; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); width: calc(100% - 24px); max-width: 26.5rem; display: grid; grid-template-columns: repeat(5, 1fr); align-items: center; background: rgba(21, 38, 66, .95); border: 1px solid rgba(88, 134, 205, .6); border-radius: 24px; box-shadow: 0 10px 28px rgba(0,0,0,.5); z-index: 50; } /* バーはモード色（トップ=青）：navmode1 */
+#topNav { position: fixed; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); width: calc(100% - 24px); max-width: 26.5rem; display: grid; grid-template-columns: repeat(5, 1fr); align-items: center; background: rgba(21, 38, 66, .95); border: 1px solid rgba(88, 134, 205, .6); border-radius: 24px; box-shadow: 0 10px 28px rgba(0,0,0,.5); z-index: 50; } /* バーはモード色（トップ=青） */
 #topNav button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 8px 0 9px; background: none; border: none; font-size: 12px; font-weight: 500; letter-spacing: 0.1em; color: var(--muted); cursor: pointer; }
 #topNav button svg { width: 21px; height: 21px; flex: none; }
 #topNav button.on { color: var(--gold); box-shadow: inset 0 2px 0 var(--gold); background: linear-gradient(180deg, rgba(var(--gold-rgb), .16), rgba(var(--gold-rgb), 0) 72%); }
@@ -1177,16 +1176,16 @@ body:not(.at-top) #saveMark { display: none; } /* トップ以外（フィット
 #topNav button.nav-c svg, #bottomNav button.nav-c svg, #mealNav button.nav-c svg { width: 26px; height: 26px; }
 #topNav button.nav-c.on { color: var(--on-gold); background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); box-shadow: 0 6px 16px rgba(0,0,0,.5), 0 0 0 2px var(--gold), 0 0 18px rgba(var(--gold-rgb), .55); }
 #topNav button.nav-c.on svg { filter: none; }
-/* 中央の丸は3モードとも金に統一（navmode1）：色分けはバーの色で担う */
+/* 中央の丸は3モードとも金に統一：色分けはバーの色で担う */
 /* ================= 食事モードの下タブ ================= */
-#mealNav { position: fixed; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); width: calc(100% - 24px); max-width: 26.5rem; display: none; grid-template-columns: repeat(5, 1fr); align-items: center; background: rgba(20, 54, 40, .95); border: 1px solid rgba(114, 214, 160, .55); border-radius: 24px; box-shadow: 0 10px 28px rgba(0,0,0,.5); z-index: 122; } /* バーはモード色（身体管理=緑）：navmode1 */
+#mealNav { position: fixed; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); width: calc(100% - 24px); max-width: 26.5rem; display: none; grid-template-columns: repeat(5, 1fr); align-items: center; background: rgba(20, 54, 40, .95); border: 1px solid rgba(114, 214, 160, .55); border-radius: 24px; box-shadow: 0 10px 28px rgba(0,0,0,.5); z-index: 122; } /* バーはモード色（身体管理=緑） */
 body.at-meal #mealNav { display: grid; }
 body.at-meal #bottomNav { display: none; }
 #mealSumTab, #mealSuppTab { padding: 18px 16px 110px; }
-#mealHomeTab { padding: 0; } /* navmove1: ホームは入力（#hubBody が自分の余白を持つ） */
-#mealSuppTab { padding-top: 0; } /* フォームの開始位置を食事ページに揃える（meal35） */
-#mealBody{padding-left:16px; padding-right:16px; scrollbar-width:none;} /* 食事側もサプリと同じ左右16pxの器にして、全要素の左端を揃える（meal39） */
-#mealBody::-webkit-scrollbar{width:0; height:0;} /* スクロールバーの溝（約6px）が右端を食うのを防ぐ＝サプリ側と右端を一致させる（meal41） */
+#mealHomeTab { padding: 0; } /* ホームは入力（#hubBody が自分の余白を持つ） */
+#mealSuppTab { padding-top: 0; } /* フォームの開始位置を食事ページに揃える */
+#mealBody{padding-left:16px; padding-right:16px; scrollbar-width:none;} /* 食事側もサプリと同じ左右16pxの器にして、全要素の左端を揃える */
+#mealBody::-webkit-scrollbar{width:0; height:0;} /* スクロールバーの溝（約6px）が右端を食うのを防ぐ＝サプリ側と右端を一致させる */
 #mealBody .ml-hd, #mealSuppTab .ml-hd, #mealBody .ml-bd, #mealSuppTab .ml-bd{padding-left:0; padding-right:0;}
 .hist-pager{display:flex; margin-bottom:6px; border:1px solid var(--line); border-radius:12px; overflow:hidden;}
 .hist-pbtn{flex:1; border:0; background:rgba(255,255,255,.05); color:var(--text); font:inherit; font-size:14px; font-weight:700; padding:12px 0; cursor:pointer;}
@@ -1214,14 +1213,14 @@ body.at-meal #bottomNav { display: none; }
 #mealSuppTab .stock-card .ml-bd{padding-left:14px; padding-right:14px;}
 .stock-row{display:flex; align-items:center; gap:10px; width:100%; background:none; border:0; border-bottom:1px solid rgba(255,255,255,.06); padding:11px 2px; font:inherit; cursor:pointer; text-align:left;}
 .stock-nm{font-size:13px; font-weight:700; color:var(--text); white-space:nowrap;}
-.stock-st{font-size:12px; color:var(--muted); white-space:nowrap; margin-left:auto;} /* bar1: 残量バーを廃止した分、残り日数を右寄せにする（旧 .stock-row .rc-bar{flex:1} の押し出し役を置換） */
+.stock-st{font-size:12px; color:var(--muted); white-space:nowrap; margin-left:auto;} /* 残量バーを廃止した分、残り日数を右寄せにする（旧 .stock-row .rc-bar{flex:1} の押し出し役を置換） */
 .stock-st.zero{color:#e58984;}
 .hist-date{font-size:14px; font-weight:700; color:var(--gold);}
 .hist-vol{font-size:12px; font-weight:700; color:#fff;}
 .rc-row{display:flex; align-items:center; gap:10px; padding:7px 0;}
 .rc-row + .rc-row{border-top:1px solid rgba(255,255,255,.05);}
 .rc-pt{font-size:12px; font-weight:700; letter-spacing:.14em; width:52px; flex:none;}
-.rc-bar{flex:1; height:6px; border-radius:3px; background:var(--line); overflow:hidden;} /* bar1: 地をベタに・角丸3pxに統一 */
+.rc-bar{flex:1; height:6px; border-radius:3px; background:var(--line); overflow:hidden;} /* 地をベタに・角丸3pxに統一 */
 .rc-bar i{display:block; height:100%; background:linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); border-radius:3px;}
 .rc-st{font-size:12px; color:var(--muted); white-space:nowrap; min-width:104px; text-align:right;}
 .rc-st.rest{color:#e58984;}
@@ -1229,7 +1228,7 @@ body.at-meal #bottomNav { display: none; }
 #mealNav button svg { width: 21px; height: 21px; flex: none; }
 #mealNav button.on { color: var(--gold); box-shadow: inset 0 2px 0 var(--gold); background: linear-gradient(180deg, rgba(var(--gold-rgb), .16), rgba(var(--gold-rgb), 0) 72%); }
 #mealNav button.on svg { filter: drop-shadow(0 0 6px rgba(var(--gold-rgb), .45)); }
-/* （食事側の丸も共通の金：navmode1） */
+/* （食事側の丸も共通の金） */
 .full-page { position: fixed; inset: 0; max-width: 28rem; margin: 0 auto; background: var(--bgimg); z-index: 120; display: flex; flex-direction: column; }
 #mealPage { background: var(--bgimg-meal, var(--bgimg)); background-size: cover; background-position: center; }
 #mealPage::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(rgba(0,0,0,.16), rgba(0,0,0,.16)), linear-gradient(180deg, rgba(0,0,0,.10), rgba(0,0,0,0) 26%, rgba(0,0,0,.16) 62%, rgba(0,0,0,.34)), radial-gradient(115% 88% at 50% 42%, rgba(0,0,0,0) 56%, rgba(0,0,0,.30)); } /* 食事ページにも暗幕（自動ビネットと同じ幕）を敷く */
@@ -1242,20 +1241,20 @@ body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 .hm-util-btn.gold { color: var(--gold); border: none; }
 
 /* ===== 食事管理ページ（ml-）：サンプルv5の形をテーマ変数で ===== */
-#topMeal{cursor:pointer; margin-top:14px; border-top:1px solid var(--gold-line); padding-top:8px;} /* topsec1: 栄養もセクション形式に */
+#topMeal{cursor:pointer; margin-top:14px; border-top:1px solid var(--gold-line); padding-top:8px;} /* 栄養もセクション形式に */
 .ml-sum{padding:14px 16px 12px; border-bottom:1px solid var(--line);}
-#topMeal .ml-sum{padding-top:4px;} /* water1: 水分行を入れた分、上の余白を詰めて縦幅を変えない */
-#topMeal .mh-water{padding:0 16px; font-size:12px; line-height:1.3; justify-content:flex-start; gap:10px;} /* topfix2: 水分量は左詰め */
-.ml-top{display:flex; align-items:baseline; gap:10px;} /* top1: 「合計」を数字・kcal/目標と同じラインに */
+#topMeal .ml-sum{padding-top:4px;} /* 水分行を入れた分、上の余白を詰めて縦幅を変えない */
+#topMeal .mh-water{padding:0 16px; font-size:12px; line-height:1.3; justify-content:flex-start; gap:10px;} /* 水分量は左詰め */
+.ml-top{display:flex; align-items:baseline; gap:10px;} /* 「合計」を数字・kcal/目標と同じラインに */
 .ml-top .ml-kcal{margin-top:0;}
 .ml-chev{margin-left:auto; color:var(--gold); font-size:20px; font-weight:700; line-height:1;}
 #topMeal{cursor:pointer;}
-#topMeal .mh-h{margin-left:16px; margin-right:16px;} /* topsec2: 見出しの左右を他と揃える */
+#topMeal .mh-h{margin-left:16px; margin-right:16px;} /* 見出しの左右を他と揃える */
 .ml-slb{font-size:11px; letter-spacing:.22em; color:var(--muted);}
 .ml-kcal{margin-top:2px; font-size:14px; color:var(--muted);}
 .ml-kcal b{font-size:32px; font-weight:700; color:var(--text);}
 .ml-kcal span{font-size:12px;}
-.ml-bar{height:6px; border-radius:3px; background:var(--line); overflow:hidden; margin:8px 0 4px;} /* bar1: 地をベタに・角丸3pxに統一（中身の金グラデが全バーの基準） */
+.ml-bar{height:6px; border-radius:3px; background:var(--line); overflow:hidden; margin:8px 0 4px;} /* 地をベタに・角丸3pxに統一（中身の金グラデが全バーの基準） */
 .ml-bar i{display:block; height:100%; width:0%; background:linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); border-radius:3px; transition:width .35s ease;}
 .ml-pfc1{display:flex; gap:14px; margin-top:8px;}
 .ml-pf1{flex:1; display:flex; align-items:center; gap:6px; min-width:0;}
@@ -1279,9 +1278,9 @@ body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 .ml-bd{display:none; border-top:1px solid rgba(255,255,255,.06); padding:4px 14px 13px;}
 .ml-card.open .ml-bd, .ml-bd.show{display:block;}
 .ml-icobtn{flex:none; background:none; border:none; color:var(--np-red); font-size:17px; padding:6px 4px; cursor:pointer;}
-.ml-chevbtn{flex:none; background:none; border:none; padding:6px 2px 6px 6px; cursor:pointer;} /* シェブロン単独ボタン（hub5：行の一番右端に置く） */
-.hub-pbd{display:none;} .hub-pbd.show{display:block;} /* 入力ページのセットの中身（hub5） */
-#hubBody .ml-pcard .ml-hd{cursor:pointer;} /* セット行タップで開閉（hub6） */
+.ml-chevbtn{flex:none; background:none; border:none; padding:6px 2px 6px 6px; cursor:pointer;} /* シェブロン単独ボタン（行の一番右端に置く） */
+.hub-pbd{display:none;} .hub-pbd.show{display:block;} /* 入力ページのセットの中身 */
+#hubBody .ml-pcard .ml-hd{cursor:pointer;} /* セット行タップで開閉 */
 .ml-item{display:flex; align-items:center; gap:8px; padding:5px 0; border-bottom:1px solid rgba(255,255,255,.05);}
 .ml-fn{font-size:14px;}
 .ml-fa{font-size:11px; color:var(--muted); white-space:nowrap;}
@@ -1306,7 +1305,7 @@ body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 #mealSuppTab .ml-draft .ml-hd{padding-left:0; padding-right:0;} /* サプリ：日付も入力欄の左端に揃える */
 .ml-foot{margin-top:24px; font-size:10px; color:var(--muted); line-height:1.7;}
 
-/* meal61: 仕切り線を画面端まで（負マージン＋同量パディングで中身の位置は変えない） */
+/* 仕切り線を画面端まで（負マージン＋同量パディングで中身の位置は変えない） */
 .mh-sec{margin-left:-16px; margin-right:-16px; padding-left:16px; padding-right:16px;}
 #mealBody .hm-ord, #mealSuppTab .hm-ord{margin-left:-16px; margin-right:-16px; padding-left:16px; padding-right:16px;}
 #mealBody .ml-sum, #mealSuppTab .ml-sum{margin-left:-16px; margin-right:-16px; padding-left:32px; padding-right:32px;}
@@ -1314,24 +1313,24 @@ body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 #mealBody .ml-card .ml-bd, #mealBody .ml-ecard .ml-bd, #mealSuppTab .ml-card .ml-bd, #mealSuppTab .ml-ecard .ml-bd{margin-left:-16px; margin-right:-16px; padding-left:16px; padding-right:16px;}
 .hist-row{width:auto; margin-left:-16px; margin-right:-16px; padding-left:18px; padding-right:18px;}
 
-/* 入力ハブ（deliver-hub1）：見出し＋画面端までの金の線区切り。#hubBody の左右16pxに負マージンで線だけ端まで伸ばす */
+/* 入力ハブ：見出し＋画面端までの金の線区切り。#hubBody の左右16pxに負マージンで線だけ端まで伸ばす */
 #hubBody { padding: 18px 16px calc(96px + env(safe-area-inset-bottom, 0px)); scrollbar-width: none; }
-#hubBody::-webkit-scrollbar { width: 0; height: 0; } /* スクロールバーの溝が右端を食うのを防ぐ＝食事ページ（meal41）と同方式。アコーディオン開閉で右端が縮む不具合の修正（hub4） */
+#hubBody::-webkit-scrollbar { width: 0; height: 0; } /* スクロールバーの溝が右端を食うのを防ぐ＝食事ページと同方式。アコーディオン開閉で右端が縮む不具合の修正 */
 .hub-sec { margin-top: 4px; }
 .hub-sec + .hub-sec { border-top: 1px solid var(--gold-line); margin: 16px -16px 0; padding: 14px 16px 0; }
 .hub-h, .mh-h { font-size: 12px; letter-spacing: .14em; font-weight: 700; color: var(--gold); margin-bottom: 10px; }
 .ml-pset-h { margin-top: 18px; }
-#mealBody .ml-pcard .ml-hd, #mealSuppTab .ml-pcard .ml-hd { padding-left: 12px; } /* preset1: 番号の位置をホームの一覧に合わせる（見出しから少しずらす） */ /* preset1: 食事・サプリページのセット一覧見出し（位置はホームの一覧に合わせる） */
-.mh-hrow { display: flex; align-items: center; justify-content: space-between; } /* 見出し行：右端に期間切替ボタン（meal64） */
+#mealBody .ml-pcard .ml-hd, #mealSuppTab .ml-pcard .ml-hd { padding-left: 12px; } /* 番号の位置をホームの一覧に合わせる（見出しから少しずらす） */ /* 食事・サプリページのセット一覧見出し（位置はホームの一覧に合わせる） */
+.mh-hrow { display: flex; align-items: center; justify-content: space-between; } /* 見出し行：右端に期間切替ボタン */
 .mh-spans { display: flex; gap: 10px; flex: none; margin-bottom: 10px; }
-.mh-spans .gr-btn:disabled { color: var(--disabled); border-bottom-color: var(--line); } /* 週送り：端では押せないボタンを沈める（meal65） */
+.mh-spans .gr-btn:disabled { color: var(--disabled); border-bottom-color: var(--line); } /* 週送り：端では押せないボタンを沈める */
 .hub-fatlb { font-size: 11px; color: var(--muted); margin-top: 12px; }
 .hub-fat { display: flex; gap: 8px; margin-top: 6px; }
 .hub-fat button { flex: 1; height: 40px; background: var(--bg); border: 1px solid var(--line); color: var(--muted); border-radius: 3px; font-size: 13px; font-family: inherit; cursor: pointer; }
 .hub-fat button.on { border-color: var(--gold-line); color: var(--gold); background: rgba(var(--gold-rgb), .12); }
 #hubBody .ml-pname { flex: 1; min-width: 0; }
 
-/* 入力ハブの履歴アコーディオン（deliver-hub2）：今日のみ・番号つき登録一覧・シェブロン回転 */
+/* 入力ハブの履歴アコーディオン：今日のみ・番号つき登録一覧・シェブロン回転 */
 .hub-histhd { width: calc(100% + 32px); background: none; border: none; border-bottom: 1px solid var(--line-soft); font: inherit; color: inherit; text-align: left; cursor: pointer; }
 #hubBody .hub-chev { margin-left: auto; }
 .hub-histbd { display: none; }

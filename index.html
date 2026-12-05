@@ -10,8 +10,8 @@ try { var _t = localStorage.getItem('iron_theme'); if (_t === 'ocean' || _t === 
 </script>
 <script src="https://cdn.tailwindcss.com/3.4.17"></script>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@300;500;600&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="theme.css?v=203">
-  <link rel="stylesheet" href="bg.css?v=203">
+<link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="bg.css">
 <meta name="theme-color" content="#0a0a0b">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -25,20 +25,20 @@ try { var _t = localStorage.getItem('iron_theme'); if (_t === 'ocean' || _t === 
 <!-- ================= トップページ（玄関。カレンダー＋筋トレ／食事／設定の入口） ================= -->
 <div id="topPage">
   <div id="calendarCard" class="bg-gray-800 border border-gray-700 rounded-2xl p-3.5"></div>
-  <div id="topTicker"></div> <!-- navfix1: 掲示板は表示のみ（タップで飛ばない） -->
+  <div id="topTicker"></div> <!-- 掲示板は表示のみ（タップで飛ばない） -->
   <button type="button" id="topToday" onclick="enterFitness()"></button>
   <div id="topMeal" onclick="enterMealMode()"></div>
 </div>
 
 <!-- トップ用下固定バー（筋トレ側の下タブと同じ形） -->
 <nav id="topNav">
-  <button type="button" aria-label="分析ページを開く" onclick="gateGo(this, openAiAnalysis)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20v-6"/><path d="M9.5 20V5"/><path d="M15 20v-9"/><path d="M20 20V8"/><path d="M2.5 20h19"/></svg><span>分析</span></button> <!-- 分析（deliver-navmode1：旧・空き枠） -->
-  <span class="nav-sp" aria-hidden="true"></span> <!-- 入力ハブ（deliver-hub1） -->
+  <button type="button" aria-label="分析ページを開く" onclick="gateGo(this, openAiAnalysis)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20v-6"/><path d="M9.5 20V5"/><path d="M15 20v-9"/><path d="M20 20V8"/><path d="M2.5 20h19"/></svg><span>分析</span></button> <!-- 分析（旧・空き枠） -->
+  <span class="nav-sp" aria-hidden="true"></span> <!-- 入力ハブ -->
   <button type="button" class="nav-c" aria-label="カレンダーへ戻る" onclick="gateGo(this, goCalendar)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5.5" width="16" height="15" rx="2"/><path d="M4 10.2h16"/><path d="M8.5 3.5v4M15.5 3.5v4"/></svg></button>
   <button type="button" onclick="gateGo(this, openAchievements)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c1.2-3.6 3.8-5.2 7-5.2s5.8 1.6 7 5.2"/></svg><span>プロフ</span><span class="ach-new-badge" id="topProfBadge" style="display:none"></span></button>
   <button type="button" onclick="gateGo(this, openSetPage)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.2 5.2l1.8 1.8M17 17l1.8 1.8M18.8 5.2L17 7M7 17l-1.8 1.8"/></svg><span>設定</span></button>
 </nav>
-<div id="saveMark" aria-hidden="true"></div> <!-- 最新の自動控えの日付（snap1）。トップの右下に小さく出す -->
+<div id="saveMark" aria-hidden="true"></div> <!-- 最新の自動控えの日付。トップの右下に小さく出す -->
 
 <!-- ================= 0. ホームタブ（extras.js が描画） ================= -->
 <div id="tabContentHome" class="hidden"></div>
@@ -261,8 +261,8 @@ try { var _t = localStorage.getItem('iron_theme'); if (_t === 'ocean' || _t === 
   <button type="button" data-m="summary" onclick="mealTab('summary')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><path d="M7 20v-6M12 20V6M17 20v-9"/></svg><span>まとめ</span></button>
 </nav>
 
-<script src="app-core.js?v=203"></script>
-<script src="extras.js?v=203"></script>
+<script src="app-core.js"></script>
+<script src="extras.js"></script>
 <script>
 /* サービスワーカー登録：オフラインでも開けるようにする（sw.js） */
 if ('serviceWorker' in navigator) {
