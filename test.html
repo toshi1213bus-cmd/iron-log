@@ -606,6 +606,28 @@ async function main() {
     T.swap({ ...fx, muscleData: {}, weightData: [] });
     return ok;
   });
+  test('チップの黒背景と same の白（vol5）', () => {
+    const doc = W.document, body = doc.getElementById('analysisBody');
+    const gcs = el => W.getComputedStyle(el);
+    let ok = true;
+    const mk = cls => { const s = doc.createElement('span'); s.className = 'an-bd ' + cls; s.textContent = '検証'; body.appendChild(s); return s; };
+    /* up/down/same は全て透けないベタ黒背景 */
+    ['up', 'down', 'same'].forEach(cls => {
+      const s = mk(cls); ok = ok && gcs(s).backgroundColor === 'rgb(0, 0, 0)'; s.remove();
+    });
+    /* same は白字・白枠 */
+    const sm = mk('same'); const scs = gcs(sm);
+    ok = ok && scs.color === 'rgb(255, 255, 255)' && scs.borderTopColor === 'rgb(255, 255, 255)';
+    sm.remove();
+    /* up（金）・down（赤）の色は従来どおり */
+    const probe = doc.createElement('span'); probe.style.color = 'var(--gold)'; body.appendChild(probe);
+    const gold = gcs(probe).color; probe.remove();
+    const up = mk('up'); ok = ok && gcs(up).color === gold && gcs(up).borderTopColor !== 'rgb(255, 255, 255)'; up.remove();
+    const dn = mk('down'); ok = ok && gcs(dn).color === 'rgb(192, 96, 90)' && gcs(dn).borderTopColor === 'rgb(192, 96, 90)'; dn.remove();
+    /* none（記録なし）は対象外で現行のまま：背景は透明 */
+    const nn = mk('none'); ok = ok && gcs(nn).backgroundColor === 'rgba(0, 0, 0, 0)'; nn.remove();
+    return ok;
+  });
   test('スナップショットから復元', async () => {
     T.swap({
       workouts: [{ id: 's1', name: 'デッドリフト', dateStr: iso(-3), setList: [{ weight: 100, reps: 5 }] }],

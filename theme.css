@@ -865,10 +865,11 @@ body.tp-open { padding-bottom: calc(var(--tp-h, 340px) + 16px); }
 .an-part .dt-v { font-size: 17px; }
 .dt-cell .an-bd { margin-top: 4px; }
 /* 前週比・前月比バッジ（％は使わず差分のみ）。増＝金／減＝赤／±0・記録なし＝控えめ */
-.an-bd { display: inline-block; font-size: 11px; line-height: 1.5; letter-spacing: 0.05em; white-space: nowrap; padding: 0 6px; border: 1px solid var(--line); border-radius: 3px; color: var(--muted); }
+.an-bd { display: inline-block; font-size: 11px; line-height: 1.5; letter-spacing: 0.05em; white-space: nowrap; padding: 0 6px; border: 1px solid var(--line); border-radius: 3px; color: var(--muted); background: #000; }
 .an-bd.up { color: var(--gold); border-color: var(--gold-line); }
 .an-bd.down { color: #c0605a; border-color: #c0605a; }
-.an-bd.none { border-color: transparent; padding: 0; }
+.an-bd.same { color: #fff; border-color: #fff; }
+.an-bd.none { border-color: transparent; padding: 0; background: transparent; }
 
 /* ================= 追加: タブ切替のふわっとしたフェード（0.15s・わずかに下から浮き上がる）
    非表示→表示になるたびに自動で再生される。transform は使わない（position: fixed の子の基準がずれるため。top で動かす） ================= */
