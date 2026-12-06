@@ -1788,6 +1788,7 @@ function renderMeal() {
     '<div class="ml-bd show">' +
     '<div class="ml-frow"><input id="mealName" class="ml-namein" type="text" placeholder="食品名" autocomplete="off">' +
     '<span class="set-unit gin-unit"><input id="mealG" class="ml-gin" type="text" readonly inputmode="none"><i>g</i></span></div>' +
+    '<div id="mealCand"></div>' +
     '<div class="ml-cap">食べた量のPFCをそのまま入れてね（kcalは自動計算）</div>' +
     '<div class="ml-frow3">' +
     '<div class="ml-pf"><span>P</span><span class="set-unit pf-unit"><input id="mealP" type="text" readonly inputmode="none"><i>g</i></span></div>' +
@@ -1814,6 +1815,7 @@ function renderMeal() {
   h += mealHistoryHtml();
   h += '<div class="ml-foot">kcalはPFCから自動計算（P×4・F×9・C×4）。グラムを空にすると100gで計算します。</div>';
   body.innerHTML = h;
+  mealCandReset();
   mealStore.presets.forEach((pr, pi) => { window['mealDelPresetItem_' + pi] = ii => { mealMut(() => { mealStore.presets[pi].items.splice(ii, 1); }); renderMeal(); }; });
 }
 let mealEditWork = null;      /* preset edit working copy */
@@ -5111,4 +5113,148 @@ step(() => enterTop()); /* 起動はトップページ（カレンダー＋入�
 step(() => { ensureDailySnapshot(); requestPersist(); paintSnapshots(); }); /* その日のスナップショット作成と永続化の要求 */
 step(() => fitTimer(true));
 step(() => { if (storageWarn) window.alert('保存データの一部を読み込めませんでした。バックアップから復元してください。', 7000); });
+})();
+
+/* ================= 食品候補（food試作の検索を食事フォームへ、2026-12-07） =================
+   ・食品名を打つと候補を出すだけの補助。選ばなければ手入力が従来通り使える（手入力は無改造）
+   ・候補タップで食品名とPFC（グラム換算）が既存の欄に入る。グラム変更で再換算、PFCを手直しすると連動は切れる
+   ・データは foods-data.js（window.PPLFoodData、成分表から整理した441件） */
+const MC_STATE_LABEL = { 'ゆで':'茹','焼き':'焼','蒸し':'蒸','油いため':'炒','から揚げ':'唐揚','塩ゆで':'塩茹','電子レンジ調理':'レンジ','つくだ煮':'佃煮','いり':'煎','水煮缶詰':'水煮缶' };
+function mcStateLabel(st){ return st ? (MC_STATE_LABEL[st] || st) : null; }
+function mcToHira(s){ return s.replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60)); }
+function mcNorm(s){ return mcToHira(s).toLowerCase().replace(/[ 　・\-ー_]/g, '').replace(/（/g, '(').replace(/）/g, ')'); }
+function mcTokens(s){ return s.split(/[ 　]+/).map(mcNorm).filter(Boolean); }
+function mcGroups(){
+  const D = window.PPLFoodData;
+  if (!D) return [];
+  return D.groups.map(g => ({
+    name: g.n, disp: g.d, fishGroup: !!g.fg,
+    kids: g.ks.map(k => ({ name: k.tn, dispName: k.fn, state: k.st || null, label: k.lb || null, wide: !!k.w, ord: k.ord, kcal: k.kcal, p: k.p, f: k.f, c: k.c, custom: !!k.cu }))
+  }));
+}
+function mcSearch(q){
+  const D = window.PPLFoodData;
+  if (!D) return [];
+  const raw = q.trim();
+  if (!raw) return [];
+  const termSets = [mcTokens(raw)];
+  const alias = (D.alias || {})[mcNorm(raw)];
+  if (alias) termSets.push(mcTokens(alias));
+  const out = [];
+  for (const g of mcGroups()){
+    const nameTokens = mcTokens(g.name).concat(mcTokens(g.disp));
+    const kidTokens = g.kids.flatMap(k => mcTokens(k.name));
+    const hit = termSets.some(ts => ts.every(t => nameTokens.some(nt => nt.includes(t)) || kidTokens.some(kt => kt.includes(t))));
+    if (hit) out.push(g);
+  }
+  return out;
+}
+let mcSel = null;    /* 選択中の食品 {fn, kcal, p, f, c}（100gあたり） */
+let mcLinked = false;
+function mealCandReset(){
+  mcSel = null; mcLinked = false;
+  const el = document.getElementById('mealCand');
+  if (el) el.innerHTML = '';
+}
+function mcPfcText(k){ return 'P' + k.p + ' F' + k.f + ' C' + k.c; }
+function mcRenderCand(list){
+  const el = document.getElementById('mealCand');
+  if (!el) return;
+  el.innerHTML = '';
+  for (const g of list){
+    if (g.kids.length === 1){
+      const k = g.kids[0];
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'mc-flat';
+      const nm = document.createElement('span'); nm.textContent = g.disp; b.appendChild(nm);
+      if (k.state){ const s = document.createElement('span'); s.className = 'mc-st'; s.textContent = mcStateLabel(k.state); b.appendChild(s); }
+      if (k.custom){ const s = document.createElement('span'); s.className = 'mc-n'; s.textContent = '目安'; b.appendChild(s); }
+      const pf = document.createElement('span'); pf.className = 'mc-pfc'; pf.textContent = mcPfcText(k); b.appendChild(pf);
+      b.onclick = () => mcSelect(k);
+      el.appendChild(b);
+    } else {
+      const d = document.createElement('div');
+      d.className = 'mc-parent';
+      const h = document.createElement('button');
+      h.type = 'button'; h.className = 'mc-phead';
+      const nm = document.createElement('span'); nm.className = 'mc-nm'; nm.textContent = g.disp; h.appendChild(nm);
+      const n = document.createElement('span'); n.className = 'mc-n'; n.textContent = g.kids.length + '種'; h.appendChild(n);
+      const cv = document.createElement('span'); cv.className = 'mc-chev'; cv.textContent = '›'; h.appendChild(cv);
+      h.onclick = () => {
+        const open = d.classList.toggle('open');
+        let body = d.querySelector('.mc-body');
+        if (open && !body){
+          body = document.createElement('div'); body.className = 'mc-body';
+          const ORDER = { '生': 0, '焼き': 1, 'ゆで': 2 };
+          const kids = [...g.kids].sort((a, b2) => (a.ord ?? ORDER[a.state] ?? 9) - (b2.ord ?? ORDER[b2.state] ?? 9));
+          for (const k of kids){
+            const c = document.createElement('button');
+            c.type = 'button'; c.className = 'mc-child';
+            const chip = document.createElement('span'); chip.className = k.wide ? 'mc-chip wide' : 'mc-chip'; chip.textContent = k.label || mcStateLabel(k.state) || '—'; c.appendChild(chip);
+            if (k.label && k.state){ const s = document.createElement('span'); s.className = 'mc-st'; s.textContent = mcStateLabel(k.state); c.appendChild(s); }
+            const pf = document.createElement('span'); pf.textContent = mcPfcText(k); c.appendChild(pf);
+            if (k.custom){ const s = document.createElement('span'); s.className = 'mc-n'; s.textContent = '目安'; c.appendChild(s); }
+            const kc = document.createElement('span'); kc.className = 'mc-pfc'; kc.textContent = k.kcal + 'kcal'; c.appendChild(kc);
+            c.onclick = () => mcSelect(k);
+            body.appendChild(c);
+          }
+          d.appendChild(body);
+        } else if (body){ body.style.display = open ? '' : 'none'; }
+      };
+      d.appendChild(h);
+      el.appendChild(d);
+    }
+  }
+}
+function mcFill(){
+  if (!mcSel) return;
+  const gEl = document.getElementById('mealG');
+  const gv = gEl ? parseFloat(gEl.value) : NaN;
+  const gram = isFinite(gv) && gv > 0 ? gv : 100;
+  const r1 = v => (Math.round(v * gram / 10) / 10).toString();
+  const set = (id, v) => { const e = document.getElementById(id); if (e) e.value = v; };
+  set('mealP', r1(mcSel.p)); set('mealF', r1(mcSel.f)); set('mealC', r1(mcSel.c));
+}
+function mcSelect(k){
+  const nameEl = document.getElementById('mealName');
+  const gEl = document.getElementById('mealG');
+  mcSel = { fn: k.dispName, kcal: k.kcal, p: k.p, f: k.f, c: k.c };
+  mcLinked = true;
+  if (nameEl) nameEl.value = k.dispName;
+  if (gEl && !gEl.value) gEl.value = '100';
+  mcFill();
+  const el = document.getElementById('mealCand');
+  if (el) el.innerHTML = '';
+}
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (!t || !t.id) return;
+  if (t.id === 'mealName'){
+    if (mcSel && t.value !== mcSel.fn){ mcSel = null; mcLinked = false; }
+    const q = t.value.trim();
+    if (!q){ const el = document.getElementById('mealCand'); if (el) el.innerHTML = ''; return; }
+    mcRenderCand(mcSearch(q).slice(0, 40));
+  } else if (t.id === 'mealG'){
+    if (mcLinked) mcFill();
+  } else if (t.id === 'mealP' || t.id === 'mealF' || t.id === 'mealC'){
+    if (mcLinked) mcLinked = false; /* PFCを手直ししたら連動を切る（手で入れた値を守る） */
+  }
+});
+(function mcStyle(){
+  const st = document.createElement('style');
+  st.textContent =
+    '#mealCand{margin:2px 0 4px;}' +
+    '.mc-flat,.mc-phead{display:flex;align-items:center;gap:8px;width:100%;background:rgba(255,255,255,.03);border:1px solid #2a2a2c;border-radius:6px;color:#ece8dd;font-size:14px;text-align:left;padding:10px 12px;margin-bottom:6px;cursor:pointer;}' +
+    '.mc-parent{border:1px solid #2a2a2c;border-radius:6px;margin-bottom:6px;overflow:hidden;background:rgba(255,255,255,.02);}' +
+    '.mc-phead{border:none;margin:0;background:none;border-radius:0;}' +
+    '.mc-nm{flex:1;min-width:0;}' +
+    '.mc-chev{color:#c9a96a;font-weight:700;transition:transform .2s;}' +
+    '.mc-parent.open .mc-chev{transform:rotate(90deg);}' +
+    '.mc-n{font-size:11px;color:#b8b2a2;border:1px solid #2a2a2c;border-radius:99px;padding:1px 7px;flex:none;}' +
+    '.mc-st{flex:none;font-size:11px;color:#c9a96a;border:1px solid rgba(201,169,106,.5);border-radius:99px;padding:1px 7px;}' +
+    '.mc-pfc{margin-left:auto;font-size:11px;color:#b8b2a2;flex:none;}' +
+    '.mc-child{display:flex;align-items:center;gap:8px;width:100%;background:none;border:none;border-top:1px solid #2a2a2c;color:#ece8dd;font-size:14px;text-align:left;padding:10px 12px 10px 20px;cursor:pointer;}' +
+    '.mc-chip{flex:none;font-size:12px;font-weight:700;color:#c9a96a;width:64px;}' +
+    '.mc-chip.wide{width:auto;}';
+  document.head.appendChild(st);
 })();
