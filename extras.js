@@ -1813,7 +1813,7 @@ function renderMeal() {
       '<div class="ml-bd">' + (open ? mealPresetBody(pi) : '') + '</div></div>';
   }).join('');
   h += mealHistoryHtml();
-  h += '<div class="ml-foot">kcalはPFCから自動計算（P×4・F×9・C×4）。グラムを空にすると100gで計算します。</div>';
+  h += '<div class="ml-foot">食品名を打つと候補が出ます（選ばなくても手入力できます）。kcalはPFCから自動計算（P×4・F×9・C×4）。グラムを空にすると100gで計算します。</div>';
   body.innerHTML = h;
   mealCandReset();
   mealStore.presets.forEach((pr, pi) => { window['mealDelPresetItem_' + pi] = ii => { mealMut(() => { mealStore.presets[pi].items.splice(ii, 1); }); renderMeal(); }; });
