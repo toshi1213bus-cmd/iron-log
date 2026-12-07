@@ -1595,7 +1595,7 @@ window.hubFatSet = function (v) {
   if (ok) renderHub();
 };
 function hubMealPresetsHtml() {
-  if (!mealStore.presets.length) return '<div class="ml-empty">まだセットがない（食事ページで登録できます）</div>';
+  if (!mealStore.presets.length) return '<div class="hm-empty-ttl">まだ食事セットがありません</div><button type="button" class="hm-empty-btn" onclick="hubGoMealPreset()">食事セットを登録する</button><div class="hm-empty-note">次からは食事ページ上部の『セット登録』からも登録できます</div>';
   return mealStore.presets.map((pr, pi) => {
     const open = hubPAcc.m === pi;
     return '<div class="ml-card ml-pcard"><div class="ml-hd" onclick="hubRowTap(event,\'m\',' + pi + ')">' +
@@ -1608,7 +1608,7 @@ function hubMealPresetsHtml() {
   }).join('');
 }
 function hubSuppPresetsHtml() {
-  if (!suppStore.presets.length) return '<div class="ml-empty">まだセットがない（サプリページで登録できます）</div>';
+  if (!suppStore.presets.length) return '<div class="hm-empty-ttl">まだサプリセットがありません</div><button type="button" class="hm-empty-btn" onclick="hubGoSuppPreset()">サプリセットを登録する</button><div class="hm-empty-note">次からはサプリページ上部の『セット登録』からも登録できます</div>';
   return suppStore.presets.map((pr, pi) => {
     const open = hubPAcc.s === pi;
     return '<div class="ml-card ml-pcard"><div class="ml-hd" onclick="hubRowTap(event,\'s\',' + pi + ')">' +
@@ -1619,6 +1619,9 @@ function hubSuppPresetsHtml() {
     '</div><div class="ml-bd hub-pbd' + (open ? ' show' : '') + '" id="hubSuppPBd' + pi + '">' + (open ? suppItemRows(pr.items, null) : '') + '</div></div>';
   }).join('');
 }
+/* ハブの空表示ボタン：食事／サプリページへ移って、そのままセット登録を始める */
+window.hubGoMealPreset = function () { mealTab('record'); mealTabMode('preset'); };
+window.hubGoSuppPreset = function () { mealTab('supp'); suppTabMode('preset'); };
 /* セット行タップでも開閉：ボタン類（記録・シェブロン）のタップは元の動作だけにする（二重開閉の防止） */
 window.hubRowTap = function (e, kind, pi) { if (e.target.closest('button')) return; hubTogglePreset(kind, pi); };
 /* セットの中身アコーディオンの開閉：履歴と同じく、その場でクラスを切り替えて回転アニメを効かせる */
