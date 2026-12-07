@@ -484,10 +484,10 @@ button:not(:disabled):active { transform: scale(.98); }
 .cal-head button { width: 44px; height: 36px; font-size: 22px; line-height: 1; color: var(--gold); }
 .cal-head button:disabled { color: var(--disabled); }
 .cal-title { font-family: var(--num); font-size: 20px; font-weight: 500; letter-spacing: 0.1em; }
-.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 4px; text-align: center; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 4px; column-gap: 4px; text-align: center; }
 .cal-w { font-size: 11px; color: var(--muted); padding: 4px 0 6px; letter-spacing: 0.1em; }
-.cal-d { padding: 5px 0 4px; border: 1px solid transparent; border-radius: 3px; display: flex; flex-direction: column; align-items: center; gap: 3px; font-family: var(--num); font-size: 16px; line-height: 1; }
-.cal-d.today { border-color: var(--gold-line); color: var(--gold); }
+.cal-d { padding: 5px 0 4px; border: 1px solid transparent; border-radius: 6px; background: linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(180deg, var(--gold-hi), var(--gold-lo)) border-box; display: flex; flex-direction: column; align-items: center; gap: 3px; font-family: var(--num); font-size: 16px; line-height: 1; }
+.cal-d.today { color: var(--gold); box-shadow: 0 0 0 2px rgba(236,232,221, .9), 0 0 14px rgba(236,232,221, .25); } /* 今日は入力欄の選択中と同じ白い輪＋光を金枠の上に重ねる */
 .cal-m { height: 8px; display: flex; gap: 3px; align-items: center; }
 .cal-dot, .cal-ring { display: inline-block; width: 8px; height: 8px; border-radius: 50%; box-sizing: border-box; }
 .cal-dot { background: var(--gold); }
