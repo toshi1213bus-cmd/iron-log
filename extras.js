@@ -2718,7 +2718,7 @@ document.addEventListener('focusin', e => {
    ・カナ面はフリック入力（タップ・左・上・右・下）。漢字変換はできないため、
      「キーボード」キーで通常のキーボードに切り替える逃げ道を用意する
    ・入力欄は readonly。タップで金枠ハイライト（input.np-active を流用）＋画面下にパッド ===== */
-const TP_SEL = '#exerciseName, #meInput, #meName, #renInput';
+const TP_SEL = '#exerciseName, #meInput, #meName, #renInput, .hiit-mv-input';
 const tpEl = document.createElement('div');
 tpEl.id = 'textpad';
 tpEl.setAttribute('aria-hidden', 'true');
@@ -4872,16 +4872,103 @@ const HIIT_PRESETS = [
   { name: 'イージー', work: 30, rest: 30, rounds: 6 }
 ];
 const HIIT_PREP_SEC = 10;
-let hiitCfg = { name: 'タバタ', work: 20, rest: 10, rounds: 8 };
+const HIIT_MOVES_MAX = 8; /* 動きリストの上限（hiitCfg 読み込みより前に置く：読み込み時の検証で使うため） */
+let hiitCfg = { name: 'タバタ', work: 20, rest: 10, rounds: 8, moves: [] };
 try {
   const sv = JSON.parse(localStorage.getItem('iron_hiit_cfg') || 'null');
   if (sv && isFinite(sv.work) && isFinite(sv.rest) && isFinite(sv.rounds)) {
-    hiitCfg = { name: typeof sv.name === 'string' ? sv.name : 'カスタム', work: sv.work | 0, rest: sv.rest | 0, rounds: sv.rounds | 0 };
+    hiitCfg = { name: typeof sv.name === 'string' ? sv.name : 'カスタム', work: sv.work | 0, rest: sv.rest | 0, rounds: sv.rounds | 0, moves: hiitCleanMoves(sv.moves) };
   }
 } catch (e) {}
 let hiitState = null; /* 実行中：{ cfg, phases, i, endAt, timer, paused, remainMs, totalSec, dateStr, wake } */
 
 function hiitSaveCfg() { try { localStorage.setItem('iron_hiit_cfg', JSON.stringify(hiitCfg)); } catch (e) {} }
+/* 動きリスト：最大8件・各16字・前後空白を除き、空欄は詰める。実行中はラウンドがこのリストを順に繰り返す */
+function hiitCleanMoves(raw) {
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  raw.forEach(v => {
+    const s = String(v == null ? '' : v).trim().slice(0, 16);
+    if (s) out.push(s);
+  });
+  return out.slice(0, HIIT_MOVES_MAX);
+}
+function hiitMoveRowHtml(v) {
+  return '<div class="hiit-mv-row">' +
+    '<span class="hiit-mv-num"></span>' +
+    '<input type="text" readonly inputmode="none" class="border hiit-mv-input" maxlength="16" placeholder="動きの名前" value="' + escapeHtml(v || '') + '">' +
+    '<button type="button" class="del-x" onclick="hiitMoveDel(this)" aria-label="この動きを削除">✕</button>' +
+    '</div>';
+}
+function hiitMoveNums() {
+  const rows = document.querySelectorAll('#hiitMoves .hiit-mv-row');
+  rows.forEach((row, i) => {
+    const num = row.querySelector('.hiit-mv-num');
+    if (num) num.textContent = (i + 1) + '.';
+    const del = row.querySelector('button');
+    if (del) del.style.visibility = rows.length <= 1 ? 'hidden' : 'visible';
+  });
+  const add = document.getElementById('hiitMoveAdd');
+  if (add) add.disabled = rows.length >= HIIT_MOVES_MAX;
+}
+function hiitMovesFromInputs() {
+  const vals = [];
+  document.querySelectorAll('#hiitMoves .hiit-mv-input').forEach(inp => vals.push(inp.value));
+  return hiitCleanMoves(vals);
+}
+/* 欄の再描画。入力中（文字パッド／キーボード使用中）の欄がある時は壊さないよう描き直さない */
+function hiitRenderMoves(animateLast) {
+  const box = document.getElementById('hiitMoves');
+  if (!box) return;
+  const act = document.activeElement;
+  if (act && box.contains(act)) return;
+  if (typeof tpInput !== 'undefined' && tpInput && box.contains(tpInput)) return;
+  const list = (hiitCfg.moves && hiitCfg.moves.length) ? hiitCfg.moves : [''];
+  box.innerHTML = list.map(v => hiitMoveRowHtml(v)).join('');
+  box.querySelectorAll('.hiit-mv-input').forEach(inp => {
+    inp.addEventListener('input', hiitMoveOnInput);
+    inp.addEventListener('change', hiitMoveOnInput);
+  });
+  if (animateLast) {
+    const rows = box.querySelectorAll('.hiit-mv-row');
+    const last = rows[rows.length - 1];
+    if (last) last.classList.add('row-in');
+  }
+  hiitMoveNums();
+}
+function hiitMoveOnInput() {
+  hiitCfg = Object.assign({}, hiitCfg, { moves: hiitMovesFromInputs() });
+  hiitSaveCfg();
+}
+window.hiitMoveAdd = function () {
+  const box = document.getElementById('hiitMoves');
+  if (!box) return;
+  if (box.querySelectorAll('.hiit-mv-row').length >= HIIT_MOVES_MAX) return;
+  const div = document.createElement('div');
+  div.innerHTML = hiitMoveRowHtml('');
+  const row = div.firstElementChild;
+  box.appendChild(row);
+  row.classList.add('row-in');
+  const inp = row.querySelector('.hiit-mv-input');
+  if (inp) {
+    inp.addEventListener('input', hiitMoveOnInput);
+    inp.addEventListener('change', hiitMoveOnInput);
+  }
+  hiitMoveNums();
+  hiitMoveOnInput();
+};
+window.hiitMoveDel = function (btn) {
+  const box = document.getElementById('hiitMoves');
+  if (!box || !btn) return;
+  const rows = box.querySelectorAll('.hiit-mv-row');
+  if (rows.length <= 1) return;
+  const row = btn.closest ? btn.closest('.hiit-mv-row') : null;
+  if (!row) return;
+  if (typeof tpInput !== 'undefined' && tpInput && row.contains(tpInput) && window.TextPad) window.TextPad.close();
+  row.remove();
+  hiitMoveNums();
+  hiitMoveOnInput();
+};
 function hiitPhases(cfg) {
   const ph = [{ k: 'prep', sec: HIIT_PREP_SEC, round: 0 }];
   for (let r = 1; r <= cfg.rounds; r++) {
@@ -4898,7 +4985,7 @@ function hiitCfgFromInputs() {
   const work = isFinite(w) ? w : 0, rest = isFinite(r) ? r : 0, rounds = isFinite(n) ? n : 0;
   if (work < 5 || work > 3600 || rest < 0 || rest > 3600 || rounds < 1 || rounds > 99) return null;
   const hit = HIIT_PRESETS.find(pp => pp.work === work && pp.rest === rest && pp.rounds === rounds);
-  return { name: hit ? hit.name : 'カスタム', work: work, rest: rest, rounds: rounds };
+  return { name: hit ? hit.name : 'カスタム', work: work, rest: rest, rounds: rounds, moves: hiitMovesFromInputs() };
 }
 function hiitPaintChips() {
   const w = parseInt(document.getElementById('hiitWork').value, 10);
@@ -4926,6 +5013,7 @@ function hiitSyncSetup() {
   document.getElementById('hiitWork').value = hiitCfg.work;
   document.getElementById('hiitRest').value = hiitCfg.rest;
   document.getElementById('hiitRounds').value = hiitCfg.rounds;
+  hiitRenderMoves(false);
   hiitPaintChips();
   hiitPaintTotal();
 }
@@ -4973,6 +5061,18 @@ function hiitRenderRun() {
   const phaseEl = document.getElementById('hiitPhase');
   phaseEl.textContent = ph.k === 'prep' ? '準備' : ph.k === 'work' ? '運動' : '休憩';
   phaseEl.style.color = ph.k === 'work' ? 'var(--np-red)' : ph.k === 'rest' ? 'var(--gold)' : '';
+  const mvEl = document.getElementById('hiitMove');
+  if (mvEl) {
+    const mv = st.moves || [];
+    let mvTxt = '', mvColor = 'var(--text)';
+    if (mv.length) {
+      if (ph.k === 'prep') { mvTxt = mv[0]; }
+      else if (ph.k === 'work') { mvTxt = mv[(ph.round - 1) % mv.length]; mvColor = 'var(--np-red)'; }
+      else if (ph.k === 'rest') { mvTxt = mv[ph.round % mv.length]; mvColor = 'var(--gold)'; }
+    }
+    mvEl.textContent = mvTxt;
+    mvEl.style.color = mvColor;
+  }
   document.getElementById('hiitDisplay').textContent = fmtTimer(remainSec);
   document.getElementById('hiitRound').innerHTML = ph.k === 'prep'
     ? 'まもなく開始 ・ ' + escapeHtml(st.cfg.name)
@@ -4982,7 +5082,9 @@ function hiitRenderRun() {
   el += ph.sec - remainSec;
   document.getElementById('hiitBarFill').style.width = Math.min(100, Math.round(el / st.totalSec * 100)) + '%';
   const nx = st.phases[st.i + 1];
-  document.getElementById('hiitNext').textContent = nx ? '次は ' + (nx.k === 'work' ? '運動' : '休憩') + ' ' + nx.sec + '秒' : '次で終了';
+  document.getElementById('hiitNext').textContent = !nx ? '次で終了'
+    : (st.moves && st.moves.length && ph.k === 'rest') ? '次は 運動 ' + nx.sec + '秒'
+    : '次は ' + (nx.k === 'work' ? '運動' : '休憩') + ' ' + nx.sec + '秒';
 }
 function hiitBeginPhase(i) {
   const st = hiitState;
@@ -5011,7 +5113,8 @@ window.hiitStart = function () {
   hiitSaveCfg();
   hiitState = {
     cfg: cfg, phases: hiitPhases(cfg), i: 0, endAt: 0, timer: null, paused: false, remainMs: 0,
-    totalSec: hiitTotalSec(cfg), dateStr: cardioDate || dstr(new Date()), wake: null
+    totalSec: hiitTotalSec(cfg), dateStr: cardioDate || dstr(new Date()), wake: null,
+    moves: hiitCleanMoves(cfg.moves)
   };
   document.getElementById('hiitSetup').classList.add('hidden');
   document.getElementById('hiitRun').classList.remove('hidden');
@@ -5064,6 +5167,7 @@ function hiitFinish() {
 (function hiitInit() {
   if (!document.getElementById('hiitWork')) return;
   hiitSyncSetup();
+  hiitRenderMoves(false);
   ['hiitWork', 'hiitRest', 'hiitRounds'].forEach(id => document.getElementById(id).addEventListener('input', hiitOnInput));
 })();
 
