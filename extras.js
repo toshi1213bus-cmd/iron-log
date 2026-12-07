@@ -3832,6 +3832,7 @@ function renderCalendar() {
       (tDays.has(s) ? '<i class="cal-dot"></i>' : '') + (cDays.has(s) ? '<i class="cal-ring"></i>' : '') + (hDays.has(s) ? '<span class="cal-fire">🔥</span>' : '') + (mDays.has(s) ? '<span class="cal-rice">🍚</span>' : '') + (sDays.has(s) ? '<span class="cal-rice">💊</span>' : '') +
       '</span></div>';
   }
+  g += '<div></div>'.repeat((7 - (first + len) % 7) % 7); /* 月末の余りマス（月初の空白と同じ。金の格子の下地が透けないように） */
   el.innerHTML = '<div class="cal-head"><button type="button" onclick="calShift(-1)">‹</button><div class="cal-title">' + cal.y + '年' + (cal.m + 1) +
     '月</div><button type="button" onclick="calShift(1)"' + (atCur ? ' disabled' : '') + '>›</button></div><div class="cal-grid">' + g +
     '</div><div class="cal-legend"><span><i class="cal-dot"></i>修行</span><span><i class="cal-ring"></i>有酸素</span><span>🔥 HIIT</span><span>🍚 食事</span><span>💊 サプリ</span></div>';

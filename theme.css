@@ -484,10 +484,11 @@ button:not(:disabled):active { transform: scale(.98); }
 .cal-head button { width: 44px; height: 36px; font-size: 22px; line-height: 1; color: var(--gold); }
 .cal-head button:disabled { color: var(--disabled); }
 .cal-title { font-family: var(--num); font-size: 20px; font-weight: 500; letter-spacing: 0.1em; }
-.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 4px; column-gap: 4px; text-align: center; }
-.cal-w { font-size: 11px; color: var(--muted); padding: 4px 0 6px; letter-spacing: 0.1em; }
-.cal-d { padding: 5px 0 4px; border: 1px solid transparent; border-radius: 6px; background: linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(180deg, var(--gold-hi), var(--gold-lo)) border-box; display: flex; flex-direction: column; align-items: center; gap: 3px; font-family: var(--num); font-size: 16px; line-height: 1; }
-.cal-d.today { color: var(--gold); box-shadow: 0 0 0 2px rgba(236,232,221, .9), 0 0 14px rgba(236,232,221, .25); } /* 今日は入力欄の選択中と同じ白い輪＋光を金枠の上に重ねる */
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 1px; text-align: center; background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); padding: 1px; border-radius: 6px; overflow: hidden; } /* マスはくっつけて、1pxの隙間と外周に金グラデを見せる（金の格子） */
+.cal-w { font-size: 11px; color: var(--muted); padding: 4px 0 6px; letter-spacing: 0.1em; background: var(--surface); }
+.cal-d { padding: 5px 0 4px; background: var(--surface); display: flex; flex-direction: column; align-items: center; gap: 3px; font-family: var(--num); font-size: 16px; line-height: 1; }
+.cal-grid > div:not(.cal-d):not(.cal-w) { background: var(--surface); } /* 月初・月末の空白マス（金が透けて全面金になるのを防ぐ） */
+.cal-d.today { color: var(--gold); box-shadow: inset 0 0 0 2px rgba(236,232,221, .9), inset 0 0 14px rgba(236,232,221, .25); } /* 今日は入力欄の選択中と同じ白い輪＋光を、マスの内側に重ねる（隣のマスに被らないよう inset） */
 .cal-m { height: 8px; display: flex; gap: 3px; align-items: center; }
 .cal-dot, .cal-ring { display: inline-block; width: 8px; height: 8px; border-radius: 50%; box-sizing: border-box; }
 .cal-dot { background: var(--gold); }
