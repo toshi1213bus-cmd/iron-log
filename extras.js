@@ -3530,7 +3530,7 @@ function renderHome() {
   let h = '<div class="hm-util"><button type="button" class="hm-util-btn gold" onclick="openEditPage()">編集</button></div><div class="hm-card"><div class="hm-pad"><div class="hm-top"><div class="hm-big">' + type +
     '</div>' + (allDone ? MEDAL_HTML : '') + '</div><div class="hm-word"><span class="hm-word-lb">ゴリラの一言</span>' + escapeHtml(gorillaWord()) + '</div><div class="hm-ord">' + chips + '</div></div></div>';
   if (!names.length) {
-    el.innerHTML = h + '<div class="hm-card"><div class="hm-pad hm-sub">' + type + ' のメニューが空です。ホーム右上の「編集」から追加できます。</div></div>';
+    el.innerHTML = h + '<div class="hm-card"><div class="hm-pad"><div class="hm-empty-ttl">' + type + ' のメニューはまだ空です</div><div class="hm-empty-txt">まずは種目を登録しましょう。登録すると、ここに今日のメニューが並んで、そのまま記録できるようになります。</div><button type="button" class="hm-empty-btn" onclick="openEditPage()">種目・メニューを編集</button><div class="hm-empty-note">次からも、編集はホーム右上の「編集」からできます。</div></div></div>';
     return;
   }
   h += '<div class="hm-card"><div class="hm-pad" style="padding-bottom:12px"><div class="hm-exh"><div class="hm-lb">今日のメニュー</div><div class="hm-lb hm-gold">' +
