@@ -375,7 +375,8 @@ function anInfoHtml() {
   const s = anSeries(anMonths);
   if (s.length < 2) return '';
   const x = (anSel && s.find(e => e.ym === anSel)) || s[s.length - 1], p = x.ym.split('-').map(Number);
-  return '<span class="gr-d">' + p[0] + '年' + p[1] + '月</span><span>トレ <b>' + x.days + '日</b></span>' +
+  /* 年月は1行目に独立させる（週間側と同じ flex-basis:100%。3指標は2行目に並ぶ） */
+  return '<span class="gr-d" style="flex-basis:100%">' + p[0] + '年' + p[1] + '月</span><span>トレ <b>' + x.days + '日</b></span>' +
     '<span>総負荷 <b>' + nf(x.vol) + 'kg</b></span><span>有酸素 <b>' + nf(x.min) + '分</b></span>';
 }
 /* 週間推移の情報欄：選択中の週（初期は今週）の範囲＋3指標。範囲は開始・終了の両方に月日を書き、年をまたぐ週だけ開始側に年も付ける。選択した週が直近4週から外れていたら今週として扱う */
@@ -385,7 +386,7 @@ function anWeekInfoHtml() {
   const x = (anWeekSel && s.find(e => e.ws === anWeekSel)) || s[s.length - 1];
   const a = x.ws.split('-').map(Number), b = x.we.split('-').map(Number);
   const rng = (a[0] !== b[0] ? a[0] + '年' : '') + a[1] + '月' + a[2] + '日〜' + b[1] + '月' + b[2] + '日の週';
-  /* 週の範囲は1行目に独立させる（flex-basis:100% で .gr-info の折り返し先頭に1行を取り、3指標は2行目に並ぶ）。月間側の情報欄は現行のまま */
+  /* 週の範囲は1行目に独立させる（flex-basis:100% で .gr-info の折り返し先頭に1行を取り、3指標は2行目に並ぶ）。月間側の情報欄も同じ2行形式 */
   return '<span class="gr-d" style="flex-basis:100%">' + rng + '</span><span>トレ <b>' + x.days + '日</b></span>' +
     '<span>総負荷 <b>' + nf(x.vol) + 'kg</b></span><span>有酸素 <b>' + nf(x.min) + '分</b></span>';
 }
