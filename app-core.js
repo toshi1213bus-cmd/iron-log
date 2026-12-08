@@ -699,7 +699,6 @@ function editWorkout(id) {
     target.setList.forEach(set => addSetRow(set.weight, set.reps));
   }
   window.scrollTo({ top: 0, behavior: 'smooth' });
-  if (nameEl) nameEl.focus();
 }
 
 /* メニューで「非表示」にした種目は、入力候補に出さない（履歴のデータは残る） */
@@ -870,7 +869,7 @@ function goFirstRecord(kind) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
   setTimeout(() => {
     const i = document.getElementById(kind === 'cardio' ? 'cardioMinutes' : 'exerciseName');
-    if (i) i.focus();
+    if (i && kind === 'cardio') i.focus();
   }, 380);
 }
 
@@ -893,12 +892,10 @@ function saveWorkout() {
   const name = nameInput.value.trim();
   if (!name) {
     alert('種目名を入力してください');
-    nameInput.focus();
     return false;
   }
   if (name.length > LIMITS.name) {
     alert('種目名は' + LIMITS.name + '文字以内で入力してください');
-    nameInput.focus();
     return false;
   }
   const rows = container.querySelectorAll('.set-row');

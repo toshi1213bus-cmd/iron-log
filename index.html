@@ -69,7 +69,7 @@ try { var _t = localStorage.getItem('iron_theme'); if (_t === 'ocean' || _t === 
     <div class="p-3.5 card-sep">
       <div id="formHeaderContainer"></div>
       <div class="relative">
-        <input type="text" readonly inputmode="none" id="exerciseName" placeholder="種目名" maxlength="60" oninput="checkExerciseSuggestion()" class="w-full border px-4 text-center focus:outline-none">
+        <input type="text" id="exerciseName" placeholder="種目名" maxlength="60" oninput="checkExerciseSuggestion()" class="w-full border px-4 text-center focus:outline-none">
         <div id="suggestionBox" class="hidden absolute left-0 right-0 mt-1 bg-gray-900 border border-gray-700 rounded-xl shadow-xl z-20 overflow-hidden"></div>
       </div>
       <div class="ml-cap">ホームで種目を選ぶと、名前と前回のセットが入ります</div>
