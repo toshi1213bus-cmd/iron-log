@@ -864,15 +864,6 @@ function lockButton(btn) {
   btn.classList.add('is-busy');
   setTimeout(() => { btn.disabled = (btn.id === 'saveBtn' && warmupMode); btn.classList.remove('is-busy'); }, LOCK_MS); /* アップ入力中は保存ボタンを無効のまま */
 }
-/* 空状態の「記録をつける」：そのタブの入力欄へ案内する */
-function goFirstRecord(kind) {
-  window.scrollTo({ top: 0, behavior: 'smooth' });
-  setTimeout(() => {
-    const i = document.getElementById(kind === 'cardio' ? 'cardioMinutes' : 'exerciseName');
-    if (i && kind === 'cardio') i.focus();
-  }, 380);
-}
-
 function savedFeedback(btn) {
   buzz(25);
   alert('保存しました', 0, 'ok');
