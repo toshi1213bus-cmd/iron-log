@@ -1815,7 +1815,7 @@ function renderMeal() {
       '<button type="button" class="ml-chevbtn" onclick="mealTogglePreset(' + pi + ',\'view\')" aria-label="セットの中身を開く"><span class="ex-toggle-icon' + (open ? ' is-open' : '') + '"></span></button></div>' +
       '<div class="ml-bd">' + (open ? mealPresetBody(pi) : '') + '</div></div>';
   }).join('');
-  h += mealHistoryHtml();
+  if (!(fEdit >= 0 || fNew)) h += mealHistoryHtml(); /* セット登録の時は履歴を隠す（部品自体は残す） */
   body.innerHTML = h;
   mealCandReset();
   mealStore.presets.forEach((pr, pi) => { window['mealDelPresetItem_' + pi] = ii => { mealMut(() => { mealStore.presets[pi].items.splice(ii, 1); }); renderMeal(); }; });
@@ -2071,7 +2071,8 @@ function renderSupp() {
       '<button type="button" class="ml-chevbtn" onclick="suppTogglePreset(' + pi + ',\'view\')" aria-label="セットの中身を開く"><span class="ex-toggle-icon' + (open ? ' is-open' : '') + '"></span></button></div>' +
       '<div class="ml-bd">' + (open ? suppPresetBody(pi) : '') + '</div></div>';
   }).join('');
-  h += suppHistoryHtml() + stockHtml();
+  if (!(fEdit >= 0 || fNew)) h += suppHistoryHtml(); /* セット登録の時は履歴だけ隠す */
+  h += stockHtml(); /* 残量チェッカーは履歴ではないので両タブとも残す */
   body.innerHTML = h;
   suppStore.presets.forEach((pr, pi) => { window['suppDelPresetItem_' + pi] = ii => { suppMut(() => { suppStore.presets[pi].items.splice(ii, 1); }); renderSupp(); }; });
 }
