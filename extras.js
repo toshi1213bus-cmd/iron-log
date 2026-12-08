@@ -1746,6 +1746,7 @@ let mealEditPreset = -1;        /* フォームで編集中のプリセット番
 let mealNewPreset = null;       /* セット登録タブで作成中の新規プリセット {name, items}（完了を押すまで登録されない） */
 let mealEditEntry = null;       /* 枠編集中 {e, items:作業コピー}（null = 通常）。入口は日シートだけ */
 let mealPendingEdit = null;     /* 日シートから開いた時の枠編集予約 {e} */
+let mealSheetEdit = false;      /* 日シートから開いた枠編集は、キャンセル／更新でトップ（カレンダー）へ戻る */
 const mlFmt = n => Math.round(n).toLocaleString('ja-JP');
 const mlFmt1 = n => (Math.round(n * 10) / 10).toString();
 function mealMut(fn) { const ok = transact(['meals'], fn); if (!ok) window.alert('保存できませんでした'); return ok; }
@@ -1860,7 +1861,12 @@ window.mealTabMode = function (mode) {
 };
 /* 枠編集（入口は日シートだけ）：作業コピーに対して追加・除外し、更新で丸ごと差し替える */
 window.mealDelEntryEditItem = function (ii) { if (mealEditEntry) { mealEditEntry.items.splice(ii, 1); renderMeal(); } };
-window.mealCancelEntryEdit = function () { mealEditEntry = null; renderMeal(); };
+window.mealCancelEntryEdit = function () {
+  const back = mealSheetEdit; /* 日シートから入った編集は、キャンセルでもトップ（カレンダー）へ戻る */
+  mealEditEntry = null; mealSheetEdit = false;
+  if (back) { enterTop(); return; }
+  renderMeal();
+};
 window.mealEntryUpdate = function () {
   if (!mealEditEntry) return;
   const e = mealEditEntry.e, items = mealEditEntry.items;
@@ -1870,7 +1876,13 @@ window.mealEntryUpdate = function () {
     if (items.length) arr[e].items = items;
     else { arr.splice(e, 1); if (!arr.length) delete mealStore.days[mealDate]; }
   });
-  if (ok) { mealEditEntry = null; window.alert('更新した'); renderMeal(); }
+  if (ok) {
+    const back = mealSheetEdit; /* 日シートから入った編集は、更新でもトップ（カレンダー）へ戻る（保存に失敗したら編集に残る） */
+    mealEditEntry = null; mealSheetEdit = false;
+    window.alert('更新した');
+    if (back) { enterTop(); return; }
+    renderMeal();
+  }
 };
 window.mealShiftDate = function (n) {
   const nd = shiftDate(mealDate, n), today = dstr(new Date());
@@ -2009,6 +2021,7 @@ let suppEditPreset = -1;
 let suppNewPreset = null;       /* セット登録タブで作成中の新規プリセット（完了まで登録されない） */
 let suppEditEntry = null;
 let suppPendingEdit = null;
+let suppSheetEdit = false;      /* 日シートから開いた枠編集は、キャンセル／更新でトップ（カレンダー）へ戻る */
 function suppMut(fn) { const ok = transact(['supps'], fn); if (!ok) window.alert('保存できませんでした'); return ok; }
 function suppItemRows(items, delFn) {
   if (!items.length) return '';
@@ -2168,7 +2181,12 @@ window.stockDelete = async function () {
   if (transact(['stocks'], () => { stockStore.splice(stockEdit, 1); })) { stockEdit = -1; renderSupp(); }
 };
 window.suppDelEntryEditItem = function (ii) { if (suppEditEntry) { suppEditEntry.items.splice(ii, 1); renderSupp(); } };
-window.suppCancelEntryEdit = function () { suppEditEntry = null; renderSupp(); };
+window.suppCancelEntryEdit = function () {
+  const back = suppSheetEdit; /* 日シートから入った編集は、キャンセルでもトップ（カレンダー）へ戻る */
+  suppEditEntry = null; suppSheetEdit = false;
+  if (back) { enterTop(); return; }
+  renderSupp();
+};
 window.suppEntryUpdate = function () {
   if (!suppEditEntry) return;
   const e = suppEditEntry.e, items = suppEditEntry.items;
@@ -2178,7 +2196,13 @@ window.suppEntryUpdate = function () {
     if (items.length) arr[e].items = items;
     else { arr.splice(e, 1); if (!arr.length) delete suppStore.days[suppDate]; }
   });
-  if (ok) { suppEditEntry = null; window.alert('更新した'); renderSupp(); }
+  if (ok) {
+    const back = suppSheetEdit; /* 日シートから入った編集は、更新でもトップ（カレンダー）へ戻る（保存に失敗したら編集に残る） */
+    suppEditEntry = null; suppSheetEdit = false;
+    window.alert('更新した');
+    if (back) { enterTop(); return; }
+    renderSupp();
+  }
 };
 window.suppToggleEntry = function (ei) {
   const cards = document.querySelectorAll('#mealSuppTab .ml-ecard');
@@ -3804,12 +3828,14 @@ window.sheetMealEdit = function (ei) {
   const d = sheetDate;
   closeSheet();
   mealPendingEdit = { e: ei };
+  mealSheetEdit = true; /* キャンセル／更新したらトップ（カレンダー）へ戻る */
   openMealPage(d);
 };
 window.sheetSuppEdit = function (ei) {
   const d = sheetDate;
   closeSheet();
   suppPendingEdit = { e: ei };
+  suppSheetEdit = true; /* キャンセル／更新したらトップ（カレンダー）へ戻る */
   openSuppPage(d);
 };
 window.sheetDelSuppEntry = async function (d, ei) {
