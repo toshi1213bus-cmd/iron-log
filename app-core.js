@@ -513,6 +513,7 @@ function adjustTimer(deltaMin) {
 /* START：セット済みの時間からカウントダウン（0秒なら開始しない） */
 function startTimer() {
   if (lastTimerSec <= 0) return;
+  try { getAudioContext(); } catch (e) {} /* iOS対策：タップ直後の処理の中で音の仕組みを用意しておく（後から作ると無音になることがある） */
   clearTimerRun();
   targetEndTime = Date.now() + lastTimerSec * 1000;
   updateTimerDisplay();

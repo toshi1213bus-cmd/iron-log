@@ -4946,6 +4946,7 @@ function hiitTick() {
 window.hiitStart = function () {
   const cfg = hiitCfgFromInputs();
   if (!cfg) { alert('運動は5秒以上・ラウンドは1以上で入力してください'); return; }
+  try { getAudioContext(); } catch (e) {} /* iOS対策：タップ直後の処理の中で音の仕組みを用意しておく（後から作ると無音になることがある） */
   hiitCfg = cfg;
   hiitSaveCfg();
   hiitState = {
@@ -5009,7 +5010,7 @@ function hiitFinish() {
 })();
 
 window.PPLTest = {
-  version: 'extras v58',
+  version: 'extras v59',
   dstr: dstr, fmtD: fmtD, trendOf: trendOf, seriesAll: seriesAll, maxWeightOf: maxWeightOf,
   volByDay: volByDay, trainIn: trainIn, cardioIn: cardioIn, cardioKcalPerMin: cardioKcalPerMin,
   achievements: achievements, profileStats: profileStats,
