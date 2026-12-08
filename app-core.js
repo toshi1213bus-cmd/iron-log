@@ -97,6 +97,13 @@ function cleanId(v) {
   const s = String(v == null ? '' : v);
   return ID_RE.test(s) ? s : String(Date.now()) + String(Math.floor(Math.random() * 1e6));
 }
+/* IDの並び替え用：数値の差が NaN（英字混じりID）や 0 の時は、文字列の並びで比べて順序を安定させる */
+function idNumDiff(a, b) {
+  const d = Number(a && a.id) - Number(b && b.id);
+  if (!Number.isNaN(d) && d !== 0) return d;
+  const sa = String(a && a.id), sb = String(b && b.id);
+  return sa < sb ? -1 : sa > sb ? 1 : 0;
+}
 function isRealDate(v) {
   const s = String(v == null ? '' : v);
   if (!DATE_RE.test(s)) return false;
@@ -729,7 +736,7 @@ function checkExerciseSuggestion() {
     box.innerHTML = '';
     return;
   }
-  const sortedWorkouts = [...workouts].sort((a, b) => Number(b.id) - Number(a.id));
+  const sortedWorkouts = [...workouts].sort((a, b) => idNumDiff(b, a));
   const matched = [];
   const seenNames = new Set();
   for (const workout of sortedWorkouts) {
@@ -1262,7 +1269,7 @@ function drawCardioList() {
   const displayDates = sortedDates.slice(0, visibleCardioDaysCount);
 
   displayDates.forEach(dateStr => {
-    const dayCardios = cardios.filter(i => i.dateStr === dateStr).sort((a, b) => Number(a.id) - Number(b.id));
+    const dayCardios = cardios.filter(i => i.dateStr === dateStr).sort((a, b) => idNumDiff(a, b));
     const div = document.createElement('div');
     div.className = 'p-3.5';
     if (dayCardios.length) {

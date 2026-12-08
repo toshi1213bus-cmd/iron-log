@@ -637,7 +637,7 @@ const TITLES = [[1, '駆け出し'], [3, '鍛錬者'], [5, '鉄の挑戦者'], [
 const MASTERY_DAYS = [1, 3, 5, 10, 20, 35, 50, 75, 100]; /* 得意種目レベル：実施日数が届いた段の数 */
 function levelFor(xp) { let lv = 1; while (500 * lv * (lv + 1) <= xp) lv++; return lv; } /* Lv.n の必要累計XP = 500×(n-1)×n */
 function profileStats() {
-  const byDateId = (a, b) => a.dateStr === b.dateStr ? Number(a.id) - Number(b.id) : (a.dateStr < b.dateStr ? -1 : 1);
+  const byDateId = (a, b) => a.dateStr === b.dateStr ? idNumDiff(a, b) : (a.dateStr < b.dateStr ? -1 : 1);
   const ws = [...workouts].sort(byDateId);
   const dayList = [...new Set(ws.map(w => w.dateStr))].sort();
   let vol = 0;
@@ -767,8 +767,8 @@ function achTierDates(pairs, tiers) {
   });
 }
 function achievements() {
-  const ws = [...workouts].sort((a, b) => a.dateStr === b.dateStr ? Number(a.id) - Number(b.id) : (a.dateStr < b.dateStr ? -1 : 1));
-  const cs = [...cardios].sort((a, b) => a.dateStr === b.dateStr ? Number(a.id) - Number(b.id) : (a.dateStr < b.dateStr ? -1 : 1));
+  const ws = [...workouts].sort((a, b) => a.dateStr === b.dateStr ? idNumDiff(a, b) : (a.dateStr < b.dateStr ? -1 : 1));
+  const cs = [...cardios].sort((a, b) => a.dateStr === b.dateStr ? idNumDiff(a, b) : (a.dateStr < b.dateStr ? -1 : 1));
   /* トレーニング日数（累計） */
   const dayList = [...new Set(ws.map(w => w.dateStr))].sort();
   const dayPairs = dayList.map((d, i) => [d, i + 1]);
@@ -5010,7 +5010,7 @@ function hiitFinish() {
 })();
 
 window.PPLTest = {
-  version: 'extras v59',
+  version: 'extras v60',
   dstr: dstr, fmtD: fmtD, trendOf: trendOf, seriesAll: seriesAll, maxWeightOf: maxWeightOf,
   volByDay: volByDay, trainIn: trainIn, cardioIn: cardioIn, cardioKcalPerMin: cardioKcalPerMin,
   achievements: achievements, profileStats: profileStats,
