@@ -899,10 +899,12 @@ async function saveWorkoutInner() {
   const rows = container.querySelectorAll('.set-row');
   const setList = [];
   let tooBig = false;
-  rows.forEach(row => {
+  let halfRow = 0; /* 片方だけ空の行（最初の行番号。0＝なし）。黙って捨てずに確認するため */
+  rows.forEach((row, ri) => {
     const wEl = row.querySelector('.weight-input');
     const rEl = row.querySelector('.reps-input');
     if (!wEl || !rEl) return;
+    if (!halfRow && (wEl.value.trim() === '') !== (rEl.value.trim() === '')) halfRow = ri + 1;
     const w = parseFloat(wEl.value);
     const r = parseInt(rEl.value);
     if (w > LIMITS.weight || r > LIMITS.reps) { tooBig = true; return; }
@@ -913,6 +915,9 @@ async function saveWorkoutInner() {
   if (tooBig) {
     alert('重量は' + LIMITS.weight + 'kg以下、回数は' + LIMITS.reps + '回以下で入力してください');
     return false;
+  }
+  if (halfRow) {
+    if (!(await askConfirm(halfRow + '行目は重量か回数が空です。その行を除いて保存しますか？', '保存'))) return false;
   }
   if (setList.length === 0) {
     alert('有効な重量と回数を入力してください');
