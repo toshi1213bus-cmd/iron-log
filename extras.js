@@ -1383,7 +1383,9 @@ window.mealTab = function (tab, d0) {
     mealDate = d0 || dstr(new Date());
     mealEditEntry = null;
     mealAcc = { e: -1, p: -1, pm: '' };
+    mealHistDays = 5; /* ページに入るたび、履歴の表示日数は初期（5日）に戻す（描画より前に戻す） */
     safe(renderMeal);
+    const mb = document.getElementById('mealBody'); if (mb) mb.scrollTop = 0; /* 食事ページは中の箱（#mealBody）がスクロールするので、先頭に戻す */
   } else if (tab === 'supp') {
     hideMealEl();
     if (home) home.hidden = true;
@@ -1392,6 +1394,7 @@ window.mealTab = function (tab, d0) {
     suppDate = d0 || dstr(new Date());
     suppEditEntry = null;
     suppAcc = { e: -1, p: -1, pm: '' };
+    suppHistDays = 5; /* ページに入るたび、履歴の表示日数は初期（5日）に戻す（描画より前に戻す） */
     safe(renderSupp);
   } else if (tab === 'summary') {
     hideMealEl();
@@ -1823,7 +1826,7 @@ function renderMeal() {
 let mealEditWork = null;      /* preset edit working copy */
 let mealNameEdit = -1;        /* list name-editing preset index */
 function mealResetMode() { mealNewPreset = null; mealEditPreset = -1; mealEditWork = null; mealNameEdit = -1; mealAcc = { e: -1, p: -1, pm: '' }; }
-window.mealCancelPresetEdit = function () { mealEditPreset = -1; mealEditWork = null; renderMeal(); };
+window.mealCancelPresetEdit = function () { mealEditPreset = -1; mealEditWork = null; mealNewPreset = { name: '', items: [] }; renderMeal(); }; /* キャンセルでもセット登録に残る（空の新規セットへ） */
 window.mealDelEditWorkItem = function (ii) { if (mealEditWork) { mealEditWork.items.splice(ii, 1); renderMeal(); } };
 function mealNameCommit(pi) { const i = document.getElementById('mealNameEditIn'); const v = i ? i.value.trim().slice(0, 4) : (mealStore.presets[pi] ? mealStore.presets[pi].name : ''); let ok = true; if (mealStore.presets[pi] && mealStore.presets[pi].name !== v) ok = mealMut(() => { mealStore.presets[pi].name = v; }); mealNameEdit = -1; return ok; }
 window.mealNameEditStart = function (pi) { if (mealNameEdit === pi) return; if (mealNameEdit >= 0 && !mealNameCommit(mealNameEdit)) { renderMeal(); return; } mealNameEdit = pi; renderMeal(); setTimeout(() => { const i = document.getElementById('mealNameEditIn'); if (i) { i.focus(); try { i.select(); } catch (e) {} } }, 30); };
@@ -2001,7 +2004,7 @@ window.mealFormDone = function () {
     }
     renderMeal(); return;
   }
-  if (mealEditPreset >= 0) { const pi = mealEditPreset; const wk = mealEditWork; if (wk && !wk.items.length) { window.alert('食品が入ってない'); return; } if (wk && !mealMut(() => { mealStore.presets[pi].items = wk.items; })) { renderMeal(); return; } mealEditPreset = -1; mealEditWork = null; mealAcc = { e: -1, p: -1, pm: '' }; renderMeal(); return; }
+  if (mealEditPreset >= 0) { const pi = mealEditPreset; const wk = mealEditWork; if (wk && !wk.items.length) { window.alert('食品が入ってない'); return; } if (wk && !mealMut(() => { mealStore.presets[pi].items = wk.items; })) { renderMeal(); return; } mealEditPreset = -1; mealEditWork = null; mealAcc = { e: -1, p: -1, pm: '' }; mealNewPreset = { name: '', items: [] }; renderMeal(); return; } /* 完了でもセット登録に残る（空の新規セットへ） */
   mealCommitDraft();
 };
 window.mealDelNewPresetItem = function (ii) { if (mealNewPreset) { mealNewPreset.items.splice(ii, 1); renderMeal(); } };
@@ -2091,7 +2094,7 @@ function renderSupp() {
 let suppEditWork = null;
 let suppNameEdit = -1;
 function suppResetMode() { suppNewPreset = null; suppEditPreset = -1; suppEditWork = null; suppNameEdit = -1; suppAcc = { e: -1, p: -1, pm: '' }; }
-window.suppCancelPresetEdit = function () { suppEditPreset = -1; suppEditWork = null; renderSupp(); };
+window.suppCancelPresetEdit = function () { suppEditPreset = -1; suppEditWork = null; suppNewPreset = { name: '', items: [] }; renderSupp(); }; /* キャンセルでもセット登録に残る（空の新規セットへ） */
 window.suppDelEditWorkItem = function (ii) { if (suppEditWork) { suppEditWork.items.splice(ii, 1); renderSupp(); } };
 function suppNameCommit(pi) { const i = document.getElementById('suppNameEditIn'); const v = i ? i.value.trim().slice(0, 4) : (suppStore.presets[pi] ? suppStore.presets[pi].name : ''); let ok = true; if (suppStore.presets[pi] && suppStore.presets[pi].name !== v) ok = suppMut(() => { suppStore.presets[pi].name = v; }); suppNameEdit = -1; return ok; }
 window.suppNameEditStart = function (pi) { if (suppNameEdit === pi) return; if (suppNameEdit >= 0 && !suppNameCommit(suppNameEdit)) { renderSupp(); return; } suppNameEdit = pi; renderSupp(); setTimeout(() => { const i = document.getElementById('suppNameEditIn'); if (i) { i.focus(); try { i.select(); } catch (e) {} } }, 30); };
@@ -2305,7 +2308,7 @@ window.suppFormDone = function () {
     }
     renderSupp(); return;
   }
-  if (suppEditPreset >= 0) { const pi = suppEditPreset; const wk = suppEditWork; if (wk && !wk.items.length) { window.alert('サプリが入ってない'); return; } if (wk && !suppMut(() => { suppStore.presets[pi].items = wk.items; })) { renderSupp(); return; } suppEditPreset = -1; suppEditWork = null; suppAcc = { e: -1, p: -1, pm: '' }; renderSupp(); return; }
+  if (suppEditPreset >= 0) { const pi = suppEditPreset; const wk = suppEditWork; if (wk && !wk.items.length) { window.alert('サプリが入ってない'); return; } if (wk && !suppMut(() => { suppStore.presets[pi].items = wk.items; })) { renderSupp(); return; } suppEditPreset = -1; suppEditWork = null; suppAcc = { e: -1, p: -1, pm: '' }; suppNewPreset = { name: '', items: [] }; renderSupp(); return; } /* 完了でもセット登録に残る（空の新規セットへ） */
   suppCommitDraft();
 };
 window.suppDelNewPresetItem = function (ii) { if (suppNewPreset) { suppNewPreset.items.splice(ii, 1); renderSupp(); } };
