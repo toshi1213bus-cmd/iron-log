@@ -232,9 +232,10 @@ window.toggleHelp = function () {
 /* ===== 編集・分析（「編集・分析/設定」タブの上サブタブ「編集・分析」）
    週は月曜始まり、月は YYYY-MM 単位。既存の workouts / dayPplMap（pplOf）/ cardios から毎回算出し、新しい保存キーは作らない。
    差分は「+1日／-400kg／+30分」の形だけ（％は使わない）。0件・比較元なしでも NaN は出さず「記録なし」または差分で表示する ===== */
-let anMode = 'days'; /* 月間推移グラフの表示：'days'＝トレ回数 ／ 'cardio'＝有酸素 ／ 'vol'＝総負荷量 */
-let anMonths = 3; /* 推移グラフの表示月数：3／6／12（初期は3） */
-let anSel = null; /* 推移グラフで選択中の月（ym）。null＝最新月 */
+let anMode = 'days'; /* 推移グラフの表示：'days'＝トレ回数 ／ 'cardio'＝有酸素 ／ 'vol'＝総負荷量。週間・月間で共通 */
+let anMonths = 3; /* 月間推移グラフの表示月数：3／6／12（初期は3） */
+let anSel = null; /* 月間推移グラフで選択中の月（ym）。null＝最新月 */
+let anWeekSel = null; /* 週間推移グラフで選択中の週（週の開始日 ws）。null＝今週 */
 let anPeriod = 'week'; /* 分析カードの期間：'week'＝週間分析（初期） ／ 'month'＝月間分析 */
 const nf = n => Math.round(n).toLocaleString();
 const sgn = (v, u) => v === 0 ? '±0' + u : (v > 0 ? '+' : '-') + Math.abs(v).toLocaleString() + u;
@@ -314,11 +315,31 @@ function anSeries(months) {
   }
   return out;
 }
+/* 直近4週（今週を含む）の週別：トレ実施日数・有酸素の合計分・総負荷量。週は月曜始まりで、今週の月曜から7日ずつさかのぼって古い順に作る（並べ替えは使わない）。
+   集計は週間まとめと同じ trainIn／cardioIn を使うので、今週の点の数字は週間まとめと必ず一致する */
+function anWeekSeries() {
+  const r = anRanges(), vol = volByDay(), out = [];
+  const p = r.ws.split('-').map(Number), mon = new Date(p[0], p[1] - 1, p[2]); /* 今週の月曜 */
+  for (let i = 3; i >= 0; i--) {
+    const st = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() - i * 7);
+    const ws = dstr(st), we = dstr(new Date(st.getFullYear(), st.getMonth(), st.getDate() + 6));
+    const test = d => d >= ws && d <= we;
+    const t = trainIn(vol, test), c = cardioIn(test);
+    out.push({ ws: ws, we: we, days: t.days, min: c.min, vol: t.vol });
+  }
+  return out;
+}
 /* モードごとのグラフ設定：凡例（単位入り）・縦軸の最小値（0固定）・最大値の下限（floor）と上限（cap） */
 const AN_MODES = {
   days: { label: 'トレ回数', leg: 'トレーニング日数（日）', floor: 10, cap: 31, get: x => x.days },
   cardio: { label: '有酸素', leg: '有酸素 合計時間（分）', floor: 60, cap: Infinity, get: x => x.min },
   vol: { label: '総負荷量', leg: '総負荷量（kg）', floor: 1000, cap: Infinity, get: x => x.vol }
+};
+/* 週間推移の縦軸だけ週用に差し替える（ラベル・凡例・取り方は AN_MODES と共通）。days は1週間＝最大7日なので上限7で固定、cardio は小さい週でも変化が見えるよう下限30分、vol は月間と同じ */
+const AN_WEEK_SCALE = {
+  days: { floor: 7, cap: 7 },
+  cardio: { floor: 30, cap: Infinity },
+  vol: { floor: 1000, cap: Infinity }
 };
 /* 縦軸の最大値：データの最大（floor 以上）をキリのよい数（1・2・4・5・10 × 10のべき乗）に切り上げる */
 function niceMax(x, floor, cap) {
@@ -328,6 +349,7 @@ function niceMax(x, floor, cap) {
   return Math.min(r, cap);
 }
 function anGraphHtml() {
+  if (anPeriod === 'week') return anWeekGraphHtml();
   const md = AN_MODES[anMode] || AN_MODES.days, s = anSeries(anMonths), v = s.map(md.get);
   if (v.filter(x => x > 0).length < 2) return '<div class="hm-sub">2か月以上の記録で推移グラフを表示</div>';
   let si = anSel ? s.findIndex(x => x.ym === anSel) : s.length - 1;
@@ -336,12 +358,34 @@ function anGraphHtml() {
     line(v, 320, 138, s.map(x => x.ym), null, ym => parseInt(ym.slice(5), 10) + '月',
       { min: 0, max: niceMax(Math.max(...v), md.floor, md.cap), fmtV: nf }, { a: 'an', sel: si });
 }
+/* 週間推移グラフ（直近4週）。空状態の条件は月間と同じ（記録のある週が2週未満なら文言だけ）。選択した週が直近4週から外れていたら今週（最新週）として扱う */
+function anWeekGraphHtml() {
+  const md = AN_MODES[anMode] || AN_MODES.days, sc = AN_WEEK_SCALE[anMode] || AN_WEEK_SCALE.days;
+  const s = anWeekSeries(), v = s.map(md.get);
+  if (v.filter(x => x > 0).length < 2) return '<div class="hm-sub">2週以上の記録で推移グラフを表示</div>';
+  let si = anWeekSel ? s.findIndex(x => x.ws === anWeekSel) : s.length - 1;
+  if (si < 0) si = s.length - 1;
+  return '<div class="hm-leg"><span class="lg-g">' + md.leg + '</span></div>' +
+    line(v, 320, 138, s.map(x => x.ws), null, ws => fmtD(ws),
+      { min: 0, max: niceMax(Math.max(...v), sc.floor, sc.cap), fmtV: nf }, { a: 'an', sel: si });
+}
 /* 推移グラフ下の固定欄：選択中の月（初期は最新月）の3指標 */
 function anInfoHtml() {
+  if (anPeriod === 'week') return anWeekInfoHtml();
   const s = anSeries(anMonths);
   if (s.length < 2) return '';
   const x = (anSel && s.find(e => e.ym === anSel)) || s[s.length - 1], p = x.ym.split('-').map(Number);
   return '<span class="gr-d">' + p[0] + '年' + p[1] + '月</span><span>トレ <b>' + x.days + '日</b></span>' +
+    '<span>総負荷 <b>' + nf(x.vol) + 'kg</b></span><span>有酸素 <b>' + nf(x.min) + '分</b></span>';
+}
+/* 週間推移の情報欄：選択中の週（初期は今週）の範囲＋3指標。範囲は開始・終了の両方に月日を書き、年をまたぐ週だけ開始側に年も付ける。選択した週が直近4週から外れていたら今週として扱う */
+function anWeekInfoHtml() {
+  const s = anWeekSeries();
+  if (s.length < 2) return '';
+  const x = (anWeekSel && s.find(e => e.ws === anWeekSel)) || s[s.length - 1];
+  const a = x.ws.split('-').map(Number), b = x.we.split('-').map(Number);
+  const rng = (a[0] !== b[0] ? a[0] + '年' : '') + a[1] + '月' + a[2] + '日〜' + b[1] + '月' + b[2] + '日の週';
+  return '<span class="gr-d">' + rng + '</span><span>トレ <b>' + x.days + '日</b></span>' +
     '<span>総負荷 <b>' + nf(x.vol) + 'kg</b></span><span>有酸素 <b>' + nf(x.min) + '分</b></span>';
 }
 /* グラフだけ描き直す（切替ボタン）。分析カード全体や画面のスクロールは触らない */
@@ -356,7 +400,7 @@ function paintAnGraph() {
     b.setAttribute('aria-pressed', on ? 'true' : 'false');
   });
   const card = g && g.closest('.rounded-2xl'), tt = card && card.querySelector('.dt-sec');
-  if (tt) tt.textContent = '月間推移（直近' + anMonths + 'か月）';
+  if (tt) tt.textContent = anPeriod === 'week' ? '週間推移（直近4週）' : '月間推移（直近' + anMonths + 'か月）';
   document.querySelectorAll('#analysisBody [data-an="mode"]').forEach(b => {
     const on = b.dataset.m === anMode;
     b.classList.toggle('on', on);
@@ -385,7 +429,7 @@ function anSummaryHtml() {
   const wk = d => d >= r.ws && d <= r.we, pwk = d => d >= r.pws && d <= r.pwe;
   return anSection('週は月曜始まり・差分は前週比', trainIn(vol, wk), trainIn(vol, pwk), cardioIn(wk), cardioIn(pwk));
 }
-/* 分析の下段（PPLセット数＋部位別ブロック）。月間推移グラフの下に置く */
+/* 分析の下段（PPLセット数＋部位別ブロック）。推移グラフの下に置く */
 function anLowerHtml() {
   return partSetsHtml() + '<div id="musBlock">' + muscleBlockHtml() + '</div>';
 }
@@ -519,10 +563,21 @@ function anTabsHtml() {
       '<button type="button" role="tab" data-an="period" data-p="' + x[0] + '" class="' + (x[0] === anPeriod ? 'cur' : '') +
       '" aria-selected="' + (x[0] === anPeriod ? 'true' : 'false') + '">' + x[1] + ' ' + x[2] + '</button>').join('') + '</div></div>';
 }
-/* 分析の期間依存部分（まとめ＋下段）だけ描き直す（週間／月間の切替）。月間推移グラフ・スクロール位置は触らない */
+/* 推移カードの中身（タイトル＋モードボタン＋期間ボタン＋グラフ＋情報欄）。週間は「週間推移（直近4週）」で期間ボタンなし、月間は現行どおり。グラフ本体の大きさは週・月とも同じなので、切り替えで変わる高さは期間ボタンの1行分だけ */
+function anTrendHtml() {
+  const wk = anPeriod === 'week';
+  let h = '<div class="dt-sec">' + (wk ? '週間推移（直近4週）' : '月間推移（直近' + anMonths + 'か月）') + '</div><div class="dt-n an-modes">' +
+    Object.keys(AN_MODES).map(k => '<button type="button" class="gr-btn' + (k === anMode ? ' on' : '') + '" data-an="mode" data-m="' + k +
+      '" aria-pressed="' + (k === anMode ? 'true' : 'false') + '">' + AN_MODES[k].label + '</button>').join('') + '</div>';
+  if (!wk) h += '<div class="dt-n an-pers">' + [3, 6, 12].map(m => '<button type="button" class="gr-btn' + (m === anMonths ? ' on' : '') + '" data-an="span" data-m="' + m + '" aria-pressed="' + (m === anMonths ? 'true' : 'false') + '">' + m + 'か月</button>').join('') + '</div>';
+  return h + '<div class="dt-graph" id="anGraph">' + anGraphHtml() + '</div><div class="gr-info" id="anInfo">' + anInfoHtml() + '</div>';
+}
+/* 分析の期間依存部分（まとめ＋推移＋下段）だけ描き直す（週間／月間の切替）。その場で中身を差し替えるだけで、スクロール位置は触らない */
 function paintAnCard() {
   const s = document.getElementById('anSummary');
   if (s) s.innerHTML = anSummaryHtml();
+  const t = document.getElementById('anTrend');
+  if (t) t.innerHTML = anTrendHtml();
   const l = document.getElementById('anLower');
   if (l) l.innerHTML = anLowerHtml();
   document.querySelectorAll('#analysisBody [data-an="period"]').forEach(b => {
@@ -534,11 +589,8 @@ function paintAnCard() {
 function renderAnalysis() {
   const el = document.getElementById('analysisBody');
   if (!el) return;
-  const trend = '<div class="bg-gray-800 border border-gray-700 rounded-2xl" style="margin-top:12px"><div class="dt-sec">月間推移（直近' + anMonths + 'か月）</div><div class="dt-n an-modes">' +
-    Object.keys(AN_MODES).map(k => '<button type="button" class="gr-btn' + (k === anMode ? ' on' : '') + '" data-an="mode" data-m="' + k +
-      '" aria-pressed="' + (k === anMode ? 'true' : 'false') + '">' + AN_MODES[k].label + '</button>').join('') +
-    '</div><div class="dt-n an-pers">' + [3, 6, 12].map(m => '<button type="button" class="gr-btn' + (m === anMonths ? ' on' : '') + '" data-an="span" data-m="' + m + '" aria-pressed="' + (m === anMonths ? 'true' : 'false') + '">' + m + 'か月</button>').join('') + '</div><div class="dt-graph" id="anGraph">' + anGraphHtml() + '</div><div class="gr-info" id="anInfo">' + anInfoHtml() + '</div></div>';
-  /* 並び：期間タブ → まとめ → 月間推移 → PPL＋部位別（部位別負荷量の推移カードは廃止）。月間推移は週間・月間どちらでも常時表示（「分析させる」は廃止し、入口はトップの下タブ「分析」へ） */
+  const trend = '<div id="anTrend" class="bg-gray-800 border border-gray-700 rounded-2xl" style="margin-top:12px">' + anTrendHtml() + '</div>';
+  /* 並び：期間タブ → まとめ → 推移 → PPL＋部位別（部位別負荷量の推移カードは廃止）。推移は期間タブに連動する（週間まとめ＝週間推移（直近4週）／月間まとめ＝月間推移）（「分析させる」は廃止し、入口はトップの下タブ「分析」へ） */
   el.innerHTML = anTabsHtml() + '<div id="anSummary">' + anSummaryHtml() + '</div>' + trend + '<div id="anLower">' + anLowerHtml() + '</div>';
 }
 document.addEventListener('click', e => {
@@ -555,8 +607,13 @@ document.addEventListener('click', e => {
     anMonths = m; anSel = null;
     paintAnGraph();
   } else if (b.dataset.an === 'pt') {
-    const s = anSeries(anMonths), x = s[parseInt(b.dataset.gi, 10)];
-    if (x && x.ym !== anSel) { anSel = x.ym; paintAnGraph(); }
+    if (anPeriod === 'week') {
+      const s = anWeekSeries(), x = s[parseInt(b.dataset.gi, 10)];
+      if (x && x.ws !== anWeekSel) { anWeekSel = x.ws; paintAnGraph(); }
+    } else {
+      const s = anSeries(anMonths), x = s[parseInt(b.dataset.gi, 10)];
+      if (x && x.ym !== anSel) { anSel = x.ym; paintAnGraph(); }
+    }
   } else if (b.dataset.an === 'ach') {
     openAchievements();
   } else if (b.dataset.an === 'ai') {
@@ -2335,7 +2392,7 @@ window.leaveEditPage = function () { if (!editEl) return; removeEditPage(); leav
      w … トレ記録・部位が変わった ／ c … 有酸素が変わった ／ menu … メニュー（テンプレート）が変わった
      view … データは変えず、その画面の表示だけ更新する（'home' | 'settings' | 'calendar'）
    どの変更でどの画面を描くか（見えていないホーム／月間・設定は描かず、タブを開いたとき view 付きで描く）
-     履歴リスト＋「グラフ推移」ボタン … w ／ 有酸素リスト … c ／ 分析（今週・今月・月間推移） … w, c, view=settings
+     履歴リスト＋「グラフ推移」ボタン … w ／ 有酸素リスト … c ／ 分析（今週・今月・週間推移・月間推移） … w, c, view=settings
      カレンダー＋トップ … w, c, view=calendar（トップ表示中のみ） ／ メニュー表示 … menu, view=settings
      ホーム … w, menu, view=home ／ 開いている日付シート … w, c
    描く順は固定（リスト → 分析 → カレンダー → メニュー → ホーム → シート）。1つ失敗しても後続は描く ===== */
@@ -4960,6 +5017,7 @@ window.PPLTest = {
   muscleSuggest: muscleSuggest, muscleAgg: muscleAgg, muscleAggPeriod: muscleAggPeriod,
   muscleVolAgg: muscleVolAgg, muscleVolAggPeriod: muscleVolAggPeriod, muscleVolAggPrev: muscleVolAggPrev,
   muscleBlockHtml: muscleBlockHtml, renderAnalysis: renderAnalysis,
+  anWeekSeries: anWeekSeries, anWeekGraphHtml: anWeekGraphHtml, anWeekInfoHtml: anWeekInfoHtml,
   getAnPeriod: function () { return anPeriod; },
   sanitizeWorkouts: (typeof sanitizeWorkouts === 'function') ? sanitizeWorkouts : null,
   sanitizeCardios: (typeof sanitizeCardios === 'function') ? sanitizeCardios : null,

@@ -505,16 +505,60 @@ async function main() {
     const idx = t => secs().findIndex(x => x.includes(t));
     let ok = body.querySelector('#musBlock').textContent.includes('今週の部位別セット数/負荷量')
       && body.querySelector('[data-an="musmode"]') === null; /* 切り替えバーは廃止 */
-    /* 並び順：まとめ→月間推移→PPL→部位別（部位別負荷量の推移カードは廃止） */
-    ok = ok && idx('月間推移') > -1 && idx('今週のセット数') > idx('月間推移')
+    /* 並び順：まとめ→推移→PPL→部位別（部位別負荷量の推移カードは廃止）。初期表示は週間まとめなので推移も週間推移 */
+    ok = ok && idx('週間推移') > -1 && idx('月間推移') === -1 && idx('今週のセット数') > idx('週間推移')
       && idx('今週の部位別セット数/負荷量') > idx('今週のセット数') && idx('部位別負荷量の推移') === -1
       && !body.innerHTML.includes('mvt-row');
     ok = ok && body.querySelector('#musBlock').textContent.includes('未分類') && body.querySelector('#musBlock').textContent.includes('謎種目');
     body.querySelector('[data-an="period"][data-p="month"]').click(); /* 月間：見出し切替＋先月比（600 vs 先月500 → +20%） */
     const mo = body.querySelector('#musBlock').textContent;
     ok = ok && mo.includes('今月の部位別セット数/負荷量') && mo.includes('先月比') && mo.includes('+20');
+    /* 推移カードも月間に連動する（週間推移は消えて月間推移になり、並び順も保たれる） */
+    ok = ok && idx('月間推移') > -1 && idx('週間推移') === -1 && idx('今月のセット数') > idx('月間推移');
     body.querySelector('[data-an="period"][data-p="week"]').click();
-    ok = ok && T.getAnPeriod() === 'week' && body.querySelector('#musBlock').textContent.includes('今週の部位別セット数/負荷量');
+    ok = ok && T.getAnPeriod() === 'week' && body.querySelector('#musBlock').textContent.includes('今週の部位別セット数/負荷量')
+      && idx('週間推移') > -1 && idx('月間推移') === -1;
+    T.swap({ ...fx, muscleData: {}, weightData: [] });
+    return ok;
+  });
+  test('週間推移の集計（直近4週）', () => {
+    /* 共有の fx は他のテストで中身が変わることがあるため、このテスト専用のデータを使う */
+    const wkMap = {};
+    wkMap[iso(-21)] = 'PUSH'; wkMap[iso(-14)] = 'PUSH'; wkMap[iso(-7)] = 'LEGS'; wkMap[iso(0)] = 'PUSH';
+    const wkFx = {
+      workouts: [
+        { id: 'w1', name: 'ベンチプレス', dateStr: iso(-21), setList: [{ weight: 60, reps: 10 }] },
+        { id: 'w2', name: 'ベンチプレス', dateStr: iso(-14), setList: [{ weight: 65, reps: 10 }] },
+        { id: 'w3', name: 'ベンチプレス', dateStr: iso(-7), setList: [{ weight: 70, reps: 10 }] },
+        { id: 'w4', name: 'ベンチプレス', dateStr: iso(0), setList: [{ weight: 70, reps: 10 }] },
+        { id: 'w5', name: 'スクワット', dateStr: iso(-7), setList: [{ weight: 100, reps: 5 }] },
+        { id: 'w6', name: 'スクワット', dateStr: iso(0), setList: [{ weight: 100, reps: 5 }] }
+      ],
+      cardios: [
+        { id: 'wc1', minutes: 30, dateStr: iso(-7) },
+        { id: 'wc2', minutes: 20, dateStr: iso(0) }
+      ],
+      dayPplMap: wkMap, goalsData: {}, weightData: [], muscleData: {}
+    };
+    T.swap(wkFx);
+    const s = T.anWeekSeries();
+    let ok = s.length === 4;
+    /* 記録は iso(-21/-14/-7/0) の4週に分散：負荷は 600/650/1200/1200kg、有酸素は先週30分・今週20分、トレ日数は各週1日 */
+    ok = ok && s[0].vol === 600 && s[1].vol === 650 && s[2].vol === 1200 && s[3].vol === 1200;
+    ok = ok && s.every(x => x.days === 1) && s[0].min === 0 && s[1].min === 0 && s[2].min === 30 && s[3].min === 20;
+    /* 週は月曜始まりで古い順に連続し、今週の範囲に今日・3週前の範囲に iso(-21) が入る */
+    ok = ok && new Date(s[3].ws + 'T00:00:00').getDay() === 1 && s[3].ws <= iso(0) && iso(0) <= s[3].we;
+    ok = ok && s[0].ws <= iso(-21) && iso(-21) <= s[0].we;
+    ok = ok && (new Date(s[1].ws) - new Date(s[0].ws)) === 7 * 86400000 && (new Date(s[3].ws) - new Date(s[2].ws)) === 7 * 86400000;
+    /* グラフと情報欄：週間タイトルと週範囲が出て、期間ボタン（○か月）は週間では出ない */
+    const body = W.document.getElementById('analysisBody');
+    T.renderAnalysis();
+    if (T.getAnPeriod() !== 'week') body.querySelector('[data-an="period"][data-p="week"]').click();
+    ok = ok && body.textContent.includes('週間推移（直近4週）') && body.querySelector('[data-an="span"]') === null;
+    ok = ok && T.anWeekInfoHtml().includes('日の週') && T.anWeekInfoHtml().includes('1,200');
+    /* 記録が1週だけなら空状態の文言（週版）になる */
+    T.swap({ workouts: [wkFx.workouts[3]], cardios: [], dayPplMap: wkMap, goalsData: {}, weightData: [], muscleData: {} });
+    ok = ok && T.anWeekGraphHtml().includes('2週以上の記録で推移グラフを表示');
     T.swap({ ...fx, muscleData: {}, weightData: [] });
     return ok;
   });
