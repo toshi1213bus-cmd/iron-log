@@ -2718,7 +2718,7 @@ document.addEventListener('focusin', e => {
    ・カナ面はフリック入力（タップ・左・上・右・下）。漢字変換はできないため、
      「キーボード」キーで通常のキーボードに切り替える逃げ道を用意する
    ・入力欄は readonly。タップで金枠ハイライト（input.np-active を流用）＋画面下にパッド ===== */
-const TP_SEL = '#exerciseName, #meInput, #meName, #renInput, .hiit-mv-input';
+const TP_SEL = '#exerciseName, #meInput, #meName, #renInput';
 const tpEl = document.createElement('div');
 tpEl.id = 'textpad';
 tpEl.setAttribute('aria-hidden', 'true');
@@ -4896,7 +4896,7 @@ function hiitCleanMoves(raw) {
 function hiitMoveRowHtml(v) {
   return '<div class="hiit-mv-row">' +
     '<span class="hiit-mv-num"></span>' +
-    '<input type="text" readonly inputmode="none" class="border hiit-mv-input" maxlength="16" placeholder="動きの名前" value="' + escapeHtml(v || '') + '">' +
+    '<input type="text" class="border hiit-mv-input" maxlength="16" placeholder="動きの名前" value="' + escapeHtml(v || '') + '">' +
     '<button type="button" class="del-x" onclick="hiitMoveDel(this)" aria-label="この動きを削除">✕</button>' +
     '</div>';
 }
@@ -5066,9 +5066,9 @@ function hiitRenderRun() {
     const mv = st.moves || [];
     let mvTxt = '', mvColor = 'var(--text)';
     if (mv.length) {
-      if (ph.k === 'prep') { mvTxt = mv[0]; }
+      if (ph.k === 'prep') { mvTxt = '次は ' + mv[0]; }
       else if (ph.k === 'work') { mvTxt = mv[(ph.round - 1) % mv.length]; mvColor = 'var(--np-red)'; }
-      else if (ph.k === 'rest') { mvTxt = mv[ph.round % mv.length]; mvColor = 'var(--gold)'; }
+      else if (ph.k === 'rest') { mvTxt = '次は ' + mv[ph.round % mv.length]; mvColor = 'var(--gold)'; }
     }
     mvEl.textContent = mvTxt;
     mvEl.style.color = mvColor;
@@ -5082,8 +5082,9 @@ function hiitRenderRun() {
   el += ph.sec - remainSec;
   document.getElementById('hiitBarFill').style.width = Math.min(100, Math.round(el / st.totalSec * 100)) + '%';
   const nx = st.phases[st.i + 1];
+  const hasMv = !!(st.moves && st.moves.length);
   document.getElementById('hiitNext').textContent = !nx ? '次で終了'
-    : (st.moves && st.moves.length && ph.k === 'rest') ? '次は 運動 ' + nx.sec + '秒'
+    : (hasMv && ph.k !== 'work') ? (nx.k === 'work' ? '運動' : '休憩') + ' ' + nx.sec + '秒'
     : '次は ' + (nx.k === 'work' ? '運動' : '休憩') + ' ' + nx.sec + '秒';
 }
 function hiitBeginPhase(i) {
