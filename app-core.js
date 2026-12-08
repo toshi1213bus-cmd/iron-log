@@ -236,6 +236,7 @@ function sanitizeWorkouts(rawWorkouts, stat) {
     }
     if (setList.length === 0) { if (!rawSets.length) bad(); return; } /* セットが全部不正だった分は上の bad() で数え済み（二重に数えない） */
     const id = cleanId(item.id);
+    if (uniqueMap.has(id) && stat) stat.dup = (stat.dup || 0) + 1; /* 同じIDの重複は後勝ちのまま。ただし黙らせず「重複」として別枠で数える */
     uniqueMap.set(id, { id: id, name: name, dateStr: String(item.dateStr), setList: setList });
   });
   return Array.from(uniqueMap.values());
@@ -263,6 +264,7 @@ function sanitizeCardios(rawCardios, stat) {
     const minutes = cleanNum(item.minutes, true);
     if (minutes < 1) { if (stat) stat.skipped++; return; } /* 不正な分数は0分の記録にせず、記録ごと捨てる */
     const id = cleanId(item.id);
+    if (uniqueMap.has(id) && stat) stat.dup = (stat.dup || 0) + 1; /* トレーニング側と同じ：重複は後勝ち、件数は別枠 */
     uniqueMap.set(id, { id: id, minutes: minutes, dateStr: String(item.dateStr), kind: cardioKindId(item.kind) });
   });
   return Array.from(uniqueMap.values());
@@ -1408,7 +1410,8 @@ async function importFromJsonText() {
     alert('JSONの形式が正しくありません。入力内容を確認してください。');
     return;
   }
-  let rawWorkouts, rawCardios = [], rawPpl = {}, rawMenu = null, rawTpl = null, rawGoals, rawMuscle, rawBody, rawWeight, rawSleep, rawFatigue, rawHiit, rawMeals, rawSupps, rawStocks; /* rawGoals が undefined の間は「バックアップに目標なし＝今の目標を残す」 */
+  let rawWorkouts, rawCardios = [], rawPpl = {}, rawMenu = null, rawTpl = null, rawGoals, rawMuscle, rawBody, rawWeight, rawSleep, rawFatigue, rawHiit, rawMeals, rawSupps, rawStocks;
+  const oStat = { skipped: 0, dup: 0 }; /* トレーニング・有酸素以外（目標・部位対応・体重など）の除外件数の集計先。確認ダイアログに合計して出す */ /* rawGoals が undefined の間は「バックアップに目標なし＝今の目標を残す」 */
   let oldVersionLabel = null; /* 古い版のバックアップのときだけ入る（警告に使う） */
   if (Array.isArray(imported)) {
     rawWorkouts = imported;
@@ -1433,16 +1436,16 @@ async function importFromJsonText() {
     rawCardios = Array.isArray(imported.cardios) ? imported.cardios : [];
     rawPpl = imported.dayPplMap || {};
     rawMenu = (imported.menu && typeof imported.menu === 'object') ? imported.menu : null;
-    rawGoals = (imported.goals && typeof imported.goals === 'object' && !Array.isArray(imported.goals)) ? sanitizeGoals(imported.goals) : undefined;
-    rawMuscle = (imported.muscle && typeof imported.muscle === 'object' && !Array.isArray(imported.muscle)) ? sanitizeMuscle(imported.muscle) : undefined; /* 部位対応も目標と同じ扱い：無いバックアップでは今の対応を残す */
+    rawGoals = (imported.goals && typeof imported.goals === 'object' && !Array.isArray(imported.goals)) ? sanitizeGoals(imported.goals, oStat) : undefined;
+    rawMuscle = (imported.muscle && typeof imported.muscle === 'object' && !Array.isArray(imported.muscle)) ? sanitizeMuscle(imported.muscle, oStat) : undefined; /* 部位対応も目標と同じ扱い：無いバックアップでは今の対応を残す */
     rawBody = (imported.body && typeof imported.body === 'object' && !Array.isArray(imported.body)) ? sanitizeBody(imported.body) : undefined;
-    rawWeight = Array.isArray(imported.weight) ? sanitizeWeightLog(imported.weight) : undefined;
-    rawSleep = Array.isArray(imported.sleep) ? sanitizeSleepLog(imported.sleep) : undefined;
-    rawFatigue = Array.isArray(imported.fatigue) ? sanitizeFatigueLog(imported.fatigue) : undefined;
-    rawHiit = Array.isArray(imported.hiitDays) ? sanitizeHiitDays(imported.hiitDays) : undefined;
-    rawMeals = (imported.meals && typeof imported.meals === 'object' && !Array.isArray(imported.meals)) ? sanitizeMeals(imported.meals) : undefined;
-    rawSupps = (imported.supps && typeof imported.supps === 'object' && !Array.isArray(imported.supps)) ? sanitizeSupps(imported.supps) : undefined;
-    rawStocks = Array.isArray(imported.stocks) ? sanitizeStocks(imported.stocks) : undefined;
+    rawWeight = Array.isArray(imported.weight) ? sanitizeWeightLog(imported.weight, oStat) : undefined;
+    rawSleep = Array.isArray(imported.sleep) ? sanitizeSleepLog(imported.sleep, oStat) : undefined;
+    rawFatigue = Array.isArray(imported.fatigue) ? sanitizeFatigueLog(imported.fatigue, oStat) : undefined;
+    rawHiit = Array.isArray(imported.hiitDays) ? sanitizeHiitDays(imported.hiitDays, oStat) : undefined;
+    rawMeals = (imported.meals && typeof imported.meals === 'object' && !Array.isArray(imported.meals)) ? sanitizeMeals(imported.meals, oStat) : undefined;
+    rawSupps = (imported.supps && typeof imported.supps === 'object' && !Array.isArray(imported.supps)) ? sanitizeSupps(imported.supps, oStat) : undefined;
+    rawStocks = Array.isArray(imported.stocks) ? sanitizeStocks(imported.stocks, oStat) : undefined;
     rawTpl = (imported.menuTpl && typeof imported.menuTpl === 'object' && !Array.isArray(imported.menuTpl)) ? imported.menuTpl : null;
   } else {
     alert('バックアップの形式が違います。記録は変更していません。');
@@ -1451,7 +1454,8 @@ async function importFromJsonText() {
   const wStat = { skipped: 0 }, cStat = { skipped: 0 };
   const newWorkouts = sanitizeWorkouts(rawWorkouts, wStat);
   const newCardios = sanitizeCardios(rawCardios, cStat);
-  const skipped = wStat.skipped + cStat.skipped;
+  const skipped = wStat.skipped + cStat.skipped + oStat.skipped;
+  const dupTotal = (wStat.dup || 0) + (cStat.dup || 0);
   if (rawWorkouts.length > 0 && newWorkouts.length === 0) {
     alert('読み込める記録がありませんでした。記録は変更していません。');
     return;
@@ -1459,6 +1463,7 @@ async function importFromJsonText() {
   /* 2) 件数を見せて確認（除外があればその件数も） */
   const msg = `トレーニング ${newWorkouts.length}件・有酸素 ${newCardios.length}件` + (rawGoals !== undefined ? `・目標 ${Object.keys(rawGoals).length}件` : '') + (rawMuscle !== undefined ? `・部位対応 ${Object.keys(rawMuscle).length}件` : '') + (rawWeight !== undefined ? `・体重 ${rawWeight.length}件` : '') + (rawSleep !== undefined ? `・睡眠 ${rawSleep.length}件` : '') + (rawFatigue !== undefined ? `・疲労感 ${rawFatigue.length}件` : '') + (rawHiit !== undefined ? `・HIIT ${rawHiit.length}件` : '') + (rawMeals !== undefined ? `・食事 ${Object.keys(rawMeals.days).length}日分` : '') + (rawSupps !== undefined ? '・サプリ' : '') + (rawStocks !== undefined ? `・サプリ在庫 ${rawStocks.length}件` : '') + (rawBody !== undefined ? '・身体設定' : '') + `で上書きします。` +
     (skipped > 0 ? `<br>不正なデータ ${skipped}件は除外されます。` : '') +
+    (dupTotal > 0 ? `<br>同じIDの重複 ${dupTotal}件は、後のデータが優先されます。` : '') +
     (oldVersionLabel ? `<br>⚠ 古い版（${oldVersionLabel}）のバックアップです。内容を確認してください。` : '') + 'よろしいですか？';
   if (!(await askConfirm(msg, '復元'))) return;
   /* 3) 上書き前の状態を simple_pre_restore に控えてから、記録・有酸素・部位・メニューを1つの取引で入れ替える。
