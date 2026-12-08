@@ -874,7 +874,13 @@ function savedFeedback(btn) {
 /* トレーニングの保存。成否を true / false で返す
    記録（simple_workouts）・部位（simple_day_ppl）・メニュー（simple_menu_tpl / simple_menu）を1つの取引で保存し、
    どれか1つでも失敗・例外なら全部を元へ戻す（フォームはそのまま残す）。成功のときだけ「保存しました」・連打ロック */
-function saveWorkout() {
+let saveWorkoutBusy = false; /* 確認ダイアログ待ちの間に二重に保存処理が走らないための番兵 */
+async function saveWorkout() {
+  if (saveWorkoutBusy) return false;
+  saveWorkoutBusy = true;
+  try { return await saveWorkoutInner(); } finally { saveWorkoutBusy = false; }
+}
+async function saveWorkoutInner() {
   const btn = byId('saveBtn');
   if (btn && btn.disabled) return false;
   if (warmupMode) return false; /* 「アップ」は記録として保存しない */
@@ -916,6 +922,15 @@ function saveWorkout() {
     alert('編集する記録が見つかりません', 0, 'err');
     return false;
   }
+  /* 編集で名前が同日の別記録と重なる場合は、黙って2件にせず統合するか確認する（新規保存の統合と同じ並び） */
+  let mergeInto = null;
+  if (editingId) {
+    const editTarget = workouts.find(i => i.id === editingId);
+    if (editTarget) mergeInto = workouts.find(i => i.id !== editingId && i.dateStr === editTarget.dateStr && i.name === name) || null;
+    if (mergeInto) {
+      if (!(await askConfirm('同じ日に「' + escapeHtml(name) + '」の記録があります。編集したセットをそちらに統合しますか？<br>（元の記録は消えます）', '統合'))) return false;
+    }
+  }
 
   const today = todayStr();
   const day = (editingId === null && formDate) || today; /* 部位・メニューを決める日（「この日にトレを追加」の日付） */
@@ -930,8 +945,14 @@ function saveWorkout() {
   const ok = transact(['workouts', 'dayPpl', 'menu'], () => {
     if (editingId) {
       const target = workouts.find(i => i.id === editingId);
-      target.name = name;
-      target.setList = setList;
+      const dest = mergeInto ? workouts.find(i => i.id === mergeInto.id) : null;
+      if (dest && dest.dateStr === target.dateStr && dest.name === name) {
+        dest.setList = dest.setList.concat(setList); /* 既存のセットの後ろに足す（新規保存の統合と同じ） */
+        workouts.splice(workouts.findIndex(i => i.id === editingId), 1); /* 編集元の記録は消す */
+      } else {
+        target.name = name;
+        target.setList = setList;
+      }
     } else {
       const dateStr = formDate || today;
       const existing = workouts.find(i => i.dateStr === dateStr && i.name === name);
