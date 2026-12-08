@@ -1805,7 +1805,7 @@ function renderMeal() {
         '<button type="button" class="ml-go" onclick="mealEntryUpdate()">更新</button></div></div></div>'
       : '<div class="ml-acts"><button type="button" class="ml-addbtn" onclick="mealAddManual()">食品追加</button>' +
         '<button type="button" class="ml-go" onclick="mealFormDone()">' + ((fEdit >= 0 || fNew) ? '完了' : '記録') + '</button></div></div></div>');
-  h += (mealStore.presets.length ? '<div class="hub-h ml-pset-h">セット一覧</div>' : '') + mealStore.presets.map((pr, pi) => { /* 見出し追加 */
+  if (fEdit >= 0 || fNew) h += (mealStore.presets.length ? '<div class="hub-h ml-pset-h">セット一覧</div>' : '') + mealStore.presets.map((pr, pi) => { /* セット一覧はセット登録の時だけ出す（個別記録では二重になるため） */
     const open = mealAcc.p === pi;
     if (mealNameEdit === pi) return '<div class="ml-card ml-pcard"><div class="ml-hd"><span class="ml-no">' + (pi + 1) + '</span>' +
       '<input id="mealNameEditIn" class="ml-nameedit" type="text" maxlength="4" value="' + escapeHtml(pr.name || '') + '" onblur="mealNameSave(' + pi + ')" onkeydown="if(event.key===\'Enter\'){this.blur();}">' +
@@ -1999,7 +1999,7 @@ window.mealFormDone = function () {
     const np = mealNewPreset;
     if (!np.items.length) { window.alert('食品が入ってない'); return; }
     if (mealMut(() => { mealStore.presets.push({ name: '', items: np.items }); })) {
-      mealNewPreset = null;
+      mealNewPreset = { name: '', items: [] }; /* 完了でもセット登録に残る（空の新規セットへ。作ったセットは下の一覧で開いて見せる） */
       mealAcc = { e: -1, p: mealStore.presets.length - 1, pm: 'view' };
     }
     renderMeal(); return;
@@ -2073,7 +2073,7 @@ function renderSupp() {
         '<button type="button" class="ml-go" onclick="suppEntryUpdate()">更新</button></div></div></div>'
       : '<div class="ml-acts"><button type="button" class="ml-addbtn" onclick="suppAddManual()">サプリ追加</button>' +
         '<button type="button" class="ml-go" onclick="suppFormDone()">' + ((fEdit >= 0 || fNew) ? '完了' : '記録') + '</button></div></div></div>');
-  h += (suppStore.presets.length ? '<div class="hub-h ml-pset-h">セット一覧</div>' : '') + suppStore.presets.map((pr, pi) => {
+  if (fEdit >= 0 || fNew) h += (suppStore.presets.length ? '<div class="hub-h ml-pset-h">セット一覧</div>' : '') + suppStore.presets.map((pr, pi) => { /* セット一覧はセット登録の時だけ出す */
     const open = suppAcc.p === pi;
     if (suppNameEdit === pi) return '<div class="ml-card ml-pcard"><div class="ml-hd"><span class="ml-no">' + (pi + 1) + '</span>' +
       '<input id="suppNameEditIn" class="ml-nameedit" type="text" maxlength="4" value="' + escapeHtml(pr.name || '') + '" onblur="suppNameSave(' + pi + ')" onkeydown="if(event.key===\'Enter\'){this.blur();}">' +
@@ -2303,7 +2303,7 @@ window.suppFormDone = function () {
     const np = suppNewPreset;
     if (!np.items.length) { window.alert('サプリが入ってない'); return; }
     if (suppMut(() => { suppStore.presets.push({ name: '', items: np.items }); })) {
-      suppNewPreset = null;
+      suppNewPreset = { name: '', items: [] }; /* 完了でもセット登録に残る（空の新規セットへ。作ったセットは下の一覧で開いて見せる） */
       suppAcc = { e: -1, p: suppStore.presets.length - 1, pm: 'view' };
     }
     renderSupp(); return;
