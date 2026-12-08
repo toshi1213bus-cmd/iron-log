@@ -385,7 +385,8 @@ function anWeekInfoHtml() {
   const x = (anWeekSel && s.find(e => e.ws === anWeekSel)) || s[s.length - 1];
   const a = x.ws.split('-').map(Number), b = x.we.split('-').map(Number);
   const rng = (a[0] !== b[0] ? a[0] + '年' : '') + a[1] + '月' + a[2] + '日〜' + b[1] + '月' + b[2] + '日の週';
-  return '<span class="gr-d">' + rng + '</span><span>トレ <b>' + x.days + '日</b></span>' +
+  /* 週の範囲は1行目に独立させる（flex-basis:100% で .gr-info の折り返し先頭に1行を取り、3指標は2行目に並ぶ）。月間側の情報欄は現行のまま */
+  return '<span class="gr-d" style="flex-basis:100%">' + rng + '</span><span>トレ <b>' + x.days + '日</b></span>' +
     '<span>総負荷 <b>' + nf(x.vol) + 'kg</b></span><span>有酸素 <b>' + nf(x.min) + '分</b></span>';
 }
 /* グラフだけ描き直す（切替ボタン）。分析カード全体や画面のスクロールは触らない */
@@ -4312,7 +4313,7 @@ function showTab(name, extra) {
   document.querySelectorAll('#bottomNav button').forEach(b => b.classList.toggle('on', b.dataset.t === name));
   const shownEl = document.getElementById(TABS[name]);
   if (shownEl) { shownEl.classList.remove('view-in'); void shownEl.offsetWidth; shownEl.classList.add('view-in'); }
-  if (name === 'settings') { anPeriod = 'week'; } /* 「分析」を開いたときは、分析カードは週間分析から */
+  if (name === 'settings') { anPeriod = 'week'; anSel = null; anWeekSel = null; anMode = 'days'; anMonths = 3; } /* 「分析」を開いたときは、分析カードは週間分析から＋推移グラフの状態（選択・モード・期間）も初期状態に戻す。ページ内のタブ切替では保持される */
   /* 件数を戻した履歴と、見えるようになった画面（ホーム／月間・設定）を、最新の内容で1回だけ描く */
   const e = extra || {};
   requestRender({ w: !!e.w || paging.w, c: !!e.c || paging.c, view: name });
