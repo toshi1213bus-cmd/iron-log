@@ -815,6 +815,71 @@ function shareGorillaCard() {
     img.src = 'icon-512.png';
   } catch (e) { alert('カードを作れませんでした'); }
 }
+/* その日のカード（日付シートの「共有」から。通算カードと同じ絵柄で、その日の記録だけを描く。保存データは増やさない） */
+function shareDayCard(d) {
+  try {
+    const items = workouts.filter(w => w.dateStr === d);
+    if (!items.length) return;
+    const p = profileStats();
+    let vol = 0, setN = 0;
+    items.forEach(w => w.setList.forEach(s => { vol += (s.weight || 0) * (s.reps || 0); setN++; }));
+    const names = items.map(w => w.name.trim());
+    ensureMenu();
+    const type = pplOf(d), menu = (menuData[type] && menuData[type].on) || [];
+    const allDone = menu.length > 0 && menu.every(n => names.indexOf(n) >= 0);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const cv = document.createElement('canvas'); cv.width = 1080; cv.height = 1350;
+        const c = cv.getContext('2d');
+        c.fillStyle = '#0a0a0b'; c.fillRect(0, 0, 1080, 1350);
+        c.strokeStyle = '#c9a96a'; c.lineWidth = 3; c.strokeRect(36, 36, 1008, 1278);
+        c.drawImage(img, 240, 90, 600, 600);
+        c.textAlign = 'center'; c.fillStyle = '#ece8dd';
+        c.font = '700 64px sans-serif'; c.fillText('ゴリラフィットネス', 540, 800);
+        c.font = '400 44px sans-serif'; c.fillStyle = '#c9a96a';
+        c.fillText(fmtD(d) + ' ' + type, 540, 890);
+        let nameLine = names.slice(0, 3).join('・') + (names.length > 3 ? ' 他' + (names.length - 3) + '種目' : '');
+        c.fillStyle = '#ece8dd';
+        let ns = 56;
+        c.font = '700 ' + ns + 'px sans-serif';
+        while (ns > 34 && c.measureText(nameLine).width > 960) { ns -= 2; c.font = '700 ' + ns + 'px sans-serif'; }
+        c.fillText(nameLine, 540, 1010);
+        let sub = '総負荷 ' + (Math.round(vol / 100) / 10) + 't ／ ' + names.length + '種目 ' + setN + 'セット';
+        if (p.curRun > 0) sub += ' ／ ' + p.curRun + '週連続';
+        c.font = '400 40px sans-serif'; c.fillStyle = '#b9b4a6';
+        let ss = 40;
+        c.font = '400 ' + ss + 'px sans-serif';
+        while (ss > 28 && c.measureText(sub).width > 960) { ss -= 2; c.font = '400 ' + ss + 'px sans-serif'; }
+        c.fillText(sub, 540, 1120);
+        c.font = '400 34px sans-serif';
+        c.fillText(d, 540, 1240);
+        if (allDone) {
+          c.save(); c.translate(908, 208); c.rotate(-0.18);
+          c.strokeStyle = '#c73e2e'; c.lineWidth = 5;
+          c.beginPath(); c.arc(0, 0, 64, 0, Math.PI * 2); c.stroke();
+          c.fillStyle = '#e05545'; c.font = '700 42px sans-serif';
+          c.fillText('完遂', 0, 15);
+          c.restore();
+        }
+        cv.toBlob(async b => {
+          try {
+            const f = new File([b], 'gorilla-card-day.png', { type: 'image/png' });
+            if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f] }); return; }
+            throw new Error('no-share');
+          } catch (e) {
+            if (e && e.name === 'AbortError') return;
+            const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'gorilla-card-day.png';
+            document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+          }
+        }, 'image/png');
+      } catch (e) { alert('カードを作れませんでした'); }
+    };
+    img.onerror = () => alert('カードを作れませんでした');
+    img.src = 'icon-512.png';
+  } catch (e) { alert('カードを作れませんでした'); }
+}
+window.shareDayCard = shareDayCard;
 function profileCardHtml() {
   const p = profileStats();
   const prev = 500 * (p.lv - 1) * p.lv, next = 500 * p.lv * (p.lv + 1);
@@ -3777,8 +3842,9 @@ function sheetHtml(d) {
   const items = workouts.filter(w => w.dateStr === d);
   const cs = cardios.filter(c => c.dateStr === d);
   const cur = pplOf(d);
-  let h = '<div class="sh-head"><span class="text-sm font-bold text-orange-400">' + fmtD(d) + '</span>' +
+  let h = '<div class="sh-head' + (items.length ? ' has-share' : '') + '"><span class="text-sm font-bold text-orange-400">' + fmtD(d) + '</span>' +
     '<button type="button" class="ppl-btn" aria-haspopup="dialog" onclick="pickPpl(\'' + d + '\')">' + cur + '</button>' +
+    (items.length ? '<button type="button" class="sh-share" data-sh="share">共有</button>' : '') +
     '<button type="button" class="sh-x" data-sh="close" aria-label="閉じる">✕</button></div><div class="sh-body">';
   h += '<div class="sh-sec">修行</div>';
   if (items.length) {
@@ -3917,6 +3983,7 @@ function openSheet(d) {
       if (!b) return;
       const day = sheetDate, a = b.dataset.sh;
       if (a === 'close') closeSheet();
+      else if (a === 'share') shareDayCard(day);
       else if (a === 'addw') { closeSheet(); enterFitness(); switchTab('workout'); if (editingId !== null) resetForm(); setFormDate(day); }
       else if (a === 'addc') { closeSheet(); enterFitness(); switchTab('cardio'); setCardioDate(day); }
       else if (a === 'addh') { pickHiit(day); }
@@ -5101,10 +5168,10 @@ function hiitFinish() {
 })();
 
 window.PPLTest = {
-  version: 'extras v60',
+  version: 'extras v61',
   dstr: dstr, fmtD: fmtD, trendOf: trendOf, seriesAll: seriesAll, maxWeightOf: maxWeightOf,
   volByDay: volByDay, trainIn: trainIn, cardioIn: cardioIn, cardioKcalPerMin: cardioKcalPerMin,
-  achievements: achievements, profileStats: profileStats,
+  achievements: achievements, profileStats: profileStats, shareDayCard: shareDayCard,
   loadSnaps: loadSnaps, ensureDailySnapshot: ensureDailySnapshot,
   sanitizeGoals: (typeof sanitizeGoals === 'function') ? sanitizeGoals : null,
   sanitizeMuscle: (typeof sanitizeMuscle === 'function') ? sanitizeMuscle : null,

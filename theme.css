@@ -741,6 +741,8 @@ body.np-open { padding-bottom: calc(var(--np-h, 226px) + 16px); }
 @keyframes sheetUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
 .sh-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
 .sh-x { margin-left: auto; color: var(--text); }
+.sh-share { margin-left: auto; } /* 「共有」がある時は右寄せ役を共有ボタンが担い、✕はそのすぐ右に付く */
+.sh-head.has-share .sh-x { margin-left: 0; }
 .sh-body { flex: 1; overflow-y: auto; padding: 4px 14px 14px; }
 .sh-sec { padding: 14px 0 8px; font-size: 11px; letter-spacing: 0.2em; color: var(--muted); }
 .sh-foot { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 12px 14px calc(12px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); background: var(--bg); }
@@ -757,9 +759,9 @@ body.np-open { padding-bottom: calc(var(--np-h, 226px) + 16px); }
 .hm-tip { font-size: 11px; letter-spacing: 0; color: var(--text-3); white-space: nowrap; }
 
 /* ================= 追加: 単体ボタンの統一（白文字＋細い金下線・コンパクト）
-   対象：.hm-in（ホーム「入力」）／.hm-dt（ホーム「詳細」）／.gr-btn（グラフ推移・詳細ページの件数切替）／.ppl-btn（部位分類）／.ex-edit（履歴・日付シートの「編集」）
+   対象：.hm-in（ホーム「入力」）／.hm-dt（ホーム「詳細」）／.gr-btn（グラフ推移・詳細ページの件数切替）／.ppl-btn（部位分類）／.ex-edit（履歴・日付シートの「編集」）／.sh-share（日付シートの「共有」）
    保存・更新などのゴールド塗りボタンは対象外（従来のまま）。押下・選択中は下線が金になる ================= */
-.hm-in, .hm-dt, .gr-btn, .ppl-btn, .ex-edit {
+.hm-in, .hm-dt, .gr-btn, .ppl-btn, .ex-edit, .sh-share {
   position: relative;
   flex: none;
   background: none;
@@ -776,9 +778,9 @@ body.np-open { padding-bottom: calc(var(--np-h, 226px) + 16px); }
   transition: border-color .15s ease, color .15s ease;
 }
 /* 見た目はコンパクトのまま、タップできる範囲だけ少し広げる */
-.hm-in::after, .hm-dt::after, .gr-btn::after, .ppl-btn::after, .ex-edit::after { content: ''; position: absolute; inset: -8px -2px; }
-.hm-in:active, .hm-dt:active, .gr-btn:active, .ppl-btn:active, .ex-edit:active,
-.gr-btn.on, .hm-in:focus-visible, .hm-dt:focus-visible, .gr-btn:focus-visible, .ppl-btn:focus-visible, .ex-edit:focus-visible { border-bottom-color: var(--gold); outline: none; }
+.hm-in::after, .hm-dt::after, .gr-btn::after, .ppl-btn::after, .ex-edit::after, .sh-share::after { content: ''; position: absolute; inset: -8px -2px; }
+.hm-in:active, .hm-dt:active, .gr-btn:active, .ppl-btn:active, .ex-edit:active, .sh-share:active,
+.gr-btn.on, .hm-in:focus-visible, .hm-dt:focus-visible, .gr-btn:focus-visible, .ppl-btn:focus-visible, .ex-edit:focus-visible, .sh-share:focus-visible { border-bottom-color: var(--gold); outline: none; }
 .gr-btn.on { background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 /* ホーム「アップ」：過去最大重量の記録がないときは押せない（色・下線を沈める） */
 .hm-up:disabled, .hm-up:disabled:active { color: var(--disabled); border-bottom-color: var(--line); transform: none; }
