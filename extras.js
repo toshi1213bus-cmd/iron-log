@@ -523,7 +523,8 @@ function muscleRowsHtml(agg, volAgg, prevVolAgg) {
       const rc = pct === 0 ? 'same' : (pct > 0 ? 'up' : 'down');
       ratio = '<span style="margin-left:10px;white-space:nowrap"><span class="dt-u" style="margin-left:0">' + (wkMode ? '先週比' : '先月比') + '</span> <span class="an-bd ' + rc + '">' + rs + '</span></span>';
     }
-    h += '<div style="margin-bottom:10px"><div><span class="hm-lb" style="white-space:nowrap">' + m.name + '</span></div>' +
+    const dtBtn = wkMode ? '<button type="button" class="hm-dt mus-dt" data-an="musgraph" data-mid="' + m.id + '" aria-expanded="false">詳細<span class="hm-chev"></span></button>' : '';
+    h += '<div style="margin-bottom:10px" data-musrow="' + m.id + '"><div style="display:flex;justify-content:space-between;align-items:center"><span class="hm-lb" style="white-space:nowrap">' + m.name + '</span>' + dtBtn + '</div>' +
       '<div class="mv-row" style="display:flex;align-items:center;flex-wrap:nowrap;margin-top:2px">' +
       '<span style="white-space:nowrap"><span class="dt-v">' + fmtMuscleSets(v) + '</span><span class="dt-u">セット</span></span>' +
       '<span style="margin-left:8px">' + st + '</span>' +
@@ -532,9 +533,84 @@ function muscleRowsHtml(agg, volAgg, prevVolAgg) {
     h += '<div style="position:relative;height:6px;border-radius:3px;background:var(--line);margin-top:4px">' +
       '<div style="position:absolute;left:40%;width:40%;top:0;bottom:0;border-radius:3px;background:var(--band)"></div>' +
       '<div style="position:absolute;left:0;top:0;bottom:0;width:' + pct + '%;border-radius:3px;background:linear-gradient(180deg,var(--gold-hi),var(--gold-lo))"></div></div>';
+    if (wkMode) h += '<div class="mus-g" hidden></div>';
     h += '</div>';
   });
   return h;
+}
+let musOpen = null; /* 部位別アコーディオンで開いている部位id（同時に1つだけ。ブロックを描き直すたび閉じる） */
+/* 部位ごとの直近4週の総負荷量（古い順）。集計は muscleVolAgg／muscleAgg を週ごとに使うので、今週の点は部位別ブロックの今週の数字と必ず一致する。sets は自重のみ判定に使う */
+function muscleWeekVolSeries(mid) {
+  const r = anRanges(), out = [];
+  const p = r.ws.split('-').map(Number), mon = new Date(p[0], p[1] - 1, p[2]); /* 今週の月曜 */
+  for (let i = 3; i >= 0; i--) {
+    const st = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() - i * 7);
+    const ws = dstr(st), we = dstr(new Date(st.getFullYear(), st.getMonth(), st.getDate() + 6));
+    const test = d => d >= ws && d <= we;
+    out.push({ ws: ws, vol: Math.round(muscleVolAgg(test).tot[mid] || 0), sets: muscleAgg(test).tot[mid] || 0 });
+  }
+  return out;
+}
+/* 部位別4週グラフ（総負荷の線。点の上には値を出さず、点の下に日付／総負荷の2行を出す専用描画。共有の line() は詳細ページ等と共用なので触らない）。
+   負荷のある週が2週未満なら線は引かず文言だけ。自重のみ（セット記録はあるが負荷が全部0）の部位は理由の文言に分ける */
+function musGraphHtml(mid) {
+  const s = muscleWeekVolSeries(mid), v = s.map(x => x.vol);
+  if (v.filter(x => x > 0).length < 2) {
+    if (v.every(x => x === 0) && s.some(x => x.sets > 0)) return '<div class="hm-sub">自重のみのため負荷量は0です</div>';
+    return '<div class="hm-sub">2週以上の記録で推移グラフを表示</div>';
+  }
+  const w = 320, h = 168, px = 38, pt = 14, pb = 46;
+  const mx = niceMax(Math.max(...v), 1000, Infinity);
+  const X = i => px + i / (v.length - 1) * (w - 2 * px);
+  const Y = val => h - pb - val / mx * (h - pt - pb);
+  const f = x => x.toFixed(1);
+  const cs = getComputedStyle(document.documentElement);
+  const AG = (cs.getPropertyValue('--gold') || '').trim() || '#c9a96a';
+  const AH = (cs.getPropertyValue('--gold-hi') || '').trim() || '#dcc28a';
+  const P = v.map((val, i) => [X(i), Y(val)]), d = curvePath(P), id = 'g' + (++gid), L = P[P.length - 1];
+  let grid = '';
+  [0, mx / 2, mx].forEach(t => {
+    const y = Y(t);
+    grid += '<line x1="' + px + '" y1="' + f(y) + '" x2="' + (w - px) + '" y2="' + f(y) + '" stroke="#2a2a2c"/>' +
+      '<text x="' + (px - 6) + '" y="' + f(y + 3.5) + '" text-anchor="end" font-size="10.5" fill="#ddd6c4" font-family="Barlow Condensed,sans-serif">' + nf(t) + '</text>';
+  });
+  let svg = '<div class="hm-leg"><span class="lg-g">総負荷量（kg）</span></div>' +
+    '<svg width="100%" viewBox="0 0 ' + w + ' ' + h + '">' +
+    '<defs><linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + AG + '" stop-opacity=".3"/><stop offset="1" stop-color="' + AG + '" stop-opacity="0"/></linearGradient></defs>' + grid +
+    '<path d="' + d + ' L' + f(L[0]) + ',' + (h - pb) + ' L' + f(P[0][0]) + ',' + (h - pb) + ' Z" fill="url(#' + id + ')"/>' +
+    '<path class="ln" pathLength="1" d="' + d + '" fill="none" stroke="' + AG + '" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>';
+  P.forEach((q, i) => { if (i < P.length - 1) svg += '<circle cx="' + f(q[0]) + '" cy="' + f(q[1]) + '" r="2.5" fill="' + AG + '"/>'; });
+  svg += '<circle cx="' + f(L[0]) + '" cy="' + f(L[1]) + '" r="9" fill="' + AG + '" opacity=".18"/>' +
+    '<circle cx="' + f(L[0]) + '" cy="' + f(L[1]) + '" r="3.5" fill="' + AH + '"/>' +
+    '<line x1="' + px + '" y1="' + (h - pb + 6) + '" x2="' + (w - px) + '" y2="' + (h - pb + 6) + '" stroke="#2a2a2c"/>';
+  P.forEach((q, i) => {
+    const lx = Math.min(Math.max(q[0], 30), w - 30); /* 端のラベルが切れないよう内側に寄せる */
+    svg += '<text x="' + f(lx) + '" y="' + (h - pb + 22) + '" text-anchor="middle" font-size="11" fill="#ddd6c4" font-family="Barlow Condensed,sans-serif">' + fmtD(s[i].ws) + '</text>' +
+      '<text x="' + f(lx) + '" y="' + (h - pb + 38) + '" text-anchor="middle" font-size="11" fill="' + (i === P.length - 1 ? '#ece8dd' : '#ddd6c4') + '" font-family="Barlow Condensed,sans-serif">' + nf(v[i]) + 'kg</text>';
+  });
+  return svg + '</svg>';
+}
+/* 部位別アコーディオンの開閉（その部位だけ差し替える。ブロック全体を描き直すとシェブロンの回転が再生されないため） */
+function toggleMusGraph(b) {
+  const wrap = b.closest('[data-musrow]'), root = document.getElementById('musBlock');
+  if (!wrap || !root) return;
+  const box = wrap.querySelector('.mus-g');
+  if (!box) return;
+  const wasOpen = musOpen === b.dataset.mid;
+  root.querySelectorAll('[data-musrow]').forEach(w2 => {
+    const bx = w2.querySelector('.mus-g');
+    if (bx) { bx.hidden = true; bx.innerHTML = ''; }
+    w2.classList.remove('mus-open');
+    const bt = w2.querySelector('[data-an="musgraph"]');
+    if (bt) bt.setAttribute('aria-expanded', 'false');
+  });
+  musOpen = null;
+  if (wasOpen) return;
+  box.innerHTML = musGraphHtml(b.dataset.mid);
+  box.hidden = false;
+  wrap.classList.add('mus-open');
+  b.setAttribute('aria-expanded', 'true');
+  musOpen = b.dataset.mid;
 }
 /* 未分類行の中身（数はセット数。チップは musUnList と対応させる） */
 function muscleUnInnerHtml(agg) {
@@ -544,6 +620,7 @@ function muscleUnInnerHtml(agg) {
 }
 /* 部位別ブロック（切り替え式をやめ、セット数のゲージ＋負荷量と前期間比の数字を1ブロックに統合。バーだらけで見にくいという指摘への対応）。未設定の種目は末尾に「未分類」で出す */
 function muscleBlockHtml() {
+  musOpen = null; /* 描き直すたびアコーディオンは閉じた状態に戻る（別ページへ行く・期間切替もここを通る） */
   const wkMode = anPeriod !== 'month';
   const agg = muscleAggPeriod(anPeriod);
   musUnList = agg.names;
@@ -625,6 +702,8 @@ document.addEventListener('click', e => {
     if ((p !== 'week' && p !== 'month') || p === anPeriod) return;
     anPeriod = p;
     paintAnCard();
+  } else if (b.dataset.an === 'musgraph') {
+    toggleMusGraph(b);
   } else if (b.dataset.an === 'musopen') {
     const n = musUnList[parseInt(b.dataset.i, 10)];
     if (n) openDetail(n); /* 未分類の種目：詳細ページの「効く部位」から設定できる */
@@ -5020,6 +5099,7 @@ window.PPLTest = {
   muscleSuggest: muscleSuggest, muscleAgg: muscleAgg, muscleAggPeriod: muscleAggPeriod,
   muscleVolAgg: muscleVolAgg, muscleVolAggPeriod: muscleVolAggPeriod, muscleVolAggPrev: muscleVolAggPrev,
   muscleBlockHtml: muscleBlockHtml, renderAnalysis: renderAnalysis,
+  muscleWeekVolSeries: muscleWeekVolSeries, musGraphHtml: musGraphHtml,
   anWeekSeries: anWeekSeries, anWeekGraphHtml: anWeekGraphHtml, anWeekInfoHtml: anWeekInfoHtml,
   getAnPeriod: function () { return anPeriod; },
   sanitizeWorkouts: (typeof sanitizeWorkouts === 'function') ? sanitizeWorkouts : null,

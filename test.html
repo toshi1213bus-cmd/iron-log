@@ -464,6 +464,34 @@ async function main() {
     T.swap({ ...fx, muscleData: {}, weightData: [] });
     return ok;
   });
+  test('部位別4週グラフの集計とボタン', () => {
+    T.swap({
+      workouts: [
+        { id: 'q1', name: 'ベンチプレス', dateStr: iso(0), setList: [{ weight: 60, reps: 10 }] },
+        { id: 'q2', name: 'ベンチプレス', dateStr: iso(-7), setList: [{ weight: 50, reps: 10 }] },
+        { id: 'q3', name: 'ベンチプレス', dateStr: iso(-14), setList: [{ weight: 40, reps: 10 }] },
+        { id: 'q4', name: 'レッグレイズ', dateStr: iso(0), setList: [{ weight: 0, reps: 15 }] }
+      ],
+      cardios: [], dayPplMap: {}, goalsData: {}, weightData: [],
+      muscleData: { 'ベンチプレス': { chest: 1 }, 'レッグレイズ': { abs: 1 } }
+    });
+    /* 4週ぶん古い順：胸は 0／400／500／600kg。最新週は部位別ブロックの今週の負荷量と一致する */
+    const s = T.muscleWeekVolSeries('chest');
+    let ok = s.length === 4 && s[0].vol === 0 && s[1].vol === 400 && s[2].vol === 500 && s[3].vol === 600
+      && s[3].vol === T.muscleVolAggPeriod('week').tot.chest
+      && (new Date(s[1].ws) - new Date(s[0].ws)) === 7 * 86400000 && (new Date(s[3].ws) - new Date(s[2].ws)) === 7 * 86400000;
+    /* グラフ本体：線＋凡例＋最新点の下の総負荷（600kg）が出る */
+    const g = T.musGraphHtml('chest');
+    ok = ok && g.includes('<svg') && g.includes('総負荷量（kg）') && g.includes('600kg');
+    /* 自重のみの部位は線を引かず理由の文言、記録のない部位は空状態の文言 */
+    ok = ok && T.musGraphHtml('abs').includes('自重のみのため負荷量は0です') && !T.musGraphHtml('abs').includes('<svg');
+    ok = ok && T.musGraphHtml('lats').includes('2週以上の記録で推移グラフを表示');
+    /* 週間ブロックには部位ごとの詳細ボタンが16部位ぶん出る（未分類行は部位行ではないので付かない） */
+    const block = T.muscleBlockHtml();
+    ok = ok && (block.match(/data-an="musgraph"/g) || []).length === 16 && block.includes('data-musrow="chest"');
+    T.swap({ ...fx, muscleData: {}, weightData: [] });
+    return ok;
+  });
   test('部位別ブロックの比率ルール', () => {
     const md = { 'ベンチプレス': { chest: 1 } };
     const one = (id, off, w) => ({ id: id, name: 'ベンチプレス', dateStr: iso(off), setList: [{ weight: w, reps: 10 }] });
@@ -634,11 +662,11 @@ async function main() {
       s.remove();
     });
     const chipStyle = el => { const cs = gcs(el); return [cs.fontSize, cs.padding, cs.color, cs.borderTopColor, cs.borderTopWidth, cs.borderRadius].join('|'); };
-    /* 部位別：16行すべて 部位名／数字行／ゲージ の3段。チップは down/up/same の全種が基準と完全一致 */
+    /* 部位別：16行すべて 部位名／数字行／ゲージ の3段＋アコーディオンの受け皿（週間・初期は hidden）。チップは down/up/same の全種が基準と完全一致 */
     const mb = body.querySelector('#musBlock');
     const rows = mb.querySelectorAll('.mus-grid > div');
     let ok = rows.length === 16;
-    rows.forEach(r => { ok = ok && r.children.length === 3 && r.children[1].classList.contains('mv-row'); });
+    rows.forEach(r => { ok = ok && r.children.length === 4 && r.children[1].classList.contains('mv-row') && r.children[3].classList.contains('mus-g') && r.children[3].hidden; });
     ['down', 'up', 'same'].forEach(cls => {
       const chip = mb.querySelector('.an-bd.' + cls);
       ok = ok && !!chip && chipStyle(chip) === ref[cls];

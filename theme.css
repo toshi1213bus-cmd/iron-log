@@ -474,6 +474,11 @@ button:not(:disabled):active { transform: scale(.98); }
 .hm-ex:not(.open) .hm-chev.hm-chev-close { animation: chevClose .2s ease; }
 @keyframes chevOpen { from { transform: rotate(45deg); margin-bottom: 3px; } to { transform: rotate(-135deg); margin-bottom: -3px; } }
 @keyframes chevClose { from { transform: rotate(-135deg); margin-bottom: -3px; } to { transform: rotate(45deg); margin-bottom: 3px; } }
+/* 部位別アコーディオン（分析の部位別ブロック）：「詳細」の中のシェブロンをボタンと横並びにし、開いた時はホームと同じ回転にする */
+.mus-dt { display: inline-flex; align-items: center; }
+.mus-dt .hm-chev { display: inline-block; margin: 0 0 3px 6px; }
+[data-musrow].mus-open .hm-chev { transform: rotate(-135deg); margin-bottom: -3px; }
+.mus-g { margin-top: 8px; }
 .hm-big2 { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
 /* 金の折れ線：光と、左から右へ描かれる動き（グラフの色はテーマで変えない） */
 .ln { stroke-dasharray: 1 1; stroke-dashoffset: 1; animation: drawLn .9s ease-out forwards; filter: drop-shadow(0 0 3px rgba(201,169,106,.5)); }
