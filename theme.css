@@ -953,6 +953,11 @@ button:active { transform: scale(.95); }
 .stock-acts .ml-addbtn { color: var(--np-red); } /* 残量チェッカーの削除は文字だけ赤 */ /* 削除は✕ボタン */
 .goal-btn { padding: 6px 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 3px; color: var(--text); font-size: 12px; cursor: pointer; }
 .goal-btn.danger { color: var(--np-red); }
+/* 小さいボタンの色統一：確定系（変更する／保存／設定を保存）は修行の保存と同じ金グラデ＋黒系文字、取消系（キャンセル／取消）はセット追加と同じ黒地＋金の細枠＋金文字。サイズは .goal-btn のまま変えない。対象は名前で指定したボタンだけに効かせ、赤✕・削除（.danger）・ハブの記録ボタンには効かせない */
+.goal-btn[data-dt="rename-save"], .goal-btn[data-dt="goal-save"], .goal-btn[data-dt="mus-save"], .goal-btn[data-bd="save"] { background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); border-color: transparent; color: var(--on-gold); }
+.goal-btn[data-dt="rename-save"]:hover, .goal-btn[data-dt="goal-save"]:hover, .goal-btn[data-dt="mus-save"]:hover, .goal-btn[data-bd="save"]:hover { background: linear-gradient(180deg, var(--gold-hi-h), var(--gold-lo-h)); }
+.goal-btn[data-dt="rename-cancel"], .goal-btn[data-dt="goal-cancel"], .goal-btn[data-dt="mus-cancel"] { background: var(--bg); border-color: var(--gold-line); color: var(--gold); }
+.goal-btn[data-dt="rename-cancel"]:hover, .goal-btn[data-dt="goal-cancel"]:hover, .goal-btn[data-dt="mus-cancel"]:hover { background: var(--hover-1); border-color: var(--gold); }
 
 /* ===== プロフィール（実績ページ上部のカード） ===== */
 .pf-card { margin: 14px 14px 0; padding: 14px 2px; background: transparent; border: none; } /* 中身の左右を16pxに統一 */ /* カードの枠線は廃止（下の仕切り線が区切り） */
@@ -1115,7 +1120,12 @@ body:has(#mealPage:not([hidden])) #topNav, body:has(#setPage:not([hidden])) #top
 #topToday .tt-chev { color: var(--gold); font-weight: 700; margin-left: 2px; }
 #topToday .tt-part { font-size: 32px; font-weight: 700; letter-spacing: 0.14em; line-height: 1.15; color: var(--text); } /* 部位名は白＋栄養の合計数字と同じ32px */
 #topToday .tt-h { display: block; font-size: 12px; letter-spacing: .14em; font-weight: 700; color: var(--gold); margin-bottom: 10px; }
-#topToday .tt-row { display: flex; align-items: baseline; justify-content: space-between; }
+#topToday .tt-grid { display: grid; grid-template-columns: auto auto 1fr; grid-template-rows: auto auto; row-gap: 10px; column-gap: 10px; } /* 1行目「今日の部位」＋2行目「部位」の2段組み。完遂朱印は部位の右で2段にまたがる */
+#topToday .tt-grid .tt-h { grid-column: 1; grid-row: 1; margin-bottom: 0; } /* 段の間隔は row-gap が持つので、見出しの下余白は消す（縦幅を変えないため） */
+#topToday .tt-grid .tt-main { grid-column: 1; grid-row: 2; align-self: baseline; white-space: nowrap; }
+#topToday .tt-grid .tt-prog { grid-column: 3; grid-row: 2; align-self: baseline; justify-self: end; white-space: nowrap; } /* 「○/○ 種目完了」は今まで通り2行目の右端 */
+#topToday .tt-medal { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+#topToday .tt-medal .seal { width: 52px; height: 52px; filter: drop-shadow(0 1px 2px rgba(0,0,0,.65)); } /* 印52＋「完遂」文字で2段分（約64）の高さに合わせる。ホーム時代（印40）より一回り大きい */
 #topToday .tt-sub { font-size: 13px; color: var(--muted); margin-left: 10px; letter-spacing: .06em; }
 #topToday .tt-bar { display: block; }
 #topToday .tt-prog { font-size: 13px; font-weight: 500; letter-spacing: 0.06em; color: var(--text); } /* 進捗も白 */

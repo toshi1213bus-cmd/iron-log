@@ -1370,6 +1370,8 @@ function mealSumHtml(d) {
       '<div class="ml-pf1"><span>C</span>' + bar(tc, bc.cG) + '<b>' + mlFmt1(tc) + '/' + bc.cG + 'g</b></div></div>'
       : '<div class="ml-note">身体データ（プロフィール内）で体重を入れると、目標と比べて表示します</div>') + '</div>';
 }
+/* 完遂朱印（トップの「今日の部位」へ移動。部位の右に置き、1行目・2行目にまたがる大きさにする。出す条件は今までと同じ「今日のメニューを全完了したときだけ」） */
+const TT_MEDAL_HTML = '<span class="hm-medal tt-medal"><span class="seal" role="img" aria-label="今日のメニュー全完了"></span><span class="hm-medal-lb">完遂</span></span>';
 function renderTop() {
   const sub = document.getElementById('topToday');
   if (!sub) return;
@@ -1378,8 +1380,10 @@ function renderTop() {
   const doneN = names.filter(n => workouts.some(w => w.dateStr === today && w.name.trim() === n)).length;
   const TT_SUB = { PUSH: '胸・肩・三頭', PULL: '背中・二頭', LEGS: '脚', OTHER: 'その他' };
   const pct = names.length ? Math.round(doneN / names.length * 100) : 0;
-  sub.innerHTML = '<span class="tt-h">今日の部位</span>' +
-    '<span class="tt-row"><span class="tt-main"><span class="tt-part">' + type + '</span><span class="tt-sub">' + (TT_SUB[type] || '') + '</span></span>' +
+  const allDone = names.length > 0 && doneN === names.length;
+  sub.innerHTML = '<span class="tt-grid"><span class="tt-h">今日の部位</span>' +
+    '<span class="tt-main"><span class="tt-part">' + type + '</span><span class="tt-sub">' + (TT_SUB[type] || '') + '</span></span>' +
+    (allDone ? TT_MEDAL_HTML : '') +
     '<span class="tt-prog">' + (names.length ? doneN + '/' + names.length + ' 種目完了' : '') /* %表示は廃止（ゲージはそのまま） */ + '<span class="tt-chev">›</span></span></span>' +
     (names.length ? '<span class="ml-bar tt-bar"><i style="width:' + pct + '%"></i></span>' : '');
   const tk = document.getElementById('topTicker');
@@ -3438,8 +3442,7 @@ window.homeWarmup = function () {
   switchTab('workout');
   startWarmup(WARMUP.map(p => ({ weight: Math.round(max * p[0] / 10) * 10 || Math.max(1, Math.round(max * p[0])), reps: p[1] })));
 };
-/* ===== 完遂バッジ（朱印。選択中の部位のメニューを全完了したときだけ、部位文字の右横に出す） ===== */
-const MEDAL_HTML = '<div class="hm-medal"><span class="seal" role="img" aria-label="今日のメニュー全完了"></span><div class="hm-medal-lb">完遂</div></div>';
+/* ===== 完遂バッジ（朱印）はトップの「今日の部位」へ移動した（renderTop の TT_MEDAL_HTML） ===== */
 /* PRミニ勲章（種目名の右。CSS で約24px。下に小さく PR） */
 const prMedal = i => '<span class="hm-pr"><span class="seal" role="img" aria-label="PR更新"></span><span class="hm-medal-lb">PR</span></span>';
 
@@ -3453,10 +3456,9 @@ function renderHome() {
   homeNames = names;
   const todays = workouts.filter(w => w.dateStr === today);
   const doneN = names.filter(n => todays.some(t => t.name.trim() === n)).length;
-  const allDone = names.length > 0 && doneN === names.length;
-  /* 選択中の部位のメニューを全完了したときだけ、部位文字（.hm-big）の右横に勲章を出す */
+  /* 完遂朱印はトップの「今日の部位」へ移動した（renderTop）。ホーム最上段には出さない */
   let h = '<div class="hm-util"><button type="button" class="hm-util-btn gold" onclick="openEditPage()">編集</button></div><div class="hm-card"><div class="hm-pad"><div class="hm-top"><div class="hm-big">' + type +
-    '</div>' + (allDone ? MEDAL_HTML : '') + '</div><div class="hm-word"><span class="hm-word-lb">ゴリラの一言</span>' + escapeHtml(gorillaWord()) + '</div><div class="hm-ord">' + chips + '</div></div></div>';
+    '</div></div><div class="hm-word"><span class="hm-word-lb">ゴリラの一言</span>' + escapeHtml(gorillaWord()) + '</div><div class="hm-ord">' + chips + '</div></div></div>';
   if (!names.length) {
     el.innerHTML = h + '<div class="hm-card"><div class="hm-pad"><div class="hm-empty-ttl">' + type + ' のメニューはまだ空です</div><div class="hm-empty-txt">まずは種目を登録しましょう。登録すると、ここに今日のメニューが並んで、そのまま記録できるようになります。</div><button type="button" class="hm-empty-btn" onclick="openEditPage()">種目・メニューを編集</button><div class="hm-empty-note">次からも、編集はホーム右上の「編集」からできます。</div></div></div>';
     return;
