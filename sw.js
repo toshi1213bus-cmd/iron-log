@@ -17,7 +17,7 @@
 
 /* ★ アプリの版を表す唯一の場所。ファイルを更新したらここの数字だけを上げる（古い保存が全部消えて入れ替わる）。
    index.html 側の「?v=」は廃止した（この sw.js が「?」以降を外して保存するため、効果がなかった） */
-const CACHE_NAME = 'ppl-cache-v240';
+const CACHE_NAME = 'ppl-cache-v241';
 const FONT_CACHE_NAME = 'ppl-fonts-v1'; /* フォント専用の保存庫。版を上げても消さない（下の FONT_FILES 用） */
 const FONT_FILES = [
   './noto-sans-jp-400.woff2',
@@ -117,6 +117,19 @@ self.addEventListener('fetch', (event) => {
   const key = keyOf(request);
 
   event.respondWith((async () => {
+    /* フォント（woff2）は版ごとに固定なので、保存済みがあれば即それを返す
+       （ネット確認を待つと、開き直した時に大きい字が一瞬代わりの書体で出てちらつくため） */
+    if (key.slice(-6) === '.woff2') {
+      const cachedFont = await caches.match(key);
+      if (cachedFont) return cachedFont;
+      const fontRes = await fetch(request);
+      if (fontRes && fontRes.status === 200) {
+        const fcopy = fontRes.clone();
+        caches.open(FONT_CACHE_NAME).then((cache) => cache.put(key, fcopy)).catch(() => {});
+      }
+      return fontRes;
+    }
+
     /* ネットから取得。成功したら保存も更新（待たされても裏で続く） */
     /* 同じサイトのファイルは、ブラウザの一時保存（HTTPキャッシュ）を使わず必ず最新を確認する。
        他サイト（Tailwind・フォント）は従来どおり */
