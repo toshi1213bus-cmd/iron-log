@@ -17,7 +17,13 @@
 
 /* ★ アプリの版を表す唯一の場所。ファイルを更新したらここの数字だけを上げる（古い保存が全部消えて入れ替わる）。
    index.html 側の「?v=」は廃止した（この sw.js が「?」以降を外して保存するため、効果がなかった） */
-const CACHE_NAME = 'ppl-cache-v239';
+const CACHE_NAME = 'ppl-cache-v240';
+const FONT_CACHE_NAME = 'ppl-fonts-v1'; /* フォント専用の保存庫。版を上げても消さない（下の FONT_FILES 用） */
+const FONT_FILES = [
+  './noto-sans-jp-400.woff2',
+  './noto-sans-jp-500.woff2',
+  './noto-sans-jp-700.woff2',
+];
 const NET_TIMEOUT_MS = 4000;         /* ネットを待つ最大時間（ミリ秒） */
 
 /* 最初に保存しておくアプリ本体のファイル */
@@ -27,6 +33,13 @@ const CORE_FILES = [
   './app-core.js',
   './foods-data.js',
   './tailwind.css',
+  './fonts.css',
+  './barlow-condensed-300-latin.woff2',
+  './barlow-condensed-300-latin-ext.woff2',
+  './barlow-condensed-500-latin.woff2',
+  './barlow-condensed-500-latin-ext.woff2',
+  './barlow-condensed-600-latin.woff2',
+  './barlow-condensed-600-latin-ext.woff2',
   './extras.js',
   './theme.css',
   './bg.css',
@@ -60,17 +73,32 @@ self.addEventListener('install', (event) => {
         if (results.some((ok) => !ok)) {
           return caches.delete(CACHE_NAME).then(() => { throw new Error('core files incomplete'); });
         }
-        return self.skipWaiting();
+        return fontPrecache().then(() => self.skipWaiting());
       })
   );
 });
+
+
+/* フォント専用の保存：無いものだけ取りに行く。失敗しても本体の導入は止めない
+   （フォントはオンライン時に通信ついでにも保存される） */
+function fontPrecache() {
+  return caches.open(FONT_CACHE_NAME).then((cache) => Promise.all(FONT_FILES.map((file) => {
+    const req = new Request(file);
+    return cache.match(keyOf(req)).then((hit) => {
+      if (hit) return true;
+      return fetch(new Request(file, { cache: 'reload' }))
+        .then((res) => (res && res.status === 200) ? cache.put(keyOf(req), res).then(() => true) : false)
+        .catch(() => false);
+    });
+  }))).catch(() => {});
+}
 
 /* 有効化時：古い名前の保存庫を片付ける */
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
       .then((keys) => Promise.all(
-        keys.filter((key) => key.startsWith('ppl-cache-') && key !== CACHE_NAME) /* 自分のキャッシュだけ消す（同オリジンの別アプリを巻き込まない） */
+        keys.filter((key) => (key.startsWith('ppl-cache-') && key !== CACHE_NAME) || (key.startsWith('ppl-fonts-') && key !== FONT_CACHE_NAME)) /* 自分のキャッシュだけ消す（同オリジンの別アプリを巻き込まない） */
             .map((key) => caches.delete(key))
       ))
       .then(() => self.clients.claim())
