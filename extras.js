@@ -440,10 +440,12 @@ function partSetsHtml() {
   const r = anRanges(), wkMode = anPeriod !== 'month';
   const test = wkMode ? (d => d >= r.ws && d <= r.we) : (d => d.slice(0, 7) === r.ym);
   const lo = wkMode ? 10 : 40, hi = wkMode ? 20 : 80, scale = wkMode ? 25 : 100;
-  const c = { PUSH: 0, PULL: 0, LEGS: 0 };
+  const aDays = splitDef().analysisDays; /* 集計する日の列は分割の定義から引く（PPL では PUSH/PULL/LEGS） */
+  const c = {};
+  aDays.forEach(t => { c[t] = 0; });
   workouts.forEach(w => { if (!test(w.dateStr)) return; const p = pplOf(w.dateStr); if (Object.prototype.hasOwnProperty.call(c, p)) c[p] += (w.setList || []).length; });
   let h = '<div class="bg-gray-800 border border-gray-700 rounded-2xl" style="margin-top:12px"><div class="dt-sec">' + (wkMode ? '今週のセット数' : '今月のセット数') + '</div><div class="hm-sub" style="padding:0 16px 6px">目安 ' + lo + '〜' + hi + 'セット（帯の範囲）</div><div class="dt-n">';
-  ['PUSH', 'PULL', 'LEGS'].forEach(t => {
+  aDays.forEach(t => {
     const n = c[t];
     /* ラベルはチップ化：少なめ=down（赤字赤枠）／目安内=up（金枠金字）／多め=same（薄灰の枠と字） */
     const st = n < lo ? '<span class="an-bd down">少なめ</span>' : (n <= hi ? '<span class="an-bd up">目安内</span>' : '<span class="an-bd same">多め</span>');
@@ -1333,15 +1335,15 @@ function aiReport() {
   secs.push({ t: '期間サマリー', lines: sum });
   if (active) {
     if (cur.days > 0) {
-      const parts = ['PUSH', 'PULL', 'LEGS'].map(t => ({ t: t, d: cur.by[t].days }));
+      const parts = splitDef().analysisDays.map(t => ({ t: t, d: cur.by[t].days })); /* バランスを見る日の列は分割の定義から引く */
       const zeros = parts.filter(x => x.d === 0).map(x => x.t);
       const mx = parts.reduce((a, b) => b.d > a.d ? b : a, parts[0]);
       const mn = parts.reduce((a, b) => b.d < a.d ? b : a, parts[0]);
       const bl = [];
-      if (zeros.length && zeros.length < 3) {
+      if (zeros.length && zeros.length < parts.length) {
         bl.push('部位バランス：' + zeros.join('・') + 'は' + P + 'まだ実施なし。最多は' + mx.t + '（' + mx.d + '日）。');
         bl.push('次に' + zeros[0] + 'を入れると全体のバランスが整います。');
-      } else if (mx.d === mn.d) bl.push('部位バランス：PUSH・PULL・LEGSを均等に回せています。');
+      } else if (mx.d === mn.d) bl.push('部位バランス：' + parts.map(x => x.t).join('・') + 'を均等に回せています。');
       else bl.push('部位バランス：' + mx.t + 'が最多（' + mx.d + '日）、' + mn.t + 'が最少（' + mn.d + '日）。');
       secs.push({ t: '部位バランス', lines: bl });
     }
@@ -3217,7 +3219,7 @@ const fmtSet = s => (s.weight ? s.weight + 'kg × ' + s.reps + '回' : s.reps + 
 const bestSet = sets => sets.reduce((b, s) => (!b || s.weight > b.weight || (s.weight === b.weight && s.reps > b.reps)) ? s : b, null);
 
 /* ===== ホーム ===== */
-const TYPES = PPL_TYPES;
+const TYPES = splitDef().days; /* 現在の分割の日の並び。ホーム・メニュー・ローテーションのタイプ走査はこれを正とする（PPL では PPL_TYPES と同じ並び） */
 let override = null;
 const dayList = () => [...new Set(workouts.map(w => w.dateStr))].sort();
 function todayType(noOverride) {
@@ -3225,8 +3227,13 @@ function todayType(noOverride) {
   if (!noOverride && override && override.day === today) return override.type; /* ホームの閲覧切替（homeType）はトップの「今日の部位」には効かせない */
   const days = dayList();
   if (days.includes(today)) return pplOf(today);
-  const last = days.filter(d => d < today).pop();
-  return last ? TYPES[(TYPES.indexOf(pplOf(last)) + 1) % 4] : 'PUSH';
+  const def = splitDef();
+  /* anchor（分割が有効になった日）があるときは、それ以降の記録日だけから導出する。anchor 以降に記録が無ければ分割の初日。
+     anchor が無い（従来の利用者）は従来どおり全記録日から導出する */
+  const last = days.filter(d => d < today && (!splitAnchor || d >= splitAnchor)).pop();
+  if (!last) return def.days[0];
+  const i = def.days.indexOf(pplOf(last));
+  return i >= 0 ? def.days[(i + 1) % def.days.length] : def.days[0];
 }
 window.todayType = todayType; /* index.html の saveWorkout が、保存前に今日の部位を決めるのに使う */
 window.homeType = function (t) { override = { day: dstr(new Date()), type: t }; homeOpen = null; requestRender({ view: 'home' }); };
@@ -5199,7 +5206,7 @@ function hiitFinish() {
 })();
 
 window.PPLTest = {
-  version: 'extras v63',
+  version: 'extras v64',
   dstr: dstr, fmtD: fmtD, trendOf: trendOf, seriesAll: seriesAll, maxWeightOf: maxWeightOf,
   volByDay: volByDay, trainIn: trainIn, cardioIn: cardioIn, cardioKcalPerMin: cardioKcalPerMin,
   achievements: achievements, profileStats: profileStats, shareDayCard: shareDayCard,
@@ -5219,6 +5226,12 @@ window.PPLTest = {
   mealDayKcal: (typeof mealDayKcal === 'function') ? mealDayKcal : null,
   hiitSeconds: (typeof hiitSeconds === 'function') ? hiitSeconds : null,
   sanitizeDayPpl: (typeof sanitizeDayPpl === 'function') ? sanitizeDayPpl : null,
+  sanitizeSplitId: (typeof sanitizeSplitId === 'function') ? sanitizeSplitId : null,
+  sanitizeSplitAnchor: (typeof sanitizeSplitAnchor === 'function') ? sanitizeSplitAnchor : null,
+  splitDef: (typeof splitDef === 'function') ? splitDef : null,
+  splitState: function () { return { id: splitId, anchor: splitAnchor }; },
+  setSplit: function (id, anchor) { splitId = sanitizeSplitId(id); splitAnchor = sanitizeSplitAnchor(anchor); }, /* 診断用：メモリだけ差し替える（保存はしない） */
+  todayType: todayType, normMenu: normMenu, normTpl: normTpl,
   applyRename: applyRename,
   bodyCalc: bodyCalc, weeklyAvgWeight: weeklyAvgWeight, bodyAdjustCalc: bodyAdjustCalc, aiReport: aiReport, aiBody: aiBody, aiConfidence: aiConfidence, gorillaWord: gorillaWord, plateauEx: plateauEx, gorillaHeads: gorillaHeads, trendWord: trendWord, snapData: snapData, buildBackupData: (typeof buildBackupData === 'function') ? buildBackupData : null, usageWarn: usageWarn, KCAL_PER_MIN: typeof KCAL_PER_MIN !== 'undefined' ? KCAL_PER_MIN : null,
   sanitizeBody: (typeof sanitizeBody === 'function') ? sanitizeBody : null,
