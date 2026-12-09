@@ -479,6 +479,9 @@ button:not(:disabled):active { transform: scale(.98); }
 .mus-dt .hm-chev { display: inline-block; margin: 0 0 3px 6px; }
 [data-musrow].mus-open .hm-chev { transform: rotate(-135deg); margin-bottom: -3px; }
 .mus-g { margin-top: 8px; }
+/* 部位別ブロックのグループ見出し（PUSH／PULL／LEGS／OTHER）：まとめ側の .an-t と同じ金の小文字。2つ目以降は細い線で区切る */
+.mus-grp { margin: 4px 0 6px; padding-top: 12px; border-top: 1px solid var(--line); }
+.mus-grid > .mus-grp:first-child { margin-top: 0; padding-top: 0; border-top: none; }
 .hm-big2 { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
 /* 金の折れ線：光と、左から右へ描かれる動き（グラフの色はテーマで変えない） */
 .ln { stroke-dasharray: 1 1; stroke-dashoffset: 1; animation: drawLn .9s ease-out forwards; filter: drop-shadow(0 0 3px rgba(201,169,106,.5)); }

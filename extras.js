@@ -504,13 +504,22 @@ function muscleVolAggPrev(period) {
 }
 let musUnList = []; /* 未分類チップ→詳細ページ用：直近に描いた未分類の種目名 */
 function fmtMuscleSets(v) { const r = Math.round(v * 10) / 10; return Number.isInteger(r) ? String(r) : String(r); }
+/* 部位別ブロックのグループ分け（見出しはまとめ側のPPL表記に合わせる。並びはこのブロック内だけ：三角筋後部はPULLの先頭、三頭はPUSHの最後。MUSCLES 本体の順序は他の画面で使うので変えない） */
+const MUS_GROUPS = [
+  ['PUSH', ['chest', 'upperChest', 'deltFront', 'deltSide', 'triceps']],
+  ['PULL', ['deltRear', 'lats', 'upperBack', 'erector', 'biceps', 'forearm']],
+  ['LEGS', ['quads', 'hams', 'glutes', 'calves']],
+  ['OTHER', ['abs']]
+];
 /* 部位別ブロックの部位行（1行目＝部位名だけ、2行目＝セット数・ラベル（チップ）・負荷量・比率（チップ）、3行目＝ゲージ。2行目の数字は17px（theme.css の .mus-grid .mv-row .dt-v）。月間もゲージ＋ラベルを付け、週間と見た目を統一。.mus-grid の中身だけ。未分類行は含まない） */
 function muscleRowsHtml(agg, volAgg, prevVolAgg) {
   const wkMode = anPeriod !== 'month';
   /* 目安と物差し：週間は 10〜20／25満タン、月間は 40〜80／100満タン（目安帯はどちらも 40%〜80% の位置） */
   const lo = wkMode ? 10 : 40, hi = wkMode ? 20 : 80, scale = wkMode ? 25 : 100;
   let h = '';
-  MUSCLES.forEach(m => {
+  MUS_GROUPS.forEach(g => {
+    h += '<div class="mus-grp"><span class="an-t">' + g[0] + '</span></div>';
+    g[1].forEach(mid => { const m = MUSCLES.find(x => x.id === mid); if (!m) return;
     const v = agg.tot[m.id];
     const vol = volAgg.tot[m.id], pv = prevVolAgg.tot[m.id];
     /* ラベルはまとめの差分チップ（.an-bd）と同物のチップ：少なめ=down／目安内=up／多め=same。条件は現行どおり */
@@ -535,6 +544,7 @@ function muscleRowsHtml(agg, volAgg, prevVolAgg) {
       '<div style="position:absolute;left:0;top:0;bottom:0;width:' + pct + '%;border-radius:3px;background:linear-gradient(180deg,var(--gold-hi),var(--gold-lo))"></div></div>';
     if (wkMode) h += '<div class="mus-g" hidden></div>';
     h += '</div>';
+    });
   });
   return h;
 }

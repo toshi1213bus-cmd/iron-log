@@ -489,6 +489,11 @@ async function main() {
     /* 週間ブロックには部位ごとの詳細ボタンが16部位ぶん出る（未分類行は部位行ではないので付かない） */
     const block = T.muscleBlockHtml();
     ok = ok && (block.match(/data-an="musgraph"/g) || []).length === 16 && block.includes('data-musrow="chest"');
+    /* グループ見出し（PUSH／PULL／LEGS／OTHER）とブロック内の並び：三頭はPUSHの最後、三角筋後部はPULLの先頭 */
+    const grpOrder = Array.from(block.matchAll(/<span class="an-t">(PUSH|PULL|LEGS|OTHER)<\/span>/g)).map(x => x[1]);
+    const rowOrder = Array.from(block.matchAll(/data-musrow="([a-zA-Z]+)"/g)).map(x => x[1]);
+    ok = ok && eq(grpOrder, ['PUSH', 'PULL', 'LEGS', 'OTHER'])
+      && eq(rowOrder, ['chest', 'upperChest', 'deltFront', 'deltSide', 'triceps', 'deltRear', 'lats', 'upperBack', 'erector', 'biceps', 'forearm', 'quads', 'hams', 'glutes', 'calves', 'abs']);
     T.swap({ ...fx, muscleData: {}, weightData: [] });
     return ok;
   });
@@ -664,7 +669,7 @@ async function main() {
     const chipStyle = el => { const cs = gcs(el); return [cs.fontSize, cs.padding, cs.color, cs.borderTopColor, cs.borderTopWidth, cs.borderRadius].join('|'); };
     /* 部位別：16行すべて 部位名／数字行／ゲージ の3段＋アコーディオンの受け皿（週間・初期は hidden）。チップは down/up/same の全種が基準と完全一致 */
     const mb = body.querySelector('#musBlock');
-    const rows = mb.querySelectorAll('.mus-grid > div');
+    const rows = mb.querySelectorAll('.mus-grid > [data-musrow]'); /* グループ見出しは部位行に数えない */
     let ok = rows.length === 16;
     rows.forEach(r => { ok = ok && r.children.length === 4 && r.children[1].classList.contains('mv-row') && r.children[3].classList.contains('mus-g') && r.children[3].hidden; });
     ['down', 'up', 'same'].forEach(cls => {
