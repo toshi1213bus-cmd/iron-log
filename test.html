@@ -14,6 +14,14 @@
   .ng { color: #e89a95; font-weight: bold; }
   .note { color: #b8b2a2; font-size: 11px; }
   button { margin-top: 18px; padding: 10px 18px; background: none; border: 1px solid #8a6d3b; border-radius: 3px; color: #dcc28a; font-size: 13px; cursor: pointer; }
+  #files { margin: 4px 0 14px; border: 1px solid #2a2a2e; border-radius: 3px; padding: 8px 10px; }
+  #files:empty { display: none; }
+  .frow { display: flex; gap: 8px; align-items: baseline; padding: 3px 0; font-size: 12px; font-family: monospace; }
+  .frow .fname { min-width: 104px; }
+  .frow .fmeta { color: #b8b2a2; }
+  .frow .fexp { color: #e89a95; }
+  #copyBtn { margin-left: 8px; }
+  #copyBtn[hidden] { display: none; }
 </style>
 </head>
 <body>
@@ -23,9 +31,10 @@
   実データはテスト前に自動で退避し、終わったら元に戻します。<b>テスト中はこのページを閉じないでください。</b><br>
   <span id="ver"></span>
 </div>
+<div id="files"></div>
 <div id="summary">診断中…</div>
 <div id="list"></div>
-<button type="button" onclick="location.reload()">もう一度診断する</button>
+<button type="button" onclick="location.reload()">もう一度診断する</button><button type="button" id="copyBtn" hidden>結果をコピー</button>
 
 <iframe id="app" style="position:absolute;left:-9999px;top:0;width:380px;height:700px;border:0" aria-hidden="true"></iframe>
 
@@ -47,6 +56,59 @@ function restoreStorage(o) {
 /* 安全装置：診断中は実データを触るため、開始前に「退避コピー」を別のキーに置く。
    正常に終われば自動で消える。途中で止まった（アプリが落ちた等）場合は、次に開いたとき復旧を案内する */
 const GUARD_KEY = 'iron_test_guard';
+/* 主要ファイルの期待値（サイズと SHA-256 の先頭12桁）。
+   ★ 納品のたびに必ず更新すること：触ったファイルの期待値を新しい中身に合わせ、
+     APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
+   test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
+   bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
+const APP_VER = 'v264';
+const EXPECTED_FILES = [
+  { name: 'index.html', size: 24143, hash: 'bcfa91bd84e6' },
+  { name: 'app-core.js', size: 88239, hash: '642ce66e4cbb' },
+  { name: 'foods-data.js', size: 80461, hash: '8c9e0213eef9' },
+  { name: 'extras.js', size: 356058, hash: '304d016ebdf5' },
+  { name: 'theme.css', size: 149998, hash: 'aa21f6e05414' },
+  { name: 'bg.css', size: 1896111, hash: '9595c16a2579', cacheOnly: true },
+  { name: 'sw.js', size: 7799, hash: '2d0ab58805a5' }
+];
+const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+async function sha12(buf) {
+  const d = await crypto.subtle.digest('SHA-256', buf);
+  return Array.from(new Uint8Array(d)).map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 12);
+}
+/* 主要ファイルを取得して期待ハッシュと照合する。実データには触れない読み取りだけの確認 */
+async function checkFiles() {
+  const rows = await Promise.all(EXPECTED_FILES.map(async f => {
+    try {
+      let buf = null, src = '取得';
+      if (f.cacheOnly) {
+        const hit = window.caches ? await caches.match(f.name, { ignoreSearch: true }) : null;
+        if (!hit) return { name: f.name, ok: null, size: null, hash: null, exp: f, src: '未キャッシュ' };
+        buf = await hit.arrayBuffer(); src = '端末保存';
+      } else {
+        const ctl = new AbortController();
+        const timer = setTimeout(() => ctl.abort(), 10000);
+        try {
+          const res = await fetch(f.name, { cache: 'no-store', signal: ctl.signal });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          buf = await res.arrayBuffer();
+        } finally { clearTimeout(timer); }
+      }
+      const hash = await sha12(buf);
+      return { name: f.name, ok: buf.byteLength === f.size && hash === f.hash, size: buf.byteLength, hash: hash, exp: f, src: src };
+    } catch (e) {
+      return { name: f.name, ok: false, size: null, hash: null, exp: f, src: '取得失敗', err: String((e && e.message) || e) };
+    }
+  }));
+  document.getElementById('files').innerHTML = rows.map(r => {
+    const mark = r.ok === null ? '<span class="note">−</span>' : r.ok ? '<span class="ok">○</span>' : '<span class="ng">×</span>';
+    const meta = r.size === null ? r.src : r.size.toLocaleString() + 'B #' + r.hash + '（' + r.src + '）';
+    const exp = r.ok === false && r.hash ? '<span class="fexp">期待 ' + r.exp.size.toLocaleString() + 'B #' + r.exp.hash + '</span>' : '';
+    const err = r.err ? '<span class="fexp">' + escHtml(r.err) + '</span>' : '';
+    return '<div class="frow">' + mark + '<span class="fname">' + r.name + '</span><span class="fmeta">' + meta + '</span>' + exp + err + '</div>';
+  }).join('');
+  return rows;
+}
 function showRecovery(raw) {
   let ts = '';
   try { ts = JSON.parse(raw).ts || ''; } catch (e) {}
@@ -86,7 +148,7 @@ async function main() {
     return;
   }
   const T = W.PPLTest;
-  document.getElementById('ver').textContent = '対象: ' + T.version;
+  document.getElementById('ver').textContent = '対象: アプリ ' + APP_VER + '／' + T.version;
   const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const tests = [];
   const test = (name, fn) => tests.push({ name: name, fn: fn });
@@ -1667,6 +1729,9 @@ async function main() {
 
   test('容量警告の判定', () => T.usageWarn(5 * 1024 * 1024 * 0.8) === true && T.usageWarn(1024) === false && T.KCAL_PER_MIN === 3.5);
 
+  document.getElementById('ver').textContent = '対象: アプリ ' + APP_VER + '／' + T.version + '（診断' + (tests.length + 1) + '項目）';
+  const fileRows = await checkFiles(); /* 読み取りだけなので、実データの退避より先に行う */
+  const badFiles = fileRows.filter(r => r.ok === false);
   const backup = dumpStorage();
   /* 安全装置：実データの退避コピーを保存。書けなかった場合は、実データを触らずに診断を中止する */
   try {
@@ -1676,7 +1741,8 @@ async function main() {
     return;
   }
   const keep = T.swap(fx);
-  const results = [];
+  const results = [{ name: '主要ファイルの一致（期待ハッシュ）', ok: badFiles.length === 0,
+    note: badFiles.length ? '不一致: ' + badFiles.map(r => r.name).join('、') + '（古いファイルの混在か、公開反映待ちの可能性）' : '' }];
   try {
     for (const t of tests) {
       try { results.push({ name: t.name, ok: (await t.fn()) === true, note: '' }); }
@@ -1689,11 +1755,32 @@ async function main() {
   }
 
   const pass = results.filter(r => r.ok).length;
-  document.getElementById('summary').textContent =
-    pass === results.length ? 'すべて正常です（' + pass + '/' + results.length + '）' : '異常があります（' + pass + '/' + results.length + ' 合格）';
-  document.getElementById('list').innerHTML = results.map(r =>
-    '<div class="row"><span class="' + (r.ok ? 'ok' : 'ng') + '">' + (r.ok ? '○' : '×') + '</span><span>' + r.name + '</span>' +
-    (r.note ? '<span class="note">' + r.note + '</span>' : '') + '</div>').join('');
+  const summary = pass === results.length ? 'すべて正常です（' + pass + '/' + results.length + '）' : '異常があります（' + pass + '/' + results.length + ' 合格）';
+  document.getElementById('summary').textContent = summary + (pass === results.length ? '' : '　×を上に表示しています');
+  /* 失敗を上に集める（項目数が多く、×が埋もれるため） */
+  const ordered = results.filter(r => !r.ok).concat(results.filter(r => r.ok));
+  document.getElementById('list').innerHTML = ordered.map(r =>
+    '<div class="row"><span class="' + (r.ok ? 'ok' : 'ng') + '">' + (r.ok ? '○' : '×') + '</span><span>' + escHtml(r.name) + '</span>' +
+    (r.note ? '<span class="note">' + escHtml(r.note) + '</span>' : '') + '</div>').join('');
+  const copyBtn = document.getElementById('copyBtn');
+  copyBtn.hidden = false;
+  copyBtn.onclick = async () => {
+    const lines = ['ゴリラフィットネス自己診断 アプリ' + APP_VER + '／' + T.version + ' ' + new Date().toLocaleString('ja-JP'), summary, ''];
+    fileRows.forEach(r => lines.push((r.ok === null ? '−' : r.ok ? '○' : '×') + ' ' + r.name + ' ' +
+      (r.size === null ? r.src : r.size + 'B #' + r.hash + '（' + r.src + '）') +
+      (r.ok === false && r.hash ? ' 期待 ' + r.exp.size + 'B #' + r.exp.hash : '') + (r.err ? ' ' + r.err : '')));
+    const ng = results.filter(r => !r.ok);
+    if (ng.length) { lines.push('', '失敗項目:'); ng.forEach(r => lines.push('× ' + r.name + (r.note ? '（' + r.note + '）' : ''))); }
+    const text = lines.join('\n');
+    try { await navigator.clipboard.writeText(text); }
+    catch (e) {
+      const ta = document.createElement('textarea');
+      ta.value = text; document.body.appendChild(ta); ta.select();
+      document.execCommand('copy'); ta.remove();
+    }
+    copyBtn.textContent = 'コピーしました';
+    setTimeout(() => { copyBtn.textContent = '結果をコピー'; }, 2000);
+  };
 }
 main();
 </script>
