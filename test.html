@@ -344,6 +344,67 @@ async function main() {
     T.swap(fx);
     return ok && !doc.getElementById('pplPicker') && after === 'UPPER';
   });
+  test('見る切り替えの初期状態', () => {
+    T.setViewSplit('PPL');
+    return T.getViewSplit() === 'PPL' && T.getViewSplit() === T.splitState().id &&
+      eq(T.viewDef().days, ['PUSH', 'PULL', 'LEGS', 'OTHER']) && eq(T.viewDef().analysisDays, ['PUSH', 'PULL', 'LEGS']);
+  });
+  test('見る切り替えで分析がULの形になる', () => {
+    /* fx は PPL の記録だけ。UL を見ると UL の行・見出しだけが出て（数字は空）、PPL に戻すと出力が元と一致する */
+    T.setViewSplit('PPL');
+    const before = { sum: T.anSummaryHtml(), sets: T.partSetsHtml(), mus: T.muscleBlockHtml(), rec: T.recoveryHtml(), rep: JSON.stringify(T.aiReport()) };
+    T.setViewSplit('UL');
+    const sum = T.anSummaryHtml(), sets = T.partSetsHtml(), mus = T.muscleBlockHtml(), rec = T.recoveryHtml(), rep = JSON.stringify(T.aiReport());
+    const okSum = sum.includes('an-t">UPPER') && sum.includes('an-t">LOWER') && sum.includes('an-t">OTHER') && !sum.includes('an-t">PUSH') && !sum.includes('an-t">LEGS');
+    const okSets = sets.includes('hm-lb">UPPER') && sets.includes('hm-lb">LOWER') && !sets.includes('hm-lb">PUSH');
+    const okMus = mus.includes('an-t">UPPER') && mus.includes('an-t">LOWER') && mus.includes('an-t">OTHER') && !mus.includes('an-t">PUSH');
+    const okRec = rec.includes('rc-pt">UPPER') && rec.includes('rc-pt">LOWER') && !rec.includes('rc-pt">PUSH');
+    T.setViewSplit('PPL');
+    const after = { sum: T.anSummaryHtml(), sets: T.partSetsHtml(), mus: T.muscleBlockHtml(), rec: T.recoveryHtml(), rep: JSON.stringify(T.aiReport()) };
+    return okSum && okSets && okMus && okRec && rep.length > 0 && eq(after, before);
+  });
+  test('見る切り替えで保存が変わらない', () => {
+    T.renderTop(); /* 初回の正規化を済ませてから退避する */
+    const before = JSON.stringify(dumpStorage());
+    T.setViewSplit('UL');
+    T.renderTop(); T.anSummaryHtml(); T.muscleBlockHtml(); T.recoveryHtml(); T.renderMenuSummary();
+    const mid = JSON.stringify(dumpStorage());
+    T.setViewSplit('PPL');
+    T.renderTop();
+    const after = JSON.stringify(dumpStorage());
+    return before === mid && mid === after && !Object.keys(dumpStorage()).some(k => k.toLowerCase().includes('view'));
+  });
+  test('トップの表示する分割セクション', () => {
+    T.setViewSplit('PPL'); T.renderTop();
+    const doc = W.document;
+    const sec = doc.getElementById('topViewSplit');
+    const tabs = sec ? Array.from(sec.querySelectorAll('button')).map(b => b.textContent) : [];
+    const todayP = doc.getElementById('topToday').textContent;
+    T.setViewSplit('UL'); T.renderTop();
+    const note = sec ? sec.textContent : '';
+    const todayU = doc.getElementById('topToday').textContent;
+    T.setViewSplit('PPL'); T.renderTop();
+    return eq(tabs, ['PPL', 'Upper / Lower']) && note.includes('Upper / Lower の今日：UPPER') && note.includes('記録は PPL で行います') &&
+      todayP === todayU && todayP.includes('PUSH');
+  });
+  test('メニュー一覧が見ている分割に従う', () => {
+    const doc = W.document;
+    T.setViewSplit('UL'); T.renderMenuSummary();
+    const rowsU = Array.from(doc.querySelectorAll('#menuSummary .ms-t')).map(e => e.textContent);
+    T.setViewSplit('PPL'); T.renderMenuSummary();
+    const rowsP = Array.from(doc.querySelectorAll('#menuSummary .ms-t')).map(e => e.textContent);
+    return eq(rowsU, ['UPPER', 'LOWER', 'OTHER']) && eq(rowsP, ['PUSH', 'PULL', 'LEGS', 'OTHER']);
+  });
+  test('メニュー編集のタブが見ている分割の日のみ', () => {
+    const doc = W.document;
+    T.setViewSplit('UL');
+    W.openMenuEditor();
+    const tabs = Array.from(doc.querySelectorAll('#menuEditor [data-act="type"]')).map(b => b.dataset.t);
+    const ed = doc.getElementById('menuEditor');
+    if (ed) { const c = ed.querySelector('[data-act="cancel"]'); if (c) c.click(); }
+    T.setViewSplit('PPL');
+    return eq(tabs, ['UPPER', 'LOWER', 'OTHER']) && !doc.getElementById('menuEditor');
+  });
   test('メニュー正規化で既存の中身が欠けない', () => {
     const legacy = {
       PUSH: { on: ['ベンチプレス', 'ダンベルフライ'], off: ['腕立て'] },

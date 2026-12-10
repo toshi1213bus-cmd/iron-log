@@ -299,7 +299,7 @@ function anSection(note, cur, prev, cc, cp) {
     '<div class="dt-grid">' + anCell('全部位 トレ回数', cur.days, '日', bdg(cur.days, prev.days, '日')) +
     anCell('全部位 総負荷量', nf(cur.vol), 'kg', bdg(cur.vol, prev.vol, 'kg')) + '</div>' +
     '<div class="an-hd"><span class="hm-lb">部位別</span><span class="hm-lb">回数</span><span class="hm-lb">総負荷量</span></div>';
-  splitDef().days.forEach(t => {
+  viewDef().days.forEach(t => {
     const a = cur.by[t], b = prev.by[t];
     h += '<div class="an-part"><span class="an-t">' + t + '</span>' +
       '<div class="an-c"><span class="dt-v">' + a.days + '<span class="dt-u">日</span></span>' + bdg(a.days, b.days, '日') + '</div>' +
@@ -433,10 +433,10 @@ function anSummaryHtml() {
   const r = anRanges(), vol = volByDay();
   if (anPeriod === 'month') {
     const mo = d => d.slice(0, 7) === r.ym, pmo = d => d.slice(0, 7) === r.pym;
-    return anSection('差分は前月比（有酸素は先月比）', trainIn(vol, mo, splitDef().days), trainIn(vol, pmo, splitDef().days), cardioIn(mo), cardioIn(pmo));
+    return anSection('差分は前月比（有酸素は先月比）', trainIn(vol, mo, viewDef().days), trainIn(vol, pmo, viewDef().days), cardioIn(mo), cardioIn(pmo));
   }
   const wk = d => d >= r.ws && d <= r.we, pwk = d => d >= r.pws && d <= r.pwe;
-  return anSection('週は月曜始まり・差分は前週比', trainIn(vol, wk, splitDef().days), trainIn(vol, pwk, splitDef().days), cardioIn(wk), cardioIn(pwk));
+  return anSection('週は月曜始まり・差分は前週比', trainIn(vol, wk, viewDef().days), trainIn(vol, pwk, viewDef().days), cardioIn(wk), cardioIn(pwk));
 }
 /* 分析の下段（PPLセット数＋部位別ブロック）。推移グラフの下に置く */
 function anLowerHtml() {
@@ -447,7 +447,7 @@ function partSetsHtml() {
   const r = anRanges(), wkMode = anPeriod !== 'month';
   const test = wkMode ? (d => d >= r.ws && d <= r.we) : (d => d.slice(0, 7) === r.ym);
   const lo = wkMode ? 10 : 40, hi = wkMode ? 20 : 80, scale = wkMode ? 25 : 100;
-  const aDays = splitDef().analysisDays; /* 集計する日の列は分割の定義から引く（PPL では PUSH/PULL/LEGS） */
+  const aDays = viewDef().analysisDays; /* 集計する日の列は見ている分割の定義から引く（PPL では PUSH/PULL/LEGS） */
   const c = {};
   aDays.forEach(t => { c[t] = 0; });
   workouts.forEach(w => { if (!test(w.dateStr)) return; const p = pplOf(w.dateStr); if (Object.prototype.hasOwnProperty.call(c, p)) c[p] += (w.setList || []).length; });
@@ -513,20 +513,15 @@ function muscleVolAggPrev(period) {
 }
 let musUnList = []; /* 未分類チップ→詳細ページ用：直近に描いた未分類の種目名 */
 function fmtMuscleSets(v) { const r = Math.round(v * 10) / 10; return Number.isInteger(r) ? String(r) : String(r); }
-/* 部位別ブロックのグループ分け（見出しはまとめ側のPPL表記に合わせる。並びはこのブロック内だけ：三角筋後部はPULLの先頭、三頭はPUSHの最後。MUSCLES 本体の順序は他の画面で使うので変えない） */
-const MUS_GROUPS = [
-  ['PUSH', ['chest', 'upperChest', 'deltFront', 'deltSide', 'triceps']],
-  ['PULL', ['deltRear', 'lats', 'upperBack', 'erector', 'biceps', 'forearm']],
-  ['LEGS', ['quads', 'hams', 'glutes', 'calves']],
-  ['OTHER', ['abs']]
-];
+/* 部位別ブロックのグループ分けは、見ている分割の定義（musGroups）から引く（PPL の表は従来の MUS_GROUPS と完全一致）。
+   並びは定義側で持つ：三角筋後部はPULLの先頭、三頭はPUSHの最後。MUSCLES 本体の順序は他の画面で使うので変えない */
 /* 部位別ブロックの部位行（1行目＝部位名だけ、2行目＝セット数・ラベル（チップ）・負荷量・比率（チップ）、3行目＝ゲージ。2行目の数字は17px（theme.css の .mus-grid .mv-row .dt-v）。月間もゲージ＋ラベルを付け、週間と見た目を統一。.mus-grid の中身だけ。未分類行は含まない） */
 function muscleRowsHtml(agg, volAgg, prevVolAgg) {
   const wkMode = anPeriod !== 'month';
   /* 目安と物差し：週間は 10〜20／25満タン、月間は 40〜80／100満タン（目安帯はどちらも 40%〜80% の位置） */
   const lo = wkMode ? 10 : 40, hi = wkMode ? 20 : 80, scale = wkMode ? 25 : 100;
   let h = '';
-  MUS_GROUPS.forEach(g => {
+  viewDef().musGroups.forEach(g => {
     h += '<div class="mus-grp"><span class="an-t">' + g[0] + '</span></div>';
     g[1].forEach(mid => { const m = MUSCLES.find(x => x.id === mid); if (!m) return;
     const v = agg.tot[m.id];
@@ -689,7 +684,7 @@ function renderAnalysis() {
   if (!el) return;
   const trend = '<div id="anTrend" class="bg-gray-800 border border-gray-700 rounded-2xl" style="margin-top:12px">' + anTrendHtml() + '</div>';
   /* 並び：期間タブ → まとめ → 推移 → PPL＋部位別（部位別負荷量の推移カードは廃止）。推移は期間タブに連動する（週間まとめ＝週間推移（直近4週）／月間まとめ＝月間推移）（「分析させる」は廃止し、入口はトップの下タブ「分析」へ） */
-  el.innerHTML = anTabsHtml() + '<div id="anSummary">' + anSummaryHtml() + '</div>' + trend + '<div id="anLower">' + anLowerHtml() + '</div>';
+  el.innerHTML = viewNoteHtml() + anTabsHtml() + '<div id="anSummary">' + anSummaryHtml() + '</div>' + trend + '<div id="anLower">' + anLowerHtml() + '</div>';
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-an]');
@@ -1321,7 +1316,7 @@ function aiReport() {
   const r = anRanges(), vol = volByDay(), wk = anPeriod === 'week';
   const inCur = wk ? (d => d >= r.ws && d <= r.we) : (d => d.slice(0, 7) === r.ym);
   const inPrev = wk ? (d => d >= r.pws && d <= r.pwe) : (d => d.slice(0, 7) === r.pym);
-  const cur = trainIn(vol, inCur, splitDef().days), prev = trainIn(vol, inPrev, splitDef().days), cc = cardioIn(inCur), cp = cardioIn(inPrev);
+  const cur = trainIn(vol, inCur, viewDef().days), prev = trainIn(vol, inPrev, viewDef().days), cc = cardioIn(inCur), cp = cardioIn(inPrev);
   const P = wk ? '今週' : '今月', PP = wk ? '前週' : '前月';
   const secs = [];
   const sum = [];
@@ -1342,7 +1337,7 @@ function aiReport() {
   secs.push({ t: '期間サマリー', lines: sum });
   if (active) {
     if (cur.days > 0) {
-      const parts = splitDef().analysisDays.map(t => ({ t: t, d: cur.by[t].days })); /* バランスを見る日の列は分割の定義から引く */
+      const parts = viewDef().analysisDays.map(t => ({ t: t, d: cur.by[t].days })); /* バランスを見る日の列は見ている分割の定義から引く */
       const zeros = parts.filter(x => x.d === 0).map(x => x.t);
       const mx = parts.reduce((a, b) => b.d > a.d ? b : a, parts[0]);
       const mn = parts.reduce((a, b) => b.d < a.d ? b : a, parts[0]);
@@ -1385,7 +1380,7 @@ function aiPageHtml() {
   const range = wk ? fmtD(r.ws) + '〜' + fmtD(r.we) : fmtD(r.ms) + '〜' + fmtD(r.me);
   return '<div class="dt-head"><div class="dt-ttl"><div class="dt-name">AI分析</div><div class="hm-en">' + (wk ? '週間' : '月間') + ' ' + range + '</div></div>' +
     '<button type="button" class="dt-x" data-ai="close" aria-label="閉じる">✕</button></div>' +
-    '<div class="dt-body"><div class="ai-per">' +
+    '<div class="dt-body">' + viewNoteHtml() + '<div class="ai-per">' +
     ['week', 'month'].map(p => '<button type="button" class="gr-btn' + (anPeriod === p ? ' on' : '') + '" data-ai="per" data-p="' + p + '">' + (p === 'week' ? '週間' : '月間') + '</button>').join('') + '</div>' + confHtml +
     aiReport().map(s => (s.t ? '<div class="dt-sec">' + s.t + '</div>' : '') + '<div class="ai-card">' + s.lines.map(t => '<div class="ai-line"><span class="ai-dot">◆</span><span>' + t + '</span></div>').join('') + '</div>').join('') +
     '<div class="ai-note">この分析は端末内の記録だけから自動生成しています（外部AI・通信は使っていません）。</div></div>';
@@ -1524,6 +1519,8 @@ function renderTop() {
   if (pb) { const nn = achNewCount(achievements()); pb.textContent = nn > 0 ? '＋' + nn : ''; pb.style.display = nn > 0 ? '' : 'none'; }
   const tm = document.getElementById('topMeal');
   if (tm) tm.innerHTML = '<div class="mh-h">今日の栄養摂取</div>' + waterHtml() + mealSumHtml(dstr(new Date())); /* 水分量はトップへ移動 */
+  const vs = document.getElementById('topViewSplit');
+  if (vs) vs.innerHTML = viewSplitHtml(); /* 見る切り替え（表示だけ。記録・保存には効かない） */
 }
 function enterTop() {
   exitMealMode();
@@ -1668,20 +1665,20 @@ window.mealTab = function (tab, d0) {
   }
   window.scrollTo(0, 0);
 };
-const REC_H = { PUSH: 48, PULL: 60, LEGS: 72, OTHER: 36 }; /* 部位別の基準回復時間（h） */
+/* 回復表示：行は見ている分割の日のみ。回復目安（h）は見ている分割の定義（recH）から引き、振り分けはラベルの完全一致
+   （従来の「PUSH/PULL/LEGS 以外は OTHER へ」振り分けは廃止。PPL を見ている時・PPL のみの記録では従来と一致する） */
 function recoveryHtml() {
-  const rows = ['PUSH', 'PULL', 'LEGS', 'OTHER'].map(t => {
+  const vd = viewDef();
+  const rows = vd.days.map(t => {
     let last = null;
     workouts.forEach(w => {
-      const p = pplOf(w.dateStr);
-      const key = (p === 'PUSH' || p === 'PULL' || p === 'LEGS') ? p : 'OTHER';
-      if (key === t && (!last || w.dateStr > last)) last = w.dateStr;
+      if (pplOf(w.dateStr) === t && (!last || w.dateStr > last)) last = w.dateStr;
     });
     let pct = 100, remain = 0;
     if (last) {
       const elapsed = Math.max(0, (Date.now() - new Date(last + 'T21:00:00').getTime()) / 3600000); /* 実施日の21:00起点（目安） */
-      pct = Math.min(100, Math.floor(elapsed / REC_H[t] * 100));
-      remain = Math.max(0, Math.ceil(REC_H[t] - elapsed));
+      pct = Math.min(100, Math.floor(elapsed / vd.recH[t] * 100));
+      remain = Math.max(0, Math.ceil(vd.recH[t] - elapsed));
     }
     return '<div class="rc-row"><span class="rc-pt">' + t + '</span>' +
       '<span class="rc-bar"><i style="width:' + pct + '%"></i></span>' +
@@ -1791,7 +1788,7 @@ function renderMealHome() {
   const sStat = st.s === null ? '' : '<div class="mh-stat">睡眠 平均 ' + String(Math.round(st.s * 10) / 10) + '時間</div>';
   el.innerHTML = '<div class="mh-hrow"><div class="mh-h">体重推移</div><div class="mh-spans">' + mhPagerBtns() + '</div></div>' + wStat + weightGraphHtml() +
     '<div class="mh-sec"><div class="mh-hrow"><div class="mh-h">総摂取kcal</div><div class="mh-spans">' + mhPagerBtns() + '</div></div>' + kStat + intakeGraphHtml() + '</div>' +
-    '<div class="mh-sec"><div class="mh-h">回復量</div>' + sStat + recoveryHtml() + '</div>';
+    '<div class="mh-sec"><div class="mh-h">回復量</div>' + sStat + viewNoteHtml() + recoveryHtml() + '</div>';
 }
 
 /* ===== 入力ハブ（トップの下タブ「入力」から開く全画面：体重・睡眠・疲労感の入力＋食事/サプリのプリセット記録と履歴） ===== */
@@ -3227,6 +3224,37 @@ const bestSet = sets => sets.reduce((b, s) => (!b || s.weight > b.weight || (s.w
 
 /* ===== ホーム ===== */
 const TYPES = splitDef().days; /* 現在の分割の日の並び。ホーム・メニュー・ローテーションのタイプ走査はこれを正とする（PPL では PPL_TYPES と同じ並び） */
+/* ===== 見る切り替え（表示だけの対象分割）=====
+   viewSplitId はメモリのみで保存しない（再読み込み・開き直しで使う分割に戻る）。
+   「見る」面（分析・部位別・回復・メニュー一覧と編集）だけが viewDef() を読み、
+   「使う」面（記録・保存・ローテーション・ホームの今日表示）は従来どおり splitDef() / TYPES を正とし、viewSplitId を読まない */
+let viewSplitId = splitId;
+function viewDef() { return SPLITS[viewSplitId] || SPLITS.PPL; }
+/* 見る分割 ≠ 使う分割の時に、見る面へ出す小さな注記（記録は使う分割で行う旨） */
+function viewNoteHtml() {
+  if (viewSplitId === splitId) return '';
+  return '<div class="hm-sub" style="padding:10px 16px 0">' + viewDef().name + ' を表示しています。記録は ' + splitDef().name + ' で行います。</div>';
+}
+/* トップの「表示する分割」セクション：分割名のタブ＋（見る分割が使う分割と違う時だけ）見る分割の今日の1行 */
+function viewSplitHtml() {
+  let h = '<div class="mh-h">表示する分割</div><div class="vs-tabs" role="tablist">' +
+    SPLIT_IDS.map(id => '<button type="button" role="tab" data-vs="' + id + '" class="' + (id === viewSplitId ? 'cur' : '') +
+      '" aria-selected="' + (id === viewSplitId ? 'true' : 'false') + '" onclick="setViewSplit(\'' + id + '\')">' + SPLITS[id].name + '</button>').join('') + '</div>';
+  if (viewSplitId !== splitId) {
+    h += '<div class="vs-note">' + viewDef().name + ' の今日：' + todayTypeForView(viewSplitId) + '（記録は ' + splitDef().name + ' で行います）</div>';
+  }
+  return h;
+}
+/* 見る分割の切替（トップのタブ）。保存は一切しない。開いている見る面があれば描き直す */
+window.setViewSplit = function (id) {
+  if (!SPLITS[id] || id === viewSplitId) return;
+  viewSplitId = id;
+  renderTop();
+  if (document.getElementById('anSummary')) renderAnalysis();
+  if (aiEl) aiEl.innerHTML = aiPageHtml();
+  if (document.getElementById('menuSummary')) renderMenuSummary();
+  if (document.getElementById('mealSumTab')) renderMealHome();
+};
 let override = null;
 const dayList = () => [...new Set(workouts.map(w => w.dateStr))].sort();
 function todayType(noOverride) {
@@ -3283,7 +3311,7 @@ function cleanList(a) {
   return out;
 }
 /* メニューの保持は全語彙（全6タイプ）が対象：選んでいない分割の日のメニューも保存データから落とさない。
-   表示・編集で使う走査は TYPES（使う分割）のまま（normMenu/normTpl/syncMenuFromTpl/tplFromMenu/buildFromHistory だけが保持側） */
+   ホームの表示は TYPES（使う分割）、設定の一覧と編集は viewDef()（見ている分割）の走査（normMenu/normTpl/syncMenuFromTpl/tplFromMenu/buildFromHistory だけが保持側） */
 function normMenu(m) {
   const out = {};
   PPL_TYPES.forEach(t => {
@@ -3519,7 +3547,7 @@ window.menuAddExercise = function (type, name) {
 /* 枠（1〜4）の切り替え。保存できなければ元の枠のまま */
 window.tplSelect = function (t, i) {
   ensureMenu();
-  if (!TYPES.includes(t) || !(i >= 0 && i < SLOT_N)) return;
+  if (!viewDef().days.includes(t) || !(i >= 0 && i < SLOT_N)) return; /* 一覧は見ている分割の行だけ出すので、選べるのもその範囲 */
   if (tplData[t].idx === i) return;
   transact(['menu'], () => { tplData[t].idx = i; });
   requestRender('menu');
@@ -3687,7 +3715,7 @@ function renderEditor() {
     if (!m.on.includes(n) && !m.off.includes(n)) pastCache.push(n);
   });
   calcMeSug(keep);
-  const tabs = TYPES.map(t => '<button type="button" data-act="type" data-t="' + t + '" class="' + (t === editType ? 'cur' : '') + '">' + t + '</button>').join('');
+  const tabs = viewDef().days.map(t => '<button type="button" data-act="type" data-t="' + t + '" class="' + (t === editType ? 'cur' : '') + '">' + t + '</button>').join(''); /* タブは見ている分割の日のみ */
   const rows = m.on.map((n, i) => '<div class="me-row"><div class="me-name">' + escapeHtml(n) + '</div><div class="me-ops">' +
     '<button type="button" data-act="up" data-i="' + i + '"' + (i === 0 ? ' disabled' : '') + '>▲</button>' +
     '<button type="button" data-act="down" data-i="' + i + '"' + (i === m.on.length - 1 ? ' disabled' : '') + '>▼</button>' +
@@ -3812,7 +3840,7 @@ function onEditorClick(e) {
   if (act === 'save') {
     /* 保存できなければ、メモリ・保存領域とも元に戻し、編集画面は開いたまま（成功の通知は出さない） */
     const ok = transact(['menu'], () => {
-      TYPES.forEach(t => {
+      viewDef().days.forEach(t => { /* 保存するのは見ている分割の日だけ。他の日の枠には触らない */
         const s = activeSlot(t), d = draft[t];
         s.name = fitName(String(d.name || '').trim()) || ('枠' + (tplData[t].idx + 1));
         const l = normMenu({ [t]: d })[t];
@@ -3840,8 +3868,8 @@ window.openMenuEditor = function () {
     removeSheet(); /* 日付シートが開いていれば、先に閉じてから開く（履歴は差し替えるので増えない） */
     ensureMenu();
     draft = {};
-    TYPES.forEach(t => { const s = activeSlot(t); draft[t] = { name: s.name, on: s.on.slice(), off: s.off.slice() }; });
-    editType = 'PUSH';
+    PPL_TYPES.forEach(t => { const s = activeSlot(t); draft[t] = { name: s.name, on: s.on.slice(), off: s.off.slice() }; }); /* 下書きは全タイプ分（保持用）。編集・保存の対象は見ている分割の日だけ */
+    editType = viewDef().days[0]; /* 初期タブは見ている分割の初日 */
     const o = document.createElement('div');
     o.id = 'menuEditor';
     o.addEventListener('click', onEditorClick);
@@ -3856,7 +3884,7 @@ function renderMenuSummary() {
   const el = document.getElementById('menuSummary');
   if (!el) return;
   ensureMenu();
-  el.innerHTML = TYPES.map(t => '<div class="ms-row"><span class="ms-t">' + t + '</span><div class="ms-slots">' +
+  el.innerHTML = viewDef().days.map(t => '<div class="ms-row"><span class="ms-t">' + t + '</span><div class="ms-slots">' +
     tplData[t].slots.map((s, i) => '<button type="button" class="ms-slot' + (i === tplData[t].idx ? ' on' : '') + '" onclick="tplSelect(\'' + t + '\',' + i + ')">' + escapeHtml(s.name) +
       '</button>').join('') +
     '</div></div>').join('');
@@ -5228,7 +5256,7 @@ function hiitFinish() {
 })();
 
 window.PPLTest = {
-  version: 'extras v66',
+  version: 'extras v67',
   dstr: dstr, fmtD: fmtD, trendOf: trendOf, seriesAll: seriesAll, maxWeightOf: maxWeightOf,
   volByDay: volByDay, trainIn: trainIn, cardioIn: cardioIn, cardioKcalPerMin: cardioKcalPerMin,
   achievements: achievements, profileStats: profileStats, shareDayCard: shareDayCard,
@@ -5256,6 +5284,9 @@ window.PPLTest = {
   splitState: function () { return { id: splitId, anchor: splitAnchor, anchors: Object.assign({}, splitAnchors) }; },
   setSplit: function (id, anchor) { splitId = sanitizeSplitId(id); splitAnchors[splitId] = sanitizeSplitAnchor(anchor); splitAnchor = splitAnchors[splitId]; }, /* 診断用：メモリだけ差し替える（保存はしない） */
   todayType: todayType, todayTypeForView: todayTypeForView, normMenu: normMenu, normTpl: normTpl,
+  viewDef: viewDef, getViewSplit: function () { return viewSplitId; },
+  setViewSplit: function (id) { viewSplitId = SPLITS[id] ? id : 'PPL'; }, /* 診断用：メモリだけ差し替える（保存はしない） */
+  anSummaryHtml: anSummaryHtml, partSetsHtml: partSetsHtml, recoveryHtml: recoveryHtml, renderTop: renderTop, renderMenuSummary: renderMenuSummary,
   applyRename: applyRename,
   bodyCalc: bodyCalc, weeklyAvgWeight: weeklyAvgWeight, bodyAdjustCalc: bodyAdjustCalc, aiReport: aiReport, aiBody: aiBody, aiConfidence: aiConfidence, gorillaWord: gorillaWord, plateauEx: plateauEx, gorillaHeads: gorillaHeads, trendWord: trendWord, snapData: snapData, buildBackupData: (typeof buildBackupData === 'function') ? buildBackupData : null, usageWarn: usageWarn, KCAL_PER_MIN: typeof KCAL_PER_MIN !== 'undefined' ? KCAL_PER_MIN : null,
   sanitizeBody: (typeof sanitizeBody === 'function') ? sanitizeBody : null,

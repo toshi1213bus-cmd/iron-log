@@ -1228,6 +1228,14 @@ body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 .ml-chev{margin-left:auto; color:var(--gold); font-size:20px; font-weight:700; line-height:1;}
 #topMeal{cursor:pointer;}
 #topMeal .mh-h{margin-left:16px; margin-right:16px;} /* 見出しの左右を他と揃える */
+/* ===== トップの「表示する分割」セクション（見る切り替え。栄養セクションと同じ体裁で、タブはホームの .hm-ord の下線流儀をこの配下専用に再現） ===== */
+#topViewSplit{margin-top:14px; border-top:1px solid var(--gold-line); padding-top:8px;}
+#topViewSplit .mh-h{margin-left:16px; margin-right:16px;}
+#topViewSplit .vs-tabs{display:flex; gap:0; margin:2px 16px 0; border-bottom:1px solid var(--line);}
+#topViewSplit .vs-tabs button{flex:1; font-size:12px; letter-spacing:.1em; padding:8px 0; margin-bottom:-1px; border:0; border-bottom:2px solid transparent; border-radius:0; color:var(--muted); background:none; cursor:pointer;}
+#topViewSplit .vs-tabs button.cur{color:var(--gold); border-bottom:2px solid var(--gold);}
+#topViewSplit .vs-tabs button:active{color:var(--gold);}
+#topViewSplit .vs-note{font-size:12px; color:var(--muted); padding:8px 16px 0; line-height:1.6;}
 .ml-slb{font-size:11px; letter-spacing:.22em; color:var(--muted);}
 .ml-kcal{margin-top:2px; font-size:14px; color:var(--muted);}
 .ml-kcal b{font-size:32px; font-weight:700; color:var(--text);}
