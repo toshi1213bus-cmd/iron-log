@@ -5488,7 +5488,7 @@ step(() => { if (storageWarn) window.alert('保存データの一部を読み込
 /* ================= 食品候補（food試作の検索を食事フォームへ、2026-12-07） =================
    ・食品名を打つと候補を出すだけの補助。選ばなければ手入力が従来通り使える（手入力は無改造）
    ・候補タップで食品名とPFC（グラム換算）が既存の欄に入る。グラム変更で再換算、PFCを手直しすると連動は切れる
-   ・データは foods-data.js（window.PPLFoodData、成分表から整理した441件） */
+   ・データは foods-data.js（window.PPLFoodData、成分表から整理した465件） */
 const MC_STATE_LABEL = { 'ゆで':'茹','焼き':'焼','蒸し':'蒸','油いため':'炒','から揚げ':'唐揚','塩ゆで':'塩茹','電子レンジ調理':'レンジ','つくだ煮':'佃煮','いり':'煎','水煮缶詰':'水煮缶' };
 function mcStateLabel(st){ return st ? (MC_STATE_LABEL[st] || st) : null; }
 function mcToHira(s){ return s.replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60)); }
