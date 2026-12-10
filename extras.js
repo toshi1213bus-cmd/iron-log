@@ -114,12 +114,16 @@ window.askConfirm = ask;
 window.pickPpl = function (d) {
   if (document.getElementById('pplPicker')) return; /* 二重表示しない */
   const cur = pplOf(d);
+  /* 選択肢は使う分割の日のみ（記録は使う分割が正）。ただし別の種類がすでに付いている日は、
+     現在の種類も末尾に並べて表示を落とさない（タップしても現在と同じ種類なので保存は走らず、記録データは変えない） */
+  const opts = splitDef().days.slice();
+  if (opts.indexOf(cur) < 0) opts.push(cur);
   const o = document.createElement('div');
   o.id = 'pplPicker';
   o.setAttribute('role', 'dialog');
   o.setAttribute('aria-modal', 'true');
   o.innerHTML = '<div class="modal-box"><p>部位を選択</p><div class="pk-list">' +
-    PPL_TYPES.map(t => '<button type="button" class="pk-opt' + (t === cur ? ' cur' : '') + '" data-v="' + t + '"' +
+    opts.map(t => '<button type="button" class="pk-opt' + (t === cur ? ' cur' : '') + '" data-v="' + t + '"' +
       (t === cur ? ' aria-current="true"' : '') + '>' + t + '</button>').join('') +
     '</div><div class="modal-actions"><button type="button" data-v="">キャンセル</button></div></div>';
   o.addEventListener('click', e => {
@@ -5224,7 +5228,7 @@ function hiitFinish() {
 })();
 
 window.PPLTest = {
-  version: 'extras v65',
+  version: 'extras v66',
   dstr: dstr, fmtD: fmtD, trendOf: trendOf, seriesAll: seriesAll, maxWeightOf: maxWeightOf,
   volByDay: volByDay, trainIn: trainIn, cardioIn: cardioIn, cardioKcalPerMin: cardioKcalPerMin,
   achievements: achievements, profileStats: profileStats, shareDayCard: shareDayCard,

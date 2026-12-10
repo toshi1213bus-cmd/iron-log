@@ -319,6 +319,31 @@ async function main() {
     return a1.anchors.UL === iso(-2) && a2.id === 'PPL' && a2.anchors.PPL === iso(-1) && a2.anchors.UL === iso(-2) &&
       eq(nm.PUSH.on, ['ベンチプレス']) && eq(nm.UPPER.on, ['ダンベルプレス']);
   });
+  test('部位選択の選択肢（使う分割のみ）', () => {
+    T.setSplit('PPL', null);
+    T.swap({ workouts: [], cardios: [], dayPplMap: { [iso(-2)]: 'PULL' }, goalsData: {} });
+    W.pickPpl(iso(-2));
+    const doc = W.document;
+    const opts = Array.from(doc.querySelectorAll('#pplPicker .pk-opt')).map(b => b.dataset.v);
+    const cur = doc.querySelector('#pplPicker .pk-opt.cur');
+    const ok = eq(opts, ['PUSH', 'PULL', 'LEGS', 'OTHER']) && !!cur && cur.dataset.v === 'PULL';
+    doc.querySelector('#pplPicker .modal-actions button').click(); /* キャンセルで閉じる */
+    T.swap(fx);
+    return ok && !doc.getElementById('pplPicker');
+  });
+  test('部位選択で対象外の種類が付いた日の表示', () => {
+    T.setSplit('PPL', null);
+    T.swap({ workouts: [], cardios: [], dayPplMap: { [iso(-2)]: 'UPPER' }, goalsData: {} });
+    W.pickPpl(iso(-2));
+    const doc = W.document;
+    const opts = Array.from(doc.querySelectorAll('#pplPicker .pk-opt')).map(b => b.dataset.v);
+    const cur = doc.querySelector('#pplPicker .pk-opt.cur');
+    const ok = eq(opts, ['PUSH', 'PULL', 'LEGS', 'OTHER', 'UPPER']) && !!cur && cur.dataset.v === 'UPPER' && cur.getAttribute('aria-current') === 'true';
+    doc.querySelector('#pplPicker .modal-actions button').click(); /* キャンセルで閉じる（記録は変えない） */
+    const after = T.data().dayPplMap[iso(-2)];
+    T.swap(fx);
+    return ok && !doc.getElementById('pplPicker') && after === 'UPPER';
+  });
   test('メニュー正規化で既存の中身が欠けない', () => {
     const legacy = {
       PUSH: { on: ['ベンチプレス', 'ダンベルフライ'], off: ['腕立て'] },
