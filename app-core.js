@@ -16,7 +16,7 @@
 const ID_RE = /^[A-Za-z0-9._-]{1,40}$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 /* 日の種類の全語彙（分割ごとの日の種類はすべてここから使う。名前が PPL_TYPES なのは歴史的経緯で、PPL 専用ではない） */
-const PPL_TYPES = ['PUSH', 'PULL', 'LEGS', 'OTHER', 'UPPER', 'LOWER', 'FULL'];
+const PPL_TYPES = ['PUSH', 'PULL', 'LEGS', 'OTHER', 'UPPER', 'LOWER', 'FULL', 'CHEST', 'BACK', 'LEG', 'SHOULDER'];
 /* トレーニング分割法の定義（日の並び順・分析の対象にする日の列・表示名・並びの説明・部位説明文・回復目安・部位別ブロックの見出し）。
    分割の定義はここだけに置き、ローテーション・ホーム・分析はこの定義を読む。
    days は PPL_TYPES の語彙で書き、analysisDays は days の部分集合にする */
@@ -59,6 +59,22 @@ const SPLITS = {
     musGroups: [
       ['FULL', ['chest', 'upperChest', 'deltFront', 'deltSide', 'deltRear', 'triceps', 'lats', 'upperBack', 'erector', 'biceps', 'forearm', 'quads', 'hams', 'glutes', 'calves', 'abs']], /* 全16部位を MUSCLE_IDS の定義順に */
       ['OTHER', null] /* null は「他の見出しに入らない残りの部位全部」。FB では FULL が全部位を含むため残りは0件になる（描画側で空の見出しは出さない） */
+    ]
+  },
+  BRO: {
+    name: 'Bro Split',
+    days: ['CHEST', 'BACK', 'LEG', 'SHOULDER', 'OTHER'],
+    analysisDays: ['CHEST', 'BACK', 'LEG', 'SHOULDER'],
+    daysLine: 'Chest → Back → Legs → Shoulder & Arms → Other',
+    sub: { CHEST: '胸', BACK: '背中', LEG: '脚', SHOULDER: '肩・腕', OTHER: 'その他' },
+    recH: { CHEST: 72, BACK: 72, LEG: 72, SHOULDER: 60, OTHER: 36 },
+    labels: { LEG: 'LEGS' }, /* 脚メニューは PPL の LEGS と分けるため新タイプ LEG。大見出しだけ LEGS 表示（小ラベルは LEG） */
+    musGroups: [
+      ['CHEST', ['chest', 'upperChest']],
+      ['BACK', ['lats', 'upperBack', 'erector']],
+      ['LEG', ['quads', 'hams', 'glutes', 'calves']],
+      ['SHOULDER', ['deltFront', 'deltSide', 'deltRear', 'triceps', 'biceps', 'forearm']],
+      ['OTHER', null] /* null は「他の見出しに入らない残りの部位全部」。BRO では腹筋がここに入る */
     ]
   }
 };

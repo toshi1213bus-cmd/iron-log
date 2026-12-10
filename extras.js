@@ -1730,7 +1730,7 @@ function waterHtml() {
   let ml = lw > 0 ? Math.round(lw * 40) : 2400;
   if (workouts.some(w => w.dateStr === today)) {
     const p = pplOf(today);
-    ml += (p === 'LEGS' || p === 'PULL' || p === 'UPPER' || p === 'LOWER' || p === 'FULL') ? 600 : 400; /* 大きい筋肉の日は +600ml。それ以外（PUSH/OTHER）は +400ml */
+    ml += (p === 'LEGS' || p === 'PULL' || p === 'UPPER' || p === 'LOWER' || p === 'FULL' || p === 'BACK' || p === 'LEG') ? 600 : 400; /* 大きい筋肉の日は +600ml。それ以外（PUSH/CHEST/SHOULDER/OTHER）は +400ml */
   }
   ml += cardios.filter(c => c.dateStr === today).reduce((a, c) => a + (Number(c.minutes) || 0), 0) * 15;
   hiitDays.filter(x => x.d === today).forEach(x => { ml += (typeof x.n === 'number' && x.n > 0) ? x.n * 50 : 400; });
@@ -3276,7 +3276,7 @@ function viewNoteHtml() {
   return '<div class="hm-sub" style="padding:10px 16px 0">' + viewDef().name + ' を表示しています。記録は ' + splitDef().name + ' で行います。</div>';
 }
 /* 回し方の並びに出す部位ごとの表示名（定義の daysLine と同じ表記。組み立てた並びが daysLine と一致することを診断で検証する） */
-const DAY_LINE_LABEL = { PUSH: 'PUSH', PULL: 'PULL', LEGS: 'LEGS', OTHER: 'Other', UPPER: 'Upper', LOWER: 'Lower', FULL: 'Full Body' };
+const DAY_LINE_LABEL = { PUSH: 'PUSH', PULL: 'PULL', LEGS: 'LEGS', OTHER: 'Other', UPPER: 'Upper', LOWER: 'Lower', FULL: 'Full Body', CHEST: 'Chest', BACK: 'Back', LEG: 'Legs', SHOULDER: 'Shoulder & Arms' };
 function daysLineOf(def) { return def.days.map(t => DAY_LINE_LABEL[t] || t).join(' → '); }
 /* トップの「現在の分割」セクション：「今日の部位」と同じ体裁（見出し行＋大きい分割名＋薄灰色の回し方）。
    見出し行の右端の「分割選択」から、見る分割だけを切り替える（使う分割・保存には効かない） */
@@ -3453,7 +3453,7 @@ function cleanList(a) {
 /* メニューの保持は全語彙が対象：選んでいない分割の日のメニューも保存データから落とさない。
    ホームの表示は見る＝使うの間は TYPES（使う分割）、見るモードでは viewDef()（見ている分割）の走査。設定の一覧と編集も viewDef()（normMenu/normTpl/syncMenuFromTpl/tplFromMenu/buildFromHistory だけが保持側） */
 /* メニューの保存キー：「その他（OTHER）」だけは分割ごとに分けて持つ（各分割は1から種目を入れる）。
-   PPL 用は 'OTHER'、それ以外の分割は 'OTHER_' + 分割ID（OTHER_UL／OTHER_FB）という別キーで持ち、共有しない。
+   PPL 用は 'OTHER'、それ以外の分割は 'OTHER_' + 分割ID（OTHER_UL／OTHER_FB／OTHER_BRO）という別キーで持ち、共有しない。
    キーの集合は SPLIT_IDS から導出するので、将来分割を足してもこの箇所は無変更で済む。
    記録側の OTHER（日のラベル・履歴・集計）は従来どおり1種類のままで、分けるのはメニューだけ */
 const MENU_KEYS = PPL_TYPES.concat(SPLIT_IDS.filter(id => id !== 'PPL').map(id => 'OTHER_' + id));
@@ -3491,7 +3491,7 @@ function syncMenuFromTpl() {
   menuData = m;
 }
 /* 旧データ（simple_menu だけ／何も無い）の取り込み：各部位の1枠目へ入れる。
-   OTHER_UL／OTHER_FB は旧データに無いので空のまま（その分割の「その他」は1から入れる） */
+   OTHER_UL／OTHER_FB／OTHER_BRO は旧データに無いので空のまま（その分割の「その他」は1から入れる） */
 function tplFromMenu(base) {
   const t = normTpl(null);
   MENU_KEYS.forEach(k => { const s = t[k].slots[0]; s.on = base[k].on; s.off = base[k].off; });
@@ -5419,7 +5419,7 @@ function hiitFinish() {
 })();
 
 window.PPLTest = {
-  version: 'extras v78',
+  version: 'extras v79',
   dstr: dstr, fmtD: fmtD, trendOf: trendOf, seriesAll: seriesAll, maxWeightOf: maxWeightOf,
   volByDay: volByDay, trainIn: trainIn, cardioIn: cardioIn, cardioKcalPerMin: cardioKcalPerMin,
   achievements: achievements, profileStats: profileStats, shareDayCard: shareDayCard,
