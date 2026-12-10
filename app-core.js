@@ -25,7 +25,7 @@ const SPLITS = {
     days: ['PUSH', 'PULL', 'LEGS', 'OTHER'],
     analysisDays: ['PUSH', 'PULL', 'LEGS'],
     daysLine: 'PUSH → PULL → LEGS → その他',
-    sub: { PUSH: '胸・肩・三頭', PULL: '背中・二頭', LEGS: '脚', OTHER: '腹筋・前腕' },
+    sub: { PUSH: '胸・肩・三頭', PULL: '背中・二頭', LEGS: '脚', OTHER: 'その他' },
     recH: { PUSH: 48, PULL: 60, LEGS: 72, OTHER: 36 },
     musGroups: [
       ['PUSH', ['chest', 'upperChest', 'deltFront', 'deltSide', 'triceps']],
@@ -39,12 +39,12 @@ const SPLITS = {
     days: ['UPPER', 'LOWER', 'OTHER'],
     analysisDays: ['UPPER', 'LOWER'],
     daysLine: '上半身 → 下半身 → その他',
-    sub: { UPPER: '胸・肩・背中・腕', LOWER: '脚・お尻', OTHER: '腹筋・前腕' },
+    sub: { UPPER: '胸・肩・背中・腕', LOWER: '脚・お尻', OTHER: 'その他' },
     recH: { UPPER: 60, LOWER: 72, OTHER: 36 },
     musGroups: [
       ['UPPER', ['chest', 'upperChest', 'deltFront', 'deltSide', 'triceps', 'deltRear', 'lats', 'upperBack', 'erector', 'biceps']],
       ['LOWER', ['quads', 'hams', 'glutes', 'calves']],
-      ['OTHER', ['abs', 'forearm']]
+      ['OTHER', null] /* null は「他の見出しに入らない残りの部位全部」。OTHER はなんでもいいカテゴリなので部位を固定しない（固定すると部位が部位別ブロックから消える） */
     ]
   }
 };

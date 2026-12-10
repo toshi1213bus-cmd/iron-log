@@ -336,6 +336,7 @@ body .ex-toggle-icon.is-open {
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
 #modal,
 #pplPicker,
+#splitPicker,
 #hiitPicker,
 #prModal {
   position: fixed;
@@ -387,7 +388,7 @@ body .ex-toggle-icon.is-open {
   background: var(--bg);
   color: var(--gold);
 }
-/* 部位分類の選択モーダル（#pplPicker）：現在の部位は金文字＋チェック */
+/* 選択モーダル（#pplPicker＝部位分類／#splitPicker＝表示する分割）：現在の選択は金文字＋チェック */
 .pk-list { border-top: 1px solid var(--line); margin-bottom: 16px; }
 .pk-opt { position: relative; display: block; width: 100%; padding: 13px 0; text-align: center; font-size: 14px; letter-spacing: 0.2em; text-indent: 0.2em; color: var(--text); border-bottom: 1px solid var(--line); background: none; }
 .pk-opt:active { background: var(--hover-1); }
@@ -1228,13 +1229,14 @@ body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 .ml-chev{margin-left:auto; color:var(--gold); font-size:20px; font-weight:700; line-height:1;}
 #topMeal{cursor:pointer;}
 #topMeal .mh-h{margin-left:16px; margin-right:16px;} /* 見出しの左右を他と揃える */
-/* ===== トップの「表示する分割」セクション（見る切り替え。栄養セクションと同じ体裁で、タブはホームの .hm-ord の下線流儀をこの配下専用に再現） ===== */
+/* ===== トップの「現在の分割」セクション（見る切り替え。「今日の部位」と同じ体裁：見出し行＋大きい分割名＋薄灰色の回し方。
+   見出し行の右端の「分割選択」は記録アクション（.gr-btn：白文字＋金下線）を使い、タブ並びは廃した ===== */
 #topViewSplit{margin-top:14px; border-top:1px solid var(--gold-line); padding-top:8px;}
-#topViewSplit .mh-h{margin-left:16px; margin-right:16px;}
-#topViewSplit .vs-tabs{display:flex; gap:0; margin:2px 16px 0; border-bottom:1px solid var(--line);}
-#topViewSplit .vs-tabs button{flex:1; font-size:12px; letter-spacing:.1em; padding:8px 0; margin-bottom:-1px; border:0; border-bottom:2px solid transparent; border-radius:0; color:var(--muted); background:none; cursor:pointer;}
-#topViewSplit .vs-tabs button.cur{color:var(--gold); border-bottom:2px solid var(--gold);}
-#topViewSplit .vs-tabs button:active{color:var(--gold);}
+#topViewSplit .vs-head{display:flex; align-items:center; justify-content:space-between; margin-left:16px; margin-right:16px;}
+#topViewSplit .vs-head .gr-btn{margin-bottom:10px;} /* 見出し（.mh-h）の下余白と高さを揃える */
+#topViewSplit .vs-main{display:flex; align-items:baseline; flex-wrap:wrap; column-gap:10px; margin-left:16px; margin-right:16px;}
+#topViewSplit .vs-name{font-size:32px; font-weight:700; letter-spacing:.14em; line-height:1.15; color:var(--text); white-space:nowrap;} /* 分割名は「今日の部位」の部位名と同じ大きさ */
+#topViewSplit .vs-line{font-size:13px; color:var(--muted); letter-spacing:.06em; white-space:nowrap;} /* 回し方は部位の説明文と同じ大きさ・色。入りきらない時は丸ごと下の行へ回す */
 #topViewSplit .vs-note{font-size:12px; color:var(--muted); padding:8px 16px 0; line-height:1.6;}
 .ml-slb{font-size:11px; letter-spacing:.22em; color:var(--muted);}
 .ml-kcal{margin-top:2px; font-size:14px; color:var(--muted);}

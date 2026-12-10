@@ -514,7 +514,8 @@ function muscleVolAggPrev(period) {
 let musUnList = []; /* 未分類チップ→詳細ページ用：直近に描いた未分類の種目名 */
 function fmtMuscleSets(v) { const r = Math.round(v * 10) / 10; return Number.isInteger(r) ? String(r) : String(r); }
 /* 部位別ブロックのグループ分けは、見ている分割の定義（musGroups）から引く（PPL の表は従来の MUS_GROUPS と完全一致）。
-   並びは定義側で持つ：三角筋後部はPULLの先頭、三頭はPUSHの最後。MUSCLES 本体の順序は他の画面で使うので変えない */
+   並びは定義側で持つ：三角筋後部はPULLの先頭、三頭はPUSHの最後。MUSCLES 本体の順序は他の画面で使うので変えない。
+   定義で部位リストが null の見出し（UL の OTHER）は「残りの部位全部」をこの関数で展開する */
 /* 部位別ブロックの部位行（1行目＝部位名だけ、2行目＝セット数・ラベル（チップ）・負荷量・比率（チップ）、3行目＝ゲージ。2行目の数字は17px（theme.css の .mus-grid .mv-row .dt-v）。月間もゲージ＋ラベルを付け、週間と見た目を統一。.mus-grid の中身だけ。未分類行は含まない） */
 function muscleRowsHtml(agg, volAgg, prevVolAgg) {
   const wkMode = anPeriod !== 'month';
@@ -523,7 +524,14 @@ function muscleRowsHtml(agg, volAgg, prevVolAgg) {
   let h = '';
   viewDef().musGroups.forEach(g => {
     h += '<div class="mus-grp"><span class="an-t">' + g[0] + '</span></div>';
-    g[1].forEach(mid => { const m = MUSCLES.find(x => x.id === mid); if (!m) return;
+    /* 部位リストが null の見出し（OTHER）は「他の見出しに入らない残りの部位全部」（MUSCLES の順）。固定リストにすると、定義から漏れた部位がブロックから消えてしまうため */
+    let mids = g[1];
+    if (!mids) {
+      const used = new Set();
+      viewDef().musGroups.forEach(x => { if (x[1]) x[1].forEach(id => used.add(id)); });
+      mids = MUSCLES.map(m => m.id).filter(id => !used.has(id));
+    }
+    mids.forEach(mid => { const m = MUSCLES.find(x => x.id === mid); if (!m) return;
     const v = agg.tot[m.id];
     const vol = volAgg.tot[m.id], pv = prevVolAgg.tot[m.id];
     /* ラベルはまとめの差分チップ（.an-bd）と同物のチップ：少なめ=down／目安内=up／多め=same。条件は現行どおり */
@@ -851,7 +859,7 @@ function shareDayCard(d) {
     items.forEach(w => w.setList.forEach(s => { vol += (s.weight || 0) * (s.reps || 0); setN++; }));
     const names = items.map(w => w.name.trim());
     ensureMenu();
-    const type = pplOf(d), menu = (menuData[type] && menuData[type].on) || [];
+    const type = pplOf(d), mk = menuKey(splitId, type), menu = (menuData[mk] && menuData[mk].on) || []; /* 記録面なので使う分割のメニューで判定する */
     const allDone = menu.length > 0 && menu.every(n => names.indexOf(n) >= 0);
     const bgUri = cssImageUri(el => { el.style.background = 'var(--bgimg-cardio)'; });
     if (!bgUri) { alert('カードを作れませんでした'); return; }
@@ -1478,9 +1486,9 @@ function renderTop() {
   ensureMenu();
   /* 今日の部位は見る分割に追従させる（見る＝使うの間は従来どおり使う分割の今日）。ここは表示だけで、記録は使う分割のまま */
   const viewing = viewSplitId !== splitId;
-  const type = viewing ? todayTypeForView(viewSplitId) : todayType(true), names = menuData[type].on, today = dstr(new Date());
+  const type = viewing ? todayTypeForView(viewSplitId) : todayType(true), names = menuData[menuKey(viewSplitId, type)].on, today = dstr(new Date()); /* 表示している分割のメニューで数える（見る＝使うの間は viewSplitId＝splitId） */
   const doneN = names.filter(n => workouts.some(w => w.dateStr === today && w.name.trim() === n)).length;
-  const TT_SUB = viewDef().sub; /* 部位の説明文も表示している分割の定義から引く（見る＝使うの時は splitDef と同じ。OTHER は両分割とも「腹筋・前腕」に統一） */
+  const TT_SUB = viewDef().sub; /* 部位の説明文も表示している分割の定義から引く（見る＝使うの時は splitDef と同じ。OTHER は両分割とも「その他」＝なんでもいいカテゴリ） */
   const pct = names.length ? Math.round(doneN / names.length * 100) : 0;
   const allDone = names.length > 0 && doneN === names.length;
   sub.innerHTML = '<span class="tt-grid"><span class="tt-h">今日の部位</span>' +
@@ -3239,18 +3247,42 @@ function viewNoteHtml() {
   if (viewSplitId === splitId) return '';
   return '<div class="hm-sub" style="padding:10px 16px 0">' + viewDef().name + ' を表示しています。記録は ' + splitDef().name + ' で行います。</div>';
 }
-/* トップの「表示する分割」セクション：分割名のタブ＋（見る分割が使う分割と違う時だけ）見る分割の今日の1行 */
+/* トップの「現在の分割」セクション：「今日の部位」と同じ体裁（見出し行＋大きい分割名＋薄灰色の回し方）。
+   見出し行の右端の「分割選択」から、見る分割だけを切り替える（使う分割・保存には効かない） */
 function viewSplitHtml() {
-  let h = '<div class="mh-h">表示する分割</div><div class="vs-tabs" role="tablist">' +
-    SPLIT_IDS.map(id => '<button type="button" role="tab" data-vs="' + id + '" class="' + (id === viewSplitId ? 'cur' : '') +
-      '" aria-selected="' + (id === viewSplitId ? 'true' : 'false') + '" onclick="setViewSplit(\'' + id + '\')">' + SPLITS[id].name + '</button>').join('') + '</div>';
+  const vd = viewDef();
+  let h = '<div class="vs-head"><div class="mh-h">現在の分割</div>' +
+    '<button type="button" class="gr-btn" onclick="pickViewSplit()">分割選択</button></div>' +
+    '<div class="vs-main"><span class="vs-name">' + vd.name + '</span><span class="vs-line">' + vd.daysLine + '</span></div>';
   if (viewSplitId !== splitId) {
     /* 今日の部位そのものが見る分割の今日で出る（renderTop）ので、ここは「表示中である旨＋記録先」だけに絞る（今日の二重表示にしない） */
-    h += '<div class="vs-note">' + viewDef().name + ' を表示しています。記録は ' + splitDef().name + ' で行います。</div>';
+    h += '<div class="vs-note">' + vd.name + ' を表示しています。記録は ' + splitDef().name + ' で行います。</div>';
   }
   return h;
 }
-/* 見る分割の切替（トップのタブ）。保存は一切しない。開いている見る面があれば描き直す */
+/* ===== 表示する分割の選択モーダル（部位選択 pickPpl と同じ黒×金。現在の分割は金文字＋チェック）
+   ここで選ぶのは「見る分割」だけ。使う分割の変更はしない（保存もしない） ===== */
+window.pickViewSplit = function () {
+  if (document.getElementById('splitPicker')) return; /* 二重表示しない */
+  const cur = viewSplitId;
+  const o = document.createElement('div');
+  o.id = 'splitPicker';
+  o.setAttribute('role', 'dialog');
+  o.setAttribute('aria-modal', 'true');
+  o.innerHTML = '<div class="modal-box"><p>表示する分割を選択</p><div class="pk-list">' +
+    SPLIT_IDS.map(id => '<button type="button" class="pk-opt' + (id === cur ? ' cur' : '') + '" data-v="' + id + '"' +
+      (id === cur ? ' aria-current="true"' : '') + '>' + SPLITS[id].name + '</button>').join('') +
+    '</div><div class="modal-actions"><button type="button" data-v="">キャンセル</button></div></div>';
+  o.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b && e.target !== o) return;
+    const v = b ? b.dataset.v : '';
+    o.remove();
+    if (v && v !== cur) setViewSplit(v); /* 変えたときだけ見る分割を切り替える（保存は一切しない） */
+  });
+  document.body.appendChild(o);
+};
+/* 見る分割の切替（分割選択モーダルから）。保存は一切しない。開いている見る面があれば描き直す */
 window.setViewSplit = function (id) {
   if (!SPLITS[id] || id === viewSplitId) return;
   viewSplitId = id;
@@ -3321,9 +3353,14 @@ function cleanList(a) {
 }
 /* メニューの保持は全語彙（全6タイプ）が対象：選んでいない分割の日のメニューも保存データから落とさない。
    ホームの表示は見る＝使うの間は TYPES（使う分割）、見るモードでは viewDef()（見ている分割）の走査。設定の一覧と編集も viewDef()（normMenu/normTpl/syncMenuFromTpl/tplFromMenu/buildFromHistory だけが保持側） */
+/* メニューの保存キー：「その他（OTHER）」だけは分割ごとに分けて持つ（各分割は1から種目を入れる）。
+   UL 用の OTHER は OTHER_UL という別キーで持ち、PPL の OTHER とは共有しない。
+   記録側の OTHER（日のラベル・履歴・集計）は従来どおり1種類のままで、分けるのはメニューだけ */
+const MENU_KEYS = PPL_TYPES.concat(['OTHER_UL']);
+function menuKey(split, t) { return t === 'OTHER' && split === 'UL' ? 'OTHER_UL' : t; }
 function normMenu(m) {
   const out = {};
-  PPL_TYPES.forEach(t => {
+  MENU_KEYS.forEach(t => {
     const x = (m && m[t]) || {};
     const on = cleanList(x.on);
     out[t] = { on: on, off: cleanList(x.off).filter(n => !on.includes(n)) };
@@ -3332,7 +3369,7 @@ function normMenu(m) {
 }
 function normTpl(raw) {
   const out = {};
-  PPL_TYPES.forEach(t => {
+  MENU_KEYS.forEach(t => {
     const x = (raw && typeof raw === 'object' && raw[t]) || {};
     const src = Array.isArray(x.slots) ? x.slots : [];
     const slots = [];
@@ -3350,13 +3387,14 @@ function normTpl(raw) {
 const activeSlot = t => tplData[t].slots[tplData[t].idx];
 function syncMenuFromTpl() {
   const m = {};
-  PPL_TYPES.forEach(t => { const s = activeSlot(t); m[t] = { on: s.on.slice(), off: s.off.slice() }; });
+  MENU_KEYS.forEach(t => { const s = activeSlot(t); m[t] = { on: s.on.slice(), off: s.off.slice() }; });
   menuData = m;
 }
-/* 旧データ（simple_menu だけ／何も無い）の取り込み：各部位の1枠目へ入れる */
+/* 旧データ（simple_menu だけ／何も無い）の取り込み：各部位の1枠目へ入れる。
+   OTHER_UL は旧データに無いので空のまま（UL の「その他」は1から入れる） */
 function tplFromMenu(base) {
   const t = normTpl(null);
-  PPL_TYPES.forEach(k => { const s = t[k].slots[0]; s.on = base[k].on; s.off = base[k].off; });
+  MENU_KEYS.forEach(k => { const s = t[k].slots[0]; s.on = base[k].on; s.off = base[k].off; });
   return t;
 }
 function buildFromHistory() {
@@ -3550,15 +3588,16 @@ window.tplImport = function (rawTpl, rawMenu) {
 /* 保存した種目がメニューに無ければ、部位 type の選択中の枠へ足す（saveWorkout の transact の中で呼ぶ。保存は transact） */
 window.menuAddExercise = function (type, name) {
   ensureMenu();
-  const s = activeSlot(type);
+  const s = activeSlot(menuKey(splitId, type)); /* 記録面なので使う分割の枠へ足す */
   if (!s.on.includes(name) && !s.off.includes(name)) s.on.push(name);
 };
 /* 枠（1〜4）の切り替え。保存できなければ元の枠のまま */
 window.tplSelect = function (t, i) {
   ensureMenu();
   if (!viewDef().days.includes(t) || !(i >= 0 && i < SLOT_N)) return; /* 一覧は見ている分割の行だけ出すので、選べるのもその範囲 */
-  if (tplData[t].idx === i) return;
-  transact(['menu'], () => { tplData[t].idx = i; });
+  const k = menuKey(viewSplitId, t); /* 一覧は見ている分割の行なので、枠も見ている分割のものを切り替える */
+  if (tplData[k].idx === i) return;
+  transact(['menu'], () => { tplData[k].idx = i; });
   requestRender('menu');
 };
 function lastRec(name, today) {
@@ -3620,7 +3659,7 @@ function renderHome() {
   const type = viewing ? (vDays.includes(viewTypeSel) ? viewTypeSel : todayTypeForView(viewSplitId)) : todayType();
   const chipFn = viewing ? 'homeViewType' : 'homeType';
   const chips = vDays.map(t => '<button type="button" class="' + (t === type ? 'cur' : '') + '" onclick="' + chipFn + '(\'' + t + '\')">' + t + '</button>').join('');
-  const names = menuData[type].on;
+  const names = menuData[menuKey(viewSplitId, type)].on; /* ホームの並びは見る分割に従うので、メニューも見る分割のものを出す */
   homeNames = names;
   const todays = workouts.filter(w => w.dateStr === today);
   const doneN = names.filter(n => todays.some(t => t.name.trim() === n)).length;
@@ -3862,9 +3901,9 @@ function onEditorClick(e) {
     /* 保存できなければ、メモリ・保存領域とも元に戻し、編集画面は開いたまま（成功の通知は出さない） */
     const ok = transact(['menu'], () => {
       viewDef().days.forEach(t => { /* 保存するのは見ている分割の日だけ。他の日の枠には触らない */
-        const s = activeSlot(t), d = draft[t];
-        s.name = fitName(String(d.name || '').trim()) || ('枠' + (tplData[t].idx + 1));
-        const l = normMenu({ [t]: d })[t];
+        const k = menuKey(viewSplitId, t), s = activeSlot(k), d = draft[t]; /* 「その他」は見ている分割の保存キーへ書く */
+        s.name = fitName(String(d.name || '').trim()) || ('枠' + (tplData[k].idx + 1));
+        const l = normMenu({ [k]: d })[k];
         s.on = l.on;
         s.off = l.off;
       });
@@ -3889,7 +3928,7 @@ window.openMenuEditor = function () {
     removeSheet(); /* 日付シートが開いていれば、先に閉じてから開く（履歴は差し替えるので増えない） */
     ensureMenu();
     draft = {};
-    PPL_TYPES.forEach(t => { const s = activeSlot(t); draft[t] = { name: s.name, on: s.on.slice(), off: s.off.slice() }; }); /* 下書きは全タイプ分（保持用）。編集・保存の対象は見ている分割の日だけ */
+    PPL_TYPES.forEach(t => { const s = activeSlot(menuKey(viewSplitId, t)); draft[t] = { name: s.name, on: s.on.slice(), off: s.off.slice() }; }); /* 下書きは全タイプ分（保持用）。「その他」は見ている分割の枠から取る。編集・保存の対象は見ている分割の日だけ */
     editType = viewDef().days[0]; /* 初期タブは見ている分割の初日 */
     const o = document.createElement('div');
     o.id = 'menuEditor';
@@ -3905,10 +3944,10 @@ function renderMenuSummary() {
   const el = document.getElementById('menuSummary');
   if (!el) return;
   ensureMenu();
-  el.innerHTML = viewDef().days.map(t => '<div class="ms-row"><span class="ms-t">' + t + '</span><div class="ms-slots">' +
-    tplData[t].slots.map((s, i) => '<button type="button" class="ms-slot' + (i === tplData[t].idx ? ' on' : '') + '" onclick="tplSelect(\'' + t + '\',' + i + ')">' + escapeHtml(s.name) +
+  el.innerHTML = viewDef().days.map(t => { const td = tplData[menuKey(viewSplitId, t)]; return '<div class="ms-row"><span class="ms-t">' + t + '</span><div class="ms-slots">' +
+    td.slots.map((s, i) => '<button type="button" class="ms-slot' + (i === td.idx ? ' on' : '') + '" onclick="tplSelect(\'' + t + '\',' + i + ')">' + escapeHtml(s.name) +
       '</button>').join('') +
-    '</div></div>').join('');
+    '</div></div>'; }).join('');
 }
 
 /* ===== カレンダー（編集・分析/設定タブの一番上。記録の編集・削除はここから開く日付シートに一本化） ===== */
@@ -4313,7 +4352,9 @@ function renameEditorHtml() {
 function renameInMenu(oldName, newName) {
   ensureMenu();
   if (!tplData) return;
-  TYPES.forEach(t => {
+  /* 対象は使う分割の日（従来どおり）＋「その他」の両方の保存キー。
+     OTHER は記録側では1種類なので、名前変更が片方のメニューにだけ残らないよう両方へ効かせる */
+  TYPES.concat(['OTHER_UL']).forEach(t => {
     tplData[t].slots.forEach(s => {
       const mapped = { on: s.on.map(n => String(n).trim() === oldName ? newName : n), off: s.off.map(n => String(n).trim() === oldName ? newName : n) };
       const fixed = normMenu({ [t]: mapped })[t]; /* 重複の除去と on/off の競合解消は既存の正規化に任せる */
@@ -5277,7 +5318,7 @@ function hiitFinish() {
 })();
 
 window.PPLTest = {
-  version: 'extras v68',
+  version: 'extras v69',
   dstr: dstr, fmtD: fmtD, trendOf: trendOf, seriesAll: seriesAll, maxWeightOf: maxWeightOf,
   volByDay: volByDay, trainIn: trainIn, cardioIn: cardioIn, cardioKcalPerMin: cardioKcalPerMin,
   achievements: achievements, profileStats: profileStats, shareDayCard: shareDayCard,

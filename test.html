@@ -265,9 +265,9 @@ async function main() {
   test('UL定義の形', () => {
     const u = T.splits.UL, p = T.splits.PPL;
     return u.name === 'Upper / Lower' && eq(u.days, ['UPPER', 'LOWER', 'OTHER']) && eq(u.analysisDays, ['UPPER', 'LOWER']) &&
-      u.daysLine === '上半身 → 下半身 → その他' && u.sub.UPPER === '胸・肩・背中・腕' && u.sub.LOWER === '脚・お尻' && u.sub.OTHER === '腹筋・前腕' &&
-      eq(u.recH, { UPPER: 60, LOWER: 72, OTHER: 36 }) && eq(p.recH, { PUSH: 48, PULL: 60, LEGS: 72, OTHER: 36 }) && p.sub.OTHER === '腹筋・前腕' &&
-      eq(u.musGroups.map(g => g[0]), ['UPPER', 'LOWER', 'OTHER']) && eq(p.musGroups.map(g => g[0]), ['PUSH', 'PULL', 'LEGS', 'OTHER']) && eq(u.musGroups[2][1], ['abs', 'forearm']);
+      u.daysLine === '上半身 → 下半身 → その他' && u.sub.UPPER === '胸・肩・背中・腕' && u.sub.LOWER === '脚・お尻' && u.sub.OTHER === 'その他' &&
+      eq(u.recH, { UPPER: 60, LOWER: 72, OTHER: 36 }) && eq(p.recH, { PUSH: 48, PULL: 60, LEGS: 72, OTHER: 36 }) && p.sub.OTHER === 'その他' &&
+      eq(u.musGroups.map(g => g[0]), ['UPPER', 'LOWER', 'OTHER']) && eq(p.musGroups.map(g => g[0]), ['PUSH', 'PULL', 'LEGS', 'OTHER']) && u.musGroups[2][1] === null;
   });
   test('anchorマップの検証', () => {
     const m = T.sanitizeSplitAnchors({ PPL: '2026-01-05', UL: '2026-02-30', XXX: '2026-01-01' });
@@ -363,6 +363,17 @@ async function main() {
     const after = { sum: T.anSummaryHtml(), sets: T.partSetsHtml(), mus: T.muscleBlockHtml(), rec: T.recoveryHtml(), rep: JSON.stringify(T.aiReport()) };
     return okSum && okSets && okMus && okRec && rep.length > 0 && eq(after, before);
   });
+  test('ULの部位別ブロックは全16部位が出る（OTHERは残り）', () => {
+    /* UL の OTHER 見出しは固定リストではなく「UPPER/LOWER に入らない残り」。全16部位がどれかの見出しに1回ずつ出て、OTHER には前腕・腹筋（MUSCLES の順）が残りとして出る */
+    T.setViewSplit('UL');
+    const mus = T.muscleBlockHtml();
+    const rows = Array.from(mus.matchAll(/data-musrow="([a-zA-Z]+)"/g)).map(x => x[1]);
+    const all = ['chest', 'upperChest', 'deltFront', 'deltSide', 'deltRear', 'triceps', 'lats', 'upperBack', 'erector', 'biceps', 'forearm', 'quads', 'hams', 'glutes', 'calves', 'abs'];
+    const otherPart = mus.split('an-t">OTHER')[1] || '';
+    const otherRows = Array.from(otherPart.matchAll(/data-musrow="([a-zA-Z]+)"/g)).map(x => x[1]);
+    T.setViewSplit('PPL');
+    return rows.length === 16 && eq(rows.slice().sort(), all.slice().sort()) && eq(otherRows, ['forearm', 'abs']);
+  });
   test('見る切り替えで保存が変わらない', () => {
     T.renderTop(); /* 初回の正規化を済ませてから退避する */
     const before = JSON.stringify(dumpStorage());
@@ -374,19 +385,43 @@ async function main() {
     const after = JSON.stringify(dumpStorage());
     return before === mid && mid === after && !Object.keys(dumpStorage()).some(k => k.toLowerCase().includes('view'));
   });
-  test('トップの表示する分割セクション', () => {
+  test('トップの現在の分割セクション', () => {
     T.setViewSplit('PPL'); T.renderTop();
     const doc = W.document;
     const sec = doc.getElementById('topViewSplit');
-    const tabs = sec ? Array.from(sec.querySelectorAll('button')).map(b => b.textContent) : [];
+    const head = sec ? sec.querySelector('.mh-h').textContent : '';
+    const pick = sec ? sec.querySelector('.vs-head button').textContent : '';
+    const nameP = sec ? sec.querySelector('.vs-name').textContent : '';
+    const lineP = sec ? sec.querySelector('.vs-line').textContent : '';
     const todayP = doc.getElementById('topToday').textContent;
     T.setViewSplit('UL'); T.renderTop();
+    const nameU = sec ? sec.querySelector('.vs-name').textContent : '';
+    const lineU = sec ? sec.querySelector('.vs-line').textContent : '';
     const note = sec ? sec.textContent : '';
     const todayU = doc.getElementById('topToday').textContent;
     T.setViewSplit('PPL'); T.renderTop();
     const todayBack = doc.getElementById('topToday').textContent;
-    return eq(tabs, ['PPL', 'Upper / Lower']) && note.includes('Upper / Lower を表示しています') && note.includes('記録は PPL で行います') &&
+    return head === '現在の分割' && pick === '分割選択' && nameP === 'PPL' && lineP === 'PUSH → PULL → LEGS → その他' &&
+      nameU === 'Upper / Lower' && lineU === '上半身 → 下半身 → その他' &&
+      note.includes('Upper / Lower を表示しています') && note.includes('記録は PPL で行います') &&
       !note.includes('の今日：') && todayP.includes('PUSH') && todayU.includes('UPPER') && todayP !== todayU && todayBack === todayP;
+  });
+  test('分割選択モーダルで見る分割を切り替える', () => {
+    const doc = W.document;
+    T.setViewSplit('PPL'); T.renderTop();
+    const before = JSON.stringify(dumpStorage());
+    W.pickViewSplit();
+    const opts = Array.from(doc.querySelectorAll('#splitPicker .pk-opt'));
+    const okOpts = eq(opts.map(b => b.textContent), ['PPL', 'Upper / Lower']) && opts[0].classList.contains('cur') && opts[0].getAttribute('aria-current') === 'true';
+    opts[1].click(); /* UL を選ぶ：見る分割だけが切り替わり、モーダルは閉じる */
+    const okSel = !doc.getElementById('splitPicker') && T.getViewSplit() === 'UL' && T.splitState().id === 'PPL';
+    W.pickViewSplit();
+    const curU = doc.querySelector('#splitPicker .pk-opt.cur');
+    const okCur = !!curU && curU.dataset.v === 'UL';
+    doc.querySelector('#splitPicker .modal-actions button').click(); /* キャンセルで閉じる（見る分割は UL のまま） */
+    const okCancel = !doc.getElementById('splitPicker') && T.getViewSplit() === 'UL';
+    T.setViewSplit('PPL'); T.renderTop();
+    return okOpts && okSel && okCur && okCancel && JSON.stringify(dumpStorage()) === before;
   });
   test('ホームが見る分割に従う', () => {
     const doc = W.document;
@@ -430,6 +465,55 @@ async function main() {
     if (ed) { const c = ed.querySelector('[data-act="cancel"]'); if (c) c.click(); }
     T.setViewSplit('PPL');
     return eq(tabs, ['UPPER', 'LOWER', 'OTHER']) && !doc.getElementById('menuEditor');
+  });
+  test('その他のメニューが分割ごとに分かれる', async () => {
+    /* 正規化：OTHER と OTHER_UL は別々に保持され、旧データ（OTHER_UL なし）では UL 用は空の4枠になる */
+    const nm = T.normMenu({ OTHER: { on: ['腹筋ローラー'], off: [] }, OTHER_UL: { on: ['プランク'], off: [] } });
+    if (!eq(nm.OTHER, { on: ['腹筋ローラー'], off: [] }) || !eq(nm.OTHER_UL, { on: ['プランク'], off: [] })) return false;
+    const nt = T.normTpl({ OTHER: { idx: 0, slots: [{ name: 'A', on: ['腹筋ローラー'], off: [] }] } });
+    if (!eq(nt.OTHER.slots[0].on, ['腹筋ローラー']) || !eq(nt.OTHER_UL.slots.map(s => s.on), [[], [], [], []])) return false;
+    /* 実フロー：PPL を見て OTHER に入れた種目は UL の OTHER に出ず、UL で入れた種目は PPL の OTHER に出ない。
+       編集画面の開閉は「戻る」完了待ちで非同期なので、各操作の間に少し待つ */
+    const doc = W.document;
+    const snap = W.tplExport();
+    const storeSnap = { tpl: localStorage.getItem('simple_menu_tpl'), menu: localStorage.getItem('simple_menu') };
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const rowsOther = () => Array.from(doc.querySelectorAll('#menuEditor .me-name')).map(e => e.textContent);
+    const openOther = async view => {
+      T.setViewSplit(view);
+      W.openMenuEditor();
+      for (let i = 0; i < 25 && !doc.getElementById('menuEditor'); i++) await wait(100);
+      doc.querySelector('#menuEditor [data-act="type"][data-t="OTHER"]').click();
+    };
+    const closeEd = async act => { doc.querySelector('#menuEditor [data-act="' + act + '"]').click(); await wait(750); };
+    await openOther('PPL');
+    const pBefore = rowsOther();
+    doc.getElementById('meInput').value = '分離テストA';
+    doc.querySelector('#menuEditor [data-act="add"]').click();
+    await closeEd('save');
+    await openOther('UL');
+    const uBefore = rowsOther();
+    doc.getElementById('meInput').value = '分離テストB';
+    doc.querySelector('#menuEditor [data-act="add"]').click();
+    await closeEd('save');
+    await openOther('PPL');
+    const pAfter = rowsOther();
+    await closeEd('cancel');
+    const tpl = JSON.parse(localStorage.getItem('simple_menu_tpl'));
+    const menu = JSON.parse(localStorage.getItem('simple_menu'));
+    const okStore = tpl.OTHER.slots[tpl.OTHER.idx].on.includes('分離テストA') && !tpl.OTHER.slots[tpl.OTHER.idx].on.includes('分離テストB') &&
+      tpl.OTHER_UL.slots[tpl.OTHER_UL.idx].on.includes('分離テストB') && !tpl.OTHER_UL.slots[tpl.OTHER_UL.idx].on.includes('分離テストA') &&
+      menu.OTHER.on.includes('分離テストA') && !menu.OTHER.on.includes('分離テストB') && menu.OTHER_UL.on.includes('分離テストB');
+    /* 元に戻す：テンプレートは tplImport でメモリへ戻し、保存領域は退避しておいた2キーへ直接戻す
+       （transact は「変わった部分だけ保存」するので、先にメモリを戻すと保存では保存領域まで戻らない） */
+    W.tplImport(snap, null);
+    if (storeSnap.tpl === null) localStorage.removeItem('simple_menu_tpl'); else localStorage.setItem('simple_menu_tpl', storeSnap.tpl);
+    if (storeSnap.menu === null) localStorage.removeItem('simple_menu'); else localStorage.setItem('simple_menu', storeSnap.menu);
+    T.setViewSplit('PPL');
+    const okClean = !JSON.stringify(localStorage.getItem('simple_menu_tpl')).includes('分離テスト') &&
+      !JSON.stringify(localStorage.getItem('simple_menu')).includes('分離テスト');
+    return !pBefore.includes('分離テストA') && !uBefore.includes('分離テストA') && !uBefore.includes('分離テストB') &&
+      pAfter.includes('分離テストA') && !pAfter.includes('分離テストB') && okStore && okClean;
   });
   test('メニュー正規化で既存の中身が欠けない', () => {
     const legacy = {
