@@ -1236,22 +1236,24 @@ body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 #topMeal{cursor:pointer; margin-top:14px; border-top:1px solid var(--gold-line); padding-top:8px;} /* 栄養もセクション形式に */
 .ml-sum{padding:14px 16px 12px; border-bottom:1px solid var(--line);}
 #topMeal .ml-sum{padding-top:4px;} /* 水分行を入れた分、上の余白を詰めて縦幅を変えない */
-#topMeal .mh-water{padding:0 16px; font-size:12px; line-height:1.3; justify-content:flex-start; gap:10px;} /* 水分量は左詰め */
+#topMeal .mh-water{padding:0 16px 0 48px; font-size:12px; line-height:1.3; justify-content:flex-start; gap:10px;} /* 水分量は左詰め */
 .ml-top{display:flex; align-items:baseline; gap:10px;} /* 「合計」を数字・kcal/目標と同じラインに */
 .ml-top .ml-kcal{margin-top:0;}
 .ml-chev{margin-left:auto; color:var(--gold); font-size:20px; font-weight:700; line-height:1;}
 #topMeal{cursor:pointer;}
-#topMeal .mh-h{margin-left:16px; margin-right:16px;} /* 見出しの左右を他と揃える */
+#topMeal .mh-h{margin-left:48px; margin-right:16px;} /* 見出しの左端は「今日の部位」の部位名（左矢印の分だけ右）に揃える */
+#topMeal .ml-top{padding-left:32px;} /* 「合計」の行の左端も部位名に揃える（バー・PFC・右端の›はそのまま） */
+#topMeal .ml-note{padding-left:32px;} /* 身体データ未入力時の注記の左端も見出し・合計に揃える */
 /* ===== トップの「現在の分割」セクション（見る切り替え。「今日の部位」と同じ体裁：見出し行＋大きい分割名＋薄灰色の回し方。
    見出し行の右端の「分割選択」は記録アクション（.gr-btn：白文字＋金下線）を使い、タブ並びは廃した ===== */
 #topViewSplit{margin-top:14px; border-top:1px solid var(--gold-line); padding-top:8px;}
-#topViewSplit .vs-head{display:flex; align-items:center; justify-content:space-between; margin-left:16px; margin-right:16px;}
+#topViewSplit .vs-head{display:flex; align-items:center; justify-content:space-between; margin-left:48px; margin-right:16px;} /* 見出しの左端は「今日の部位」の部位名に揃える（右端の分割選択はそのまま） */
 #topViewSplit .vs-head .gr-btn{margin-bottom:10px;} /* 見出し（.mh-h）の下余白と高さを揃える */
-#topViewSplit .vs-main{display:flex; align-items:baseline; flex-wrap:wrap; column-gap:10px; margin-left:16px; margin-right:16px;}
+#topViewSplit .vs-main{display:flex; align-items:baseline; flex-wrap:wrap; column-gap:10px; margin-left:48px; margin-right:16px;} /* 分割名・回し方の左端も部位名に揃える */
 #topViewSplit .vs-name{font-size:32px; font-weight:700; letter-spacing:.14em; line-height:1.15; color:var(--text); white-space:nowrap;} /* 分割名は「今日の部位」の部位名と同じ大きさ */
 #topViewSplit .vs-line{font-size:13px; color:var(--muted); letter-spacing:.06em; white-space:nowrap;} /* 回し方は部位の説明文と同じ大きさ・色。入りきらない時は丸ごと下の行へ回す */
 #topViewSplit .vs-day.cur{color:var(--gold); font-weight:700;} /* 回し方の並びの中で今日の部位だけ金色＋太字の目印 */
-#topViewSplit .vs-note{font-size:12px; color:var(--muted); padding:8px 16px 0; line-height:1.6;}
+#topViewSplit .vs-note{font-size:12px; color:var(--muted); padding:8px 16px 0 48px; line-height:1.6;} /* 注記の左端も見出し・分割名に揃える */
 .ml-slb{font-size:11px; letter-spacing:.22em; color:var(--muted);}
 .ml-kcal{margin-top:2px; font-size:14px; color:var(--muted);}
 .ml-kcal b{font-size:32px; font-weight:700; color:var(--text);}

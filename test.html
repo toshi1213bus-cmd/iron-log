@@ -1553,6 +1553,33 @@ async function main() {
     T.swap(fx); T.renderTop();
     return okShow && okView && okRec;
   });
+  test('トップの左端が今日の部位に揃う', () => {
+    /* 現在の分割の見出し・分割名、今日の栄養摂取の見出し・奨励水分量・合計の左端が、
+       左矢印の分だけ右にある「今日の部位」見出し・部位名の左端と一致する（全分割・見るモード・記録後） */
+    const doc = W.document;
+    const leftOf = sel => { const e = doc.querySelector(sel); return e ? e.getBoundingClientRect().left : null; };
+    const aligned = () => {
+      const x = leftOf('#topToday .tt-part');
+      if (x === null) return false;
+      return ['#topToday .tt-h', '#topViewSplit .vs-head .mh-h', '#topViewSplit .vs-name',
+        '#topMeal .mh-h', '#topMeal .mh-water span', '#topMeal .ml-slb']
+        .every(sel => { const v = leftOf(sel); return v !== null && Math.abs(v - x) <= 1; });
+    };
+    T.swap({ workouts: [{ id: 'k1', name: 'ベンチプレス', dateStr: iso(-1), setList: [{ weight: 60, reps: 10 }] }], cardios: [], dayPplMap: { [iso(-1)]: 'OTHER' }, goalsData: {} });
+    let ok = true;
+    ['PPL', 'UL', 'FB'].forEach(id => { T.setSplit(id, null); T.setViewSplit(id); T.renderTop(); ok = ok && aligned(); });
+    T.setSplit('PPL', null); T.setViewSplit('UL'); T.renderTop(); /* 見るモード（注記の左端も揃う） */
+    const note = doc.querySelector('#topViewSplit .vs-note');
+    let noteX = null;
+    if (note && note.firstChild) { const r = doc.createRange(); r.selectNodeContents(note); noteX = r.getBoundingClientRect().left; }
+    const okView = aligned() && noteX !== null && Math.abs(noteX - leftOf('#topToday .tt-part')) <= 1;
+    T.setViewSplit('PPL');
+    T.swap({ workouts: [{ id: 'k2', name: 'ベンチプレス', dateStr: iso(0), setList: [{ weight: 60, reps: 10 }] }], cardios: [], dayPplMap: { [iso(0)]: 'PUSH' }, goalsData: {} });
+    T.renderTop(); /* 記録後（矢印なし）でも左端は跳ねない */
+    const okRec = aligned();
+    T.swap(fx); T.renderTop();
+    return ok && okView && okRec;
+  });
   test('矢印で今日の部位が一周し、トップ・目印・ホームが揃う', () => {
     /* 右で次へ・左で前へ、一周する（PUSHの左はOther）。実際のクリックでもセクション遷移（enterFitness）に
        巻き込まれず、トップの部位名・目印・ホーム見出しが切り替えた部位に揃う */
