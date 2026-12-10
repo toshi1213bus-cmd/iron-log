@@ -15,7 +15,8 @@
    ===================================================================== */
 const ID_RE = /^[A-Za-z0-9._-]{1,40}$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-const PPL_TYPES = ['PUSH', 'PULL', 'LEGS', 'OTHER', 'UPPER', 'LOWER'];
+/* 日の種類の全語彙（分割ごとの日の種類はすべてここから使う。名前が PPL_TYPES なのは歴史的経緯で、PPL 専用ではない） */
+const PPL_TYPES = ['PUSH', 'PULL', 'LEGS', 'OTHER', 'UPPER', 'LOWER', 'FULL'];
 /* トレーニング分割法の定義（日の並び順・分析の対象にする日の列・表示名・並びの説明・部位説明文・回復目安・部位別ブロックの見出し）。
    分割の定義はここだけに置き、ローテーション・ホーム・分析はこの定義を読む。
    days は PPL_TYPES の語彙で書き、analysisDays は days の部分集合にする */
@@ -45,6 +46,19 @@ const SPLITS = {
       ['UPPER', ['chest', 'upperChest', 'deltFront', 'deltSide', 'triceps', 'deltRear', 'lats', 'upperBack', 'erector', 'biceps']],
       ['LOWER', ['quads', 'hams', 'glutes', 'calves']],
       ['OTHER', null] /* null は「他の見出しに入らない残りの部位全部」。OTHER はなんでもいいカテゴリなので部位を固定しない（固定すると部位が部位別ブロックから消える） */
+    ]
+  },
+  FB: {
+    name: 'Full Body',
+    days: ['FULL', 'OTHER'],
+    analysisDays: ['FULL'],
+    daysLine: 'Full Body → Other',
+    sub: { FULL: '全身', OTHER: 'その他' },
+    recH: { FULL: 72, OTHER: 36 },
+    labels: { FULL: 'FULL BODY' }, /* 大見出し（ホーム・トップの今日の部位）だけの表示名。無い分割・タイプはタイプ文字列そのまま */
+    musGroups: [
+      ['FULL', ['chest', 'upperChest', 'deltFront', 'deltSide', 'deltRear', 'triceps', 'lats', 'upperBack', 'erector', 'biceps', 'forearm', 'quads', 'hams', 'glutes', 'calves', 'abs']], /* 全16部位を MUSCLE_IDS の定義順に */
+      ['OTHER', null] /* null は「他の見出しに入らない残りの部位全部」。FB では FULL が全部位を含むため残りは0件になる（描画側で空の見出しは出さない） */
     ]
   }
 };

@@ -1714,7 +1714,7 @@ function waterHtml() {
   let ml = lw > 0 ? Math.round(lw * 40) : 2400;
   if (workouts.some(w => w.dateStr === today)) {
     const p = pplOf(today);
-    ml += (p === 'LEGS' || p === 'PULL' || p === 'UPPER' || p === 'LOWER') ? 600 : 400; /* 大きい筋肉の日は +600ml。それ以外（PUSH/OTHER）は +400ml */
+    ml += (p === 'LEGS' || p === 'PULL' || p === 'UPPER' || p === 'LOWER' || p === 'FULL') ? 600 : 400; /* 大きい筋肉の日は +600ml。それ以外（PUSH/OTHER）は +400ml */
   }
   ml += cardios.filter(c => c.dateStr === today).reduce((a, c) => a + (Number(c.minutes) || 0), 0) * 15;
   hiitDays.filter(x => x.d === today).forEach(x => { ml += (typeof x.n === 'number' && x.n > 0) ? x.n * 50 : 400; });
@@ -3409,13 +3409,14 @@ function cleanList(a) {
   });
   return out;
 }
-/* メニューの保持は全語彙（全6タイプ）が対象：選んでいない分割の日のメニューも保存データから落とさない。
+/* メニューの保持は全語彙が対象：選んでいない分割の日のメニューも保存データから落とさない。
    ホームの表示は見る＝使うの間は TYPES（使う分割）、見るモードでは viewDef()（見ている分割）の走査。設定の一覧と編集も viewDef()（normMenu/normTpl/syncMenuFromTpl/tplFromMenu/buildFromHistory だけが保持側） */
 /* メニューの保存キー：「その他（OTHER）」だけは分割ごとに分けて持つ（各分割は1から種目を入れる）。
-   UL 用の OTHER は OTHER_UL という別キーで持ち、PPL の OTHER とは共有しない。
+   PPL 用は 'OTHER'、それ以外の分割は 'OTHER_' + 分割ID（OTHER_UL／OTHER_FB）という別キーで持ち、共有しない。
+   キーの集合は SPLIT_IDS から導出するので、将来分割を足してもこの箇所は無変更で済む。
    記録側の OTHER（日のラベル・履歴・集計）は従来どおり1種類のままで、分けるのはメニューだけ */
-const MENU_KEYS = PPL_TYPES.concat(['OTHER_UL']);
-function menuKey(split, t) { return t === 'OTHER' && split === 'UL' ? 'OTHER_UL' : t; }
+const MENU_KEYS = PPL_TYPES.concat(SPLIT_IDS.filter(id => id !== 'PPL').map(id => 'OTHER_' + id));
+function menuKey(split, t) { return t === 'OTHER' && split !== 'PPL' ? 'OTHER_' + split : t; }
 function normMenu(m) {
   const out = {};
   MENU_KEYS.forEach(t => {
@@ -3449,7 +3450,7 @@ function syncMenuFromTpl() {
   menuData = m;
 }
 /* 旧データ（simple_menu だけ／何も無い）の取り込み：各部位の1枠目へ入れる。
-   OTHER_UL は旧データに無いので空のまま（UL の「その他」は1から入れる） */
+   OTHER_UL／OTHER_FB は旧データに無いので空のまま（その分割の「その他」は1から入れる） */
 function tplFromMenu(base) {
   const t = normTpl(null);
   MENU_KEYS.forEach(k => { const s = t[k].slots[0]; s.on = base[k].on; s.off = base[k].off; });
@@ -4411,9 +4412,9 @@ function renameEditorHtml() {
 function renameInMenu(oldName, newName) {
   ensureMenu();
   if (!tplData) return;
-  /* 対象は使う分割の日（従来どおり）＋「その他」の両方の保存キー。
-     OTHER は記録側では1種類なので、名前変更が片方のメニューにだけ残らないよう両方へ効かせる */
-  TYPES.concat(['OTHER_UL']).forEach(t => {
+  /* 対象は使う分割の日（従来どおり）＋「その他」の全分割の保存キー。
+     OTHER は記録側では1種類なので、名前変更が一部のメニューにだけ残らないよう全分割へ効かせる */
+  TYPES.concat(SPLIT_IDS.filter(id => id !== 'PPL').map(id => 'OTHER_' + id)).forEach(t => {
     tplData[t].slots.forEach(s => {
       const mapped = { on: s.on.map(n => String(n).trim() === oldName ? newName : n), off: s.off.map(n => String(n).trim() === oldName ? newName : n) };
       const fixed = normMenu({ [t]: mapped })[t]; /* 重複の除去と on/off の競合解消は既存の正規化に任せる */
@@ -5377,7 +5378,7 @@ function hiitFinish() {
 })();
 
 window.PPLTest = {
-  version: 'extras v73',
+  version: 'extras v74',
   dstr: dstr, fmtD: fmtD, trendOf: trendOf, seriesAll: seriesAll, maxWeightOf: maxWeightOf,
   volByDay: volByDay, trainIn: trainIn, cardioIn: cardioIn, cardioKcalPerMin: cardioKcalPerMin,
   achievements: achievements, profileStats: profileStats, shareDayCard: shareDayCard,
@@ -5406,6 +5407,7 @@ window.PPLTest = {
   setSplit: function (id, anchor) { splitId = sanitizeSplitId(id); splitAnchors[splitId] = sanitizeSplitAnchor(anchor); splitAnchor = splitAnchors[splitId]; }, /* 診断用：メモリだけ差し替える（保存はしない） */
   applyUseSplit: applyUseSplit, /* 診断用：使う分割の変更の保存そのもの（再読み込みはしない） */
   todayType: todayType, todayTypeForView: todayTypeForView, normMenu: normMenu, normTpl: normTpl,
+  menuKey: menuKey, MENU_KEYS: MENU_KEYS, waterHtml: waterHtml, /* 診断用：メニューキー一般化と水分の確認 */
   viewDef: viewDef, getViewSplit: function () { return viewSplitId; },
   setViewSplit: function (id) { viewSplitId = SPLITS[id] ? id : 'PPL'; viewTypeSel = null; }, /* 診断用：メモリだけ差し替える（保存はしない） */
   anSummaryHtml: anSummaryHtml, partSetsHtml: partSetsHtml, recoveryHtml: recoveryHtml, renderTop: renderTop, renderHome: renderHome, renderMenuSummary: renderMenuSummary,
