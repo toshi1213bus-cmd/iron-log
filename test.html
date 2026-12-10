@@ -384,8 +384,34 @@ async function main() {
     const note = sec ? sec.textContent : '';
     const todayU = doc.getElementById('topToday').textContent;
     T.setViewSplit('PPL'); T.renderTop();
-    return eq(tabs, ['PPL', 'Upper / Lower']) && note.includes('Upper / Lower の今日：UPPER') && note.includes('記録は PPL で行います') &&
-      todayP === todayU && todayP.includes('PUSH');
+    const todayBack = doc.getElementById('topToday').textContent;
+    return eq(tabs, ['PPL', 'Upper / Lower']) && note.includes('Upper / Lower を表示しています') && note.includes('記録は PPL で行います') &&
+      !note.includes('の今日：') && todayP.includes('PUSH') && todayU.includes('UPPER') && todayP !== todayU && todayBack === todayP;
+  });
+  test('ホームが見る分割に従う', () => {
+    const doc = W.document;
+    const home = doc.getElementById('tabContentHome');
+    T.setViewSplit('PPL'); T.renderHome();
+    const homeP = home.innerHTML;
+    const before = JSON.stringify(dumpStorage());
+    T.setViewSplit('UL'); T.renderHome();
+    const chipsU = Array.from(home.querySelectorAll('.hm-ord button')).map(b => b.textContent);
+    const htmlU = home.innerHTML;
+    T.setViewSplit('PPL'); T.renderHome();
+    const after = JSON.stringify(dumpStorage());
+    return eq(chipsU, ['UPPER', 'LOWER', 'OTHER']) && htmlU.includes('homeViewType(') && !htmlU.includes('homeFill(') && !htmlU.includes('homeWarmup(') &&
+      home.innerHTML === homeP && before === after;
+  });
+  test('空メニューは入力の案内になる', () => {
+    /* UL のメニューは診断環境では空：トップの進捗欄とホームの空カードに「種目を入力してください」が出る（空の進捗・記録できる旨は出ない） */
+    const doc = W.document;
+    T.setViewSplit('UL'); T.renderTop(); T.renderHome();
+    const prog = doc.querySelector('#topToday .tt-prog');
+    const okTop = !!prog && prog.textContent.includes('種目を入力してください');
+    const home = doc.getElementById('tabContentHome');
+    const okHome = home.textContent.includes('種目を入力してください') && !home.textContent.includes('そのまま記録できる');
+    T.setViewSplit('PPL'); T.renderTop(); T.renderHome();
+    return okTop && okHome;
   });
   test('メニュー一覧が見ている分割に従う', () => {
     const doc = W.document;

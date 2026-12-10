@@ -1476,15 +1476,17 @@ function renderTop() {
   const sub = document.getElementById('topToday');
   if (!sub) return;
   ensureMenu();
-  const type = todayType(true), names = menuData[type].on, today = dstr(new Date());
+  /* 今日の部位は見る分割に追従させる（見る＝使うの間は従来どおり使う分割の今日）。ここは表示だけで、記録は使う分割のまま */
+  const viewing = viewSplitId !== splitId;
+  const type = viewing ? todayTypeForView(viewSplitId) : todayType(true), names = menuData[type].on, today = dstr(new Date());
   const doneN = names.filter(n => workouts.some(w => w.dateStr === today && w.name.trim() === n)).length;
-  const TT_SUB = splitDef().sub; /* 部位の説明文は分割の定義から引く（OTHER は両分割とも「腹筋・前腕」に統一） */
+  const TT_SUB = viewDef().sub; /* 部位の説明文も表示している分割の定義から引く（見る＝使うの時は splitDef と同じ。OTHER は両分割とも「腹筋・前腕」に統一） */
   const pct = names.length ? Math.round(doneN / names.length * 100) : 0;
   const allDone = names.length > 0 && doneN === names.length;
   sub.innerHTML = '<span class="tt-grid"><span class="tt-h">今日の部位</span>' +
     '<span class="tt-main"><span class="tt-part">' + type + '</span><span class="tt-sub">' + (TT_SUB[type] || '') + '</span></span>' +
     (allDone ? TT_MEDAL_HTML : '') +
-    '<span class="tt-prog">' + (names.length ? doneN + '/' + names.length + ' 種目完了' : '') /* %表示は廃止（ゲージはそのまま） */ + '<span class="tt-chev">›</span></span></span>' +
+    '<span class="tt-prog">' + (names.length ? doneN + '/' + names.length + ' 種目完了' : '種目を入力してください') /* %表示は廃止（ゲージはそのまま）。メニューが空の時は空の進捗ではなく入力の案内を出す */ + '<span class="tt-chev">›</span></span></span>' +
     (names.length ? '<span class="ml-bar tt-bar"><i style="width:' + pct + '%"></i></span>' : '');
   const tk = document.getElementById('topTicker');
   if (tk) {
@@ -3226,9 +3228,11 @@ const bestSet = sets => sets.reduce((b, s) => (!b || s.weight > b.weight || (s.w
 const TYPES = splitDef().days; /* 現在の分割の日の並び。ホーム・メニュー・ローテーションのタイプ走査はこれを正とする（PPL では PPL_TYPES と同じ並び） */
 /* ===== 見る切り替え（表示だけの対象分割）=====
    viewSplitId はメモリのみで保存しない（再読み込み・開き直しで使う分割に戻る）。
-   「見る」面（分析・部位別・回復・メニュー一覧と編集）だけが viewDef() を読み、
-   「使う」面（記録・保存・ローテーション・ホームの今日表示）は従来どおり splitDef() / TYPES を正とし、viewSplitId を読まない */
+   「見る」面（分析・部位別・回復・メニュー一覧と編集・トップの今日の部位・ホームの並び）だけが viewDef() を読み、
+   「使う」面（記録・保存・ローテーション・日の選択肢）は従来どおり splitDef() / TYPES を正とする。
+   見るモードの間、ホームから記録の入口（入力・アップ）は出さない */
 let viewSplitId = splitId;
+let viewTypeSel = null; /* 見るモードでホームに表示する日のタイプ（チップ切替）。null の間は見る分割の今日を表示する。使う側の override とは別物で、記録まわりには効かない */
 function viewDef() { return SPLITS[viewSplitId] || SPLITS.PPL; }
 /* 見る分割 ≠ 使う分割の時に、見る面へ出す小さな注記（記録は使う分割で行う旨） */
 function viewNoteHtml() {
@@ -3241,7 +3245,8 @@ function viewSplitHtml() {
     SPLIT_IDS.map(id => '<button type="button" role="tab" data-vs="' + id + '" class="' + (id === viewSplitId ? 'cur' : '') +
       '" aria-selected="' + (id === viewSplitId ? 'true' : 'false') + '" onclick="setViewSplit(\'' + id + '\')">' + SPLITS[id].name + '</button>').join('') + '</div>';
   if (viewSplitId !== splitId) {
-    h += '<div class="vs-note">' + viewDef().name + ' の今日：' + todayTypeForView(viewSplitId) + '（記録は ' + splitDef().name + ' で行います）</div>';
+    /* 今日の部位そのものが見る分割の今日で出る（renderTop）ので、ここは「表示中である旨＋記録先」だけに絞る（今日の二重表示にしない） */
+    h += '<div class="vs-note">' + viewDef().name + ' を表示しています。記録は ' + splitDef().name + ' で行います。</div>';
   }
   return h;
 }
@@ -3249,7 +3254,9 @@ function viewSplitHtml() {
 window.setViewSplit = function (id) {
   if (!SPLITS[id] || id === viewSplitId) return;
   viewSplitId = id;
+  viewTypeSel = null; /* 見る分割を変えたら、ホームの表示タイプはその分割の今日へ戻す */
   renderTop();
+  if (isShown('tabContentHome')) renderHome();
   if (document.getElementById('anSummary')) renderAnalysis();
   if (aiEl) aiEl.innerHTML = aiPageHtml();
   if (document.getElementById('menuSummary')) renderMenuSummary();
@@ -3285,6 +3292,8 @@ function todayTypeForView(id) {
   return def.days[(def.days.indexOf(pplOf(last)) + 1) % def.days.length];
 }
 window.homeType = function (t) { override = { day: dstr(new Date()), type: t }; homeOpen = null; requestRender({ view: 'home' }); };
+/* 見るモード専用のホーム表示タイプ切替。使う側の override（homeType）には触れないので、記録まわりへは効かない */
+window.homeViewType = function (t) { viewTypeSel = t; homeOpen = null; requestRender({ view: 'home' }); };
 
 /* ===== 固定メニュー・テンプレート
    各部位に4枠（名前＋種目リスト on/off）。選択中の枠の中身を menuData（simple_menu）へ常に同期する ===== */
@@ -3311,7 +3320,7 @@ function cleanList(a) {
   return out;
 }
 /* メニューの保持は全語彙（全6タイプ）が対象：選んでいない分割の日のメニューも保存データから落とさない。
-   ホームの表示は TYPES（使う分割）、設定の一覧と編集は viewDef()（見ている分割）の走査（normMenu/normTpl/syncMenuFromTpl/tplFromMenu/buildFromHistory だけが保持側） */
+   ホームの表示は見る＝使うの間は TYPES（使う分割）、見るモードでは viewDef()（見ている分割）の走査。設定の一覧と編集も viewDef()（normMenu/normTpl/syncMenuFromTpl/tplFromMenu/buildFromHistory だけが保持側） */
 function normMenu(m) {
   const out = {};
   PPL_TYPES.forEach(t => {
@@ -3603,8 +3612,14 @@ function renderHome() {
   const el = document.getElementById('tabContentHome');
   if (!el) return;
   ensureMenu();
-  const today = dstr(new Date()), type = todayType();
-  const chips = TYPES.map(t => '<button type="button" class="' + (t === type ? 'cur' : '') + '" onclick="homeType(\'' + t + '\')">' + t + '</button>').join('');
+  const today = dstr(new Date());
+  /* ホームの並びは見る分割に従う。見る＝使うの間は従来どおり（TYPES・todayType・override が正）。
+     見るモードでは使う側の override を読まず、表示タイプは viewTypeSel（無ければ見る分割の今日） */
+  const viewing = viewSplitId !== splitId;
+  const vDays = viewing ? viewDef().days : TYPES;
+  const type = viewing ? (vDays.includes(viewTypeSel) ? viewTypeSel : todayTypeForView(viewSplitId)) : todayType();
+  const chipFn = viewing ? 'homeViewType' : 'homeType';
+  const chips = vDays.map(t => '<button type="button" class="' + (t === type ? 'cur' : '') + '" onclick="' + chipFn + '(\'' + t + '\')">' + t + '</button>').join('');
   const names = menuData[type].on;
   homeNames = names;
   const todays = workouts.filter(w => w.dateStr === today);
@@ -3613,7 +3628,12 @@ function renderHome() {
   let h = '<div class="hm-util"><button type="button" class="hm-util-btn gold" onclick="openEditPage()">編集</button></div><div class="hm-card"><div class="hm-pad"><div class="hm-top"><div class="hm-big">' + type +
     '</div></div><div class="hm-word"><span class="hm-word-lb">ゴリラの一言</span>' + escapeHtml(gorillaWord()) + '</div><div class="hm-ord">' + chips + '</div></div></div>';
   if (!names.length) {
-    el.innerHTML = h + '<div class="hm-card"><div class="hm-pad"><div class="hm-empty-ttl">' + type + ' のメニューはまだ空です</div><div class="hm-empty-txt">まずは種目を登録しましょう。登録すると、ここに今日のメニューが並んで、そのまま記録できるようになります。</div><button type="button" class="hm-empty-btn" onclick="openEditPage()">種目・メニューを編集</button><div class="hm-empty-note">次からも、編集はホーム右上の「編集」からできます。</div></div></div>';
+    if (viewing) {
+      /* 見るモードで空の時：記録できる旨は書かず、入力の案内だけにする（編集は見る分割の編集としてそのまま開ける） */
+      el.innerHTML = h + '<div class="hm-card"><div class="hm-pad"><div class="hm-empty-ttl">' + type + ' のメニューはまだ空です</div><div class="hm-empty-txt">種目を入力してください。登録すると、ここに ' + type + ' のメニューが並びます。</div><button type="button" class="hm-empty-btn" onclick="openEditPage()">種目・メニューを編集</button><div class="hm-empty-note">編集はホーム右上の「編集」からもできます。</div></div></div>';
+    } else {
+      el.innerHTML = h + '<div class="hm-card"><div class="hm-pad"><div class="hm-empty-ttl">' + type + ' のメニューはまだ空です</div><div class="hm-empty-txt">まずは種目を登録しましょう。登録すると、ここに今日のメニューが並んで、そのまま記録できるようになります。</div><button type="button" class="hm-empty-btn" onclick="openEditPage()">種目・メニューを編集</button><div class="hm-empty-note">次からも、編集はホーム右上の「編集」からできます。</div></div></div>';
+    }
     return;
   }
   h += '<div class="hm-card"><div class="hm-pad" style="padding-bottom:12px"><div class="hm-exh"><div class="hm-lb">今日のメニュー</div><div class="hm-lb hm-gold">' +
@@ -3630,10 +3650,11 @@ function renderHome() {
     const pr = !!t && isPR4(n, today);
     const tr = trendOf(s.map(x => useRm ? x.rm : x.v));
     const volMark = sAll.length >= 2 ? '<span class="hm-tr">総負荷量' + (sAll[sAll.length - 1].v > sAll[sAll.length - 2].v ? '↗' : sAll[sAll.length - 1].v < sAll[sAll.length - 2].v ? '↘' : '→') + '</span>' : ''; /* 総負荷量の併記（直近2日の比較） */
-    /* 「アップ」は1番上の種目の「入力」ボタンの左。過去最大重量の記録がなければ押せない状態 */
-    const up = (i === 0 && !t) ? '<button type="button" class="hm-in hm-up"' + (maxWeightOf(n) > 0 ? ' onclick="homeWarmup()"' : ' disabled aria-disabled="true"') + '>アップ</button>' : '';
+    /* 「アップ」は1番上の種目の「入力」ボタンの左。過去最大重量の記録がなければ押せない状態。
+       見るモードでは記録の入口（アップ・入力）は出さない */
+    const up = (!viewing && i === 0 && !t) ? '<button type="button" class="hm-in hm-up"' + (maxWeightOf(n) > 0 ? ' onclick="homeWarmup()"' : ' disabled aria-disabled="true"') + '>アップ</button>' : '';
     h += '<div class="hm-ex' + (open ? ' open' : '') + '" data-i="' + i + '"><div class="hm-exh"><div class="hm-row2"><span class="hm-chk' + (t ? ' f' : '') + '"></span><div class="hm-en' + (t ? ' dn' : '') + '">' +
-      escapeHtml(n) + '</div>' + (pr ? prMedal(i) : '') + '</div><div class="hm-act">' + up + (t ? '' : '<button type="button" class="hm-in" onclick="homeFill(' + i + ')">入力</button>') +
+      escapeHtml(n) + '</div>' + (pr ? prMedal(i) : '') + '</div><div class="hm-act">' + up + (!viewing && !t ? '<button type="button" class="hm-in" onclick="homeFill(' + i + ')">入力</button>' : '') +
       '<button type="button" class="hm-dt">詳細</button>' +
       '<span class="hm-chev"></span></div></div><div class="hm-mini"><div class="hm-st">' +
       (b ? (t ? '今日 ' : '前回 ') + fmtSet(b) : '') +
@@ -5256,7 +5277,7 @@ function hiitFinish() {
 })();
 
 window.PPLTest = {
-  version: 'extras v67',
+  version: 'extras v68',
   dstr: dstr, fmtD: fmtD, trendOf: trendOf, seriesAll: seriesAll, maxWeightOf: maxWeightOf,
   volByDay: volByDay, trainIn: trainIn, cardioIn: cardioIn, cardioKcalPerMin: cardioKcalPerMin,
   achievements: achievements, profileStats: profileStats, shareDayCard: shareDayCard,
@@ -5285,8 +5306,8 @@ window.PPLTest = {
   setSplit: function (id, anchor) { splitId = sanitizeSplitId(id); splitAnchors[splitId] = sanitizeSplitAnchor(anchor); splitAnchor = splitAnchors[splitId]; }, /* 診断用：メモリだけ差し替える（保存はしない） */
   todayType: todayType, todayTypeForView: todayTypeForView, normMenu: normMenu, normTpl: normTpl,
   viewDef: viewDef, getViewSplit: function () { return viewSplitId; },
-  setViewSplit: function (id) { viewSplitId = SPLITS[id] ? id : 'PPL'; }, /* 診断用：メモリだけ差し替える（保存はしない） */
-  anSummaryHtml: anSummaryHtml, partSetsHtml: partSetsHtml, recoveryHtml: recoveryHtml, renderTop: renderTop, renderMenuSummary: renderMenuSummary,
+  setViewSplit: function (id) { viewSplitId = SPLITS[id] ? id : 'PPL'; viewTypeSel = null; }, /* 診断用：メモリだけ差し替える（保存はしない） */
+  anSummaryHtml: anSummaryHtml, partSetsHtml: partSetsHtml, recoveryHtml: recoveryHtml, renderTop: renderTop, renderHome: renderHome, renderMenuSummary: renderMenuSummary,
   applyRename: applyRename,
   bodyCalc: bodyCalc, weeklyAvgWeight: weeklyAvgWeight, bodyAdjustCalc: bodyAdjustCalc, aiReport: aiReport, aiBody: aiBody, aiConfidence: aiConfidence, gorillaWord: gorillaWord, plateauEx: plateauEx, gorillaHeads: gorillaHeads, trendWord: trendWord, snapData: snapData, buildBackupData: (typeof buildBackupData === 'function') ? buildBackupData : null, usageWarn: usageWarn, KCAL_PER_MIN: typeof KCAL_PER_MIN !== 'undefined' ? KCAL_PER_MIN : null,
   sanitizeBody: (typeof sanitizeBody === 'function') ? sanitizeBody : null,
