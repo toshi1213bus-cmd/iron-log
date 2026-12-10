@@ -426,9 +426,11 @@ body .ex-toggle-icon.is-open {
 /* ================= ホーム ================= */
 .hm-card { border-bottom: 1px solid var(--line); }
 .hm-pad { padding: 14px; }
+.hm-pad-flush { padding-bottom: 0; margin-bottom: -1px; } /* 部位選択タブの下線とカードの区切り線を重ねる（ホーム上段） */
 .hm-lb { font-size: 11px; letter-spacing: 0.15em; color: var(--muted); }
 .hm-gold { color: var(--gold); }
 .hm-big { font-family: var(--num); font-weight: 300; font-size: 46px; letter-spacing: 0.12em; line-height: 1.1; color: var(--gold-hi); }
+.hm-big-long { letter-spacing: 0.02em; white-space: nowrap; font-size: min(46px, 11vw); } /* Shoulder & Arms を1行に。狭い画面では少し縮む */
 /* 部位文字の右横に勲章（選択中の部位のメニューを全完了したときだけ）。勲章は実物らしく固定色（赤・金・銀・青）でテーマに依らない */
 .hm-top { display: flex; align-items: center; gap: 14px; }
 .hm-medal { flex: none; display: flex; flex-direction: column; align-items: center; gap: 1px; animation: medalFloat 3s ease-in-out infinite; }
