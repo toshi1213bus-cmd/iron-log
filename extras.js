@@ -3306,6 +3306,52 @@ window.setViewSplit = function (id) {
   if (document.getElementById('menuSummary')) renderMenuSummary();
   if (document.getElementById('mealSumTab')) renderMealHome();
 };
+/* ===== 使う分割の変更（トレーニングホーム最上段左上のボタン）=====
+   見る切り替え（pickViewSplit）と違い、こちらは「使う分割」そのものを変える。
+   別の分割を選んだら確認ダイアログを挟み、確定したら選んだ分割の anchor を今日にして保存し、再読み込みする
+   （変更した日から新しい分割の初日から回し直す。元の分割のメニュー・anchor は消さないので、戻せば残っている）。
+   同じ分割を選んだらダイアログなしで閉じるだけ */
+window.pickUseSplit = function () {
+  if (document.getElementById('useSplitPicker')) return; /* 二重表示しない */
+  const cur = splitId;
+  const o = document.createElement('div');
+  o.id = 'useSplitPicker';
+  o.setAttribute('role', 'dialog');
+  o.setAttribute('aria-modal', 'true');
+  o.innerHTML = '<div class="modal-box"><p>使う分割を選択</p><div class="pk-list">' +
+    SPLIT_IDS.map(id => '<button type="button" class="pk-opt' + (id === cur ? ' cur' : '') + '" data-v="' + id + '"' +
+      (id === cur ? ' aria-current="true"' : '') + '><span class="pk-name">' + SPLITS[id].name + '</span><span class="pk-line">' + SPLITS[id].daysLine + '</span></button>').join('') +
+    '</div><div class="modal-actions"><button type="button" data-v="">キャンセル</button></div></div>';
+  o.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b && e.target !== o) return;
+    const v = b ? b.dataset.v : '';
+    o.remove();
+    if (v && v !== cur) confirmUseSplit(v); /* 別の分割のときだけ確認へ。同じ分割・キャンセルは閉じるだけ */
+  });
+  document.body.appendChild(o);
+};
+/* 変更の確認ダイアログ（askConfirm の色ルール：変更する＝金グラデーション＋濃い文字、キャンセル＝黒＋金枠＋金文字） */
+async function confirmUseSplit(id) {
+  const from = splitDef(), to = SPLITS[id];
+  const first = to.daysLine.split(' → ')[0]; /* 初日の表示名（UL なら Upper、PPL なら PUSH） */
+  const msg = '分割法を変更しますか？<br><span style="display:inline-block;margin-top:10px;font-size:12px;line-height:1.8;letter-spacing:.05em;color:var(--muted)">' +
+    from.name + ' から ' + to.name + ' に変更します。変更した日から、新しい分割の初日（' + first + '）から回し直します。今までの記録やメニューは消えません。</span>';
+  if (!(await askConfirm(msg, '変更する'))) return;
+  if (applyUseSplit(id)) location.reload();
+  else alert('保存できませんでした');
+}
+/* 使う分割の変更を保存する（選んだ分割の anchor は今日。元の分割の anchor はそのまま残す）。
+   保存できなかったらメモリも元に戻して false を返す */
+function applyUseSplit(id) {
+  const prev = PARTS.split.get();
+  splitId = sanitizeSplitId(id);
+  splitAnchors[splitId] = dstr(new Date());
+  splitAnchor = splitAnchors[splitId];
+  if (PARTS.split.save()) return true;
+  PARTS.split.set(prev);
+  return false;
+}
 let override = null;
 const dayList = () => [...new Set(workouts.map(w => w.dateStr))].sort();
 function todayType(noOverride) {
@@ -3676,7 +3722,7 @@ function renderHome() {
   const todays = workouts.filter(w => w.dateStr === today);
   const doneN = names.filter(n => todays.some(t => t.name.trim() === n)).length;
   /* 完遂朱印はトップの「今日の部位」へ移動した（renderTop）。ホーム最上段には出さない */
-  let h = '<div class="hm-util"><button type="button" class="hm-util-btn gold" onclick="openEditPage()">編集</button></div><div class="hm-card"><div class="hm-pad"><div class="hm-top"><div class="hm-big">' + type +
+  let h = '<div class="hm-util"><button type="button" class="hm-split-btn" onclick="pickUseSplit()">分割法：' + splitDef().name + ' を変更</button><button type="button" class="hm-util-btn gold" onclick="openEditPage()">編集</button></div><div class="hm-card"><div class="hm-pad"><div class="hm-top"><div class="hm-big">' + type +
     '</div></div><div class="hm-word"><span class="hm-word-lb">ゴリラの一言</span>' + escapeHtml(gorillaWord()) + '</div><div class="hm-ord">' + chips + '</div></div></div>';
   if (!names.length) {
     if (viewing) {
@@ -5330,7 +5376,7 @@ function hiitFinish() {
 })();
 
 window.PPLTest = {
-  version: 'extras v71',
+  version: 'extras v72',
   dstr: dstr, fmtD: fmtD, trendOf: trendOf, seriesAll: seriesAll, maxWeightOf: maxWeightOf,
   volByDay: volByDay, trainIn: trainIn, cardioIn: cardioIn, cardioKcalPerMin: cardioKcalPerMin,
   achievements: achievements, profileStats: profileStats, shareDayCard: shareDayCard,
@@ -5357,6 +5403,7 @@ window.PPLTest = {
   splitDef: (typeof splitDef === 'function') ? splitDef : null,
   splitState: function () { return { id: splitId, anchor: splitAnchor, anchors: Object.assign({}, splitAnchors) }; },
   setSplit: function (id, anchor) { splitId = sanitizeSplitId(id); splitAnchors[splitId] = sanitizeSplitAnchor(anchor); splitAnchor = splitAnchors[splitId]; }, /* 診断用：メモリだけ差し替える（保存はしない） */
+  applyUseSplit: applyUseSplit, /* 診断用：使う分割の変更の保存そのもの（再読み込みはしない） */
   todayType: todayType, todayTypeForView: todayTypeForView, normMenu: normMenu, normTpl: normTpl,
   viewDef: viewDef, getViewSplit: function () { return viewSplitId; },
   setViewSplit: function (id) { viewSplitId = SPLITS[id] ? id : 'PPL'; viewTypeSel = null; }, /* 診断用：メモリだけ差し替える（保存はしない） */

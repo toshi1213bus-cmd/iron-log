@@ -497,6 +497,78 @@ async function main() {
     T.setViewSplit('PPL'); T.renderTop();
     return okOpts && okSel && okCur && okCancel && JSON.stringify(dumpStorage()) === before;
   });
+  test('ホーム最上段に使う分割の変更ボタン', () => {
+    /* 左上に「分割法：（使う分割の名前）を変更」。見るモードでも名前はアクティブ側のままで、ボタンは表示したまま */
+    const doc = W.document;
+    const home = doc.getElementById('tabContentHome');
+    T.setSplit('PPL', null); T.setViewSplit('PPL'); T.renderHome();
+    const btnP = home.querySelector('.hm-split-btn');
+    const editP = home.querySelector('.hm-util-btn');
+    const okP = !!btnP && btnP.textContent === '分割法：PPL を変更' && !!editP && editP.textContent === '編集';
+    T.setViewSplit('UL'); T.renderHome();
+    const btnV = home.querySelector('.hm-split-btn');
+    const okView = !!btnV && btnV.textContent === '分割法：PPL を変更'; /* 見る分割ではなく使う分割の名前 */
+    T.setViewSplit('PPL'); T.renderHome();
+    return okP && okView && !!home.querySelector('.hm-split-btn');
+  });
+  test('使う分割の選択モーダルと確認ダイアログ', async () => {
+    /* 選択肢は名前＋回し方で、今の分割に印。同じ分割はダイアログなし、別の分割は確認ダイアログ、キャンセルでは何も変わらない */
+    const doc = W.document;
+    T.setSplit('PPL', null); T.setViewSplit('PPL');
+    const before = JSON.stringify(dumpStorage());
+    W.pickUseSplit();
+    const opts = Array.from(doc.querySelectorAll('#useSplitPicker .pk-opt'));
+    const okOpts = opts.length === 2 && opts[0].dataset.v === 'PPL' && opts[0].classList.contains('cur') && opts[0].getAttribute('aria-current') === 'true' &&
+      opts[0].textContent.includes('PPL') && opts[0].textContent.includes('PUSH → PULL → LEGS → Other') &&
+      opts[1].dataset.v === 'UL' && opts[1].textContent.includes('Upper / Lower') && opts[1].textContent.includes('Upper → Lower → Other');
+    opts[0].click(); /* 同じ分割：ダイアログなしで閉じるだけ */
+    const okSame = !doc.getElementById('useSplitPicker') && !doc.getElementById('modal') && T.splitState().id === 'PPL';
+    W.pickUseSplit();
+    doc.querySelector('#useSplitPicker .pk-opt[data-v="UL"]').click(); /* 別の分割：確認ダイアログが出る */
+    await new Promise(r => setTimeout(r, 30));
+    const modal = doc.getElementById('modal');
+    const okDlg = !!modal && modal.textContent.includes('分割法を変更しますか？') && modal.textContent.includes('PPL から Upper / Lower に変更します') &&
+      modal.textContent.includes('初日（Upper）から回し直します') && modal.textContent.includes('記録やメニューは消えません');
+    const btns = modal ? Array.from(modal.querySelectorAll('.modal-actions button')) : [];
+    const okBtns = btns.length === 2 && btns[0].textContent === 'キャンセル' && btns[1].textContent === '変更する' && btns[1].classList.contains('modal-danger');
+    if (modal && btns[0]) btns[0].click(); /* キャンセル：変更しない */
+    await new Promise(r => setTimeout(r, 30));
+    const okCancel = !doc.getElementById('modal') && T.splitState().id === 'PPL' && JSON.stringify(dumpStorage()) === before;
+    ['useSplitPicker', 'modal'].forEach(id => { const e = doc.getElementById(id); if (e) e.remove(); }); /* 後始末 */
+    return okOpts && okSame && okDlg && okBtns && okCancel;
+  });
+  test('使う分割の変更が保存され、前の分割のanchorが残る', () => {
+    T.setSplit('PPL', iso(-10)); /* PPL の anchor を立てておく */
+    const okSave = T.applyUseSplit('UL') === true;
+    const st = T.splitState();
+    const savedId = JSON.parse(localStorage.getItem('simple_split') || 'null');
+    const savedAnchors = JSON.parse(localStorage.getItem('simple_split_anchors') || 'null');
+    const okState = st.id === 'UL' && st.anchor === iso(0) && st.anchors.UL === iso(0) && st.anchors.PPL === iso(-10);
+    const okStore = savedId === 'UL' && !!savedAnchors && savedAnchors.UL === iso(0) && savedAnchors.PPL === iso(-10);
+    const okBack = T.applyUseSplit('PPL') === true && T.splitState().id === 'PPL' && T.splitState().anchors.UL === iso(0); /* 戻しても UL の anchor は残る */
+    T.setSplit('UL', null); T.setSplit('PPL', null); T.setViewSplit('PPL'); /* 後始末：初期状態（PPL・anchor無し）へ */
+    return okSave && okState && okStore && okBack;
+  });
+  test('分割を変更すると初日から回り、分析が新しい分割の形になる', () => {
+    /* 変更当日（その分割の記録なし）は初日 UPPER。昨日 UL に変えて UPPER を記録した想定では今日が LOWER。
+       分析まとめは UL の形になり、時代（anchor＝今日）より前の記録は数えない */
+    T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {} });
+    T.applyUseSplit('UL'); T.setViewSplit('UL');
+    const okFirst = T.todayType(true) === 'UPPER';
+    const sum = T.anSummaryHtml();
+    const okShape = sum.includes('an-t">UPPER') && sum.includes('an-t">LOWER') && !sum.includes('an-t">PUSH');
+    T.swap({ workouts: [{ id: 's1', name: 'ダンベルプレス', dateStr: iso(-1), setList: [{ weight: 20, reps: 10 }] }], cardios: [], dayPplMap: { [iso(-1)]: 'UPPER' }, goalsData: {} });
+    T.setSplit('UL', iso(-1)); /* 昨日変更した状態（anchor は昨日）を再現 */
+    const okNext = T.todayType(true) === 'LOWER';
+    const vol = T.volByDay();
+    const r = T.trainIn(vol, () => true, T.viewDef().days);
+    const okEra = r.by.UPPER.days === 1 && r.days === 1; /* anchor 以降（昨日）の UPPER だけが UL のまとめに出る */
+    T.applyUseSplit('PPL'); T.setViewSplit('PPL');
+    const okBack = T.todayType(true) === 'PUSH' && T.splitState().anchors.UL === iso(-1); /* 戻すと PPL の初日から。UL の anchor は残る */
+    T.setSplit('UL', null); T.setSplit('PPL', null);
+    T.swap(fx);
+    return okFirst && okShape && okNext && okEra && okBack;
+  });
   test('ホームが見る分割に従う', () => {
     const doc = W.document;
     const home = doc.getElementById('tabContentHome');
