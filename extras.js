@@ -1512,10 +1512,12 @@ function renderTop() {
   const arrowHtml = (dir, cls, label, glyph) => showArrows
     ? '<span class="tt-arrow ' + cls + '" role="button" aria-label="' + label + '" onclick="event.stopPropagation();shiftTodayType(' + dir + ')">' + glyph + '</span>'
     : '<span class="tt-arrow ' + cls + ' tt-arrow-off" aria-hidden="true"></span>';
+  /* 進捗「○/○ 種目完了」は部位の説明文（例：胸・肩・三頭）の右に出す（見出し行の右端に進捗と完遂朱印が並ぶとゴチャゴチャするため）。
+     全部完了したら進捗は消えて、同じ場所に完遂朱印が出る。メニューが空の時は進捗の代わりに入力の案内を同じ場所に出す */
   sub.innerHTML = '<span class="tt-grid"><span class="tt-h">今日の部位</span>' +
-    '<span class="tt-prog' + (allDone ? ' tt-prog-medal' : '') + '">' + (names.length ? doneN + '/' + names.length + ' 種目完了' : '種目を入力してください') /* %表示は廃止（ゲージはそのまま）。メニューが空の時は空の進捗ではなく入力の案内を出す。置き場は見出し行の右端（2行目右端は右矢印）。完遂朱印が出る時は朱印と重ならないよう部位名列の右端へ寄せる */ + '<span class="tt-chev">›</span></span>' +
     arrowHtml(-1, 'tt-arrow-prev', '前の部位へ', '‹') +
-    '<span class="tt-main"><span class="tt-part">' + (viewDef().labels && viewDef().labels[type] || type) + '</span><span class="tt-sub">' + (TT_SUB[type] || '') + '</span></span>' +
+    '<span class="tt-main"><span class="tt-part">' + (viewDef().labels && viewDef().labels[type] || type) + '</span><span class="tt-sub">' + (TT_SUB[type] || '') + '</span>' +
+    (allDone ? '' : '<span class="tt-prog">' + (names.length ? doneN + '/' + names.length + ' 種目完了' : '種目を入力してください') + '</span>') + '</span>' +
     (allDone ? TT_MEDAL_HTML : '') +
     arrowHtml(1, 'tt-arrow-next', '次の部位へ', '›') + '</span>' +
     (names.length ? '<span class="ml-bar tt-bar"><i style="width:' + pct + '%"></i></span>' : '');
@@ -5412,7 +5414,7 @@ function hiitFinish() {
 })();
 
 window.PPLTest = {
-  version: 'extras v76',
+  version: 'extras v77',
   dstr: dstr, fmtD: fmtD, trendOf: trendOf, seriesAll: seriesAll, maxWeightOf: maxWeightOf,
   volByDay: volByDay, trainIn: trainIn, cardioIn: cardioIn, cardioKcalPerMin: cardioKcalPerMin,
   achievements: achievements, profileStats: profileStats, shareDayCard: shareDayCard,

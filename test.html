@@ -778,7 +778,7 @@ async function main() {
       home.innerHTML === homeP && before === after;
   });
   test('空メニューは入力の案内になる', () => {
-    /* UL のメニューは診断環境では空：トップの進捗欄とホームの空カードに「種目を入力してください」が出る（空の進捗・記録できる旨は出ない） */
+    /* UL のメニューは診断環境では空：トップの進捗欄（説明文の右）とホームの空カードに「種目を入力してください」が出る（空の進捗・記録できる旨は出ない） */
     const doc = W.document;
     T.setViewSplit('UL'); T.renderTop(); T.renderHome();
     const prog = doc.querySelector('#topToday .tt-prog');
@@ -1500,21 +1500,49 @@ async function main() {
     T.swap(fx);
     return okLine && okCur && okView;
   });
+  test('進捗は説明文の右にあり、全完了で消えて同じ場所に朱印が出る', () => {
+    /* 未完了：進捗「○/○ 種目完了」は部位の説明文（例：胸・肩・三頭）の右、朱印は出ない。見出し行の右端には何も無い。
+       全完了：進捗は消え、同じ場所に完遂朱印が出る */
+    const doc = W.document;
+    const vs = doc.getElementById('topViewSplit'), top = doc.getElementById('topToday');
+    T.swap({ workouts: [{ id: 'k1', name: '腹筋', dateStr: iso(-1), setList: [{ weight: 0, reps: 20 }] }], cardios: [], dayPplMap: { [iso(-1)]: 'OTHER' }, goalsData: {} });
+    T.setSplit('PPL', null); T.setViewSplit('PPL'); T.renderTop(); T.renderHome();
+    const names = Array.from(doc.querySelectorAll('#tabContentHome .hm-en')).map(e => e.textContent.trim());
+    const prog = top.querySelector('.tt-prog'), subEl = top.querySelector('.tt-sub'), head = top.querySelector('.tt-h');
+    if (!names.length) { /* メニューが空の環境では案内文が同じ場所に出て、朱印は出ないことだけ確認する */
+      const okEmpty = !!prog && prog.textContent.includes('種目を入力してください') && !top.querySelector('.tt-medal');
+      T.swap(fx); T.renderTop();
+      return okEmpty;
+    }
+    const rp = prog.getBoundingClientRect(), rs = subEl.getBoundingClientRect();
+    const okProg = prog.textContent === '0/' + names.length + ' 種目完了' && !vs.querySelector('.vs-prog') && !top.querySelector('.tt-medal') &&
+      (rp.left >= rs.right - 2 || rp.top >= rs.bottom - 2) && /* 進捗は説明文の右（入りきらなければ下の行へ回る） */
+      rp.top >= head.getBoundingClientRect().bottom - 2; /* 見出し行には置かない */
+    T.swap({ workouts: names.map((n, i) => ({ id: 'kd' + i, name: n, dateStr: iso(0), setList: [{ weight: 10, reps: 10 }] })), cardios: [], dayPplMap: { [iso(0)]: 'PUSH' }, goalsData: {} });
+    T.renderTop();
+    const medal = top.querySelector('.tt-medal'), sub = top.querySelector('.tt-sub');
+    const okDone = !top.querySelector('.tt-prog') && !!medal && /* 全完了で進捗は消え、同じ場所に朱印が出る */
+      medal.getBoundingClientRect().left >= sub.getBoundingClientRect().right - 2; /* 朱印は説明文の右 */
+    T.swap(fx); T.renderTop();
+    return okProg && okDone;
+  });
   test('今日の部位の矢印の出し分けと配置', () => {
     /* 出すのは「見るモードでなく、今日トレーニング記録が無い」時だけ。有酸素のみの日は出す。
-       左は部位名のすぐ左、右は同じ行の右端。タップ範囲44×44、進捗は見出し行の右端、見出し左端は部位名に揃う */
+       左は部位名のすぐ左、右は同じ行の右端。タップ範囲44×44、進捗は説明文の右（見出し行の右端には何も置かない）、見出し左端は部位名に揃う */
     const doc = W.document;
     const top = doc.getElementById('topToday');
     T.swap({ workouts: [{ id: 'k1', name: 'ベンチプレス', dateStr: iso(-1), setList: [{ weight: 60, reps: 10 }] }], cardios: [{ id: 'c9', minutes: 20, dateStr: iso(0) }], dayPplMap: { [iso(-1)]: 'PUSH' }, goalsData: {} });
     T.setSplit('PPL', null); T.setViewSplit('PPL'); T.renderTop();
     const prev = top.querySelector('.tt-arrow-prev'), next = top.querySelector('.tt-arrow-next');
-    const part = top.querySelector('.tt-part'), head = top.querySelector('.tt-h'), prog = top.querySelector('.tt-prog');
+    const part = top.querySelector('.tt-part'), head = top.querySelector('.tt-h');
+    const prog = top.querySelector('.tt-prog'), subEl = top.querySelector('.tt-sub');
     const rp = prev.getBoundingClientRect(), rn = next.getBoundingClientRect(), rpart = part.getBoundingClientRect();
     const okShow = !!prev && !!next && prev.getAttribute('aria-label') === '前の部位へ' && next.getAttribute('aria-label') === '次の部位へ' &&
       rp.width >= 44 && rp.height >= 44 && rn.width >= 44 && rn.height >= 44 && /* タップ範囲 */
       rp.right <= rpart.left + 8 && Math.abs(rn.right - top.getBoundingClientRect().right) <= 24 && /* 左は部位名の左、右は行の右端付近 */
       Math.abs(head.getBoundingClientRect().left - rpart.left) <= 1 && /* 見出し左端＝部位名左端 */
-      Math.abs(prog.getBoundingClientRect().top - head.getBoundingClientRect().top) <= 6; /* 進捗は見出し行 */
+      !!prog && (prog.getBoundingClientRect().left >= subEl.getBoundingClientRect().right - 2 || prog.getBoundingClientRect().top >= subEl.getBoundingClientRect().bottom - 2) && /* 進捗は説明文の右（入りきらなければ下の行） */
+      prog.getBoundingClientRect().top >= head.getBoundingClientRect().bottom - 2; /* 見出し行には置かない */
     const nameX = rpart.left;
     T.setViewSplit('UL'); T.renderTop(); /* 見るモードでは出さない（空きだけ残り、部位名は跳ねない） */
     const okView = !top.querySelector('.tt-arrow[role="button"]') && Math.abs(top.querySelector('.tt-part').getBoundingClientRect().left - nameX) <= 1;
