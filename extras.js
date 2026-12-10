@@ -3294,6 +3294,9 @@ function viewSplitHtml() {
   }
   return h;
 }
+/* 分割選択の表示順（定義の並びとは別。選択画面の2か所だけこの順で出す。将来分割が増えたら末尾に付く） */
+const SPLIT_PICK_ORDER = ['BRO', 'PPL', 'UL', 'FB'].filter(id => SPLITS[id])
+  .concat(SPLIT_IDS.filter(id => !['BRO', 'PPL', 'UL', 'FB'].includes(id)));
 /* ===== 表示する分割の選択モーダル（部位選択 pickPpl と同じ黒×金。現在の分割は金文字＋チェック）
    ここで選ぶのは「見る分割」だけ。使う分割の変更はしない（保存もしない） ===== */
 window.pickViewSplit = function () {
@@ -3304,7 +3307,7 @@ window.pickViewSplit = function () {
   o.setAttribute('role', 'dialog');
   o.setAttribute('aria-modal', 'true');
   o.innerHTML = '<div class="modal-box"><p>表示する分割を選択</p><div class="pk-list">' +
-    SPLIT_IDS.map(id => '<button type="button" class="pk-opt' + (id === cur ? ' cur' : '') + '" data-v="' + id + '"' +
+    SPLIT_PICK_ORDER.map(id => '<button type="button" class="pk-opt' + (id === cur ? ' cur' : '') + '" data-v="' + id + '"' +
       (id === cur ? ' aria-current="true"' : '') + '>' + SPLITS[id].name + '</button>').join('') +
     '</div><div class="modal-actions"><button type="button" data-v="">キャンセル</button></div></div>';
   o.addEventListener('click', e => {
@@ -3341,7 +3344,7 @@ window.pickUseSplit = function () {
   o.setAttribute('role', 'dialog');
   o.setAttribute('aria-modal', 'true');
   o.innerHTML = '<div class="modal-box"><p>使う分割を選択</p><div class="pk-list">' +
-    SPLIT_IDS.map(id => '<button type="button" class="pk-opt' + (id === cur ? ' cur' : '') + '" data-v="' + id + '"' +
+    SPLIT_PICK_ORDER.map(id => '<button type="button" class="pk-opt' + (id === cur ? ' cur' : '') + '" data-v="' + id + '"' +
       (id === cur ? ' aria-current="true"' : '') + '><span class="pk-name">' + SPLITS[id].name + '</span><span class="pk-line">' + SPLITS[id].daysLine + '</span></button>').join('') +
     '</div><div class="modal-actions"><button type="button" data-v="">キャンセル</button></div></div>';
   o.addEventListener('click', e => {
@@ -5419,7 +5422,7 @@ function hiitFinish() {
 })();
 
 window.PPLTest = {
-  version: 'extras v79',
+  version: 'extras v80',
   dstr: dstr, fmtD: fmtD, trendOf: trendOf, seriesAll: seriesAll, maxWeightOf: maxWeightOf,
   volByDay: volByDay, trainIn: trainIn, cardioIn: cardioIn, cardioKcalPerMin: cardioKcalPerMin,
   achievements: achievements, profileStats: profileStats, shareDayCard: shareDayCard,

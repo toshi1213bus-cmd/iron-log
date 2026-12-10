@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v267';
+const APP_VER = 'v268';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 24143, hash: 'bcfa91bd84e6' },
   { name: 'app-core.js', size: 89214, hash: 'd81a8452c132' },
   { name: 'foods-data.js', size: 85251, hash: '9f70f105e1ed' },
-  { name: 'extras.js', size: 356200, hash: '893ee29d9c04' },
+  { name: 'extras.js', size: 356523, hash: '4553a38f0bc7' },
   { name: 'theme.css', size: 149998, hash: 'aa21f6e05414' },
   { name: 'bg.css', size: 1896111, hash: '9595c16a2579', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: '2f0fe7693ae2' }
+  { name: 'sw.js', size: 7799, hash: '62e285faedec' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -805,8 +805,8 @@ async function main() {
     const before = JSON.stringify(dumpStorage());
     W.pickViewSplit();
     const opts = Array.from(doc.querySelectorAll('#splitPicker .pk-opt'));
-    const okOpts = eq(opts.map(b => b.textContent), ['PPL', 'Upper / Lower', 'Full Body', 'Bro Split']) && opts[0].classList.contains('cur') && opts[0].getAttribute('aria-current') === 'true';
-    opts[1].click(); /* UL を選ぶ：見る分割だけが切り替わり、モーダルは閉じる */
+    const okOpts = eq(opts.map(b => b.textContent), ['Bro Split', 'PPL', 'Upper / Lower', 'Full Body']) && opts[1].classList.contains('cur') && opts[1].getAttribute('aria-current') === 'true';
+    opts[2].click(); /* UL を選ぶ：見る分割だけが切り替わり、モーダルは閉じる */
     const okSel = !doc.getElementById('splitPicker') && T.getViewSplit() === 'UL' && T.splitState().id === 'PPL';
     W.pickViewSplit();
     const curU = doc.querySelector('#splitPicker .pk-opt.cur');
@@ -896,12 +896,12 @@ async function main() {
       !!boxP && Math.abs((boxP.left + boxP.right) / 2 - 190) <= 30 && Math.abs((boxP.top + boxP.bottom) / 2 - 350) <= 30 &&
       !!cancelP && cancelP.top >= 0 && cancelP.bottom <= 700; /* 選択画面は画面中央で、キャンセルが見切れない */
     const opts = Array.from(doc.querySelectorAll('#useSplitPicker .pk-opt'));
-    const okOpts = opts.length === 4 && opts[0].dataset.v === 'PPL' && opts[0].classList.contains('cur') && opts[0].getAttribute('aria-current') === 'true' &&
-      opts[0].textContent.includes('PPL') && opts[0].textContent.includes('PUSH → PULL → LEGS → Other') &&
-      opts[1].dataset.v === 'UL' && opts[1].textContent.includes('Upper / Lower') && opts[1].textContent.includes('Upper → Lower → Other') &&
-      opts[2].dataset.v === 'FB' && opts[2].textContent.includes('Full Body') && opts[2].textContent.includes('Full Body → Other') &&
-      opts[3].dataset.v === 'BRO' && opts[3].textContent.includes('Bro Split') && opts[3].textContent.includes('Chest → Back → Legs → Shoulder & Arms → Other');
-    opts[0].click(); /* 同じ分割：ダイアログなしで閉じるだけ */
+    const okOpts = opts.length === 4 && opts[1].dataset.v === 'PPL' && opts[1].classList.contains('cur') && opts[1].getAttribute('aria-current') === 'true' &&
+      opts[0].dataset.v === 'BRO' && opts[0].textContent.includes('Bro Split') && opts[0].textContent.includes('Chest → Back → Legs → Shoulder & Arms → Other') &&
+      opts[1].textContent.includes('PPL') && opts[1].textContent.includes('PUSH → PULL → LEGS → Other') &&
+      opts[2].dataset.v === 'UL' && opts[2].textContent.includes('Upper / Lower') && opts[2].textContent.includes('Upper → Lower → Other') &&
+      opts[3].dataset.v === 'FB' && opts[3].textContent.includes('Full Body') && opts[3].textContent.includes('Full Body → Other');
+    opts[1].click(); /* 同じ分割：ダイアログなしで閉じるだけ */
     const okSame = !doc.getElementById('useSplitPicker') && !doc.getElementById('modal') && T.splitState().id === 'PPL';
     W.pickUseSplit();
     doc.querySelector('#useSplitPicker .pk-opt[data-v="UL"]').click(); /* 別の分割：確認ダイアログが出る */
