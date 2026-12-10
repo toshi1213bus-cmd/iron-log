@@ -763,6 +763,20 @@ async function main() {
     T.swap(fx);
     return okFirst && okShape && okNext && okEra && okBack;
   });
+  test('分割を変更すると今日がOTHERでも初日になる', () => {
+    /* 今日すでに OTHER で記録していても、分割を変えたら今日の部位は新しい分割の初日へ付け替わる
+       （PPL=PUSH／UL=UPPER／FB=FULL）。記録自体は消えず、付け替えは保存にも残る */
+    T.swap({ workouts: [{ id: 'o1', name: '腹筋ローラー', dateStr: iso(0), setList: [{ weight: 0, reps: 10 }] }], cardios: [], dayPplMap: { [iso(0)]: 'OTHER' }, goalsData: {} });
+    T.setSplit('PPL', null); T.setViewSplit('PPL');
+    const okUl = T.applyUseSplit('UL') === true && T.todayType(true) === 'UPPER' &&
+      T.data().dayPplMap[iso(0)] === 'UPPER' && JSON.parse(localStorage.getItem('simple_day_ppl') || '{}')[iso(0)] === 'UPPER';
+    const okFb = T.applyUseSplit('FB') === true && T.todayType(true) === 'FULL' && T.data().dayPplMap[iso(0)] === 'FULL';
+    const okPpl = T.applyUseSplit('PPL') === true && T.todayType(true) === 'PUSH' && T.data().dayPplMap[iso(0)] === 'PUSH';
+    const okRec = T.data().workouts.length === 1 && T.data().workouts[0].name === '腹筋ローラー';
+    T.setSplit('FB', null); T.setSplit('UL', null); T.setSplit('PPL', null); T.setViewSplit('PPL');
+    T.swap(fx);
+    return okUl && okFb && okPpl && okRec;
+  });
   test('ホームが見る分割に従う', () => {
     const doc = W.document;
     const home = doc.getElementById('tabContentHome');
@@ -778,11 +792,15 @@ async function main() {
       home.innerHTML === homeP && before === after;
   });
   test('空メニューは入力の案内になる', () => {
-    /* UL のメニューは診断環境では空：トップの進捗欄（説明文の右）とホームの空カードに「種目を入力してください」が出る（空の進捗・記録できる旨は出ない） */
+    /* UL のメニューは診断環境では空：トップでは部位＋説明の下の行に、ホームの空カードにも「種目を入力してください」が出る（空の進捗・記録できる旨は出ない）。
+       案内の位置は分割で変わらないよう、部位名の下・左端揃えであることまで実測する */
     const doc = W.document;
     T.setViewSplit('UL'); T.renderTop(); T.renderHome();
     const prog = doc.querySelector('#topToday .tt-prog');
-    const okTop = !!prog && prog.textContent.includes('種目を入力してください');
+    const part = doc.querySelector('#topToday .tt-part');
+    const okTop = !!prog && prog.textContent.includes('種目を入力してください') && prog.classList.contains('tt-prog-empty') &&
+      !!part && prog.getBoundingClientRect().top >= part.getBoundingClientRect().bottom - 2 &&
+      Math.abs(prog.getBoundingClientRect().left - part.getBoundingClientRect().left) <= 2;
     const home = doc.getElementById('tabContentHome');
     const okHome = home.textContent.includes('種目を入力してください') && !home.textContent.includes('そのまま記録できる');
     T.setViewSplit('PPL'); T.renderTop(); T.renderHome();

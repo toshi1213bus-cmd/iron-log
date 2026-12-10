@@ -1127,9 +1127,10 @@ body:has(#mealPage:not([hidden])) #topNav, body:has(#setPage:not([hidden])) #top
 #topToday .tt-h { display: block; font-size: 12px; letter-spacing: .14em; font-weight: 700; color: var(--gold); margin-bottom: 10px; }
 #topToday .tt-grid { display: grid; grid-template-columns: 30px minmax(0, auto) auto 1fr 30px; grid-template-rows: auto auto; row-gap: 10px; column-gap: 2px; } /* 1行目「今日の部位」、2行目＝左矢印＋部位＋右矢印。進捗と完遂朱印は部位の説明文の右の同じ場所に出し分け（朱印は2段にまたがる）。見出し行の右端には何も置かない。矢印の列は出さない時も空きとして残し、部位名の位置を跳ねさせない */
 #topToday .tt-grid .tt-h { grid-column: 2; grid-row: 1; margin-bottom: 0; } /* 見出しの左端は部位名の左端に揃える。段の間隔は row-gap が持つので下余白は消す */
-#topToday .tt-grid .tt-main { grid-column: 2; grid-row: 2; align-self: baseline; display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 8px; min-width: 0; } /* 部位名＋説明文＋進捗。入りきらない時は進捗が下の行へ回る（UL・FBや案内文の時） */
+#topToday .tt-grid .tt-main { grid-column: 2; grid-row: 2; align-self: baseline; display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 8px; min-width: 0; } /* 部位名＋説明文＋進捗。入りきらない時は進捗が下の行へ回る。空メニューの案内はここに入れず3行目へ置く */
 #topToday .tt-medal { grid-column: 3; grid-row: 1 / span 2; align-self: center; }
 #topToday .tt-prog { white-space: nowrap; font-size: 13px; font-weight: 500; letter-spacing: 0.06em; color: var(--text); } /* 進捗は説明文の右（朱印と同じ場所）。全部完了したら消えて朱印に替わる */
+#topToday .tt-prog-empty { grid-column: 2; grid-row: 3; } /* 空メニューの案内は全分割で部位＋説明の下の行に統一（部位名の左端に揃う） */
 #topToday .tt-arrow { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: -4px -7px; font-size: 30px; line-height: 1; font-weight: 700; color: var(--gold); cursor: pointer; -webkit-tap-highlight-color: transparent; align-self: center; justify-self: center; } /* 金色の山形。列は30pxでもタップ範囲は44×44を確保する（負マージンで列の外へ広げる） */
 #topToday .tt-arrow-prev { grid-column: 1; grid-row: 2; }
 #topToday .tt-arrow-next { grid-column: 5; grid-row: 2; }

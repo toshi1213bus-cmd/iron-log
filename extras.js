@@ -1513,13 +1513,16 @@ function renderTop() {
     ? '<span class="tt-arrow ' + cls + '" role="button" aria-label="' + label + '" onclick="event.stopPropagation();shiftTodayType(' + dir + ')">' + glyph + '</span>'
     : '<span class="tt-arrow ' + cls + ' tt-arrow-off" aria-hidden="true"></span>';
   /* 進捗「○/○ 種目完了」は部位の説明文（例：胸・肩・三頭）の右に出す（見出し行の右端に進捗と完遂朱印が並ぶとゴチャゴチャするため）。
-     全部完了したら進捗は消えて、同じ場所に完遂朱印が出る。メニューが空の時は進捗の代わりに入力の案内を同じ場所に出す */
+     全部完了したら進捗は消えて、同じ場所に完遂朱印が出る。
+     メニューが空の時の入力の案内は、部位名と説明文の長さで横に付いたり折り返したりしないよう、
+     どの分割でも必ず部位＋説明の下の行（グリッドの3行目）に置く */
   sub.innerHTML = '<span class="tt-grid"><span class="tt-h">今日の部位</span>' +
     arrowHtml(-1, 'tt-arrow-prev', '前の部位へ', '‹') +
     '<span class="tt-main"><span class="tt-part">' + (viewDef().labels && viewDef().labels[type] || type) + '</span><span class="tt-sub">' + (TT_SUB[type] || '') + '</span>' +
-    (allDone ? '' : '<span class="tt-prog">' + (names.length ? doneN + '/' + names.length + ' 種目完了' : '種目を入力してください') + '</span>') + '</span>' +
+    (names.length && !allDone ? '<span class="tt-prog">' + doneN + '/' + names.length + ' 種目完了</span>' : '') + '</span>' +
     (allDone ? TT_MEDAL_HTML : '') +
-    arrowHtml(1, 'tt-arrow-next', '次の部位へ', '›') + '</span>' +
+    arrowHtml(1, 'tt-arrow-next', '次の部位へ', '›') +
+    (names.length ? '' : '<span class="tt-prog tt-prog-empty">種目を入力してください</span>') + '</span>' +
     (names.length ? '<span class="ml-bar tt-bar"><i style="width:' + pct + '%"></i></span>' : '');
   const tk = document.getElementById('topTicker');
   if (tk) {
@@ -3357,19 +3360,21 @@ async function confirmUseSplit(id) {
   const msg = '分割法を変更しますか？<br><span style="display:inline-block;margin-top:10px;font-size:12px;line-height:1.8;letter-spacing:.05em;color:var(--muted)">' +
     from.name + ' から ' + to.name + ' に変更します。変更した日から、新しい分割の初日（' + first + '）から回し直します。今までの記録やメニューは消えません。</span>';
   if (!(await askConfirm(msg, '変更する'))) return;
-  if (applyUseSplit(id)) location.reload();
-  else alert('保存できませんでした');
+  if (applyUseSplit(id)) location.reload(); /* 保存失敗の通知は transact 側で出す */
 }
 /* 使う分割の変更を保存する（選んだ分割の anchor は今日。元の分割の anchor はそのまま残す）。
-   保存できなかったらメモリも元に戻して false を返す */
+   今日の部位も新しい分割の初日へ付け替える：付け替えないと、変更前に今日へ付いていた部位
+   （どの分割にもある OTHER など）や今日の記録の部位が初日より優先されてしまうため。
+   今日すでに記録があっても記録自体は消さず、部位の付け替えだけを行う。
+   分割と今日の部位は transact でまとめて保存し、失敗したら両方とも元に戻す */
 function applyUseSplit(id) {
-  const prev = PARTS.split.get();
-  splitId = sanitizeSplitId(id);
-  splitAnchors[splitId] = dstr(new Date());
-  splitAnchor = splitAnchors[splitId];
-  if (PARTS.split.save()) return true;
-  PARTS.split.set(prev);
-  return false;
+  const today = dstr(new Date());
+  return transact(['split', 'dayPpl'], () => {
+    splitId = sanitizeSplitId(id);
+    splitAnchors[splitId] = today;
+    splitAnchor = splitAnchors[splitId];
+    dayPplMap[today] = SPLITS[splitId].days[0];
+  });
 }
 let override = null;
 const dayList = () => [...new Set(workouts.map(w => w.dateStr))].sort();
@@ -5414,7 +5419,7 @@ function hiitFinish() {
 })();
 
 window.PPLTest = {
-  version: 'extras v77',
+  version: 'extras v78',
   dstr: dstr, fmtD: fmtD, trendOf: trendOf, seriesAll: seriesAll, maxWeightOf: maxWeightOf,
   volByDay: volByDay, trainIn: trainIn, cardioIn: cardioIn, cardioKcalPerMin: cardioKcalPerMin,
   achievements: achievements, profileStats: profileStats, shareDayCard: shareDayCard,
