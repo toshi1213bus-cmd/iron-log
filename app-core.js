@@ -15,11 +15,38 @@
    ===================================================================== */
 const ID_RE = /^[A-Za-z0-9._-]{1,40}$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-const PPL_TYPES = ['PUSH', 'PULL', 'LEGS', 'OTHER'];
-/* トレーニング分割法の定義（日の並び順と、分析の対象にする日の列）。分割の定義はここだけに置き、
-   ローテーション・ホーム・分析はこの定義を読む。days は PPL_TYPES の語彙で書き、analysisDays は days の部分集合にする */
+const PPL_TYPES = ['PUSH', 'PULL', 'LEGS', 'OTHER', 'UPPER', 'LOWER'];
+/* トレーニング分割法の定義（日の並び順・分析の対象にする日の列・表示名・並びの説明・部位説明文・回復目安・部位別ブロックの見出し）。
+   分割の定義はここだけに置き、ローテーション・ホーム・分析はこの定義を読む。
+   days は PPL_TYPES の語彙で書き、analysisDays は days の部分集合にする */
 const SPLITS = {
-  PPL: { days: ['PUSH', 'PULL', 'LEGS', 'OTHER'], analysisDays: ['PUSH', 'PULL', 'LEGS'] }
+  PPL: {
+    name: 'PPL',
+    days: ['PUSH', 'PULL', 'LEGS', 'OTHER'],
+    analysisDays: ['PUSH', 'PULL', 'LEGS'],
+    daysLine: 'PUSH → PULL → LEGS → その他',
+    sub: { PUSH: '胸・肩・三頭', PULL: '背中・二頭', LEGS: '脚', OTHER: '腹筋・前腕' },
+    recH: { PUSH: 48, PULL: 60, LEGS: 72, OTHER: 36 },
+    musGroups: [
+      ['PUSH', ['chest', 'upperChest', 'deltFront', 'deltSide', 'triceps']],
+      ['PULL', ['deltRear', 'lats', 'upperBack', 'erector', 'biceps', 'forearm']],
+      ['LEGS', ['quads', 'hams', 'glutes', 'calves']],
+      ['OTHER', ['abs']]
+    ]
+  },
+  UL: {
+    name: 'Upper / Lower',
+    days: ['UPPER', 'LOWER', 'OTHER'],
+    analysisDays: ['UPPER', 'LOWER'],
+    daysLine: '上半身 → 下半身 → その他',
+    sub: { UPPER: '胸・肩・背中・腕', LOWER: '脚・お尻', OTHER: '腹筋・前腕' },
+    recH: { UPPER: 60, LOWER: 72, OTHER: 36 },
+    musGroups: [
+      ['UPPER', ['chest', 'upperChest', 'deltFront', 'deltSide', 'triceps', 'deltRear', 'lats', 'upperBack', 'erector', 'biceps']],
+      ['LOWER', ['quads', 'hams', 'glutes', 'calves']],
+      ['OTHER', ['abs', 'forearm']]
+    ]
+  }
 };
 const SPLIT_IDS = Object.keys(SPLITS);
 /* 入力上限（入力画面・復元・メニュー編集で共通） */
@@ -143,6 +170,13 @@ function sanitizeSplitId(raw) {
 /* 分割が有効になった日（anchor）の検証：実在する日付だけを通し、それ以外は null（=区切りなし、全記録を見る） */
 function sanitizeSplitAnchor(raw) {
   return isRealDate(raw) ? String(raw) : null;
+}
+/* 分割ごとの anchor（{ 分割ID: 日付|null }）の検証：定義にある分割だけを残し、値は anchor と同じ規則で寄せる（キーの並びは定義順で固定） */
+function sanitizeSplitAnchors(raw) {
+  const src = (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {};
+  const out = {};
+  SPLIT_IDS.forEach(id => { out[id] = sanitizeSplitAnchor(src[id]); });
+  return out;
 }
 /* 目標（{ 種目名: 目標kg }）の検証：名前と数値の範囲が正しいものだけ通す */
 function sanitizeGoals(raw, stat) {
@@ -427,7 +461,16 @@ let suppStore = loadChecked('simple_supps', sanitizeSupps);
 let stockStore = loadChecked('simple_stocks', sanitizeStocks);
 let dayPplMap = loadChecked('simple_day_ppl', sanitizeDayPpl);
 let splitId = sanitizeSplitId(loadJson('simple_split', 'PPL')); /* 現在の分割。未知の値は読み取り時に 'PPL' へ寄せる（書き戻しはしない） */
-let splitAnchor = sanitizeSplitAnchor(loadJson('simple_split_anchor', null)); /* 分割が有効になった日。null＝区切りなし（従来どおり全記録から導出） */
+/* 分割ごとの anchor（その分割が有効になった日。null＝区切りなし）。実体はこのマップで、splitAnchor は現在の分割分を指す互換用の参照。
+   新しい保存キー（simple_split_anchors）が無い場合は、旧キー（simple_split_anchor）の値を現在の分割の anchor として取り込む（移行） */
+let splitAnchors = (() => {
+  const raw = loadJson('simple_split_anchors', null);
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) return sanitizeSplitAnchors(raw);
+  const m = sanitizeSplitAnchors(null);
+  m[splitId] = sanitizeSplitAnchor(loadJson('simple_split_anchor', null));
+  return m;
+})();
+let splitAnchor = splitAnchors[splitId];
 const splitDef = () => SPLITS[splitId] || SPLITS.PPL; /* 現在の分割の定義（日の並び順・分析対象日） */
 let menuData = loadJson('simple_menu', null); /* 固定メニュー。選択中の枠から extras.js が同期する */
 if (menuData !== null && (typeof menuData !== 'object' || Array.isArray(menuData))) { keepBroken('simple_menu', menuData); menuData = null; } /* 形が違う保存値は退避して未設定として扱う */
@@ -461,7 +504,7 @@ const PARTS = {
   supps: { keys: ['simple_supps'], get: () => suppStore, set: v => { suppStore = v; }, save: () => writeJson('simple_supps', suppStore) },
   stocks: { keys: ['simple_stocks'], get: () => stockStore, set: v => { stockStore = v; }, save: () => writeJson('simple_stocks', stockStore) },
   dayPpl: { keys: ['simple_day_ppl'], get: () => dayPplMap, set: v => { dayPplMap = v; }, save: () => writeJson('simple_day_ppl', dayPplMap) },
-  split: { keys: ['simple_split', 'simple_split_anchor'], get: () => ({ id: splitId, anchor: splitAnchor }), set: v => { splitId = sanitizeSplitId(v && v.id); splitAnchor = sanitizeSplitAnchor(v && v.anchor); }, save: () => writeJson('simple_split', splitId) && writeJson('simple_split_anchor', splitAnchor) }
+  split: { keys: ['simple_split', 'simple_split_anchor', 'simple_split_anchors'], get: () => ({ id: splitId, anchor: splitAnchors[splitId], anchors: Object.assign({}, splitAnchors) }), set: v => { splitId = sanitizeSplitId(v && v.id); if (v && v.anchors && typeof v.anchors === 'object') splitAnchors = sanitizeSplitAnchors(v.anchors); else if (v && 'anchor' in v) splitAnchors[splitId] = sanitizeSplitAnchor(v.anchor); splitAnchor = splitAnchors[splitId]; }, save: () => writeJson('simple_split', splitId) && writeJson('simple_split_anchor', splitAnchors[splitId]) && writeJson('simple_split_anchors', splitAnchors) }
 };
 /* 保存領域だけの取引：parts をまとめて書き込み、1つでも失敗・例外なら全部の保存領域を元の中身に戻して false */
 function persistParts(parts) {
@@ -1363,7 +1406,8 @@ function buildBackupData() {
     stocks: stockStore,
     dayPplMap: dayPplMap,
     split: splitId, /* 現在の分割（任意項目の追加なので版は上げない） */
-    splitAnchor: splitAnchor, /* 分割が有効になった日（null＝区切りなし） */
+    splitAnchor: splitAnchor, /* 現在の分割が有効になった日（null＝区切りなし） */
+    splitAnchors: Object.assign({}, splitAnchors), /* 分割ごとの anchor（任意項目の追加なので版は上げない） */
     menu: menuData,
     menuTpl: window.tplExport ? window.tplExport() : null,
     goals: PARTS.goals ? PARTS.goals.get() : {}, /* 目標データは extras.js の中にあるので、登録窓口（PARTS）経由で受け取る */
@@ -1430,7 +1474,7 @@ async function importFromJsonText() {
     alert('JSONの形式が正しくありません。入力内容を確認してください。');
     return;
   }
-  let rawWorkouts, rawCardios = [], rawPpl = {}, rawMenu = null, rawTpl = null, rawGoals, rawMuscle, rawBody, rawWeight, rawSleep, rawFatigue, rawHiit, rawMeals, rawSupps, rawStocks, rawSplit, rawSplitAnchor;
+  let rawWorkouts, rawCardios = [], rawPpl = {}, rawMenu = null, rawTpl = null, rawGoals, rawMuscle, rawBody, rawWeight, rawSleep, rawFatigue, rawHiit, rawMeals, rawSupps, rawStocks, rawSplit, rawSplitAnchor, rawSplitAnchors;
   const oStat = { skipped: 0, dup: 0 }; /* トレーニング・有酸素以外（目標・部位対応・体重など）の除外件数の集計先。確認ダイアログに合計して出す */ /* rawGoals が undefined の間は「バックアップに目標なし＝今の目標を残す」 */
   let oldVersionLabel = null; /* 古い版のバックアップのときだけ入る（警告に使う） */
   if (Array.isArray(imported)) {
@@ -1469,6 +1513,7 @@ async function importFromJsonText() {
     rawTpl = (imported.menuTpl && typeof imported.menuTpl === 'object' && !Array.isArray(imported.menuTpl)) ? imported.menuTpl : null;
     rawSplit = (typeof imported.split === 'string') ? sanitizeSplitId(imported.split) : undefined; /* 分割入りのバックアップだけ、分割も入れ替える（無いバックアップでは今の分割を残す） */
     rawSplitAnchor = (imported.splitAnchor === null || isRealDate(imported.splitAnchor)) ? sanitizeSplitAnchor(imported.splitAnchor) : undefined;
+    rawSplitAnchors = (imported.splitAnchors && typeof imported.splitAnchors === 'object' && !Array.isArray(imported.splitAnchors)) ? sanitizeSplitAnchors(imported.splitAnchors) : undefined; /* 分割ごとの anchor があればそれを正とし、無ければ旧 splitAnchor を復元先の分割分として取り込む */
   } else {
     alert('バックアップの形式が違います。記録は変更していません。');
     return;
@@ -1483,14 +1528,14 @@ async function importFromJsonText() {
     return;
   }
   /* 2) 件数を見せて確認（除外があればその件数も） */
-  const msg = `トレーニング ${newWorkouts.length}件・有酸素 ${newCardios.length}件` + (rawGoals !== undefined ? `・目標 ${Object.keys(rawGoals).length}件` : '') + (rawMuscle !== undefined ? `・部位対応 ${Object.keys(rawMuscle).length}件` : '') + (rawWeight !== undefined ? `・体重 ${rawWeight.length}件` : '') + (rawSleep !== undefined ? `・睡眠 ${rawSleep.length}件` : '') + (rawFatigue !== undefined ? `・疲労感 ${rawFatigue.length}件` : '') + (rawHiit !== undefined ? `・HIIT ${rawHiit.length}件` : '') + (rawMeals !== undefined ? `・食事 ${Object.keys(rawMeals.days).length}日分` : '') + (rawSupps !== undefined ? '・サプリ' : '') + (rawStocks !== undefined ? `・サプリ在庫 ${rawStocks.length}件` : '') + (rawBody !== undefined ? '・身体設定' : '') + (rawSplit !== undefined || rawSplitAnchor !== undefined ? '・分割設定' : '') + `で上書きします。` +
+  const msg = `トレーニング ${newWorkouts.length}件・有酸素 ${newCardios.length}件` + (rawGoals !== undefined ? `・目標 ${Object.keys(rawGoals).length}件` : '') + (rawMuscle !== undefined ? `・部位対応 ${Object.keys(rawMuscle).length}件` : '') + (rawWeight !== undefined ? `・体重 ${rawWeight.length}件` : '') + (rawSleep !== undefined ? `・睡眠 ${rawSleep.length}件` : '') + (rawFatigue !== undefined ? `・疲労感 ${rawFatigue.length}件` : '') + (rawHiit !== undefined ? `・HIIT ${rawHiit.length}件` : '') + (rawMeals !== undefined ? `・食事 ${Object.keys(rawMeals.days).length}日分` : '') + (rawSupps !== undefined ? '・サプリ' : '') + (rawStocks !== undefined ? `・サプリ在庫 ${rawStocks.length}件` : '') + (rawBody !== undefined ? '・身体設定' : '') + (rawSplit !== undefined || rawSplitAnchor !== undefined || rawSplitAnchors !== undefined ? '・分割設定' : '') + `で上書きします。` +
     (skipped > 0 ? `<br>不正なデータ ${skipped}件は除外されます。` : '') +
     (dupTotal > 0 ? `<br>同じIDの重複 ${dupTotal}件は、後のデータが優先されます。` : '') +
     (oldVersionLabel ? `<br>⚠ 古い版（${oldVersionLabel}）のバックアップです。内容を確認してください。` : '') + 'よろしいですか？';
   if (!(await askConfirm(msg, '復元'))) return;
   /* 3) 上書き前の状態を simple_pre_restore に控えてから、記録・有酸素・部位・メニューを1つの取引で入れ替える。
         失敗したらメモリ・保存領域とも全部元に戻す */
-  const prevBackup = { workouts, cardios, hiitDays: hiitDays, meals: mealStore, supps: suppStore, stocks: stockStore, dayPplMap, split: splitId, splitAnchor: splitAnchor, menu: menuData, goals: PARTS.goals ? PARTS.goals.get() : {}, muscle: PARTS.muscle ? PARTS.muscle.get() : {}, body: PARTS.body ? PARTS.body.get() : null, weight: PARTS.weight ? PARTS.weight.get() : null, sleep: PARTS.sleep ? PARTS.sleep.get() : null, fatigue: PARTS.fatigue ? PARTS.fatigue.get() : null };
+  const prevBackup = { workouts, cardios, hiitDays: hiitDays, meals: mealStore, supps: suppStore, stocks: stockStore, dayPplMap, split: splitId, splitAnchor: splitAnchor, splitAnchors: Object.assign({}, splitAnchors), menu: menuData, goals: PARTS.goals ? PARTS.goals.get() : {}, muscle: PARTS.muscle ? PARTS.muscle.get() : {}, body: PARTS.body ? PARTS.body.get() : null, weight: PARTS.weight ? PARTS.weight.get() : null, sleep: PARTS.sleep ? PARTS.sleep.get() : null, fatigue: PARTS.fatigue ? PARTS.fatigue.get() : null };
   const restoreParts = ['workouts', 'cardios', 'dayPpl', 'menu'];
   if (rawGoals !== undefined && PARTS.goals) restoreParts.push('goals'); /* 目標入りのバックアップだけ、目標も入れ替える */
   if (rawMuscle !== undefined && PARTS.muscle) restoreParts.push('muscle'); /* 部位対応入りのバックアップだけ、部位対応も入れ替える */
@@ -1498,7 +1543,7 @@ async function importFromJsonText() {
   if (rawWeight !== undefined && PARTS.weight) restoreParts.push('weight');
   if (rawSleep !== undefined && PARTS.sleep) restoreParts.push('sleep');
   if (rawFatigue !== undefined && PARTS.fatigue) restoreParts.push('fatigue');
-  if (rawSplit !== undefined || rawSplitAnchor !== undefined) restoreParts.push('split'); /* 分割入りのバックアップだけ、分割も入れ替える */
+  if (rawSplit !== undefined || rawSplitAnchor !== undefined || rawSplitAnchors !== undefined) restoreParts.push('split'); /* 分割入りのバックアップだけ、分割も入れ替える */
   if (rawHiit !== undefined) restoreParts.push('hiit');
   if (rawMeals !== undefined) restoreParts.push('meals');
   if (rawSupps !== undefined) restoreParts.push('supps');
@@ -1518,7 +1563,9 @@ async function importFromJsonText() {
     if (rawSupps !== undefined) suppStore = rawSupps;
     if (rawStocks !== undefined) stockStore = rawStocks;
     if (rawSplit !== undefined) splitId = rawSplit;
-    if (rawSplitAnchor !== undefined) splitAnchor = rawSplitAnchor;
+    if (rawSplitAnchors !== undefined) splitAnchors = rawSplitAnchors; /* 分割ごとの anchor があればマップごと入れ替える */
+    else if (rawSplitAnchor !== undefined) splitAnchors[splitId] = rawSplitAnchor; /* 旧形式は復元先の分割の anchor として取り込む */
+    splitAnchor = splitAnchors[splitId];
     dayPplMap = sanitizeDayPpl(rawPpl);
     /* テンプレート：新形式はそのまま、旧形式は各部位の1枠目へ取り込む（メモリ上に作るだけ。保存は transact） */
     tplImport(rawTpl, rawMenu);

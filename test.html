@@ -260,7 +260,65 @@ async function main() {
     T.swap(fx);
     return noAnchor === 'OTHER' && afterAnchor === 'PUSH' && onAnchor === 'OTHER';
   });
-  test('バックアップに分割が含まれる', () => { const b = T.buildBackupData(); return b.split === 'PPL' && 'splitAnchor' in b && b.splitAnchor === null; });
+  test('バックアップに分割が含まれる', () => { const b = T.buildBackupData(); return b.split === 'PPL' && 'splitAnchor' in b && b.splitAnchor === null && eq(b.splitAnchors, { PPL: null, UL: null }); });
+  test('曜日タイプの検証（UPPER/LOWER）', () => eq(T.sanitizeDayPpl({ '2026-01-05': 'UPPER', '2026-01-06': 'LOWER', '2026-01-07': 'XXX' }), { '2026-01-05': 'UPPER', '2026-01-06': 'LOWER' }));
+  test('UL定義の形', () => {
+    const u = T.splits.UL, p = T.splits.PPL;
+    return u.name === 'Upper / Lower' && eq(u.days, ['UPPER', 'LOWER', 'OTHER']) && eq(u.analysisDays, ['UPPER', 'LOWER']) &&
+      u.daysLine === '上半身 → 下半身 → その他' && u.sub.UPPER === '胸・肩・背中・腕' && u.sub.LOWER === '脚・お尻' && u.sub.OTHER === '腹筋・前腕' &&
+      eq(u.recH, { UPPER: 60, LOWER: 72, OTHER: 36 }) && eq(p.recH, { PUSH: 48, PULL: 60, LEGS: 72, OTHER: 36 }) && p.sub.OTHER === '腹筋・前腕' &&
+      eq(u.musGroups.map(g => g[0]), ['UPPER', 'LOWER', 'OTHER']) && eq(p.musGroups.map(g => g[0]), ['PUSH', 'PULL', 'LEGS', 'OTHER']) && eq(u.musGroups[2][1], ['abs', 'forearm']);
+  });
+  test('anchorマップの検証', () => {
+    const m = T.sanitizeSplitAnchors({ PPL: '2026-01-05', UL: '2026-02-30', XXX: '2026-01-01' });
+    const s = T.splitState();
+    return eq(m, { PPL: '2026-01-05', UL: null }) && eq(s.anchors, { PPL: null, UL: null }) && s.id === 'PPL' && s.anchor === null;
+  });
+  test('見る側ローテーションの導出（UL）', () => {
+    T.swap({ workouts: [
+      { id: 'v1', name: 'ベンチプレス', dateStr: iso(-12), setList: [{ weight: 60, reps: 10 }] },
+      { id: 'v2', name: 'ダンベルプレス', dateStr: iso(-10), setList: [{ weight: 20, reps: 10 }] },
+      { id: 'v3', name: 'ベンチプレス', dateStr: iso(-8), setList: [{ weight: 60, reps: 10 }] }
+    ], cardios: [], dayPplMap: { [iso(-12)]: 'PUSH', [iso(-10)]: 'UPPER', [iso(-8)]: 'PUSH' }, goalsData: {} });
+    T.setSplit('UL', iso(-11));
+    const fromUpper = T.todayTypeForView('UL'); /* anchor以降の UPPER の日（-10）だけを見て次は LOWER。直近の PUSH（-8）は UL の定義外なので無視 */
+    T.setSplit('UL', iso(-9));
+    const afterAnchor = T.todayTypeForView('UL'); /* anchor以降に UL の日が無ければ初日 UPPER */
+    T.swap({ workouts: [
+      { id: 'v4', name: 'スクワット', dateStr: iso(-5), setList: [{ weight: 100, reps: 5 }] }
+    ], cardios: [], dayPplMap: { [iso(-5)]: 'LOWER' }, goalsData: {} });
+    T.setSplit('UL', null);
+    const fromLower = T.todayTypeForView('UL');
+    T.swap({ workouts: [
+      { id: 'v5', name: '腹筋ローラー', dateStr: iso(-5), setList: [{ weight: 0, reps: 10 }] }
+    ], cardios: [], dayPplMap: { [iso(-5)]: 'OTHER' }, goalsData: {} });
+    const fromOther = T.todayTypeForView('UL');
+    T.setSplit('PPL', null);
+    T.swap(fx);
+    return fromUpper === 'LOWER' && afterAnchor === 'UPPER' && fromLower === 'OTHER' && fromOther === 'UPPER';
+  });
+  test('期間集計の対象集合', () => {
+    T.swap({ workouts: [
+      { id: 'u1', name: 'ダンベルプレス', dateStr: iso(-3), setList: [{ weight: 20, reps: 10 }] },
+      { id: 'u2', name: 'ベンチプレス', dateStr: iso(-2), setList: [{ weight: 60, reps: 10 }] }
+    ], cardios: [], dayPplMap: { [iso(-3)]: 'UPPER', [iso(-2)]: 'PUSH' }, goalsData: {} });
+    const vol = T.volByDay();
+    const all = T.trainIn(vol, () => true);
+    const ul = T.trainIn(vol, () => true, ['UPPER', 'LOWER', 'OTHER']);
+    T.swap(fx);
+    return all.days === 2 && all.by.UPPER.days === 1 && ul.days === 1 && ul.vol === 200 && ul.by.UPPER.days === 1;
+  });
+  test('分割の往復でanchorとメニューが残る', () => {
+    T.setSplit('UL', iso(-2));
+    const a1 = T.splitState();
+    T.setSplit('PPL', iso(-1));
+    const a2 = T.splitState();
+    T.setSplit('UL', null);
+    T.setSplit('PPL', null);
+    const nm = T.normMenu({ PUSH: { on: ['ベンチプレス'], off: [] }, UPPER: { on: ['ダンベルプレス'], off: [] } });
+    return a1.anchors.UL === iso(-2) && a2.id === 'PPL' && a2.anchors.PPL === iso(-1) && a2.anchors.UL === iso(-2) &&
+      eq(nm.PUSH.on, ['ベンチプレス']) && eq(nm.UPPER.on, ['ダンベルプレス']);
+  });
   test('メニュー正規化で既存の中身が欠けない', () => {
     const legacy = {
       PUSH: { on: ['ベンチプレス', 'ダンベルフライ'], off: ['腕立て'] },
@@ -268,10 +326,13 @@ async function main() {
       LEGS: { on: ['スクワット'], off: ['レッグプレス'] },
       OTHER: { on: ['腹筋ローラー'], off: [] }
     };
-    if (!eq(T.normMenu(legacy), legacy)) return false;
+    const nm = T.normMenu(legacy);
+    if (!['PUSH', 'PULL', 'LEGS', 'OTHER'].every(t => eq(nm[t], legacy[t]))) return false;
+    if (!eq(nm.UPPER, { on: [], off: [] }) || !eq(nm.LOWER, { on: [], off: [] })) return false;
     const tpl = T.normTpl({ PUSH: { idx: 2, slots: [{ name: 'A', on: ['ベンチプレス'], off: [] }, { name: 'B', on: [], off: [] }, { name: 'C', on: ['ショルダープレス'], off: ['サイドレイズ'] }, { name: 'D', on: [], off: [] }] } });
     return tpl.PUSH.idx === 2 && eq(tpl.PUSH.slots[0].on, ['ベンチプレス']) && eq(tpl.PUSH.slots[2].on, ['ショルダープレス']) && eq(tpl.PUSH.slots[2].off, ['サイドレイズ']) &&
-      ['PUSH', 'PULL', 'LEGS', 'OTHER'].every(t => tpl[t] && tpl[t].slots.length === 4);
+      ['PUSH', 'PULL', 'LEGS', 'OTHER', 'UPPER', 'LOWER'].every(t => tpl[t] && tpl[t].slots.length === 4) &&
+      eq(tpl.UPPER.slots.map(s => s.on), [[], [], [], []]);
   });
   test('種目の統合', () => {
     T.swap({

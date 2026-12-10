@@ -250,8 +250,10 @@ function volByDay() {
   workouts.forEach(w => { m[w.dateStr] = (m[w.dateStr] || 0) + w.setList.reduce((a, s) => a + s.weight * s.reps, 0); });
   return m;
 }
-/* 期間 test(dateStr) 内のトレ集計：全体と PUSH/PULL/LEGS/OTHER 別の日数・総負荷（部位別を丸めてから全体へ足す＝内訳と合計が必ず合う） */
-function trainIn(vol, test) {
+/* 期間 test(dateStr) 内のトレ集計：全体と日タイプ別の日数・総負荷（部位別を丸めてから全体へ足す＝内訳と合計が必ず合う）。
+   バケツは全語彙ぶん用意し、types を渡したときは全体（days/vol）をその集合の分だけで集計する（まとめの表示行と合計を一致させるため）。
+   types を渡さないときは従来どおり全バケツの合計 */
+function trainIn(vol, test, types) {
   const r = { days: 0, vol: 0, by: {} };
   PPL_TYPES.forEach(t => { r.by[t] = { days: 0, vol: 0 }; });
   Object.keys(vol).forEach(d => {
@@ -260,7 +262,8 @@ function trainIn(vol, test) {
     r.by[t].days++;
     r.by[t].vol += vol[d];
   });
-  PPL_TYPES.forEach(t => { const b = r.by[t]; b.vol = Math.round(b.vol); r.days += b.days; r.vol += b.vol; });
+  PPL_TYPES.forEach(t => { r.by[t].vol = Math.round(r.by[t].vol); });
+  (types || PPL_TYPES).forEach(t => { const b = r.by[t]; if (b) { r.days += b.days; r.vol += b.vol; } });
   return r;
 }
 function cardioKcalPerMin(kind) {
@@ -292,7 +295,7 @@ function anSection(note, cur, prev, cc, cp) {
     '<div class="dt-grid">' + anCell('全部位 トレ回数', cur.days, '日', bdg(cur.days, prev.days, '日')) +
     anCell('全部位 総負荷量', nf(cur.vol), 'kg', bdg(cur.vol, prev.vol, 'kg')) + '</div>' +
     '<div class="an-hd"><span class="hm-lb">部位別</span><span class="hm-lb">回数</span><span class="hm-lb">総負荷量</span></div>';
-  PPL_TYPES.forEach(t => {
+  splitDef().days.forEach(t => {
     const a = cur.by[t], b = prev.by[t];
     h += '<div class="an-part"><span class="an-t">' + t + '</span>' +
       '<div class="an-c"><span class="dt-v">' + a.days + '<span class="dt-u">日</span></span>' + bdg(a.days, b.days, '日') + '</div>' +
@@ -426,10 +429,10 @@ function anSummaryHtml() {
   const r = anRanges(), vol = volByDay();
   if (anPeriod === 'month') {
     const mo = d => d.slice(0, 7) === r.ym, pmo = d => d.slice(0, 7) === r.pym;
-    return anSection('差分は前月比（有酸素は先月比）', trainIn(vol, mo), trainIn(vol, pmo), cardioIn(mo), cardioIn(pmo));
+    return anSection('差分は前月比（有酸素は先月比）', trainIn(vol, mo, splitDef().days), trainIn(vol, pmo, splitDef().days), cardioIn(mo), cardioIn(pmo));
   }
   const wk = d => d >= r.ws && d <= r.we, pwk = d => d >= r.pws && d <= r.pwe;
-  return anSection('週は月曜始まり・差分は前週比', trainIn(vol, wk), trainIn(vol, pwk), cardioIn(wk), cardioIn(pwk));
+  return anSection('週は月曜始まり・差分は前週比', trainIn(vol, wk, splitDef().days), trainIn(vol, pwk, splitDef().days), cardioIn(wk), cardioIn(pwk));
 }
 /* 分析の下段（PPLセット数＋部位別ブロック）。推移グラフの下に置く */
 function anLowerHtml() {
@@ -1314,7 +1317,7 @@ function aiReport() {
   const r = anRanges(), vol = volByDay(), wk = anPeriod === 'week';
   const inCur = wk ? (d => d >= r.ws && d <= r.we) : (d => d.slice(0, 7) === r.ym);
   const inPrev = wk ? (d => d >= r.pws && d <= r.pwe) : (d => d.slice(0, 7) === r.pym);
-  const cur = trainIn(vol, inCur), prev = trainIn(vol, inPrev), cc = cardioIn(inCur), cp = cardioIn(inPrev);
+  const cur = trainIn(vol, inCur, splitDef().days), prev = trainIn(vol, inPrev, splitDef().days), cc = cardioIn(inCur), cp = cardioIn(inPrev);
   const P = wk ? '今週' : '今月', PP = wk ? '前週' : '前月';
   const secs = [];
   const sum = [];
@@ -1476,7 +1479,7 @@ function renderTop() {
   ensureMenu();
   const type = todayType(true), names = menuData[type].on, today = dstr(new Date());
   const doneN = names.filter(n => workouts.some(w => w.dateStr === today && w.name.trim() === n)).length;
-  const TT_SUB = { PUSH: '胸・肩・三頭', PULL: '背中・二頭', LEGS: '脚', OTHER: 'その他' };
+  const TT_SUB = splitDef().sub; /* 部位の説明文は分割の定義から引く（OTHER は両分割とも「腹筋・前腕」に統一） */
   const pct = names.length ? Math.round(doneN / names.length * 100) : 0;
   const allDone = names.length > 0 && doneN === names.length;
   sub.innerHTML = '<span class="tt-grid"><span class="tt-h">今日の部位</span>' +
@@ -1688,7 +1691,7 @@ function waterHtml() {
   let ml = lw > 0 ? Math.round(lw * 40) : 2400;
   if (workouts.some(w => w.dateStr === today)) {
     const p = pplOf(today);
-    ml += (p === 'LEGS' || p === 'PULL') ? 600 : 400;
+    ml += (p === 'LEGS' || p === 'PULL' || p === 'UPPER' || p === 'LOWER') ? 600 : 400; /* 大きい筋肉の日は +600ml。それ以外（PUSH/OTHER）は +400ml */
   }
   ml += cardios.filter(c => c.dateStr === today).reduce((a, c) => a + (Number(c.minutes) || 0), 0) * 15;
   hiitDays.filter(x => x.d === today).forEach(x => { ml += (typeof x.n === 'number' && x.n > 0) ? x.n * 50 : 400; });
@@ -3236,6 +3239,19 @@ function todayType(noOverride) {
   return i >= 0 ? def.days[(i + 1) % def.days.length] : def.days[0];
 }
 window.todayType = todayType; /* index.html の saveWorkout が、保存前に今日の部位を決めるのに使う */
+/* 見る切り替え用：指定した分割での「今日のタイプ」導出。使う側の todayType は変えず、こちらは
+   その分割の anchor 以降・その分割の定義に含まれるラベルの記録日だけから導出する。
+   今日の記録ラベルがその分割の定義に無い場合は「その分割では今日はまだ実施なし」として導出を続ける */
+function todayTypeForView(id) {
+  const def = SPLITS[id] || SPLITS.PPL;
+  const today = dstr(new Date());
+  const days = dayList();
+  if (days.includes(today) && def.days.includes(pplOf(today))) return pplOf(today);
+  const anchor = splitAnchors[id] || null;
+  const last = days.filter(d => d < today && (!anchor || d >= anchor) && def.days.includes(pplOf(d))).pop();
+  if (!last) return def.days[0];
+  return def.days[(def.days.indexOf(pplOf(last)) + 1) % def.days.length];
+}
 window.homeType = function (t) { override = { day: dstr(new Date()), type: t }; homeOpen = null; requestRender({ view: 'home' }); };
 
 /* ===== 固定メニュー・テンプレート
@@ -3262,9 +3278,11 @@ function cleanList(a) {
   });
   return out;
 }
+/* メニューの保持は全語彙（全6タイプ）が対象：選んでいない分割の日のメニューも保存データから落とさない。
+   表示・編集で使う走査は TYPES（使う分割）のまま（normMenu/normTpl/syncMenuFromTpl/tplFromMenu/buildFromHistory だけが保持側） */
 function normMenu(m) {
   const out = {};
-  TYPES.forEach(t => {
+  PPL_TYPES.forEach(t => {
     const x = (m && m[t]) || {};
     const on = cleanList(x.on);
     out[t] = { on: on, off: cleanList(x.off).filter(n => !on.includes(n)) };
@@ -3273,7 +3291,7 @@ function normMenu(m) {
 }
 function normTpl(raw) {
   const out = {};
-  TYPES.forEach(t => {
+  PPL_TYPES.forEach(t => {
     const x = (raw && typeof raw === 'object' && raw[t]) || {};
     const src = Array.isArray(x.slots) ? x.slots : [];
     const slots = [];
@@ -3291,18 +3309,18 @@ function normTpl(raw) {
 const activeSlot = t => tplData[t].slots[tplData[t].idx];
 function syncMenuFromTpl() {
   const m = {};
-  TYPES.forEach(t => { const s = activeSlot(t); m[t] = { on: s.on.slice(), off: s.off.slice() }; });
+  PPL_TYPES.forEach(t => { const s = activeSlot(t); m[t] = { on: s.on.slice(), off: s.off.slice() }; });
   menuData = m;
 }
 /* 旧データ（simple_menu だけ／何も無い）の取り込み：各部位の1枠目へ入れる */
 function tplFromMenu(base) {
   const t = normTpl(null);
-  TYPES.forEach(k => { const s = t[k].slots[0]; s.on = base[k].on; s.off = base[k].off; });
+  PPL_TYPES.forEach(k => { const s = t[k].slots[0]; s.on = base[k].on; s.off = base[k].off; });
   return t;
 }
 function buildFromHistory() {
   const m = normMenu(null), days = dayList();
-  TYPES.forEach(t => {
+  PPL_TYPES.forEach(t => {
     const d = days.filter(x => pplOf(x) === t).pop();
     if (d) workouts.filter(w => w.dateStr === d).forEach(w => { const n = w.name.trim(); if (!m[t].on.includes(n)) m[t].on.push(n); });
   });
@@ -5206,7 +5224,7 @@ function hiitFinish() {
 })();
 
 window.PPLTest = {
-  version: 'extras v64',
+  version: 'extras v65',
   dstr: dstr, fmtD: fmtD, trendOf: trendOf, seriesAll: seriesAll, maxWeightOf: maxWeightOf,
   volByDay: volByDay, trainIn: trainIn, cardioIn: cardioIn, cardioKcalPerMin: cardioKcalPerMin,
   achievements: achievements, profileStats: profileStats, shareDayCard: shareDayCard,
@@ -5228,10 +5246,12 @@ window.PPLTest = {
   sanitizeDayPpl: (typeof sanitizeDayPpl === 'function') ? sanitizeDayPpl : null,
   sanitizeSplitId: (typeof sanitizeSplitId === 'function') ? sanitizeSplitId : null,
   sanitizeSplitAnchor: (typeof sanitizeSplitAnchor === 'function') ? sanitizeSplitAnchor : null,
+  sanitizeSplitAnchors: (typeof sanitizeSplitAnchors === 'function') ? sanitizeSplitAnchors : null,
+  splits: (typeof SPLITS !== 'undefined') ? SPLITS : null,
   splitDef: (typeof splitDef === 'function') ? splitDef : null,
-  splitState: function () { return { id: splitId, anchor: splitAnchor }; },
-  setSplit: function (id, anchor) { splitId = sanitizeSplitId(id); splitAnchor = sanitizeSplitAnchor(anchor); }, /* 診断用：メモリだけ差し替える（保存はしない） */
-  todayType: todayType, normMenu: normMenu, normTpl: normTpl,
+  splitState: function () { return { id: splitId, anchor: splitAnchor, anchors: Object.assign({}, splitAnchors) }; },
+  setSplit: function (id, anchor) { splitId = sanitizeSplitId(id); splitAnchors[splitId] = sanitizeSplitAnchor(anchor); splitAnchor = splitAnchors[splitId]; }, /* 診断用：メモリだけ差し替える（保存はしない） */
+  todayType: todayType, todayTypeForView: todayTypeForView, normMenu: normMenu, normTpl: normTpl,
   applyRename: applyRename,
   bodyCalc: bodyCalc, weeklyAvgWeight: weeklyAvgWeight, bodyAdjustCalc: bodyAdjustCalc, aiReport: aiReport, aiBody: aiBody, aiConfidence: aiConfidence, gorillaWord: gorillaWord, plateauEx: plateauEx, gorillaHeads: gorillaHeads, trendWord: trendWord, snapData: snapData, buildBackupData: (typeof buildBackupData === 'function') ? buildBackupData : null, usageWarn: usageWarn, KCAL_PER_MIN: typeof KCAL_PER_MIN !== 'undefined' ? KCAL_PER_MIN : null,
   sanitizeBody: (typeof sanitizeBody === 'function') ? sanitizeBody : null,
