@@ -337,6 +337,7 @@ body .ex-toggle-icon.is-open {
 #modal,
 #pplPicker,
 #splitPicker,
+#useSplitPicker,
 #hiitPicker,
 #prModal {
   position: fixed;
@@ -1213,8 +1214,11 @@ body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 .full-page[hidden] { display: none; }
 /* ホーム最上部の小ボタン行（左：トップへ／右：種目の編集） */
 .hm-util { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.hm-util > .hm-util-btn { margin-left: auto; } /* 分割変更ボタンが無い時も「編集」を右端に保つ */
 .hm-util-btn { background: none; border: 1px solid var(--line); border-radius: 3px; color: var(--muted); font-size: 14px; font-weight: 700; letter-spacing: 0.1em; line-height: 1rem; padding: 6px 12px; cursor: pointer; }
-.hm-util-btn.gold { color: var(--gold); border: none; }
+/* 「編集」も他の文字ボタンと同じ白文字＋金下線に揃える（大きさは従来のまま。下線ぶん下余白を 1px 詰めて高さを変えない） */
+.hm-util-btn.gold { color: var(--text); border: none; border-bottom: 1px solid var(--gold-line); border-radius: 0; padding-bottom: 5px; transition: border-color .15s ease, color .15s ease; }
+.hm-util-btn.gold:active, .hm-util-btn.gold:focus-visible { border-bottom-color: var(--gold); outline: none; }
 /* ホーム最上段左上の「使う分割の変更」ボタン：記録アクション（.gr-btn）と同じ白文字＋金下線の流儀で、一回り大きい。
    右端の「編集」（.hm-util-btn）と高さが揃うよう、行高と上下余白を合わせている（下線ぶん下余白を 1px 詰める） */
 .hm-split-btn { position: relative; background: none; border: 0; border-bottom: 1px solid var(--gold-line); border-radius: 0; color: var(--text); font-size: 14px; font-weight: 500; line-height: 1rem; letter-spacing: 0.1em; padding: 6px 4px 5px; white-space: nowrap; cursor: pointer; transition: border-color .15s ease, color .15s ease; }

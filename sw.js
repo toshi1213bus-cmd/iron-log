@@ -17,7 +17,7 @@
 
 /* ★ アプリの版を表す唯一の場所。ファイルを更新したらここの数字だけを上げる（古い保存が全部消えて入れ替わる）。
    index.html 側の「?v=」は廃止した（この sw.js が「?」以降を外して保存するため、効果がなかった） */
-const CACHE_NAME = 'ppl-cache-v256';
+const CACHE_NAME = 'ppl-cache-v257';
 const FONT_CACHE_NAME = 'ppl-fonts-v1'; /* フォント専用の保存庫。版を上げても消さない（下の FONT_FILES 用） */
 const FONT_FILES = [
   './noto-sans-jp-400.woff2',

@@ -497,19 +497,25 @@ async function main() {
     T.setViewSplit('PPL'); T.renderTop();
     return okOpts && okSel && okCur && okCancel && JSON.stringify(dumpStorage()) === before;
   });
-  test('ホーム最上段に使う分割の変更ボタン', () => {
-    /* 左上に「分割法：（使う分割の名前）を変更」。見るモードでも名前はアクティブ側のままで、ボタンは表示したまま */
+  test('ホーム最上段の分割変更ボタンは見るモードの時だけ', () => {
+    /* 普段（使う分割を表示中）は左上に出さない。見るモード（使っていない分割を表示中）だけ左上に出し、名前は使う分割のまま。
+       「編集」は常時右端で、白文字＋金下線・分割変更ボタンと同じ高さ */
     const doc = W.document;
     const home = doc.getElementById('tabContentHome');
     T.setSplit('PPL', null); T.setViewSplit('PPL'); T.renderHome();
-    const btnP = home.querySelector('.hm-split-btn');
     const editP = home.querySelector('.hm-util-btn');
-    const okP = !!btnP && btnP.textContent === '分割法：PPL を変更' && !!editP && editP.textContent === '編集';
+    const utilP = home.querySelector('.hm-util');
+    const okP = !home.querySelector('.hm-split-btn') && !!editP && editP.textContent === '編集' &&
+      Math.abs(editP.getBoundingClientRect().right - utilP.getBoundingClientRect().right) <= 1; /* ボタンが無くても編集は右端 */
+    const csE = W.getComputedStyle(editP);
+    const okStyle = csE.color === 'rgb(236, 232, 221)' && csE.borderBottomWidth === '1px' && csE.borderBottomStyle === 'solid'; /* 白文字＋金下線 */
     T.setViewSplit('UL'); T.renderHome();
     const btnV = home.querySelector('.hm-split-btn');
-    const okView = !!btnV && btnV.textContent === '分割法：PPL を変更'; /* 見る分割ではなく使う分割の名前 */
+    const editV = home.querySelector('.hm-util-btn');
+    const okView = !!btnV && btnV.textContent === '分割法：PPL を変更' && /* 見る分割ではなく使う分割の名前 */
+      !!editV && Math.abs(btnV.getBoundingClientRect().height - editV.getBoundingClientRect().height) <= 1; /* 高さが揃う */
     T.setViewSplit('PPL'); T.renderHome();
-    return okP && okView && !!home.querySelector('.hm-split-btn');
+    return okP && okStyle && okView && !home.querySelector('.hm-split-btn');
   });
   test('使う分割の選択モーダルと確認ダイアログ', async () => {
     /* 選択肢は名前＋回し方で、今の分割に印。同じ分割はダイアログなし、別の分割は確認ダイアログ、キャンセルでは何も変わらない */
@@ -517,6 +523,13 @@ async function main() {
     T.setSplit('PPL', null); T.setViewSplit('PPL');
     const before = JSON.stringify(dumpStorage());
     W.pickUseSplit();
+    const picker = doc.getElementById('useSplitPicker');
+    const csP = picker ? W.getComputedStyle(picker) : null;
+    const boxP = picker ? picker.querySelector('.modal-box').getBoundingClientRect() : null;
+    const cancelP = picker ? picker.querySelector('.modal-actions button').getBoundingClientRect() : null;
+    const okCenter = !!csP && csP.position === 'fixed' && csP.display === 'flex' && csP.alignItems === 'center' && csP.justifyContent === 'center' &&
+      !!boxP && Math.abs((boxP.left + boxP.right) / 2 - 190) <= 30 && Math.abs((boxP.top + boxP.bottom) / 2 - 350) <= 30 &&
+      !!cancelP && cancelP.top >= 0 && cancelP.bottom <= 700; /* 選択画面は画面中央で、キャンセルが見切れない */
     const opts = Array.from(doc.querySelectorAll('#useSplitPicker .pk-opt'));
     const okOpts = opts.length === 2 && opts[0].dataset.v === 'PPL' && opts[0].classList.contains('cur') && opts[0].getAttribute('aria-current') === 'true' &&
       opts[0].textContent.includes('PPL') && opts[0].textContent.includes('PUSH → PULL → LEGS → Other') &&
@@ -527,6 +540,8 @@ async function main() {
     doc.querySelector('#useSplitPicker .pk-opt[data-v="UL"]').click(); /* 別の分割：確認ダイアログが出る */
     await new Promise(r => setTimeout(r, 30));
     const modal = doc.getElementById('modal');
+    const boxM = modal ? modal.querySelector('.modal-box').getBoundingClientRect() : null;
+    const okDlgCenter = !!boxM && Math.abs((boxM.left + boxM.right) / 2 - 190) <= 30 && Math.abs((boxM.top + boxM.bottom) / 2 - 350) <= 30; /* 確認ダイアログも画面中央 */
     const okDlg = !!modal && modal.textContent.includes('分割法を変更しますか？') && modal.textContent.includes('PPL から Upper / Lower に変更します') &&
       modal.textContent.includes('初日（Upper）から回し直します') && modal.textContent.includes('記録やメニューは消えません');
     const btns = modal ? Array.from(modal.querySelectorAll('.modal-actions button')) : [];
@@ -535,7 +550,7 @@ async function main() {
     await new Promise(r => setTimeout(r, 30));
     const okCancel = !doc.getElementById('modal') && T.splitState().id === 'PPL' && JSON.stringify(dumpStorage()) === before;
     ['useSplitPicker', 'modal'].forEach(id => { const e = doc.getElementById(id); if (e) e.remove(); }); /* 後始末 */
-    return okOpts && okSame && okDlg && okBtns && okCancel;
+    return okCenter && okOpts && okSame && okDlg && okDlgCenter && okBtns && okCancel;
   });
   test('使う分割の変更が保存され、前の分割のanchorが残る', () => {
     T.setSplit('PPL', iso(-10)); /* PPL の anchor を立てておく */
