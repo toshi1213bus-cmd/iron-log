@@ -61,7 +61,7 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v264';
+const APP_VER = 'v265';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 24143, hash: 'bcfa91bd84e6' },
   { name: 'app-core.js', size: 88239, hash: '642ce66e4cbb' },
@@ -69,7 +69,7 @@ const EXPECTED_FILES = [
   { name: 'extras.js', size: 356058, hash: '304d016ebdf5' },
   { name: 'theme.css', size: 149998, hash: 'aa21f6e05414' },
   { name: 'bg.css', size: 1896111, hash: '9595c16a2579', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: '2d0ab58805a5' }
+  { name: 'sw.js', size: 7799, hash: '18f1afb4fd15' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -1728,6 +1728,30 @@ async function main() {
   });
 
   test('容量警告の判定', () => T.usageWarn(5 * 1024 * 1024 * 0.8) === true && T.usageWarn(1024) === false && T.KCAL_PER_MIN === 3.5);
+
+  /* 食品辞書（foods-data.js）の形式チェック。kcalとPFCの整合は見ない
+     （食物繊維・アルコールの都合で合わないのが正しい食品があるため） */
+  test('食品辞書の形式（名前・PFCの欠けと重複）', () => {
+    const d = W.PPLFoodData;
+    if (!d || !Array.isArray(d.groups) || !d.groups.length) throw new Error('食品辞書が読み込めていません');
+    const bad = [], seen = new Set();
+    let items = 0;
+    d.groups.forEach(g => {
+      if (!g || !g.n || !Array.isArray(g.ks) || !g.ks.length) { bad.push('空のグループ: ' + ((g && g.n) || '名前なし')); return; }
+      g.ks.forEach(k => {
+        items++;
+        const label = (k && k.fn) || '名前なしの食品';
+        if (!k || !k.fn || !k.tn) bad.push(label + ': 名前が欠けています');
+        ['kcal', 'p', 'f', 'c'].forEach(key => {
+          if (!k || typeof k[key] !== 'number' || !isFinite(k[key]) || k[key] < 0) bad.push(label + ': ' + key + ' が数値ではありません');
+        });
+        if (k && k.fn) { if (seen.has(k.fn)) bad.push(label + ': 名前が重複しています'); seen.add(k.fn); }
+      });
+    });
+    if (!items) throw new Error('食品が1件もありません');
+    if (bad.length) throw new Error(bad.slice(0, 5).join('／') + (bad.length > 5 ? '（他' + (bad.length - 5) + '件）' : ''));
+    return true;
+  });
 
   document.getElementById('ver').textContent = '対象: アプリ ' + APP_VER + '／' + T.version + '（診断' + (tests.length + 1) + '項目）';
   const fileRows = await checkFiles(); /* 読み取りだけなので、実データの退避より先に行う */
