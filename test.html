@@ -265,7 +265,7 @@ async function main() {
   test('UL定義の形', () => {
     const u = T.splits.UL, p = T.splits.PPL;
     return u.name === 'Upper / Lower' && eq(u.days, ['UPPER', 'LOWER', 'OTHER']) && eq(u.analysisDays, ['UPPER', 'LOWER']) &&
-      u.daysLine === '上半身 → 下半身 → その他' && u.sub.UPPER === '胸・肩・背中・腕' && u.sub.LOWER === '脚・お尻' && u.sub.OTHER === 'その他' &&
+      u.daysLine === 'Upper → Lower → Other' && u.sub.UPPER === '胸・肩・背中・腕' && u.sub.LOWER === '脚・お尻' && u.sub.OTHER === 'その他' &&
       eq(u.recH, { UPPER: 60, LOWER: 72, OTHER: 36 }) && eq(p.recH, { PUSH: 48, PULL: 60, LEGS: 72, OTHER: 36 }) && p.sub.OTHER === 'その他' &&
       eq(u.musGroups.map(g => g[0]), ['UPPER', 'LOWER', 'OTHER']) && eq(p.musGroups.map(g => g[0]), ['PUSH', 'PULL', 'LEGS', 'OTHER']) && u.musGroups[2][1] === null;
   });
@@ -363,6 +363,52 @@ async function main() {
     const after = { sum: T.anSummaryHtml(), sets: T.partSetsHtml(), mus: T.muscleBlockHtml(), rec: T.recoveryHtml(), rep: JSON.stringify(T.aiReport()) };
     return okSum && okSets && okMus && okRec && rep.length > 0 && eq(after, before);
   });
+  test('UL表示でPPL時代のOTHERがまとめに出ない', () => {
+    /* OTHER は両分割で共有の種類だが、まだ使っていない UL を見ている間は、PPL 時代の OTHER 記録を日タイプ単位のまとめに数えない。
+       部位別（層B）は従来どおり全期間ぶん出す。PPL を見ている間は従来どおり数える */
+    T.swap({ workouts: [
+      { id: 'e1', name: 'ベンチプレス', dateStr: iso(0), setList: [{ weight: 60, reps: 10 }] },
+      { id: 'e2', name: '腹筋ローラー', dateStr: iso(0), setList: [{ weight: 0, reps: 10 }] },
+      { id: 'e3', name: '腹筋ローラー', dateStr: iso(-1), setList: [{ weight: 0, reps: 10 }] }
+    ], cardios: [], dayPplMap: { [iso(0)]: 'OTHER', [iso(-1)]: 'OTHER' }, goalsData: {},
+      muscleData: { 'ベンチプレス': { chest: 1 }, '腹筋ローラー': { abs: 1 } } });
+    const vol = T.volByDay();
+    T.setViewSplit('UL');
+    const r = T.trainIn(vol, () => true, T.viewDef().days);
+    const rep = JSON.stringify(T.aiReport());
+    const mus = T.muscleBlockHtml();
+    const absSeg = (mus.split('data-musrow="abs"')[1] || '').split('data-musrow=')[0];
+    const okTrain = r.days === 0 && r.vol === 0 && r.by.OTHER.days === 0;
+    const okRep = !rep.includes('トレ2日') && !rep.includes('総負荷600kg');
+    const okMus = /dt-v">[1-9]/.test(absSeg); /* 部位別は PPL 時代の記録も従来どおり数字が出る */
+    T.setViewSplit('PPL');
+    const rp = T.trainIn(vol, () => true, T.viewDef().days);
+    T.swap(fx);
+    return okTrain && okRep && okMus && rp.by.OTHER.days === 2 && rp.days === 2 && rp.vol === 600;
+  });
+  test('ULのanchor以降の記録だけがULのまとめに出る', () => {
+    /* UL を一度使った想定（anchor あり）：anchor より前の OTHER／UPPER は数えず、anchor 以降だけを数える */
+    T.swap({ workouts: [
+      { id: 'f1', name: '腹筋ローラー', dateStr: iso(-3), setList: [{ weight: 0, reps: 10 }] },
+      { id: 'f2', name: 'ダンベルプレス', dateStr: iso(-2), setList: [{ weight: 20, reps: 10 }, { weight: 20, reps: 10 }] },
+      { id: 'f3', name: '腹筋ローラー', dateStr: iso(-1), setList: [{ weight: 0, reps: 10 }] },
+      { id: 'f4', name: 'ダンベルプレス', dateStr: iso(0), setList: [{ weight: 20, reps: 10 }] }
+    ], cardios: [], dayPplMap: { [iso(-3)]: 'OTHER', [iso(-2)]: 'UPPER', [iso(-1)]: 'OTHER', [iso(0)]: 'UPPER' }, goalsData: {} });
+    const vol = T.volByDay();
+    T.setSplit('UL', iso(-1)); /* UL の anchor だけを立てる */
+    T.setSplit('PPL', null); /* 使う分割は PPL のままに戻す */
+    T.setViewSplit('UL');
+    const r = T.trainIn(vol, () => true, T.viewDef().days);
+    const sets = T.partSetsHtml();
+    const mUp = sets.match(/hm-lb">UPPER<\/span><\/div><div style="display:flex;align-items:center;margin-top:2px"><span style="white-space:nowrap"><span class="dt-v">(\d+)<\/span>/);
+    const okTrain = r.by.OTHER.days === 1 && r.by.UPPER.days === 1 && r.days === 2 && r.vol === 200;
+    const okSets = !!mUp && mUp[1] === '1'; /* 今週のセット数：anchor 以降の UPPER（今日の1セット）だけ */
+    T.setSplit('UL', null);
+    T.setSplit('PPL', null);
+    T.setViewSplit('PPL');
+    T.swap(fx);
+    return okTrain && okSets;
+  });
   test('ULの部位別ブロックは全16部位が出る（OTHERは残り）', () => {
     /* UL の OTHER 見出しは固定リストではなく「UPPER/LOWER に入らない残り」。全16部位がどれかの見出しに1回ずつ出て、OTHER には前腕・腹筋（MUSCLES の順）が残りとして出る */
     T.setViewSplit('UL');
@@ -401,8 +447,8 @@ async function main() {
     const todayU = doc.getElementById('topToday').textContent;
     T.setViewSplit('PPL'); T.renderTop();
     const todayBack = doc.getElementById('topToday').textContent;
-    return head === '現在の分割' && pick === '分割選択' && nameP === 'PPL' && lineP === 'PUSH → PULL → LEGS → その他' &&
-      nameU === 'Upper / Lower' && lineU === '上半身 → 下半身 → その他' &&
+    return head === '現在の分割' && pick === '分割選択' && nameP === 'PPL' && lineP === 'PUSH → PULL → LEGS → Other' &&
+      nameU === 'Upper / Lower' && lineU === 'Upper → Lower → Other' &&
       note.includes('Upper / Lower を表示しています') && note.includes('記録は PPL で行います') &&
       !note.includes('の今日：') && todayP.includes('PUSH') && todayU.includes('UPPER') && todayP !== todayU && todayBack === todayP;
   });

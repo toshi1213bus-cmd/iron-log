@@ -254,14 +254,25 @@ function volByDay() {
   workouts.forEach(w => { m[w.dateStr] = (m[w.dateStr] || 0) + w.setList.reduce((a, s) => a + s.weight * s.reps, 0); });
   return m;
 }
+/* 見る分割の「時代」：日タイプ単位のまとめ（trainIn 系と部位別セット数）は、その分割が有効になった日（anchor）以降の記録だけを数える。
+   OTHER のように両分割で共有の種類でも、別の分割の時代の記録はその分割のまとめに出さない。
+   anchor がある分割は anchor 以降のみ。使う分割で anchor が無い場合は従来どおり全記録を数える。
+   使っていない分割で anchor が無い場合は、その分割の時代はまだ始まっていないので記録は数えない。
+   部位別の集計（muscleAgg 系）は対象外で、従来どおり全期間ぶんを出す */
+function inViewEra(d) {
+  const a = splitAnchors[viewSplitId] || null;
+  if (a) return d >= a;
+  return viewSplitId === splitId;
+}
 /* 期間 test(dateStr) 内のトレ集計：全体と日タイプ別の日数・総負荷（部位別を丸めてから全体へ足す＝内訳と合計が必ず合う）。
    バケツは全語彙ぶん用意し、types を渡したときは全体（days/vol）をその集合の分だけで集計する（まとめの表示行と合計を一致させるため）。
-   types を渡さないときは従来どおり全バケツの合計 */
+   types を渡さないときは従来どおり全バケツの合計。
+   対象は期間 test に加えて見る分割の時代（inViewEra）の中だけ */
 function trainIn(vol, test, types) {
   const r = { days: 0, vol: 0, by: {} };
   PPL_TYPES.forEach(t => { r.by[t] = { days: 0, vol: 0 }; });
   Object.keys(vol).forEach(d => {
-    if (!test(d)) return;
+    if (!test(d) || !inViewEra(d)) return;
     const t = r.by[pplOf(d)] ? pplOf(d) : 'OTHER';
     r.by[t].days++;
     r.by[t].vol += vol[d];
@@ -450,7 +461,7 @@ function partSetsHtml() {
   const aDays = viewDef().analysisDays; /* 集計する日の列は見ている分割の定義から引く（PPL では PUSH/PULL/LEGS） */
   const c = {};
   aDays.forEach(t => { c[t] = 0; });
-  workouts.forEach(w => { if (!test(w.dateStr)) return; const p = pplOf(w.dateStr); if (Object.prototype.hasOwnProperty.call(c, p)) c[p] += (w.setList || []).length; });
+  workouts.forEach(w => { if (!test(w.dateStr) || !inViewEra(w.dateStr)) return; const p = pplOf(w.dateStr); if (Object.prototype.hasOwnProperty.call(c, p)) c[p] += (w.setList || []).length; }); /* 見る分割の時代の中だけ数える（trainIn と同じ） */
   let h = '<div class="bg-gray-800 border border-gray-700 rounded-2xl" style="margin-top:12px"><div class="dt-sec">' + (wkMode ? '今週のセット数' : '今月のセット数') + '</div><div class="hm-sub" style="padding:0 16px 6px">目安 ' + lo + '〜' + hi + 'セット（帯の範囲）</div><div class="dt-n">';
   aDays.forEach(t => {
     const n = c[t];
@@ -5318,7 +5329,7 @@ function hiitFinish() {
 })();
 
 window.PPLTest = {
-  version: 'extras v69',
+  version: 'extras v70',
   dstr: dstr, fmtD: fmtD, trendOf: trendOf, seriesAll: seriesAll, maxWeightOf: maxWeightOf,
   volByDay: volByDay, trainIn: trainIn, cardioIn: cardioIn, cardioKcalPerMin: cardioKcalPerMin,
   achievements: achievements, profileStats: profileStats, shareDayCard: shareDayCard,

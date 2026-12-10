@@ -24,7 +24,7 @@ const SPLITS = {
     name: 'PPL',
     days: ['PUSH', 'PULL', 'LEGS', 'OTHER'],
     analysisDays: ['PUSH', 'PULL', 'LEGS'],
-    daysLine: 'PUSH → PULL → LEGS → その他',
+    daysLine: 'PUSH → PULL → LEGS → Other',
     sub: { PUSH: '胸・肩・三頭', PULL: '背中・二頭', LEGS: '脚', OTHER: 'その他' },
     recH: { PUSH: 48, PULL: 60, LEGS: 72, OTHER: 36 },
     musGroups: [
@@ -38,7 +38,7 @@ const SPLITS = {
     name: 'Upper / Lower',
     days: ['UPPER', 'LOWER', 'OTHER'],
     analysisDays: ['UPPER', 'LOWER'],
-    daysLine: '上半身 → 下半身 → その他',
+    daysLine: 'Upper → Lower → Other',
     sub: { UPPER: '胸・肩・背中・腕', LOWER: '脚・お尻', OTHER: 'その他' },
     recH: { UPPER: 60, LOWER: 72, OTHER: 36 },
     musGroups: [
