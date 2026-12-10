@@ -109,6 +109,11 @@ function ask(msg, ok) {
 }
 window.askConfirm = ask;
 
+/* 日タイプの表示名：内部キー SHOULDER は保存・集計の名前なので変えず、画面表示だけ Shoulder & Arms にする。
+   横幅が足りない場所（大見出し・チップ・タブ・52px列・セット数の列）は & Arms を2行目に落とす */
+const dayLabel = t => t === 'SHOULDER' ? 'Shoulder & Arms' : t;
+const dayLabelBr = t => t === 'SHOULDER' ? 'Shoulder<br>& Arms' : t;
+
 /* ===== 部位分類の選択モーダル（履歴・日付シート共通。ブラウザ標準の <select> は使わない）
    確認ダイアログ（#modal）と同じ黒×金。現在の部位は金文字＋チェック。タップで即反映して閉じる／キャンセル・背景タップで閉じる ===== */
 window.pickPpl = function (d) {
@@ -124,7 +129,7 @@ window.pickPpl = function (d) {
   o.setAttribute('aria-modal', 'true');
   o.innerHTML = '<div class="modal-box"><p>部位を選択</p><div class="pk-list">' +
     opts.map(t => '<button type="button" class="pk-opt' + (t === cur ? ' cur' : '') + '" data-v="' + t + '"' +
-      (t === cur ? ' aria-current="true"' : '') + '>' + t + '</button>').join('') +
+      (t === cur ? ' aria-current="true"' : '') + '>' + dayLabel(t) + '</button>').join('') +
     '</div><div class="modal-actions"><button type="button" data-v="">キャンセル</button></div></div>';
   o.addEventListener('click', e => {
     const b = e.target.closest('button');
@@ -312,7 +317,7 @@ function anSection(note, cur, prev, cc, cp) {
     '<div class="an-hd"><span class="hm-lb">部位別</span><span class="hm-lb">回数</span><span class="hm-lb">総負荷量</span></div>';
   viewDef().days.forEach(t => {
     const a = cur.by[t], b = prev.by[t];
-    h += '<div class="an-part"><span class="an-t">' + t + '</span>' +
+    h += '<div class="an-part"><span class="an-t' + (t === 'SHOULDER' ? ' an-t-long' : '') + '">' + dayLabelBr(t) + '</span>' +
       '<div class="an-c"><span class="dt-v">' + a.days + '<span class="dt-u">日</span></span>' + bdg(a.days, b.days, '日') + '</div>' +
       '<div class="an-c"><span class="dt-v">' + nf(a.vol) + '<span class="dt-u">kg</span></span>' + bdg(a.vol, b.vol, 'kg') + '</div></div>';
   });
@@ -463,12 +468,12 @@ function partSetsHtml() {
   const c = {};
   aDays.forEach(t => { c[t] = 0; });
   workouts.forEach(w => { if (!test(w.dateStr) || !inViewEra(w.dateStr)) return; const p = pplOf(w.dateStr); if (Object.prototype.hasOwnProperty.call(c, p)) c[p] += (w.setList || []).length; }); /* 見る分割の時代の中だけ数える（trainIn と同じ） */
-  let h = '<div class="bg-gray-800 border border-gray-700 rounded-2xl" style="margin-top:12px"><div class="dt-sec">' + (wkMode ? '今週のセット数' : '今月のセット数') + '</div><div class="hm-sub" style="padding:0 16px 6px">目安 ' + lo + '〜' + hi + 'セット（帯の範囲）</div><div class="dt-n">';
+  let h = '<div class="bg-gray-800 border border-gray-700 rounded-2xl" style="margin-top:12px"><div class="dt-sec">' + (wkMode ? '今週のセット数' : '今月のセット数') + '</div><div class="hm-sub" style="padding:0 16px 6px">目安 ' + lo + '〜' + hi + 'セット（帯の範囲）</div><div class="dt-n' + (aDays.length > 3 ? ' dt-n-wrap' : '') + '">';
   aDays.forEach(t => {
     const n = c[t];
     /* ラベルはチップ化：少なめ=down（赤字赤枠）／目安内=up（金枠金字）／多め=same（薄灰の枠と字） */
     const st = n < lo ? '<span class="an-bd down">少なめ</span>' : (n <= hi ? '<span class="an-bd up">目安内</span>' : '<span class="an-bd same">多め</span>');
-    h += '<div style="margin-bottom:10px"><div><span class="hm-lb">' + t + '</span></div>' +
+    h += '<div style="margin-bottom:10px"><div><span class="hm-lb">' + dayLabelBr(t) + '</span></div>' +
       '<div style="display:flex;align-items:center;margin-top:2px"><span style="white-space:nowrap"><span class="dt-v">' + n + '</span><span class="dt-u">セット</span></span><span style="margin-left:8px">' + st + '</span></div>';
     const pct = Math.min(n, scale) / scale * 100;
     h += '<div style="position:relative;height:6px;border-radius:3px;background:var(--line);margin-top:4px">' +
@@ -543,7 +548,7 @@ function muscleRowsHtml(agg, volAgg, prevVolAgg) {
       mids = MUSCLES.map(m => m.id).filter(id => !used.has(id));
     }
     if (!mids.length) return; /* 展開後に部位が0件の見出しはブロックごと出さない（FB の OTHER は FULL が全部位を含むため残りが無い） */
-    h += '<div class="mus-grp"><span class="an-t">' + g[0] + '</span></div>';
+    h += '<div class="mus-grp"><span class="an-t">' + dayLabel(g[0]) + '</span></div>';
     mids.forEach(mid => { const m = MUSCLES.find(x => x.id === mid); if (!m) return;
     const v = agg.tot[m.id];
     const vol = volAgg.tot[m.id], pv = prevVolAgg.tot[m.id];
@@ -1383,10 +1388,10 @@ function aiReport() {
       const mn = parts.reduce((a, b) => b.d < a.d ? b : a, parts[0]);
       const bl = [];
       if (zeros.length && zeros.length < parts.length) {
-        bl.push('部位バランス：' + zeros.join('・') + 'は' + P + 'まだ実施なし。最多は' + mx.t + '（' + mx.d + '日）。');
-        bl.push('次に' + zeros[0] + 'を入れると全体のバランスが整います。');
-      } else if (mx.d === mn.d) bl.push('部位バランス：' + parts.map(x => x.t).join('・') + 'を均等に回せています。');
-      else bl.push('部位バランス：' + mx.t + 'が最多（' + mx.d + '日）、' + mn.t + 'が最少（' + mn.d + '日）。');
+        bl.push('部位バランス：' + zeros.map(dayLabel).join('・') + 'は' + P + 'まだ実施なし。最多は' + dayLabel(mx.t) + '（' + mx.d + '日）。');
+        bl.push('次に' + dayLabel(zeros[0]) + 'を入れると全体のバランスが整います。');
+      } else if (mx.d === mn.d) bl.push('部位バランス：' + parts.map(x => dayLabel(x.t)).join('・') + 'を均等に回せています。');
+      else bl.push('部位バランス：' + dayLabel(mx.t) + 'が最多（' + mx.d + '日）、' + dayLabel(mn.t) + 'が最少（' + mn.d + '日）。');
       secs.push({ t: '部位バランス', lines: bl });
     }
     const cl = [];
@@ -1537,7 +1542,7 @@ function renderTop() {
      どの分割でも必ず部位＋説明の下の行（グリッドの3行目）に置く */
   sub.innerHTML = '<span class="tt-grid"><span class="tt-h">今日の部位</span>' +
     arrowHtml(-1, 'tt-arrow-prev', '前の部位へ', '‹') +
-    '<span class="tt-main"><span class="tt-part">' + (viewDef().labels && viewDef().labels[type] || type) + '</span><span class="tt-sub">' + (TT_SUB[type] || '') + '</span>' +
+    '<span class="tt-main"><span class="tt-part">' + (viewDef().labels && viewDef().labels[type] || dayLabelBr(type)) + '</span><span class="tt-sub">' + (TT_SUB[type] || '') + '</span>' +
     (names.length && !allDone ? '<span class="tt-prog">' + doneN + '/' + names.length + ' 種目完了</span>' : '') + '</span>' +
     (allDone ? TT_MEDAL_HTML : '') +
     arrowHtml(1, 'tt-arrow-next', '次の部位へ', '›') +
@@ -1737,7 +1742,7 @@ function recoveryHtml() {
       pct = Math.min(100, Math.floor(elapsed / vd.recH[t] * 100));
       remain = Math.max(0, Math.ceil(vd.recH[t] - elapsed));
     }
-    return '<div class="rc-row"><span class="rc-pt">' + t + '</span>' +
+    return '<div class="rc-row"><span class="rc-pt' + (t === 'SHOULDER' ? ' rc-pt-long' : '') + '">' + dayLabelBr(t) + '</span>' +
       '<span class="rc-bar"><i style="width:' + pct + '%"></i></span>' +
       '<span class="rc-st' + (pct < 70 ? ' rest' : '') + '">' + (pct >= 100 ? '回復済' : 'あと' + remain + '時間') + '（' + pct + '%）</span></div>';
   }).join('');
@@ -3780,21 +3785,21 @@ function renderHome() {
   const vDays = viewing ? viewDef().days : TYPES;
   const type = viewing ? (vDays.includes(viewTypeSel) ? viewTypeSel : todayTypeForView(viewSplitId)) : todayType();
   const chipFn = viewing ? 'homeViewType' : 'homeType';
-  const chips = vDays.map(t => '<button type="button" class="' + (t === type ? 'cur' : '') + '" onclick="' + chipFn + '(\'' + t + '\')">' + t + '</button>').join('');
+  const chips = vDays.map(t => '<button type="button" class="' + (t === type ? 'cur' : '') + '" onclick="' + chipFn + '(\'' + t + '\')">' + dayLabelBr(t) + '</button>').join('');
   const names = menuData[menuKey(viewSplitId, type)].on; /* ホームの並びは見る分割に従うので、メニューも見る分割のものを出す */
   homeNames = names;
   const todays = workouts.filter(w => w.dateStr === today);
   const doneN = names.filter(n => todays.some(t => t.name.trim() === n)).length;
   /* 完遂朱印はトップの「今日の部位」へ移動した（renderTop）。ホーム最上段には出さない */
   /* 分割変更ボタンは見るモード（使っていない分割を表示中）の時だけ左上に出す。普段は出さず、編集だけを右端に残す */
-  let h = '<div class="hm-util">' + (viewing ? '<button type="button" class="hm-split-btn" onclick="pickUseSplit()">分割法：' + splitDef().name + ' を変更</button>' : '') + '<button type="button" class="hm-util-btn gold" onclick="openEditPage()">編集</button></div><div class="hm-card"><div class="hm-pad"><div class="hm-top"><div class="hm-big">' + (viewDef().labels && viewDef().labels[type] || type) +
+  let h = '<div class="hm-util">' + (viewing ? '<button type="button" class="hm-split-btn" onclick="pickUseSplit()">分割法：' + splitDef().name + ' を変更</button>' : '') + '<button type="button" class="hm-util-btn gold" onclick="openEditPage()">編集</button></div><div class="hm-card"><div class="hm-pad"><div class="hm-top"><div class="hm-big">' + (viewDef().labels && viewDef().labels[type] || dayLabelBr(type)) +
     '</div></div><div class="hm-word"><span class="hm-word-lb">ゴリラの一言</span>' + escapeHtml(gorillaWord()) + '</div><div class="hm-ord">' + chips + '</div></div></div>';
   if (!names.length) {
     if (viewing) {
       /* 見るモードで空の時：記録できる旨は書かず、入力の案内だけにする（編集は見る分割の編集としてそのまま開ける） */
-      el.innerHTML = h + '<div class="hm-card"><div class="hm-pad"><div class="hm-empty-ttl">' + type + ' のメニューはまだ空です</div><div class="hm-empty-txt">種目を入力してください。登録すると、ここに ' + type + ' のメニューが並びます。</div><button type="button" class="hm-empty-btn" onclick="openEditPage()">種目・メニューを編集</button><div class="hm-empty-note">編集はホーム右上の「編集」からもできます。</div></div></div>';
+      el.innerHTML = h + '<div class="hm-card"><div class="hm-pad"><div class="hm-empty-ttl">' + dayLabel(type) + ' のメニューはまだ空です</div><div class="hm-empty-txt">種目を入力してください。登録すると、ここに ' + dayLabel(type) + ' のメニューが並びます。</div><button type="button" class="hm-empty-btn" onclick="openEditPage()">種目・メニューを編集</button><div class="hm-empty-note">編集はホーム右上の「編集」からもできます。</div></div></div>';
     } else {
-      el.innerHTML = h + '<div class="hm-card"><div class="hm-pad"><div class="hm-empty-ttl">' + type + ' のメニューはまだ空です</div><div class="hm-empty-txt">まずは種目を登録しましょう。登録すると、ここに今日のメニューが並んで、そのまま記録できるようになります。</div><button type="button" class="hm-empty-btn" onclick="openEditPage()">種目・メニューを編集</button><div class="hm-empty-note">次からも、編集はホーム右上の「編集」からできます。</div></div></div>';
+      el.innerHTML = h + '<div class="hm-card"><div class="hm-pad"><div class="hm-empty-ttl">' + dayLabel(type) + ' のメニューはまだ空です</div><div class="hm-empty-txt">まずは種目を登録しましょう。登録すると、ここに今日のメニューが並んで、そのまま記録できるようになります。</div><button type="button" class="hm-empty-btn" onclick="openEditPage()">種目・メニューを編集</button><div class="hm-empty-note">次からも、編集はホーム右上の「編集」からできます。</div></div></div>';
     }
     return;
   }
@@ -3898,7 +3903,7 @@ function renderEditor() {
     if (!m.on.includes(n) && !m.off.includes(n)) pastCache.push(n);
   });
   calcMeSug(keep);
-  const tabs = viewDef().days.map(t => '<button type="button" data-act="type" data-t="' + t + '" class="' + (t === editType ? 'cur' : '') + '">' + t + '</button>').join(''); /* タブは見ている分割の日のみ */
+  const tabs = viewDef().days.map(t => '<button type="button" data-act="type" data-t="' + t + '" class="' + (t === editType ? 'cur' : '') + '">' + dayLabelBr(t) + '</button>').join(''); /* タブは見ている分割の日のみ */
   const rows = m.on.map((n, i) => '<div class="me-row"><div class="me-name">' + escapeHtml(n) + '</div><div class="me-ops">' +
     '<button type="button" data-act="up" data-i="' + i + '"' + (i === 0 ? ' disabled' : '') + '>▲</button>' +
     '<button type="button" data-act="down" data-i="' + i + '"' + (i === m.on.length - 1 ? ' disabled' : '') + '>▼</button>' +
@@ -4067,7 +4072,7 @@ function renderMenuSummary() {
   const el = document.getElementById('menuSummary');
   if (!el) return;
   ensureMenu();
-  el.innerHTML = viewDef().days.map(t => { const td = tplData[menuKey(viewSplitId, t)]; return '<div class="ms-row"><span class="ms-t">' + t + '</span><div class="ms-slots">' +
+  el.innerHTML = viewDef().days.map(t => { const td = tplData[menuKey(viewSplitId, t)]; return '<div class="ms-row"><span class="ms-t' + (t === 'SHOULDER' ? ' ms-t-long' : '') + '">' + dayLabelBr(t) + '</span><div class="ms-slots">' +
     td.slots.map((s, i) => '<button type="button" class="ms-slot' + (i === td.idx ? ' on' : '') + '" onclick="tplSelect(\'' + t + '\',' + i + ')">' + escapeHtml(s.name) +
       '</button>').join('') +
     '</div></div>'; }).join('');
@@ -4114,7 +4119,7 @@ function sheetHtml(d) {
   const cs = cardios.filter(c => c.dateStr === d);
   const cur = pplOf(d);
   let h = '<div class="sh-head' + (items.length ? ' has-share' : '') + '"><span class="text-sm font-bold text-orange-400">' + fmtD(d) + '</span>' +
-    '<button type="button" class="ppl-btn" aria-haspopup="dialog" onclick="pickPpl(\'' + d + '\')">' + cur + '</button>' +
+    '<button type="button" class="ppl-btn" aria-haspopup="dialog" onclick="pickPpl(\'' + d + '\')">' + dayLabel(cur) + '</button>' +
     (items.length ? '<button type="button" class="sh-share" data-sh="share">共有</button>' : '') +
     '<button type="button" class="sh-x" data-sh="close" aria-label="閉じる">✕</button></div><div class="sh-body">';
   h += '<div class="sh-sec">修行</div>';

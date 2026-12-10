@@ -898,6 +898,9 @@ button:active { transform: scale(.95); }
 .pt-sel-rm { fill: none; stroke: #d96b66; stroke-width: 1.4; }
 .an-pers { margin-top: 8px; }
 #anLower .dt-n { padding: 0 14px; } /* 週間セット数の行を上のカードの中身（14px）に合わせる。並び順変更でコンテナが #anCard→#anLower に分かれたため追随 */
+#anLower .dt-n-wrap { flex-wrap: wrap; } /* セット数が4項目（Bro Split）の時だけ2段に：1段目3つ・2段目は1つ目の下に同じ幅で置く */
+#anLower .dt-n-wrap > div { flex: 0 0 calc((100% - 28px) / 3); min-width: 0; }
+.an-t-long, .rc-pt-long, .ms-t-long { letter-spacing: .02em; line-height: 1.35; } /* Shoulder & Arms を52px列に2行で収める（1行目 Shoulder の字間だけ詰める） */
 #anLower .mus-grid { padding: 0 14px; } /* 部位別グリッドも同じ14pxに合わせる。同上 */
 #analysisBody .an-modes, #analysisBody .an-pers { padding-left: 14px; padding-right: 14px; } /* 月間推移のボタン行も14pxに */
 .pt-hit { cursor: pointer; }
@@ -1247,7 +1250,7 @@ body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 #topMeal .ml-note{padding-left:32px;} /* 身体データ未入力時の注記の左端も見出し・合計に揃える */
 /* ===== トップの「現在の分割」セクション（見る切り替え。「今日の部位」と同じ体裁：見出し行＋大きい分割名＋薄灰色の回し方。
    見出し行の右端の「分割選択」は記録アクション（.gr-btn：白文字＋金下線）を使い、タブ並びは廃した ===== */
-#topViewSplit{margin-top:14px; border-top:1px solid var(--gold-line); padding-top:8px;}
+#topViewSplit{margin-top:0; padding-top:8px;} /* 掲示板のすぐ下にくっつける（区切りは掲示板の下二重線。細い金線は重なるので外した） */
 #topViewSplit .vs-head{display:flex; align-items:center; justify-content:space-between; margin-left:48px; margin-right:16px;} /* 見出しの左端は「今日の部位」の部位名に揃える（右端の分割選択はそのまま） */
 #topViewSplit .vs-head .gr-btn{margin-bottom:10px;} /* 見出し（.mh-h）の下余白と高さを揃える */
 #topViewSplit .vs-main{display:flex; align-items:baseline; flex-wrap:wrap; column-gap:10px; margin-left:48px; margin-right:16px;} /* 分割名・回し方の左端も部位名に揃える */

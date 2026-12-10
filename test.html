@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v269';
+const APP_VER = 'v270';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 24143, hash: 'bcfa91bd84e6' },
   { name: 'app-core.js', size: 89214, hash: 'd81a8452c132' },
   { name: 'foods-data.js', size: 85251, hash: '9f70f105e1ed' },
-  { name: 'extras.js', size: 513393, hash: '8f206d918b88' },
-  { name: 'theme.css', size: 149998, hash: 'aa21f6e05414' },
+  { name: 'extras.js', size: 514217, hash: 'd18b140ac13b' },
+  { name: 'theme.css', size: 150511, hash: '069b33aa8fc2' },
   { name: 'bg.css', size: 1896111, hash: '9595c16a2579', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: '24d43bcae41d' }
+  { name: 'sw.js', size: 7799, hash: '459dae0739c3' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -549,7 +549,7 @@ async function main() {
     const big = home.querySelector('.hm-big');
     const okBig = !!big && big.textContent.trim() === 'LEGS';
     const chips = Array.from(home.querySelectorAll('.hm-ord button')).map(b => b.textContent);
-    const okChips = eq(chips, ['CHEST', 'BACK', 'LEG', 'SHOULDER', 'OTHER']); /* チップは LEG のまま */
+    const okChips = eq(chips, ['CHEST', 'BACK', 'LEG', 'Shoulder& Arms', 'OTHER']); /* チップは LEG のまま。肩・腕は Shoulder & Arms の2行表示（<br> は textContent に出ない） */
     T.setViewSplit('PPL'); T.renderTop(); T.renderHome();
     T.swap(fx);
     return okTop && okSub && okBig && okChips;
@@ -558,7 +558,7 @@ async function main() {
     const heads = h => Array.from(h.matchAll(/<div class="mus-grp"><span class="an-t">([^<]+)<\/span><\/div>/g)).map(m => m[1]);
     T.setViewSplit('BRO');
     const mus = T.muscleBlockHtml();
-    const ok = eq(heads(mus), ['CHEST', 'BACK', 'LEG', 'SHOULDER', 'OTHER']) && (mus.match(/data-musrow=/g) || []).length === 16;
+    const ok = eq(heads(mus), ['CHEST', 'BACK', 'LEG', 'Shoulder & Arms', 'OTHER']) && (mus.match(/data-musrow=/g) || []).length === 16;
     T.setViewSplit('PPL');
     return ok;
   });
@@ -567,15 +567,16 @@ async function main() {
     T.applyUseSplit('BRO'); T.setViewSplit('BRO');
     const okFirst = T.todayType(true) === 'CHEST';
     const sum = T.anSummaryHtml();
-    const okShape = ['CHEST', 'BACK', 'LEG', 'SHOULDER', 'OTHER'].every(x => sum.includes('an-t">' + x)) && !sum.includes('an-t">PUSH') && !sum.includes('an-t">FULL');
+    const okShape = ['CHEST', 'BACK', 'LEG', 'OTHER'].every(x => sum.includes('an-t">' + x)) && sum.includes('an-t an-t-long">Shoulder<br>& Arms</span>') && !sum.includes('an-t">PUSH') && !sum.includes('an-t">FULL');
     const sets = T.partSetsHtml();
-    const okSets = ['CHEST', 'BACK', 'LEG', 'SHOULDER'].every(x => sets.includes('<span class="hm-lb">' + x + '</span>')) &&
+    const okSets = ['CHEST', 'BACK', 'LEG'].every(x => sets.includes('<span class="hm-lb">' + x + '</span>')) &&
+      sets.includes('<span class="hm-lb">Shoulder<br>& Arms</span>') && sets.includes('dt-n dt-n-wrap') &&
       !sets.includes('<span class="hm-lb">OTHER</span>') && !sets.includes('<span class="hm-lb">PUSH</span>');
     const rec = T.recoveryHtml();
     const okRec = (rec.match(/rc-row/g) || []).length === 5 &&
-      ['CHEST', 'BACK', 'LEG', 'SHOULDER', 'OTHER'].every(x => rec.includes('<span class="rc-pt">' + x + '</span>')) && !rec.includes('rc-pt">PUSH');
+      ['CHEST', 'BACK', 'LEG', 'OTHER'].every(x => rec.includes('<span class="rc-pt">' + x + '</span>')) && rec.includes('<span class="rc-pt rc-pt-long">Shoulder<br>& Arms</span>') && !rec.includes('rc-pt">PUSH');
     const mus = T.muscleBlockHtml();
-    const okMus = ['CHEST', 'BACK', 'LEG', 'SHOULDER', 'OTHER'].every(x => mus.includes('<span class="an-t">' + x + '</span>'));
+    const okMus = ['CHEST', 'BACK', 'LEG', 'Shoulder & Arms', 'OTHER'].every(x => mus.includes('<span class="an-t">' + x + '</span>'));
     T.swap({ workouts: [{ id: 'b1', name: 'ベンチプレス', dateStr: iso(-1), setList: [{ weight: 60, reps: 10 }] }], cardios: [], dayPplMap: { [iso(-1)]: 'CHEST' }, goalsData: {} });
     T.setSplit('BRO', iso(-1)); /* 昨日変更した状態（anchor は昨日）を再現 */
     const okNext = T.todayType(true) === 'BACK';
