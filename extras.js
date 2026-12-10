@@ -1504,10 +1504,20 @@ function renderTop() {
   const TT_SUB = viewDef().sub; /* 部位の説明文も表示している分割の定義から引く（見る＝使うの時は splitDef と同じ。OTHER は両分割とも「その他」＝なんでもいいカテゴリ） */
   const pct = names.length ? Math.round(doneN / names.length * 100) : 0;
   const allDone = names.length > 0 && doneN === names.length;
+  /* 今日の部位を矢印で切り替える入口。出すのは「見るモードでなく、今日トレーニング記録が無い」時だけ
+     （有酸素・HIIT のみの日は出す。記録後の付け替えは従来通りカレンダーの日シートから）。
+     セクション自体がボタン（enterFitness）なので、矢印は span にして伝播を止める（button の入れ子にしない）。
+     出さない時も空きを残して部位名の位置を跳ねさせない */
+  const showArrows = !viewing && !workouts.some(w => w.dateStr === today);
+  const arrowHtml = (dir, cls, label, glyph) => showArrows
+    ? '<span class="tt-arrow ' + cls + '" role="button" aria-label="' + label + '" onclick="event.stopPropagation();shiftTodayType(' + dir + ')">' + glyph + '</span>'
+    : '<span class="tt-arrow ' + cls + ' tt-arrow-off" aria-hidden="true"></span>';
   sub.innerHTML = '<span class="tt-grid"><span class="tt-h">今日の部位</span>' +
+    '<span class="tt-prog' + (allDone ? ' tt-prog-medal' : '') + '">' + (names.length ? doneN + '/' + names.length + ' 種目完了' : '種目を入力してください') /* %表示は廃止（ゲージはそのまま）。メニューが空の時は空の進捗ではなく入力の案内を出す。置き場は見出し行の右端（2行目右端は右矢印）。完遂朱印が出る時は朱印と重ならないよう部位名列の右端へ寄せる */ + '<span class="tt-chev">›</span></span>' +
+    arrowHtml(-1, 'tt-arrow-prev', '前の部位へ', '‹') +
     '<span class="tt-main"><span class="tt-part">' + (viewDef().labels && viewDef().labels[type] || type) + '</span><span class="tt-sub">' + (TT_SUB[type] || '') + '</span></span>' +
     (allDone ? TT_MEDAL_HTML : '') +
-    '<span class="tt-prog">' + (names.length ? doneN + '/' + names.length + ' 種目完了' : '種目を入力してください') /* %表示は廃止（ゲージはそのまま）。メニューが空の時は空の進捗ではなく入力の案内を出す */ + '<span class="tt-chev">›</span></span></span>' +
+    arrowHtml(1, 'tt-arrow-next', '次の部位へ', '›') + '</span>' +
     (names.length ? '<span class="ml-bar tt-bar"><i style="width:' + pct + '%"></i></span>' : '');
   const tk = document.getElementById('topTicker');
   if (tk) {
@@ -3260,13 +3270,19 @@ function viewNoteHtml() {
   if (viewSplitId === splitId) return '';
   return '<div class="hm-sub" style="padding:10px 16px 0">' + viewDef().name + ' を表示しています。記録は ' + splitDef().name + ' で行います。</div>';
 }
+/* 回し方の並びに出す部位ごとの表示名（定義の daysLine と同じ表記。組み立てた並びが daysLine と一致することを診断で検証する） */
+const DAY_LINE_LABEL = { PUSH: 'PUSH', PULL: 'PULL', LEGS: 'LEGS', OTHER: 'Other', UPPER: 'Upper', LOWER: 'Lower', FULL: 'Full Body' };
+function daysLineOf(def) { return def.days.map(t => DAY_LINE_LABEL[t] || t).join(' → '); }
 /* トップの「現在の分割」セクション：「今日の部位」と同じ体裁（見出し行＋大きい分割名＋薄灰色の回し方）。
    見出し行の右端の「分割選択」から、見る分割だけを切り替える（使う分割・保存には効かない） */
 function viewSplitHtml() {
   const vd = viewDef();
+  /* 目印：回し方の並びの中で今日の部位だけ金色＋太字。見るモードではその分割での「今日」に付ける。普段から常に出す */
+  const curType = viewSplitId !== splitId ? todayTypeForView(viewSplitId) : todayType(true);
+  const line = vd.days.map(t => '<span class="vs-day' + (t === curType ? ' cur' : '') + '">' + (DAY_LINE_LABEL[t] || t) + '</span>').join(' → ');
   let h = '<div class="vs-head"><div class="mh-h">現在の分割</div>' +
     '<button type="button" class="gr-btn" onclick="pickViewSplit()">分割選択</button></div>' +
-    '<div class="vs-main"><span class="vs-name">' + vd.name + '</span><span class="vs-line">' + vd.daysLine + '</span></div>';
+    '<div class="vs-main"><span class="vs-name">' + vd.name + '</span><span class="vs-line">' + line + '</span></div>';
   if (viewSplitId !== splitId) {
     /* 今日の部位そのものが見る分割の今日で出る（renderTop）ので、ここは「表示中である旨＋記録先」だけに絞る（今日の二重表示にしない） */
     h += '<div class="vs-note">' + vd.name + ' を表示しています。記録は ' + splitDef().name + ' で行います。</div>';
@@ -3361,6 +3377,10 @@ function todayType(noOverride) {
   const days = dayList();
   if (days.includes(today)) return pplOf(today);
   const def = splitDef();
+  /* 今日の部位を先に決めた場合（トップの矢印・日シートの先行指定）：今日のラベルが先行登録されていて、
+     使う分割の並びに含まれていればそれを今日の部位とする。並びに無いラベル（別分割の時代のもの等）は無視する。
+     記録しなければ翌日以降の導出には効かない（導出は記録した日だけを見るため） */
+  if (def.days.includes(dayPplMap[today])) return dayPplMap[today];
   /* anchor（分割が有効になった日）があるときは、それ以降の記録日だけから導出する。anchor 以降に記録が無ければ分割の初日。
      anchor が無い（従来の利用者）は従来どおり全記録日から導出する */
   const last = days.filter(d => d < today && (!splitAnchor || d >= splitAnchor)).pop();
@@ -3382,6 +3402,19 @@ function todayTypeForView(id) {
   if (!last) return def.days[0];
   return def.days[(def.days.indexOf(pplOf(last)) + 1) % def.days.length];
 }
+/* トップの矢印で今日の部位を切り替える（dir は -1＝前の部位／+1＝次の部位。回し方の並びの中で一周する）。
+   選んだ部位は今日のラベルとして先行登録するだけ（新しい保存キーは作らない）。記録すればそのまま確定し、
+   記録しなければ翌日以降には効かない。見るモードと、今日すでに記録がある時は切り替えない */
+window.shiftTodayType = function (dir) {
+  if (viewSplitId !== splitId) return;
+  const today = dstr(new Date());
+  if (workouts.some(w => w.dateStr === today)) return;
+  const days = splitDef().days;
+  const i = days.indexOf(todayType(true));
+  const next = days[((i < 0 ? 0 : i) + (dir < 0 ? -1 : 1) + days.length) % days.length];
+  override = null; /* ホームの閲覧切替を消して、ホームも切り替えた部位に揃える */
+  updateDayPpl(today, next); /* 保存して再描画（トップ・ホーム・目印が一括で揃う） */
+};
 window.homeType = function (t) { override = { day: dstr(new Date()), type: t }; homeOpen = null; requestRender({ view: 'home' }); };
 /* 見るモード専用のホーム表示タイプ切替。使う側の override（homeType）には触れないので、記録まわりへは効かない */
 window.homeViewType = function (t) { viewTypeSel = t; homeOpen = null; requestRender({ view: 'home' }); };
@@ -5379,7 +5412,7 @@ function hiitFinish() {
 })();
 
 window.PPLTest = {
-  version: 'extras v75',
+  version: 'extras v76',
   dstr: dstr, fmtD: fmtD, trendOf: trendOf, seriesAll: seriesAll, maxWeightOf: maxWeightOf,
   volByDay: volByDay, trainIn: trainIn, cardioIn: cardioIn, cardioKcalPerMin: cardioKcalPerMin,
   achievements: achievements, profileStats: profileStats, shareDayCard: shareDayCard,
@@ -5408,6 +5441,7 @@ window.PPLTest = {
   setSplit: function (id, anchor) { splitId = sanitizeSplitId(id); splitAnchors[splitId] = sanitizeSplitAnchor(anchor); splitAnchor = splitAnchors[splitId]; }, /* 診断用：メモリだけ差し替える（保存はしない） */
   applyUseSplit: applyUseSplit, /* 診断用：使う分割の変更の保存そのもの（再読み込みはしない） */
   todayType: todayType, todayTypeForView: todayTypeForView, normMenu: normMenu, normTpl: normTpl,
+  shiftTodayType: window.shiftTodayType, daysLineOf: daysLineOf, /* 診断用：矢印の切り替えと並びの組み立て */
   menuKey: menuKey, MENU_KEYS: MENU_KEYS, waterHtml: waterHtml, /* 診断用：メニューキー一般化と水分の確認 */
   viewDef: viewDef, getViewSplit: function () { return viewSplitId; },
   setViewSplit: function (id) { viewSplitId = SPLITS[id] ? id : 'PPL'; viewTypeSel = null; }, /* 診断用：メモリだけ差し替える（保存はしない） */

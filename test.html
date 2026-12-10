@@ -629,25 +629,71 @@ async function main() {
     T.setViewSplit('PPL'); T.renderTop();
     return okOpts && okSel && okCur && okCancel && JSON.stringify(dumpStorage()) === before;
   });
-  test('ホーム最上段の分割変更ボタンは見るモードの時だけ', () => {
+  test('ホーム最上段の分割変更ボタンは見るモードの時だけ', async () => {
     /* 普段（使う分割を表示中）は左上に出さない。見るモード（使っていない分割を表示中）だけ左上に出し、名前は使う分割のまま。
-       「編集」は常時右端で、白文字＋金下線・分割変更ボタンと同じ高さ */
+       「編集」は常時右端で、白文字＋金下線・分割変更ボタンと同じ高さ。
+       色はテーマ変数（--text／--gold-line）の解決値と比べる（テーマごとに白文字の色合いが違うため決め打ちにしない）。
+       計測はホームを表示状態にして、スタイル・フォント・色の遷移が落ち着いてから行う（hidden のままだと矩形が全て0で素通りするため） */
     const doc = W.document;
     const home = doc.getElementById('tabContentHome');
-    T.setSplit('PPL', null); T.setViewSplit('PPL'); T.renderHome();
-    const editP = home.querySelector('.hm-util-btn');
-    const utilP = home.querySelector('.hm-util');
-    const okP = !home.querySelector('.hm-split-btn') && !!editP && editP.textContent === '編集' &&
-      Math.abs(editP.getBoundingClientRect().right - utilP.getBoundingClientRect().right) <= 1; /* ボタンが無くても編集は右端 */
-    const csE = W.getComputedStyle(editP);
-    const okStyle = csE.color === 'rgb(236, 232, 221)' && csE.borderBottomWidth === '1px' && csE.borderBottomStyle === 'solid'; /* 白文字＋金下線 */
-    T.setViewSplit('UL'); T.renderHome();
-    const btnV = home.querySelector('.hm-split-btn');
-    const editV = home.querySelector('.hm-util-btn');
-    const okView = !!btnV && btnV.textContent === '分割法：PPL を変更' && /* 見る分割ではなく使う分割の名前 */
-      !!editV && Math.abs(btnV.getBoundingClientRect().height - editV.getBoundingClientRect().height) <= 1; /* 高さが揃う */
-    T.setViewSplit('PPL'); T.renderHome();
-    return okP && okStyle && okView && !home.querySelector('.hm-split-btn');
+    const wasHidden = home.classList.contains('hidden');
+    const probe = doc.createElement('span');
+    probe.style.cssText = 'position:absolute;visibility:hidden;color:var(--text);border-bottom:1px solid var(--gold-line)';
+    doc.body.appendChild(probe);
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+    const waitFrame = () => new Promise(r => W.requestAnimationFrame(() => W.requestAnimationFrame(r)));
+    let detail = '';
+    try {
+      if (wasHidden) home.classList.remove('hidden'); /* 幾何判定を実測にするため一時的に表示 */
+      T.setSplit('PPL', null); T.setViewSplit('PPL'); T.renderHome();
+      if (doc.fonts && doc.fonts.ready) await Promise.race([doc.fonts.ready, sleep(1000)]); /* フォント差し替えで高さが変わる前に測らない */
+      /* スタイル適用が済むまで再計測する（CSS読み込み・テーマ適用・色遷移の途中を掴まない。最大約2秒） */
+      let editP = null, okStyle = false, styleDetail = '未計測';
+      for (let i = 0; i < 40; i++) {
+        editP = home.querySelector('.hm-util > .hm-util-btn');
+        const textVar = W.getComputedStyle(doc.documentElement).getPropertyValue('--text').trim();
+        if (editP && textVar) {
+          const csE = W.getComputedStyle(editP);
+          const csProbe = W.getComputedStyle(probe);
+          okStyle = csE.color === csProbe.color && /* 白文字＝テーマの --text */
+            csE.borderBottomColor === csProbe.borderBottomColor && /* 下線＝テーマの --gold-line */
+            parseFloat(csE.borderBottomWidth) > 0 && csE.borderBottomStyle === 'solid'; /* 幅は端末の倍率で端数になりうるので有無で見る */
+          /* 再描画で要素が外れると後から読めないため、実測値は文字列で控えておく */
+          styleDetail = 'color=' + csE.color + ' want=' + csProbe.color +
+            ' border=' + csE.borderBottomWidth + '/' + csE.borderBottomStyle + '/' + csE.borderBottomColor;
+          if (okStyle) break;
+        }
+        await sleep(50);
+      }
+      await waitFrame();
+      editP = home.querySelector('.hm-util > .hm-util-btn');
+      const utilP = home.querySelector('.hm-util');
+      const okP = !home.querySelector('.hm-split-btn') && !!editP && editP.textContent === '編集' && !!utilP &&
+        utilP.getBoundingClientRect().width > 0 && /* 表示状態で実測できていること */
+        Math.abs(editP.getBoundingClientRect().right - utilP.getBoundingClientRect().right) <= 1; /* ボタンが無くても編集は右端 */
+      T.setViewSplit('UL'); T.renderHome();
+      await waitFrame();
+      const btnV = home.querySelector('.hm-util > .hm-split-btn');
+      const editV = home.querySelector('.hm-util > .hm-util-btn');
+      const utilV = home.querySelector('.hm-util');
+      const okView = !!btnV && btnV.textContent === '分割法：PPL を変更' && /* 見る分割ではなく使う分割の名前 */
+        !!editV && !!utilV && Math.abs(btnV.getBoundingClientRect().left - utilV.getBoundingClientRect().left) <= 1 && /* 左上（行の左端） */
+        Math.abs(btnV.getBoundingClientRect().height - editV.getBoundingClientRect().height) <= 1; /* 高さが揃う */
+      T.setViewSplit('PPL'); T.renderHome();
+      const okBack = !home.querySelector('.hm-split-btn');
+      if (!(okP && okStyle && okView && okBack)) {
+        /* 失敗時は実測値を注記に出す（実機で再発してもスクショから原因が分かるように） */
+        detail = 'okP=' + okP + ' okStyle=' + okStyle + ' okView=' + okView + ' okBack=' + okBack +
+          ' ' + styleDetail +
+          ' theme=' + (doc.documentElement.getAttribute('data-theme') || 'なし');
+        throw new Error(detail);
+      }
+      return true;
+    } finally {
+      probe.remove();
+      T.setViewSplit('PPL'); T.renderHome();
+      if (wasHidden) home.classList.add('hidden'); /* 表示状態を元に戻す */
+    }
   });
   test('使う分割の選択モーダルと確認ダイアログ', async () => {
     /* 選択肢は名前＋回し方で、今の分割に印。同じ分割はダイアログなし、別の分割は確認ダイアログ、キャンセルでは何も変わらない */
@@ -1433,6 +1479,117 @@ async function main() {
     });
     const saved = JSON.parse(localStorage.getItem('simple_workouts') || '[]');
     return ok === true && T.data().workouts.length === n + 1 && saved.some(w => w.id === 'zz8');
+  });
+
+  test('回し方の並びの組み立てがdaysLineと一致し、目印は今日の部位だけ', () => {
+    /* 対応表から組み立てた並び＝定義の daysLine（全分割）。目印（.vs-day.cur）は今日の部位の1つだけに付き、
+       見るモードでは見ている分割の「今日」に付く。並びの文字列自体は従来と一致する */
+    const doc = W.document;
+    const okLine = ['PPL', 'UL', 'FB'].every(id => T.daysLineOf(T.splits[id]) === T.splits[id].daysLine);
+    T.swap({ workouts: [{ id: 'k1', name: 'ベンチプレス', dateStr: iso(-1), setList: [{ weight: 60, reps: 10 }] }], cardios: [], dayPplMap: { [iso(-1)]: 'PUSH' }, goalsData: {} });
+    T.setSplit('PPL', null); T.setViewSplit('PPL'); T.renderTop();
+    const sec = doc.getElementById('topViewSplit');
+    const cur1 = sec.querySelectorAll('.vs-day.cur');
+    const okCur = cur1.length === 1 && cur1[0].textContent === 'PULL' && /* 昨日PUSH→今日はPULL */
+      sec.querySelector('.vs-line').textContent === 'PUSH → PULL → LEGS → Other';
+    T.setViewSplit('UL'); T.renderTop();
+    const cur2 = sec.querySelectorAll('.vs-day.cur');
+    const okView = cur2.length === 1 && cur2[0].textContent === 'Upper' && /* ULでは記録なし＝初日Upper */
+      sec.querySelector('.vs-line').textContent === 'Upper → Lower → Other';
+    T.setViewSplit('PPL'); T.renderTop();
+    T.swap(fx);
+    return okLine && okCur && okView;
+  });
+  test('今日の部位の矢印の出し分けと配置', () => {
+    /* 出すのは「見るモードでなく、今日トレーニング記録が無い」時だけ。有酸素のみの日は出す。
+       左は部位名のすぐ左、右は同じ行の右端。タップ範囲44×44、進捗は見出し行の右端、見出し左端は部位名に揃う */
+    const doc = W.document;
+    const top = doc.getElementById('topToday');
+    T.swap({ workouts: [{ id: 'k1', name: 'ベンチプレス', dateStr: iso(-1), setList: [{ weight: 60, reps: 10 }] }], cardios: [{ id: 'c9', minutes: 20, dateStr: iso(0) }], dayPplMap: { [iso(-1)]: 'PUSH' }, goalsData: {} });
+    T.setSplit('PPL', null); T.setViewSplit('PPL'); T.renderTop();
+    const prev = top.querySelector('.tt-arrow-prev'), next = top.querySelector('.tt-arrow-next');
+    const part = top.querySelector('.tt-part'), head = top.querySelector('.tt-h'), prog = top.querySelector('.tt-prog');
+    const rp = prev.getBoundingClientRect(), rn = next.getBoundingClientRect(), rpart = part.getBoundingClientRect();
+    const okShow = !!prev && !!next && prev.getAttribute('aria-label') === '前の部位へ' && next.getAttribute('aria-label') === '次の部位へ' &&
+      rp.width >= 44 && rp.height >= 44 && rn.width >= 44 && rn.height >= 44 && /* タップ範囲 */
+      rp.right <= rpart.left + 8 && Math.abs(rn.right - top.getBoundingClientRect().right) <= 24 && /* 左は部位名の左、右は行の右端付近 */
+      Math.abs(head.getBoundingClientRect().left - rpart.left) <= 1 && /* 見出し左端＝部位名左端 */
+      Math.abs(prog.getBoundingClientRect().top - head.getBoundingClientRect().top) <= 6; /* 進捗は見出し行 */
+    const nameX = rpart.left;
+    T.setViewSplit('UL'); T.renderTop(); /* 見るモードでは出さない（空きだけ残り、部位名は跳ねない） */
+    const okView = !top.querySelector('.tt-arrow[role="button"]') && Math.abs(top.querySelector('.tt-part').getBoundingClientRect().left - nameX) <= 1;
+    T.setViewSplit('PPL');
+    T.swap({ workouts: [{ id: 'k2', name: 'ベンチプレス', dateStr: iso(0), setList: [{ weight: 60, reps: 10 }] }], cardios: [], dayPplMap: { [iso(0)]: 'PUSH' }, goalsData: {} });
+    T.renderTop(); /* 今日記録がある日は出さない */
+    const okRec = !top.querySelector('.tt-arrow[role="button"]') && Math.abs(top.querySelector('.tt-part').getBoundingClientRect().left - nameX) <= 1;
+    T.swap(fx); T.renderTop();
+    return okShow && okView && okRec;
+  });
+  test('矢印で今日の部位が一周し、トップ・目印・ホームが揃う', () => {
+    /* 右で次へ・左で前へ、一周する（PUSHの左はOther）。実際のクリックでもセクション遷移（enterFitness）に
+       巻き込まれず、トップの部位名・目印・ホーム見出しが切り替えた部位に揃う */
+    const doc = W.document;
+    const keepStore = localStorage.getItem('simple_day_ppl');
+    T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {} });
+    T.setSplit('PPL', null); T.setViewSplit('PPL'); T.renderTop();
+    const seq = [T.todayType(true)];
+    const top = doc.getElementById('topToday');
+    top.querySelector('.tt-arrow-next').click(); /* 本物のクリック（伝播停止の確認を兼ねる） */
+    seq.push(T.todayType(true));
+    const okClick = !doc.getElementById('topPage').classList.contains('hidden') && /* トップから遷移していない */
+      top.querySelector('.tt-part').textContent === 'PULL' &&
+      doc.querySelector('#topViewSplit .vs-day.cur').textContent === 'PULL';
+    T.shiftTodayType(1); seq.push(T.todayType(true));
+    T.shiftTodayType(1); seq.push(T.todayType(true));
+    T.shiftTodayType(1); seq.push(T.todayType(true)); /* Otherの右はPUSH（一周） */
+    T.shiftTodayType(-1); seq.push(T.todayType(true)); /* PUSHの左はOther */
+    const okSeq = eq(seq, ['PUSH', 'PULL', 'LEGS', 'OTHER', 'PUSH', 'OTHER']);
+    T.renderHome();
+    const okHome = doc.querySelector('#tabContentHome .hm-big').textContent === 'OTHER' &&
+      top.querySelector('.tt-part').textContent === 'OTHER';
+    const okLabel = T.data().dayPplMap[iso(0)] === 'OTHER'; /* 先行登録は既存のラベル置き場 */
+    if (keepStore === null) localStorage.removeItem('simple_day_ppl'); else localStorage.setItem('simple_day_ppl', keepStore);
+    T.swap(fx); T.renderTop();
+    return okClick && okSeq && okHome && okLabel;
+  });
+  test('先行登録は記録しなければ翌日と集計に効かない', () => {
+    /* 昨日PUSH記録・今日はOtherを先行登録しただけ：今日の部位はOtherになるが、集計は昨日分だけを数え、
+       記録のある日として扱われない。昨日Otherを記録した場合は今日がPUSH（記録すれば明日はその次） */
+    const keepStore = localStorage.getItem('simple_day_ppl');
+    T.swap({ workouts: [{ id: 'k1', name: 'ベンチプレス', dateStr: iso(-1), setList: [{ weight: 60, reps: 10 }] }], cardios: [], dayPplMap: { [iso(-1)]: 'PUSH' }, goalsData: {} });
+    T.setSplit('PPL', null); T.setViewSplit('PPL');
+    T.shiftTodayType(1); T.shiftTodayType(1); /* 今日の導出PULL→LEGS→OTHER */
+    const okToday = T.todayType(true) === 'OTHER';
+    const vol = T.volByDay();
+    const r = T.trainIn(vol, () => true);
+    const okAgg = !(iso(0) in vol) && r.days === 1 && r.by.PUSH.days === 1 && r.by.OTHER.days === 0; /* 今日は集計に出ない */
+    T.swap({ workouts: [{ id: 'k3', name: '腹筋', dateStr: iso(-1), setList: [{ weight: 0, reps: 20 }] }], cardios: [], dayPplMap: { [iso(-1)]: 'OTHER' }, goalsData: {} });
+    const okNext = T.todayType(true) === 'PUSH'; /* Otherを記録したら明日はPUSH */
+    if (keepStore === null) localStorage.removeItem('simple_day_ppl'); else localStorage.setItem('simple_day_ppl', keepStore);
+    T.swap(fx); T.renderTop();
+    return okToday && okAgg && okNext;
+  });
+  test('日シートの先行指定がホーム・トップに効き、並びに無いラベルは無視される', () => {
+    const doc = W.document;
+    const keepStore = localStorage.getItem('simple_day_ppl');
+    T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {} });
+    T.setSplit('PPL', null); T.setViewSplit('PPL');
+    W.updateDayPpl(iso(0), 'LEGS'); /* 日シートの部位選択と同じ経路 */
+    const okSheet = T.todayType(true) === 'LEGS' && doc.getElementById('topToday').querySelector('.tt-part').textContent === 'LEGS';
+    W.updateDayPpl(iso(0), 'UPPER'); /* PPLの並びに無いラベル（別分割の時代のもの）は無視して初日から導出 */
+    const okGuard = T.todayType(true) === 'PUSH';
+    if (keepStore === null) localStorage.removeItem('simple_day_ppl'); else localStorage.setItem('simple_day_ppl', keepStore);
+    T.swap(fx); T.renderTop();
+    return okSheet && okGuard;
+  });
+  test('記録を全部消すと導出に戻り矢印が再び出る', () => {
+    /* 先行登録した部位で記録して全部消した状態（記録なし・ラベルなし）では、導出に戻って矢印が出る */
+    const doc = W.document;
+    T.swap({ workouts: [{ id: 'k1', name: 'ベンチプレス', dateStr: iso(-1), setList: [{ weight: 60, reps: 10 }] }], cardios: [], dayPplMap: { [iso(-1)]: 'PUSH' }, goalsData: {} });
+    T.setSplit('PPL', null); T.setViewSplit('PPL'); T.renderTop();
+    const okBack = T.todayType(true) === 'PULL' && !!doc.querySelector('#topToday .tt-arrow-next[role="button"]');
+    T.swap(fx); T.renderTop();
+    return okBack;
   });
 
   test('容量警告の判定', () => T.usageWarn(5 * 1024 * 1024 * 0.8) === true && T.usageWarn(1024) === false && T.KCAL_PER_MIN === 3.5);

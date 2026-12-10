@@ -1126,11 +1126,16 @@ body:has(#mealPage:not([hidden])) #topNav, body:has(#setPage:not([hidden])) #top
 #topToday .tt-chev { color: var(--gold); font-weight: 700; margin-left: 2px; }
 #topToday .tt-part { font-size: 32px; font-weight: 700; letter-spacing: 0.14em; line-height: 1.15; color: var(--text); } /* 部位名は白＋栄養の合計数字と同じ32px */
 #topToday .tt-h { display: block; font-size: 12px; letter-spacing: .14em; font-weight: 700; color: var(--gold); margin-bottom: 10px; }
-#topToday .tt-grid { display: grid; grid-template-columns: auto auto 1fr; grid-template-rows: auto auto; row-gap: 10px; column-gap: 10px; } /* 1行目「今日の部位」＋2行目「部位」の2段組み。完遂朱印は部位の右で2段にまたがる */
-#topToday .tt-grid .tt-h { grid-column: 1; grid-row: 1; margin-bottom: 0; } /* 段の間隔は row-gap が持つので、見出しの下余白は消す（縦幅を変えないため） */
-#topToday .tt-grid .tt-main { grid-column: 1; grid-row: 2; align-self: baseline; white-space: nowrap; }
-#topToday .tt-grid .tt-prog { grid-column: 3; grid-row: 2; align-self: baseline; justify-self: end; white-space: nowrap; } /* 「○/○ 種目完了」は今まで通り2行目の右端 */
-#topToday .tt-medal { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+#topToday .tt-grid { display: grid; grid-template-columns: 30px auto auto 1fr 30px; grid-template-rows: auto auto; row-gap: 10px; column-gap: 4px; } /* 1行目「今日の部位」＋進捗、2行目＝左矢印＋部位＋右矢印。完遂朱印は部位の右で2段にまたがる。矢印の列は出さない時も空きとして残し、部位名の位置を跳ねさせない */
+#topToday .tt-grid .tt-h { grid-column: 2; grid-row: 1; margin-bottom: 0; } /* 見出しの左端は部位名の左端に揃える。段の間隔は row-gap が持つので下余白は消す */
+#topToday .tt-grid .tt-main { grid-column: 2; grid-row: 2; align-self: baseline; white-space: nowrap; }
+#topToday .tt-grid .tt-prog { grid-column: 4 / 6; grid-row: 1; align-self: baseline; justify-self: end; white-space: nowrap; } /* 「○/○ 種目完了」は右矢印と重ならないよう見出し行の右端へ */
+#topToday .tt-medal { grid-column: 3; grid-row: 1 / span 2; align-self: center; }
+#topToday .tt-arrow { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: -4px -7px; font-size: 30px; line-height: 1; font-weight: 700; color: var(--gold); cursor: pointer; -webkit-tap-highlight-color: transparent; align-self: center; justify-self: center; } /* 金色の山形。列は30pxでもタップ範囲は44×44を確保する（負マージンで列の外へ広げる） */
+#topToday .tt-arrow-prev { grid-column: 1; grid-row: 2; }
+#topToday .tt-arrow-next { grid-column: 5; grid-row: 2; }
+#topToday .tt-arrow-off { cursor: default; pointer-events: none; } /* 矢印を出さない時の空き（部位名の位置を固定する） */
+#topToday .tt-grid .tt-prog-medal { grid-column: 2; } /* 完遂朱印が出る時は進捗を部位名列の右端へ（朱印と重ねない） */
 #topToday .tt-medal .seal { width: 52px; height: 52px; filter: drop-shadow(0 1px 2px rgba(0,0,0,.65)); } /* 印52＋「完遂」文字で2段分（約64）の高さに合わせる。ホーム時代（印40）より一回り大きい */
 #topToday .tt-sub { font-size: 13px; color: var(--muted); margin-left: 10px; letter-spacing: .06em; }
 #topToday .tt-bar { display: block; }
@@ -1248,6 +1253,7 @@ body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 #topViewSplit .vs-main{display:flex; align-items:baseline; flex-wrap:wrap; column-gap:10px; margin-left:16px; margin-right:16px;}
 #topViewSplit .vs-name{font-size:32px; font-weight:700; letter-spacing:.14em; line-height:1.15; color:var(--text); white-space:nowrap;} /* 分割名は「今日の部位」の部位名と同じ大きさ */
 #topViewSplit .vs-line{font-size:13px; color:var(--muted); letter-spacing:.06em; white-space:nowrap;} /* 回し方は部位の説明文と同じ大きさ・色。入りきらない時は丸ごと下の行へ回す */
+#topViewSplit .vs-day.cur{color:var(--gold); font-weight:700;} /* 回し方の並びの中で今日の部位だけ金色＋太字の目印 */
 #topViewSplit .vs-note{font-size:12px; color:var(--muted); padding:8px 16px 0; line-height:1.6;}
 .ml-slb{font-size:11px; letter-spacing:.22em; color:var(--muted);}
 .ml-kcal{margin-top:2px; font-size:14px; color:var(--muted);}
