@@ -1172,7 +1172,7 @@ body.at-meal #bottomNav { display: none; }
 #mealBody{padding-left:16px; padding-right:16px; scrollbar-width:none;} /* 食事側もサプリと同じ左右16pxの器にして、全要素の左端を揃える */
 #mealBody::-webkit-scrollbar{width:0; height:0;} /* スクロールバーの溝（約6px）が右端を食うのを防ぐ＝サプリ側と右端を一致させる */
 #mealBody .ml-hd, #mealSuppTab .ml-hd, #mealBody .ml-bd, #mealSuppTab .ml-bd{padding-left:0; padding-right:0;}
-.hist-pager{display:flex; margin-bottom:6px; border:1px solid var(--line); border-radius:12px; overflow:hidden;}
+.hist-pager{display:flex; margin:0 -16px 6px; border-top:1px solid var(--line); border-bottom:1px solid var(--line);} /* 食事・サプリ履歴の±5日ボタン：丸角の箱をやめ、上下の区切り線を画面端まで */
 .hist-pbtn{flex:1; border:0; background:rgba(255,255,255,.05); color:var(--text); font:inherit; font-size:14px; font-weight:700; padding:12px 0; cursor:pointer;}
 .hist-pbtn + .hist-pbtn{border-left:1px solid var(--line);}
 .hist-pbtn:disabled{opacity:.35; cursor:default;}

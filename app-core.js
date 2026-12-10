@@ -83,9 +83,9 @@ const SPLIT_IDS = Object.keys(SPLITS);
 const LIMITS = { name: 60, weight: 1000, reps: 999 };
 const KCAL_PER_MIN = 3.5; /* 有酸素1分あたりの消費カロリー係数（kcal/分）。集計・表示はすべてこれを使う */
 /* 履歴の表示件数（＋ / −）
-   トレーニング履歴：1回のタップで4件ずつ。初期・下限は4件（PAGE_STEP）
+   トレーニング履歴：1回のタップで5件ずつ。初期・下限は5件（PAGE_STEP）
    有酸素履歴：従来どおり5件ずつ（CARDIO_PAGE_STEP） */
-const PAGE_STEP = 4;
+const PAGE_STEP = 5;
 const CARDIO_PAGE_STEP = 5;
 const LOCK_MS = 700;
 /* バックアップJSONの版番号と運用ポリシー
@@ -947,7 +947,7 @@ function loadLessCardioDays() {
   visibleCardioDaysCount = Math.max(CARDIO_PAGE_STEP, visibleCardioDaysCount - CARDIO_PAGE_STEP);
   requestRender('c');
 }
-/* 画面を切り替えたら、履歴の表示件数は基準に戻す（トレーニング＝4件、有酸素＝5件）。戻したほうを true で返す */
+/* 画面を切り替えたら、履歴の表示件数は基準に戻す（トレーニング＝5件、有酸素＝5件）。戻したほうを true で返す */
 function resetPaging() {
   const r = { w: visibleDaysCount !== PAGE_STEP, c: visibleCardioDaysCount !== CARDIO_PAGE_STEP };
   visibleDaysCount = PAGE_STEP;
@@ -1234,7 +1234,7 @@ function restoreOpen(list, o) {
 }
 
 /* ===== 履歴の件数ボタン（− N件 / ＋ N件。＋ボタンを2分割した幅で横並び）
-   N はトレーニング履歴＝PAGE_STEP（4件）、有酸素履歴＝CARDIO_PAGE_STEP（5件） ===== */
+   N はトレーニング履歴＝PAGE_STEP（5件）、有酸素履歴＝CARDIO_PAGE_STEP（5件） ===== */
 function renderPager(container, visible, total, step, onLess, onMore) {
   if (!container) return;
   container.innerHTML = '';

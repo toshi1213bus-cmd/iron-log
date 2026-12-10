@@ -4742,7 +4742,7 @@ function showTab(name, extra) {
   if (name !== 'cardio' && typeof window.resetCardioKindSel === 'function') window.resetCardioKindSel(); /* 有酸素を離れたら種目選択は初期（ウォーク）に戻す */
   if (name !== 'home') homeOpen = null;
   if (name !== 'home') override = null; /* 別ページへ行ったら部位の閲覧切替を今日に戻す */ /* ホームの種目の展開（グラフ）も閉じる。次にホームへ戻ったときは閉じた状態で描く */
-  const paging = resetPaging(); /* 履歴の表示件数は基準に戻す（トレーニング＝4件、有酸素＝5件） */
+  const paging = resetPaging(); /* 履歴の表示件数は基準に戻す（トレーニング＝5件、有酸素＝5件） */
   Object.keys(TABS).forEach(k => {
     const el = document.getElementById(TABS[k]);
     if (el) el.classList.toggle('hidden', k !== name);
