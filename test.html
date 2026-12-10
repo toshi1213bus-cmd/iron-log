@@ -335,6 +335,72 @@ async function main() {
     T.setSplit('FB', null); T.setSplit('PPL', null); T.setViewSplit('PPL'); /* 後始末：初期状態へ */
     return okSave && okState && okBack;
   });
+  test('大見出しだけFULL BODY（小ラベルはFULLのまま）', () => {
+    /* 定義の labels は大見出しの2か所（ホーム .hm-big とトップの今日の部位 .tt-part）だけに効く。
+       チップ等の小ラベルはタイプ文字列（FULL）のまま。labels の無い分割は従来表示（タイプ文字列そのまま） */
+    const doc = W.document;
+    T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {} });
+    T.setSplit('PPL', null); T.setViewSplit('FB');
+    T.renderTop();
+    const part = doc.querySelector('#topToday .tt-part');
+    const okTop = !!part && part.textContent === 'FULL BODY';
+    const sub = doc.querySelector('#topToday .tt-sub');
+    const okSub = !!sub && sub.textContent === '全身';
+    T.renderHome();
+    const home = doc.getElementById('tabContentHome');
+    const big = home.querySelector('.hm-big');
+    const okBig = !!big && big.textContent.trim() === 'FULL BODY';
+    const chips = Array.from(home.querySelectorAll('.hm-ord button')).map(b => b.textContent);
+    const okChips = eq(chips, ['FULL', 'OTHER']); /* チップは FULL のまま */
+    T.setViewSplit('UL'); T.renderHome();
+    const bigU = home.querySelector('.hm-big');
+    const okUl = !!bigU && bigU.textContent.trim() === 'UPPER'; /* labels の無い分割はタイプ文字列そのまま */
+    T.setViewSplit('PPL'); T.renderTop(); T.renderHome();
+    T.swap(fx);
+    return okTop && okSub && okBig && okChips && okUl;
+  });
+  test('部位別ブロックで空の見出しを出さない（FB）', () => {
+    /* FB は FULL が全部位を含むため OTHER の展開結果が0件になり、見出しごと出ない（部位行は FULL の16件）。
+       PPL／UL では空になる見出しは無く、従来どおり全見出しが出る */
+    const heads = h => Array.from(h.matchAll(/<div class="mus-grp"><span class="an-t">([^<]+)<\/span><\/div>/g)).map(m => m[1]);
+    T.setViewSplit('FB');
+    const musF = T.muscleBlockHtml();
+    const okFb = eq(heads(musF), ['FULL']) && (musF.match(/data-musrow=/g) || []).length === 16;
+    T.setViewSplit('UL');
+    const okUl = eq(heads(T.muscleBlockHtml()), ['UPPER', 'LOWER', 'OTHER']);
+    T.setViewSplit('PPL');
+    const okPpl = eq(heads(T.muscleBlockHtml()), ['PUSH', 'PULL', 'LEGS', 'OTHER']);
+    return okFb && okUl && okPpl;
+  });
+  test('FBに変更すると初日から回り、分析がFBの形になる', () => {
+    /* 変更当日（その分割の記録なし）は初日 FULL。昨日 FB に変えて FULL を記録した想定では今日が OTHER。
+       分析は FB の形（まとめ・セット数表は FULL のみ、回復は FULL／OTHER の2行、部位別に OTHER 見出しは出ない）になり、
+       時代（anchor）以降の記録だけを数える。PPL に戻すと元通りで、FB の anchor は残る */
+    T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {} });
+    T.applyUseSplit('FB'); T.setViewSplit('FB');
+    const okFirst = T.todayType(true) === 'FULL';
+    const sum = T.anSummaryHtml();
+    const okShape = sum.includes('an-t">FULL') && !sum.includes('an-t">PUSH') && !sum.includes('an-t">UPPER');
+    const sets = T.partSetsHtml();
+    const okSets = sets.includes('<span class="hm-lb">FULL</span>') && !sets.includes('<span class="hm-lb">PUSH</span>') && !sets.includes('<span class="hm-lb">UPPER</span>');
+    const rec = T.recoveryHtml();
+    const okRec = (rec.match(/rc-row/g) || []).length === 2 && rec.includes('<span class="rc-pt">FULL</span>') && rec.includes('<span class="rc-pt">OTHER</span>') && !rec.includes('rc-pt">PUSH');
+    const mus = T.muscleBlockHtml();
+    const okMus = mus.includes('<span class="an-t">FULL</span>') && !mus.includes('<span class="an-t">OTHER</span>');
+    T.swap({ workouts: [{ id: 'f0', name: 'スクワット', dateStr: iso(0), setList: [{ weight: 100, reps: 5 }] }], cardios: [], dayPplMap: { [iso(0)]: 'FULL' }, goalsData: {} });
+    T.setSplit('FB', iso(-1)); /* anchor は昨日＝今日の記録も時代の中 */
+    const okRep = JSON.stringify(T.aiReport()).includes('FULLを均等に回せています'); /* バランス文面は §7-3 の確定どおりこのまま */
+    T.swap({ workouts: [{ id: 'f1', name: 'スクワット', dateStr: iso(-1), setList: [{ weight: 100, reps: 5 }] }], cardios: [], dayPplMap: { [iso(-1)]: 'FULL' }, goalsData: {} });
+    const okNext = T.todayType(true) === 'OTHER'; /* FULL の次は OTHER */
+    const vol = T.volByDay();
+    const r = T.trainIn(vol, () => true, T.viewDef().days);
+    const okEra = r.by.FULL.days === 1 && r.days === 1; /* anchor 以降（昨日）の FULL だけが FB のまとめに出る */
+    T.applyUseSplit('PPL'); T.setViewSplit('PPL');
+    const okBack = T.todayType(true) === 'PUSH' && T.splitState().anchors.FB === iso(-1); /* 戻すと PPL の初日から。FB の anchor は残る */
+    T.setSplit('FB', null); T.setSplit('PPL', null);
+    T.swap(fx);
+    return okFirst && okShape && okSets && okRec && okMus && okRep && okNext && okEra && okBack;
+  });
   test('anchorマップの検証', () => {
     const m = T.sanitizeSplitAnchors({ PPL: '2026-01-05', UL: '2026-02-30', XXX: '2026-01-01' });
     const s = T.splitState();

@@ -535,7 +535,6 @@ function muscleRowsHtml(agg, volAgg, prevVolAgg) {
   const lo = wkMode ? 10 : 40, hi = wkMode ? 20 : 80, scale = wkMode ? 25 : 100;
   let h = '';
   viewDef().musGroups.forEach(g => {
-    h += '<div class="mus-grp"><span class="an-t">' + g[0] + '</span></div>';
     /* 部位リストが null の見出し（OTHER）は「他の見出しに入らない残りの部位全部」（MUSCLES の順）。固定リストにすると、定義から漏れた部位がブロックから消えてしまうため */
     let mids = g[1];
     if (!mids) {
@@ -543,6 +542,8 @@ function muscleRowsHtml(agg, volAgg, prevVolAgg) {
       viewDef().musGroups.forEach(x => { if (x[1]) x[1].forEach(id => used.add(id)); });
       mids = MUSCLES.map(m => m.id).filter(id => !used.has(id));
     }
+    if (!mids.length) return; /* 展開後に部位が0件の見出しはブロックごと出さない（FB の OTHER は FULL が全部位を含むため残りが無い） */
+    h += '<div class="mus-grp"><span class="an-t">' + g[0] + '</span></div>';
     mids.forEach(mid => { const m = MUSCLES.find(x => x.id === mid); if (!m) return;
     const v = agg.tot[m.id];
     const vol = volAgg.tot[m.id], pv = prevVolAgg.tot[m.id];
@@ -1504,7 +1505,7 @@ function renderTop() {
   const pct = names.length ? Math.round(doneN / names.length * 100) : 0;
   const allDone = names.length > 0 && doneN === names.length;
   sub.innerHTML = '<span class="tt-grid"><span class="tt-h">今日の部位</span>' +
-    '<span class="tt-main"><span class="tt-part">' + type + '</span><span class="tt-sub">' + (TT_SUB[type] || '') + '</span></span>' +
+    '<span class="tt-main"><span class="tt-part">' + (viewDef().labels && viewDef().labels[type] || type) + '</span><span class="tt-sub">' + (TT_SUB[type] || '') + '</span></span>' +
     (allDone ? TT_MEDAL_HTML : '') +
     '<span class="tt-prog">' + (names.length ? doneN + '/' + names.length + ' 種目完了' : '種目を入力してください') /* %表示は廃止（ゲージはそのまま）。メニューが空の時は空の進捗ではなく入力の案内を出す */ + '<span class="tt-chev">›</span></span></span>' +
     (names.length ? '<span class="ml-bar tt-bar"><i style="width:' + pct + '%"></i></span>' : '');
@@ -3724,7 +3725,7 @@ function renderHome() {
   const doneN = names.filter(n => todays.some(t => t.name.trim() === n)).length;
   /* 完遂朱印はトップの「今日の部位」へ移動した（renderTop）。ホーム最上段には出さない */
   /* 分割変更ボタンは見るモード（使っていない分割を表示中）の時だけ左上に出す。普段は出さず、編集だけを右端に残す */
-  let h = '<div class="hm-util">' + (viewing ? '<button type="button" class="hm-split-btn" onclick="pickUseSplit()">分割法：' + splitDef().name + ' を変更</button>' : '') + '<button type="button" class="hm-util-btn gold" onclick="openEditPage()">編集</button></div><div class="hm-card"><div class="hm-pad"><div class="hm-top"><div class="hm-big">' + type +
+  let h = '<div class="hm-util">' + (viewing ? '<button type="button" class="hm-split-btn" onclick="pickUseSplit()">分割法：' + splitDef().name + ' を変更</button>' : '') + '<button type="button" class="hm-util-btn gold" onclick="openEditPage()">編集</button></div><div class="hm-card"><div class="hm-pad"><div class="hm-top"><div class="hm-big">' + (viewDef().labels && viewDef().labels[type] || type) +
     '</div></div><div class="hm-word"><span class="hm-word-lb">ゴリラの一言</span>' + escapeHtml(gorillaWord()) + '</div><div class="hm-ord">' + chips + '</div></div></div>';
   if (!names.length) {
     if (viewing) {
@@ -5378,7 +5379,7 @@ function hiitFinish() {
 })();
 
 window.PPLTest = {
-  version: 'extras v74',
+  version: 'extras v75',
   dstr: dstr, fmtD: fmtD, trendOf: trendOf, seriesAll: seriesAll, maxWeightOf: maxWeightOf,
   volByDay: volByDay, trainIn: trainIn, cardioIn: cardioIn, cardioKcalPerMin: cardioKcalPerMin,
   achievements: achievements, profileStats: profileStats, shareDayCard: shareDayCard,
