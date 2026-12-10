@@ -409,6 +409,34 @@ async function main() {
     T.swap(fx);
     return okTrain && okSets;
   });
+  test('UL表示でも推移グラフは全記録ぶん出る', () => {
+    /* 推移グラフ（週間・月間）は分割と関係ない全体の数字：UL を見ている間も PPL 時代の記録がそのまま出て、PPL 表示と一致する。
+       日タイプ単位のまとめ（trainIn・セット数表）は v254 のまま時代で絞られ、UL 表示では空のまま */
+    const wkMap = {};
+    wkMap[iso(-21)] = 'PUSH'; wkMap[iso(-14)] = 'PUSH'; wkMap[iso(-7)] = 'LEGS'; wkMap[iso(0)] = 'PUSH';
+    T.swap({
+      workouts: [
+        { id: 'g1', name: 'ベンチプレス', dateStr: iso(-21), setList: [{ weight: 60, reps: 10 }] },
+        { id: 'g2', name: 'ベンチプレス', dateStr: iso(-14), setList: [{ weight: 65, reps: 10 }] },
+        { id: 'g3', name: 'ベンチプレス', dateStr: iso(-7), setList: [{ weight: 70, reps: 10 }] },
+        { id: 'g4', name: 'ベンチプレス', dateStr: iso(0), setList: [{ weight: 70, reps: 10 }] }
+      ],
+      cardios: [], dayPplMap: wkMap, goalsData: {}, weightData: [], muscleData: {}
+    });
+    const vol = T.volByDay();
+    T.setViewSplit('PPL');
+    const sP = JSON.stringify(T.anWeekSeries()), mP = JSON.stringify(T.anSeries(6));
+    T.setViewSplit('UL');
+    const sU = T.anWeekSeries();
+    const okWeek = JSON.stringify(sU) === sP && sU[0].vol === 600 && sU[3].days === 1 && sU[3].vol === 700;
+    const okMonth = JSON.stringify(T.anSeries(6)) === mP && T.anSeries(6).some(x => x.days > 0 && x.vol > 0);
+    const okGraph = !T.anWeekGraphHtml().includes('2週以上の記録で推移グラフを表示');
+    const r = T.trainIn(vol, () => true, T.viewDef().days);
+    const okEmpty = r.days === 0 && r.vol === 0 && !/dt-v">[1-9]/.test(T.partSetsHtml());
+    T.setViewSplit('PPL');
+    T.swap(fx);
+    return okWeek && okMonth && okGraph && okEmpty;
+  });
   test('ULの部位別ブロックは全16部位が出る（OTHERは残り）', () => {
     /* UL の OTHER 見出しは固定リストではなく「UPPER/LOWER に入らない残り」。全16部位がどれかの見出しに1回ずつ出て、OTHER には前腕・腹筋（MUSCLES の順）が残りとして出る */
     T.setViewSplit('UL');

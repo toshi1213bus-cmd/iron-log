@@ -258,7 +258,7 @@ function volByDay() {
    OTHER のように両分割で共有の種類でも、別の分割の時代の記録はその分割のまとめに出さない。
    anchor がある分割は anchor 以降のみ。使う分割で anchor が無い場合は従来どおり全記録を数える。
    使っていない分割で anchor が無い場合は、その分割の時代はまだ始まっていないので記録は数えない。
-   部位別の集計（muscleAgg 系）は対象外で、従来どおり全期間ぶんを出す */
+   部位別の集計（muscleAgg 系）と推移グラフの系列（anWeekSeries／anSeries）は対象外で、従来どおり全期間ぶんを出す */
 function inViewEra(d) {
   const a = splitAnchors[viewSplitId] || null;
   if (a) return d >= a;
@@ -267,12 +267,12 @@ function inViewEra(d) {
 /* 期間 test(dateStr) 内のトレ集計：全体と日タイプ別の日数・総負荷（部位別を丸めてから全体へ足す＝内訳と合計が必ず合う）。
    バケツは全語彙ぶん用意し、types を渡したときは全体（days/vol）をその集合の分だけで集計する（まとめの表示行と合計を一致させるため）。
    types を渡さないときは従来どおり全バケツの合計。
-   対象は期間 test に加えて見る分割の時代（inViewEra）の中だけ */
-function trainIn(vol, test, types) {
+   対象は期間 test に加えて見る分割の時代（inViewEra）の中だけ。all を渡したときは時代で絞らない（推移グラフの系列専用） */
+function trainIn(vol, test, types, all) {
   const r = { days: 0, vol: 0, by: {} };
   PPL_TYPES.forEach(t => { r.by[t] = { days: 0, vol: 0 }; });
   Object.keys(vol).forEach(d => {
-    if (!test(d) || !inViewEra(d)) return;
+    if (!test(d) || (!all && !inViewEra(d))) return;
     const t = r.by[pplOf(d)] ? pplOf(d) : 'OTHER';
     r.by[t].days++;
     r.by[t].vol += vol[d];
@@ -334,7 +334,8 @@ function anSeries(months) {
   return out;
 }
 /* 直近4週（今週を含む）の週別：トレ実施日数・有酸素の合計分・総負荷量。週は月曜始まりで、今週の月曜から7日ずつさかのぼって古い順に作る（並べ替えは使わない）。
-   集計は週間まとめと同じ trainIn／cardioIn を使うので、今週の点の数字は週間まとめと必ず一致する */
+   推移は分割と関係ない全体の数字なので、trainIn は時代フィルタなし（all）で使い、cardioIn ともども全記録ぶんを出す。
+   使う分割を見ている間は、今週の点の数字が週間まとめと一致する */
 function anWeekSeries() {
   const r = anRanges(), vol = volByDay(), out = [];
   const p = r.ws.split('-').map(Number), mon = new Date(p[0], p[1] - 1, p[2]); /* 今週の月曜 */
@@ -342,7 +343,7 @@ function anWeekSeries() {
     const st = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() - i * 7);
     const ws = dstr(st), we = dstr(new Date(st.getFullYear(), st.getMonth(), st.getDate() + 6));
     const test = d => d >= ws && d <= we;
-    const t = trainIn(vol, test), c = cardioIn(test);
+    const t = trainIn(vol, test, null, true), c = cardioIn(test);
     out.push({ ws: ws, we: we, days: t.days, min: c.min, vol: t.vol });
   }
   return out;
@@ -5329,7 +5330,7 @@ function hiitFinish() {
 })();
 
 window.PPLTest = {
-  version: 'extras v70',
+  version: 'extras v71',
   dstr: dstr, fmtD: fmtD, trendOf: trendOf, seriesAll: seriesAll, maxWeightOf: maxWeightOf,
   volByDay: volByDay, trainIn: trainIn, cardioIn: cardioIn, cardioKcalPerMin: cardioKcalPerMin,
   achievements: achievements, profileStats: profileStats, shareDayCard: shareDayCard,
@@ -5340,7 +5341,7 @@ window.PPLTest = {
   muscleVolAgg: muscleVolAgg, muscleVolAggPeriod: muscleVolAggPeriod, muscleVolAggPrev: muscleVolAggPrev,
   muscleBlockHtml: muscleBlockHtml, renderAnalysis: renderAnalysis,
   muscleWeekVolSeries: muscleWeekVolSeries, musGraphHtml: musGraphHtml,
-  anWeekSeries: anWeekSeries, anWeekGraphHtml: anWeekGraphHtml, anWeekInfoHtml: anWeekInfoHtml,
+  anWeekSeries: anWeekSeries, anWeekGraphHtml: anWeekGraphHtml, anWeekInfoHtml: anWeekInfoHtml, anSeries: anSeries,
   getAnPeriod: function () { return anPeriod; },
   sanitizeWorkouts: (typeof sanitizeWorkouts === 'function') ? sanitizeWorkouts : null,
   sanitizeCardios: (typeof sanitizeCardios === 'function') ? sanitizeCardios : null,
