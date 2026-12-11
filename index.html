@@ -4,10 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>ゴリラフィットネス</title>
-<script>
-/* 保存済みテーマを描画前に適用（起動時のちらつき防止） */
-try { var _t = localStorage.getItem('iron_theme'); if (_t === 'ocean' || _t === 'forest' || _t === 'gold') document.documentElement.setAttribute('data-theme', _t); } catch (e) {}
-</script>
 <link rel="stylesheet" href="tailwind.css">
 <link rel="stylesheet" href="fonts.css">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="barlow-condensed-300-latin.woff2">
@@ -182,7 +178,7 @@ try { var _t = localStorage.getItem('iron_theme'); if (_t === 'ocean' || _t === 
   <div id="analysisBody"></div>
 </div>
 
-<!-- ================= 共通設定ページ（トップから開く。バックアップ・テーマ・ヘルプ） ================= -->
+<!-- ================= 共通設定ページ（トップから開く。バックアップ・ヘルプ） ================= -->
 <div id="setPage" class="full-page" hidden>
   <div class="dt-head"><div class="dt-ttl"><span class="hm-en">設定</span></div><button type="button" class="dt-x" onclick="leaveSetPage()" aria-label="閉じる">✕</button></div>
   <div class="dt-body">
@@ -212,15 +208,6 @@ try { var _t = localStorage.getItem('iron_theme'); if (_t === 'ocean' || _t === 
         </button>
       </div>
     </div>
-    <!-- テーマ切替（3分割ボタン。選択中は塗り） -->
-    <div class="bg-gray-800 border border-gray-700 rounded-2xl p-3.5 space-y-2.5">
-      <h2 class="text-sm font-semibold text-orange-400 uppercase tracking-wider">テーマ</h2>
-      <div class="th-grid">
-        <button type="button" class="th-btn" data-theme="gold" aria-pressed="true" onclick="setTheme('gold')">黒金</button>
-        <button type="button" class="th-btn" data-theme="ocean" aria-pressed="false" onclick="setTheme('ocean')">深海ブルー</button>
-        <button type="button" class="th-btn" data-theme="forest" aria-pressed="false" onclick="setTheme('forest')">森林グリーン</button>
-      </div>
-    </div>
     <!-- ヘルプ（アコーディオン。初期は閉じる） -->
     <div class="bg-gray-800 border border-gray-700 rounded-2xl p-3.5">
       <button type="button" id="helpToggle" onclick="toggleHelp()" aria-expanded="false" aria-controls="helpBody" class="w-full bg-gray-900 hover:bg-gray-700 text-gray-200 py-3 rounded-xl border border-gray-700 text-xs font-bold transition">
@@ -234,7 +221,7 @@ try { var _t = localStorage.getItem('iron_theme'); if (_t === 'ocean' || _t === 
       <div class="help-item"><div class="help-t">編集・まとめ</div><div class="help-d">筋トレ側の「まとめ」タブで分析カードを確認できます（カレンダーはトップにあります）。分析カードは「週間まとめ」（月曜始まり）と「月間まとめ」を切り替えられ、トレ回数（日）・総負荷量・有酸素（合計時間・約kcal）を全部位と PUSH / PULL / LEGS / OTHER 別に集計し、前週・前月（有酸素は先週・先月）との差を「+1日」「-400kg」「+30分」の形で表示します。記録がない場合は「記録なし」と表示します。</div></div>
       <div class="help-item"><div class="help-t">週間推移・月間推移</div><div class="help-d">週間まとめでは直近4週（今週を含む）、月間まとめでは直近3か月（当月を含む）の「トレ回数」「有酸素」「総負荷量」を切り替えて折れ線グラフで確認できます。月間は期間を3・6・12か月に切り替えられます。切り替えると縦軸の範囲・ラベル・単位も変わります。記録が2週分・2か月分以上あるとグラフが表示されます。</div></div>
         <div class="help-item"><div class="help-t">グラフと達成表示</div><div class="help-d">種目ごとの推移や推定1RMなどのグラフを確認でき、その日のメニューを完了すると達成表示が出ます。</div></div>
-        <div class="help-item"><div class="help-t">テーマと注意点</div><div class="help-d">見た目のテーマは設定から変更できます（グラフの色は固定）。外部サーバーへ自動送信しないため、端末ごとに管理されます。</div></div>
+        <div class="help-item"><div class="help-t">注意点</div><div class="help-d">外部サーバーへ自動送信しないため、記録は端末ごとに管理されます。</div></div>
       </div>
     </div>
   </div>

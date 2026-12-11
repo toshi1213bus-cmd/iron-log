@@ -1,5 +1,5 @@
 /* =====================================================================
-   extras.js：画面（ホーム／カレンダー／日付シート／メニュー編集／テンキー／テーマ／タブ）と、描画の入口
+   extras.js：画面（ホーム／カレンダー／日付シート／メニュー編集／テンキー／タブ）と、描画の入口
    index.html のスクリプトの後ろに読み込む。index.html の関数は上書き（ラップ）しない
 
    ■ extras.js が index.html に公開するもの（index.html はこれ以外の中身を知らない）
@@ -9,7 +9,7 @@
      Numpad                … テンキーの窓口（close / followNewRow / release）
    ■ PR演出：prSnap / prCheck / showPRModal（保存時の判定と、金色の「記録更新！！」モーダル＋ゴリ朱印の押印アニメ＋バイブ。初回記録は出さない）
    ■ ホームの種目行には開閉にかかわらず常に「詳細」ボタンがあり、種目別の詳細ページ（全画面）へ移動できる（openDetail）
-     switchTab / enterFitness / openSetPage / setTheme / toggleHelp など … HTML の onclick から呼ばれるもの
+     switchTab / enterFitness / openSetPage / toggleHelp など … HTML の onclick から呼ばれるもの
    ===================================================================== */
 (function () {
 const pad = pad2, dstr = toDateStr, fmtD = formatDate; /* index.html の共通関数 */
@@ -166,29 +166,8 @@ window.pickHiit = function (d) {
   document.body.appendChild(o);
 };
 
-/* ===== テーマ切替（黒金／深海ブルー／森林グリーン）：localStorage に保存。グラフの色は変えない ===== */
-const THEME_KEY = 'iron_theme';
-const THEMES = ['gold', 'ocean', 'forest'];
-const THEME_COLOR = { gold: '#0a0a0b', ocean: '#060d16', forest: '#0a110d' };
-function getTheme() {
-  try {
-    const t = localStorage.getItem(THEME_KEY);
-    return THEMES.indexOf(t) >= 0 ? t : 'gold';
-  } catch (e) { return 'gold'; }
-}
-function applyTheme(t) {
-  if (THEMES.indexOf(t) < 0) t = 'gold';
-  document.documentElement.setAttribute('data-theme', t);
-  const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', THEME_COLOR[t]);
-  document.querySelectorAll('.th-btn').forEach(b => {
-    const on = b.dataset.theme === t;
-    b.classList.toggle('on', on);
-    b.setAttribute('aria-pressed', on ? 'true' : 'false');
-  });
-}
 /* ===== データ使用量（「設定」タブ：約◯KB／目安5MB）
-   このアプリのキー（simple_ ＝記録・有酸素・部位・メニュー・復元前の控え など ／ iron_ ＝テーマ・最終バックアップ日）だけを数える。
+   このアプリのキー（simple_ ＝記録・有酸素・部位・メニュー・復元前の控え など ／ iron_ ＝最終バックアップ日・達成表示の既読など）だけを数える。
    localStorage は文字を2バイト（UTF-16）で数えるため、（キー名＋中身）の文字数×2 を使う ===== */
 const USAGE_PREFIXES = ['simple_', 'iron_'];
 function dataUsageBytes() {
@@ -217,15 +196,6 @@ function paintDataUsage() {
   }
 }
 window.paintDataUsage = paintDataUsage; window.cardioKcalPerMin = cardioKcalPerMin; /* index.html の exportData（最終バックアップ日の保存）からも呼ぶ */
-window.setTheme = function (t) {
-  if (THEMES.indexOf(t) < 0) return;
-  const prev = document.documentElement.getAttribute('data-theme') || 'gold';
-  let ok = true;
-  try { localStorage.setItem(THEME_KEY, t); } catch (e) { ok = false; }
-  if (!ok) { applyTheme(prev); window.alert('保存できませんでした'); return; } /* 保存できなければ見た目も元のまま */
-  applyTheme(t);
-  paintDataUsage(); /* テーマの保存でも使用量が変わる */
-};
 
 /* ===== ヘルプ（アコーディオン。初期は閉じる） ===== */
 window.toggleHelp = function () {
@@ -3078,7 +3048,7 @@ document.addEventListener('focusin', e => {
   if (t && t.closest && !t.closest(PAD_SEL) && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) closePad();
 });
 
-/* ===== 折れ線グラフ（メイン線＝総合はテーマ色に連動・赤の実線＝推定1RMは固定） ===== */
+/* ===== 折れ線グラフ（メイン線＝総合は金色・赤の実線＝推定1RMは固定） ===== */
 let gid = 0;
 function curvePath(P) {
   /* 折れ線：全データ点を直線で結ぶ（滑らかな曲線は実在しない値を描くため廃止。ひでぴ決定 2026-11-27） */
@@ -5524,10 +5494,9 @@ window.PPLTest = {
 };
 
 /* 起動：1手順ずつ実行し、要素が無いなどで1つ失敗しても後続の初期化を止めない
-   （保存済みテーマを適用 → 履歴・有酸素・ホームを showTab で1回ずつ描く） */
+   （履歴・有酸素・ホームを showTab で1回ずつ描く） */
 function step(fn) { try { fn(); } catch (e) { console.log(e); } }
 step(() => { if (layerFlagged()) history.replaceState(null, ''); }); /* 再読み込みで残った重なり用の履歴状態を消す */
-step(() => applyTheme(getTheme()));
 step(() => enterTop()); /* 起動はトップページ（カレンダー＋入口）。筋トレ側は入ったときに描く */
 step(() => { ensureDailySnapshot(); requestPersist(); paintSnapshots(); }); /* その日のスナップショット作成と永続化の要求 */
 step(() => fitTimer(true));

@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v275';
+const APP_VER = 'v276';
 const EXPECTED_FILES = [
-  { name: 'index.html', size: 24462, hash: '82c2cbf4517d' },
-  { name: 'app-core.js', size: 89214, hash: '674d9a05b5ab' },
+  { name: 'index.html', size: 23367, hash: '7f897d32d744' },
+  { name: 'app-core.js', size: 89202, hash: 'ae2b5e3dcdea' },
   { name: 'foods-data.js', size: 85251, hash: '9f70f105e1ed' },
-  { name: 'extras.js', size: 516146, hash: '3199a9a06c12' },
-  { name: 'theme.css', size: 154563, hash: '1204aae461fa' },
+  { name: 'extras.js', size: 514683, hash: '0224acc11ac0' },
+  { name: 'theme.css', size: 152517, hash: '007acb10e711' },
   { name: 'bg.css', size: 1896111, hash: '9595c16a2579', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: '783439faaa2f' }
+  { name: 'sw.js', size: 7799, hash: '5b425a3390b4' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -877,7 +877,7 @@ async function main() {
   test('ホーム最上段の分割変更ボタンは見るモードの時だけ', async () => {
     /* 普段（使う分割を表示中）は左上に出さない。見るモード（使っていない分割を表示中）だけ左上に出し、名前は使う分割のまま。
        「編集」は常時右端で、白文字＋金下線・分割変更ボタンと同じ高さ。
-       色はテーマ変数（--text／--gold-line）の解決値と比べる（テーマごとに白文字の色合いが違うため決め打ちにしない）。
+       色は色変数（--text／--gold-line）の解決値と比べる（決め打ちにしない）。
        計測はホームを表示状態にして、スタイル・フォント・色の遷移が落ち着いてから行う（hidden のままだと矩形が全て0で素通りするため） */
     const doc = W.document;
     const home = doc.getElementById('tabContentHome');
@@ -892,7 +892,7 @@ async function main() {
       if (wasHidden) home.classList.remove('hidden'); /* 幾何判定を実測にするため一時的に表示 */
       T.setSplit('PPL', null); T.setViewSplit('PPL'); T.renderHome();
       if (doc.fonts && doc.fonts.ready) await Promise.race([doc.fonts.ready, sleep(1000)]); /* フォント差し替えで高さが変わる前に測らない */
-      /* スタイル適用が済むまで再計測する（CSS読み込み・テーマ適用・色遷移の途中を掴まない。最大約2秒） */
+      /* スタイル適用が済むまで再計測する（CSS読み込み・色遷移の途中を掴まない。最大約2秒） */
       let editP = null, okStyle = false, styleDetail = '未計測';
       for (let i = 0; i < 40; i++) {
         editP = home.querySelector('.hm-util > .hm-util-btn');
@@ -900,8 +900,8 @@ async function main() {
         if (editP && textVar) {
           const csE = W.getComputedStyle(editP);
           const csProbe = W.getComputedStyle(probe);
-          okStyle = csE.color === csProbe.color && /* 白文字＝テーマの --text */
-            csE.borderBottomColor === csProbe.borderBottomColor && /* 下線＝テーマの --gold-line */
+          okStyle = csE.color === csProbe.color && /* 白文字＝ --text */
+            csE.borderBottomColor === csProbe.borderBottomColor && /* 下線＝ --gold-line */
             parseFloat(csE.borderBottomWidth) > 0 && csE.borderBottomStyle === 'solid'; /* 幅は端末の倍率で端数になりうるので有無で見る */
           /* 再描画で要素が外れると後から読めないため、実測値は文字列で控えておく */
           styleDetail = 'color=' + csE.color + ' want=' + csProbe.color +
@@ -929,8 +929,7 @@ async function main() {
       if (!(okP && okStyle && okView && okBack)) {
         /* 失敗時は実測値を注記に出す（実機で再発してもスクショから原因が分かるように） */
         detail = 'okP=' + okP + ' okStyle=' + okStyle + ' okView=' + okView + ' okBack=' + okBack +
-          ' ' + styleDetail +
-          ' theme=' + (doc.documentElement.getAttribute('data-theme') || 'なし');
+          ' ' + styleDetail;
         throw new Error(detail);
       }
       return true;

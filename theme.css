@@ -1,8 +1,8 @@
-/* iron-log theme: 高級感ある硬派（既定は黒 × ゴールド。深海ブルー／森林グリーンに切替可）
+/* iron-log theme: 高級感ある硬派（黒 × ゴールド固定）
    色はすべてCSS変数（グラフの色と、ホームの勲章の色だけは固定）
 
    ■ 構成と書き方のルール
-     1. 変数・テーマ
+     1. 色変数
      2. 基盤（body）
      3. Tailwind クラスの上書き … 「body .〜」を使うのはここだけ
      4. 入力欄／タイマー／ボタン／履歴／ホーム／カレンダー／種目の編集／日付シート／詳細ページ … 部品ごとの規則
@@ -40,56 +40,6 @@
   --scroll: #2a2a2c;
   --num: 'Barlow Condensed', 'Noto Sans JP', sans-serif;
   --np-red: #c0605a; /* テンキー・押下時の落ち着いた赤（既存の警告赤と同じ色） */
-}
-
-/* ===== テーマ：深海ブルー ===== */
-:root[data-theme="ocean"] {
-  --bg: #060d16;
-  --surface: #0c1826;
-  --bg-rgb: 6, 13, 22;
-  --line: #1d3247;
-  --text: #e3eef6;
-  --text-3: #b3c7d6;
-  --muted: #9db4c4;
-  --gold: #5cc8e6;
-  --gold-hi: #9fe3f5;
-  --gold-lo: #2f9fc4;
-  --gold-hi-h: #b4ebf8;
-  --gold-lo-h: #3fb0d6;
-  --gold-rgb: 92,200,230;
-  --band: #71808c;   /* 目安帯（ベタ色）＝中グレー（中身の水色と区別するため、彩度を落としたグレー） */
-  --on-gold: #04121c;
-  --hover-1: #102234;
-  --hover-2: #0f2031;
-  --hover-3: #0d1c2b;
-  --disabled: #3a5064;
-  --placeholder: #7d97aa;
-  --scroll: #1d3247;
-}
-
-/* ===== テーマ：森林グリーン ===== */
-:root[data-theme="forest"] {
-  --bg: #0a110d;
-  --surface: #121c16;
-  --bg-rgb: 10, 17, 13;
-  --line: #25372c;
-  --text: #e4eee6;
-  --text-3: #b5c7ba;
-  --muted: #a3b5a8;
-  --gold: #72d6a0;
-  --gold-hi: #a8ebc6;
-  --gold-lo: #3f9b68;
-  --gold-hi-h: #bbf2d3;
-  --gold-lo-h: #4fae7a;
-  --gold-rgb: 114,214,160;
-  --band: #77837b;   /* 目安帯（ベタ色）＝中グレー（中身の緑と区別するため、彩度を落としたグレー） */
-  --on-gold: #06140c;
-  --hover-1: #16251c;
-  --hover-2: #15231b;
-  --hover-3: #121f17;
-  --disabled: #3f5446;
-  --placeholder: #86998b;
-  --scroll: #25372c;
 }
 
 /* ================= 基盤 ================= */
@@ -431,7 +381,7 @@ body .ex-toggle-icon.is-open {
 .hm-gold { color: var(--gold); }
 .hm-big { font-family: var(--num); font-weight: 300; font-size: 46px; letter-spacing: 0.12em; line-height: 1.1; color: var(--gold-hi); }
 .hm-big-long { letter-spacing: 0.02em; white-space: nowrap; font-size: min(46px, 11vw); } /* Shoulder & Arms を1行に。狭い画面では少し縮む */
-/* 部位文字の右横に勲章（選択中の部位のメニューを全完了したときだけ）。勲章は実物らしく固定色（赤・金・銀・青）でテーマに依らない */
+/* 部位文字の右横に勲章（選択中の部位のメニューを全完了したときだけ）。勲章は実物らしく固定色（赤・金・銀・青） */
 .hm-top { display: flex; align-items: center; gap: 14px; }
 .hm-medal { flex: none; display: flex; flex-direction: column; align-items: center; gap: 1px; animation: medalFloat 3s ease-in-out infinite; }
 @keyframes medalFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
@@ -489,7 +439,7 @@ button:not(:disabled):active { transform: scale(.98); }
 .mus-grp { margin: 4px 0 6px; padding-top: 12px; border-top: 1px solid var(--line); }
 .mus-grid > .mus-grp:first-child { margin-top: 0; padding-top: 0; border-top: none; }
 .hm-big2 { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
-/* 金の折れ線：光と、左から右へ描かれる動き（グラフの色はテーマで変えない） */
+/* 金の折れ線：光と、左から右へ描かれる動き */
 .ln { stroke-dasharray: 1 1; stroke-dashoffset: 1; animation: drawLn .9s ease-out forwards; filter: drop-shadow(0 0 3px rgba(201,169,106,.5)); }
 @keyframes drawLn { to { stroke-dashoffset: 0; } }
 
@@ -646,10 +596,7 @@ button.is-busy,
 .dt-set { display: flex; gap: 8px; font-family: var(--num); font-size: 15px; font-weight: 500; letter-spacing: 0.05em; line-height: 1.7; }
 .dt-sn { width: 20px; color: var(--muted); }
 
-/* ================= 追加: テーマ切替（3分割ボタン）とヘルプ（アコーディオン） ================= */
-.th-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding-top: 4px; }
-.th-btn { height: 44px; min-width: 0; padding: 0 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; background: var(--bg); border: 1px solid var(--gold-line); border-radius: 3px; color: var(--gold); }
-.th-btn.on { background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); border-color: transparent; color: var(--on-gold); }
+/* ================= 追加: ヘルプ（アコーディオン） ================= */
 .help-chev { display: inline-block; width: 7px; height: 7px; border-right: 1.5px solid var(--gold); border-bottom: 1.5px solid var(--gold); transform: rotate(45deg); transition: transform .2s; margin: 0 0 3px 8px; }
 .help-chev.is-open { transform: rotate(-135deg); margin-bottom: -3px; }
 .help-body { padding-top: 12px; }
@@ -796,11 +743,11 @@ body.np-open { padding-bottom: calc(var(--np-h, 226px) + 16px); }
 .pager-btn:disabled { opacity: .35; pointer-events: none; }
 
 /* ================= 追加: ボタンを押した瞬間のわずかな沈み込み＋枠の発光（テンキー・タイマーは上で個別に指定済み） ================= */
-.me-ops button, .me-add button, .me-foot button, .sh-foot button, .modal-actions button, .th-btn, .ms-slot,
+.me-ops button, .me-add button, .me-foot button, .sh-foot button, .modal-actions button, .ms-slot,
 .act-row > button, button.bg-gray-900.border, button.bg-orange-500 {
   transition: transform .12s ease, box-shadow .18s ease;
 }
-.me-ops button:active, .me-add button:active, .me-foot button:active, .sh-foot button:active, .modal-actions button:active, .th-btn:active, .ms-slot:active,
+.me-ops button:active, .me-add button:active, .me-foot button:active, .sh-foot button:active, .modal-actions button:active, .ms-slot:active,
 .act-row > button:active, button.bg-gray-900.border:active, button.bg-orange-500:active {
   transform: scale(0.97);
   box-shadow: 0 0 8px rgba(var(--gold-rgb), .45);
@@ -847,7 +794,7 @@ body.np-open { padding-bottom: calc(var(--np-h, 226px) + 16px); }
 #toast.undoable span { white-space: nowrap; }
 
 /* ================= UI/UX仕上げ：雰囲気合わせ＋動き＋空状態＋タブアイコン ================= */
-/* --- 雰囲気合わせ：Tailwind側の色だけをテーマ変数へ寄せる（文字サイズ・余白は変更しない） --- */
+/* --- 雰囲気合わせ：Tailwind側の色だけを色変数へ寄せる（文字サイズ・余白は変更しない） --- */
 .bg-gray-900 { background-color: rgba(var(--bg-rgb), .80) !important; }
 .bg-gray-800 { background-color: transparent !important; }
 .bg-gray-700 { background-color: var(--line) !important; }
@@ -1249,7 +1196,7 @@ body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 .hm-empty-btn { display: flex; align-items: center; justify-content: center; width: 100%; height: 48px; margin-top: 12px; background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); color: var(--on-gold); border: none; border-radius: 3px; font-size: 14px; font-weight: 700; letter-spacing: 0.08em; cursor: pointer; }
 .hm-empty-note { font-size: 12px; color: var(--muted); margin-top: 10px; text-align: center; }
 
-/* ===== 食事管理ページ（ml-）：サンプルv5の形をテーマ変数で ===== */
+/* ===== 食事管理ページ（ml-）：サンプルv5の形を色変数で ===== */
 #topMeal{padding:8px 9px 2px;} /* 栄養カード（枠・余白は3カード共通ルール） */
 .ml-sum{padding:14px 16px 12px; border-bottom:1px solid var(--line);}
 #topMeal .ml-sum{padding:4px 0 6px; border-bottom:none;} /* カード内では下線を外し、左右はカード余白に任せる（バーの左右端は従来位置） */
