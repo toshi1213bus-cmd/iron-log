@@ -478,7 +478,7 @@ function partSetsHtml() {
     const pct = Math.min(n, scale) / scale * 100;
     h += '<div style="position:relative;height:6px;border-radius:3px;background:var(--line);margin-top:4px">' +
       '<div style="position:absolute;left:40%;width:40%;top:0;bottom:0;border-radius:3px;background:var(--band)"></div>' +
-      '<div style="position:absolute;left:0;top:0;bottom:0;width:' + pct + '%;border-radius:3px;background:linear-gradient(180deg,var(--gold-hi),var(--gold-lo))"></div></div>';
+      '<div style="position:absolute;left:0;top:0;bottom:0;width:' + pct + '%;border-radius:3px;background:linear-gradient(90deg,var(--gold-lo),var(--gold-hi) 55%,var(--gold-hi-h))"></div></div>';
     h += '</div>';
   });
   return h + '</div></div>';
@@ -571,7 +571,7 @@ function muscleRowsHtml(agg, volAgg, prevVolAgg) {
     const pct = Math.min(v, scale) / scale * 100;
     h += '<div style="position:relative;height:6px;border-radius:3px;background:var(--line);margin-top:4px">' +
       '<div style="position:absolute;left:40%;width:40%;top:0;bottom:0;border-radius:3px;background:var(--band)"></div>' +
-      '<div style="position:absolute;left:0;top:0;bottom:0;width:' + pct + '%;border-radius:3px;background:linear-gradient(180deg,var(--gold-hi),var(--gold-lo))"></div></div>';
+      '<div style="position:absolute;left:0;top:0;bottom:0;width:' + pct + '%;border-radius:3px;background:linear-gradient(90deg,var(--gold-lo),var(--gold-hi) 55%,var(--gold-hi-h))"></div></div>';
     if (wkMode) h += '<div class="mus-g" hidden></div>';
     h += '</div>';
     });
@@ -1534,13 +1534,13 @@ function renderTop() {
      出さない時も空きを残して部位名の位置を跳ねさせない */
   const showArrows = !viewing && !workouts.some(w => w.dateStr === today);
   const arrowHtml = (dir, cls, label, glyph) => showArrows
-    ? '<span class="tt-arrow ' + cls + '" role="button" aria-label="' + label + '" onclick="event.stopPropagation();shiftTodayType(' + dir + ')">' + glyph + '</span>'
+    ? '<span class="tt-arrow ' + cls + '" role="button" aria-label="' + label + '" onpointerdown="event.stopPropagation();document.getElementById(\'topToday\').classList.add(\'no-glow\')" onpointerup="document.getElementById(\'topToday\').classList.remove(\'no-glow\')" onpointercancel="document.getElementById(\'topToday\').classList.remove(\'no-glow\')" onpointerleave="document.getElementById(\'topToday\').classList.remove(\'no-glow\')" onclick="event.stopPropagation();shiftTodayType(' + dir + ')">' + glyph + '</span>'
     : '<span class="tt-arrow ' + cls + ' tt-arrow-off" aria-hidden="true"></span>';
   /* 進捗「○/○ 種目完了」は部位の説明文（例：胸・肩・三頭）の右に出す（見出し行の右端に進捗と完遂朱印が並ぶとゴチャゴチャするため）。
      全部完了したら進捗は消えて、同じ場所に完遂朱印が出る。
      メニューが空の時の入力の案内は、部位名と説明文の長さで横に付いたり折り返したりしないよう、
      どの分割でも必ず部位＋説明の下の行（グリッドの3行目）に置く */
-  sub.innerHTML = '<span class="tt-grid"><span class="tt-h">今日の部位</span>' +
+  sub.innerHTML = '<span class="tt-grid"><span class="tt-h">今日の部位</span><span class="top-act tt-act">開く ›</span>' +
     arrowHtml(-1, 'tt-arrow-prev', '前の部位へ', '‹') +
     '<span class="tt-main"><span class="tt-part">' + (viewDef().labels && viewDef().labels[type] || dayLabelBr(type)) + '</span><span class="tt-sub">' + (TT_SUB[type] || '') + '</span>' +
     (names.length && !allDone ? '<span class="tt-prog">' + doneN + '/' + names.length + ' 種目完了</span>' : '') + '</span>' +
@@ -1580,7 +1580,7 @@ function renderTop() {
   const pb = document.getElementById('topProfBadge');
   if (pb) { const nn = achNewCount(achievements()); pb.textContent = nn > 0 ? '＋' + nn : ''; pb.style.display = nn > 0 ? '' : 'none'; }
   const tm = document.getElementById('topMeal');
-  if (tm) tm.innerHTML = '<div class="mh-h">今日の栄養摂取</div>' + waterHtml() + mealSumHtml(dstr(new Date())); /* 水分量はトップへ移動 */
+  if (tm) tm.innerHTML = '<div class="mh-headrow"><div class="mh-h">今日の栄養摂取</div><span class="top-act">開く ›</span></div>' + waterHtml() + mealSumHtml(dstr(new Date())); /* 水分量はトップへ移動 */
   const vs = document.getElementById('topViewSplit');
   if (vs) vs.innerHTML = viewSplitHtml(); /* 見る切り替え（表示だけ。記録・保存には効かない） */
 }
@@ -3302,15 +3302,15 @@ function viewNoteHtml() {
 /* 回し方の並びに出す部位ごとの表示名（定義の daysLine と同じ表記。組み立てた並びが daysLine と一致することを診断で検証する） */
 const DAY_LINE_LABEL = { PUSH: 'PUSH', PULL: 'PULL', LEGS: 'LEGS', OTHER: 'Other', UPPER: 'Upper', LOWER: 'Lower', FULL: 'Full Body', CHEST: 'Chest', BACK: 'Back', LEG: 'Legs', SHOULDER: 'Shoulder & Arms' };
 function daysLineOf(def) { return def.days.map(t => DAY_LINE_LABEL[t] || t).join(' → '); }
-/* トップの「現在の分割」セクション：「今日の部位」と同じ体裁（見出し行＋大きい分割名＋薄灰色の回し方）。
-   見出し行の右端の「分割選択」から、見る分割だけを切り替える（使う分割・保存には効かない） */
+/* トップの「現在の分割」カード：「今日の部位」と同じ体裁（見出し行＋大きい分割名＋薄灰色の回し方）。
+   カード全体のタップで選択ダイアログを開き、見る分割だけを切り替える（使う分割・保存には効かない） */
 function viewSplitHtml() {
   const vd = viewDef();
   /* 目印：回し方の並びの中で今日の部位だけ金色＋太字。見るモードではその分割での「今日」に付ける。普段から常に出す */
   const curType = viewSplitId !== splitId ? todayTypeForView(viewSplitId) : todayType(true);
   const line = vd.days.map(t => '<span class="vs-day' + (t === curType ? ' cur' : '') + '">' + (DAY_LINE_LABEL[t] || t) + '</span>').join(' → ');
   let h = '<div class="vs-head"><div class="mh-h">現在の分割</div>' +
-    '<button type="button" class="gr-btn" onclick="pickViewSplit()">分割選択</button></div>' +
+    '<span class="top-act">切替 ⇄</span></div>' +
     '<div class="vs-main"><span class="vs-name">' + vd.name + '</span><span class="vs-line">' + line + '</span></div>';
   if (viewSplitId !== splitId) {
     /* 今日の部位そのものが見る分割の今日で出る（renderTop）ので、ここは「表示中である旨＋記録先」だけに絞る（今日の二重表示にしない） */

@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v272';
+const APP_VER = 'v273';
 const EXPECTED_FILES = [
-  { name: 'index.html', size: 24143, hash: 'bcfa91bd84e6' },
+  { name: 'index.html', size: 24550, hash: 'b47aed65e4c0' },
   { name: 'app-core.js', size: 89214, hash: '674d9a05b5ab' },
   { name: 'foods-data.js', size: 85251, hash: '9f70f105e1ed' },
-  { name: 'extras.js', size: 514279, hash: '1003bc5707bf' },
-  { name: 'theme.css', size: 150939, hash: '8e33ac6458ad' },
+  { name: 'extras.js', size: 514753, hash: '012460f4ed8e' },
+  { name: 'theme.css', size: 152722, hash: '5da8d27e4f7a' },
   { name: 'bg.css', size: 1896111, hash: '9595c16a2579', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: 'a7d21b9c0773' }
+  { name: 'sw.js', size: 7799, hash: 'd160aa969e8b' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -785,7 +785,7 @@ async function main() {
     const doc = W.document;
     const sec = doc.getElementById('topViewSplit');
     const head = sec ? sec.querySelector('.mh-h').textContent : '';
-    const pick = sec ? sec.querySelector('.vs-head button').textContent : '';
+    const pick = sec ? sec.querySelector('.vs-head .top-act').textContent : '';
     const nameP = sec ? sec.querySelector('.vs-name').textContent : '';
     const lineP = sec ? sec.querySelector('.vs-line').textContent : '';
     const todayP = doc.getElementById('topToday').textContent;
@@ -796,7 +796,7 @@ async function main() {
     const todayU = doc.getElementById('topToday').textContent;
     T.setViewSplit('PPL'); T.renderTop();
     const todayBack = doc.getElementById('topToday').textContent;
-    return head === '現在の分割' && pick === '分割選択' && nameP === 'PPL' && lineP === 'PUSH → PULL → LEGS → Other' &&
+    return head === '現在の分割' && pick === '切替 ⇄' && !sec.querySelector('.vs-head button') && nameP === 'PPL' && lineP === 'PUSH → PULL → LEGS → Other' &&
       nameU === 'Upper / Lower' && lineU === 'Upper → Lower → Other' &&
       note.includes('Upper / Lower を表示しています') && note.includes('記録は PPL で行います') &&
       !note.includes('の今日：') && todayP.includes('PUSH') && todayU.includes('UPPER') && todayP !== todayU && todayBack === todayP;
@@ -817,6 +817,27 @@ async function main() {
     const okCancel = !doc.getElementById('splitPicker') && T.getViewSplit() === 'UL';
     T.setViewSplit('PPL'); T.renderTop();
     return okOpts && okSel && okCur && okCancel && JSON.stringify(dumpStorage()) === before;
+  });
+  test('トップ3カード化とゲージ横グラデ', () => {
+    /* 3セクションとも太い丸角金枠カード・右上に動作表示・分割カードタップでダイアログ・
+       栄養の合計行›は非表示・全ゲージが横グラデーション（90deg） */
+    const doc = W.document;
+    T.setViewSplit('PPL'); T.renderTop();
+    const cards = ['topViewSplit', 'topToday', 'topMeal'].map(id => doc.getElementById(id));
+    const okCard = cards.every(c => { const cs = getComputedStyle(c); return cs.borderTopWidth === '3px' && cs.borderRadius === '16px' && cs.boxShadow === 'none'; });
+    const acts = cards.map(c => { const a = c.querySelector('.top-act'); return a ? a.textContent : ''; });
+    const okAct = eq(acts, ['切替 ⇄', '開く ›', '開く ›']);
+    const chev = doc.querySelector('#topMeal .ml-chev');
+    const okChev = !chev || getComputedStyle(chev).display === 'none';
+    cards[0].click();
+    const okDlg = !!doc.getElementById('splitPicker');
+    if (okDlg) doc.querySelector('#splitPicker .modal-actions button').click();
+    const probe = doc.createElement('div');
+    probe.innerHTML = '<div class="ml-bar"><i></i></div><div class="pf-bar"><i></i></div><div class="rc-bar"><i></i></div><div class="goal-bar"><i></i></div><div class="hiit-bar"><i></i></div><div class="hm-prog"><div></div></div>';
+    doc.body.appendChild(probe);
+    const okGauge = Array.from(probe.querySelectorAll('i, .hm-prog div')).every(e => getComputedStyle(e).backgroundImage.startsWith('linear-gradient(90deg'));
+    probe.remove();
+    return okCard && okAct && okChev && okDlg && okGauge && !doc.getElementById('splitPicker');
   });
   test('ホーム最上段の分割変更ボタンは見るモードの時だけ', async () => {
     /* 普段（使う分割を表示中）は左上に出さない。見るモード（使っていない分割を表示中）だけ左上に出し、名前は使う分割のまま。

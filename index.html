@@ -29,9 +29,9 @@ try { var _t = localStorage.getItem('iron_theme'); if (_t === 'ocean' || _t === 
 <div id="topPage">
   <div id="calendarCard" class="bg-gray-800 border border-gray-700 rounded-2xl p-3.5"></div>
   <div id="topTicker"></div> <!-- 掲示板は表示のみ（タップで飛ばない） -->
-  <div id="topViewSplit"></div> <!-- 表示する分割の切り替え（見るだけ。記録は使う分割で行う） -->
+  <div id="topViewSplit" role="button" tabindex="0" aria-label="表示する分割を切り替える" onclick="pickViewSplit()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();pickViewSplit();}"></div> <!-- 表示する分割の切り替え（見るだけ。記録は使う分割で行う）。カード全体タップで選択ダイアログ -->
   <button type="button" id="topToday" onclick="enterFitness()"></button>
-  <div id="topMeal" onclick="enterMealMode()"></div>
+  <div id="topMeal" role="button" tabindex="0" aria-label="食事ページを開く" onclick="enterMealMode()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();enterMealMode();}"></div>
 </div>
 
 <!-- トップ用下固定バー（筋トレ側の下タブと同じ形） -->
