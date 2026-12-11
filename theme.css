@@ -706,6 +706,20 @@ body.np-open { padding-bottom: calc(var(--np-h, 226px) + 16px); }
 #daySheet .text-xs.text-gray-300 { font-size: 14px; }
 #daySheet .text-gray-500:not(.ex-toggle-icon),
 #daySheet .hm-sub { font-size: 11px; }
+/* 日付シートの中身：カード枠をやめ、端までの仕切り線に。隣同士は線1本を共有（隙間なし） */
+#daySheet .sh-body .space-y-2 > * + * { margin-top: 0 !important; }
+#daySheet .sh-body .bg-gray-900 {
+  margin-left: -14px; margin-right: -14px;
+  padding-left: 14px; padding-right: 14px;
+  background: transparent !important;
+  border-left: none !important; border-right: none !important;
+  border-radius: 0 !important;
+  border-top: 1px solid var(--line) !important;
+  border-bottom: none !important;
+}
+#daySheet .sh-body .space-y-2 > div:last-child { border-bottom: 1px solid var(--line) !important; }
+/* 有酸素履歴：日付と記録を一行に。複数件は2件目以降を記録の頭に揃える */
+.ch-grid { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; row-gap: 4px; align-items: baseline; }
 .sh-foot { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 12px 14px calc(12px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); background: var(--bg); }
 .sh-foot button { min-height: 44px; padding: 0 4px; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; border-radius: 3px; border: 1px solid var(--gold-line); color: var(--gold); }
 .sh-foot.five { grid-template-columns: repeat(5, 1fr); }
