@@ -87,12 +87,14 @@ body h2.uppercase {
   color: var(--gold);
   font-weight: 600;
 }
-/* 履歴・有酸素の日付 */
+/* 履歴の日付（修行・有酸素・食事・サプリ共通で14px。本文も14pxに統一） */
 body .text-sm.font-bold.text-orange-400 {
   font-family: var(--num);
-  font-size: 16px;
+  font-size: 14px;
   letter-spacing: 0.08em;
 }
+/* 日付シートの見出しの日付は履歴ではないので従来の16pxを維持 */
+.sh-head .text-sm.font-bold.text-orange-400 { font-size: 16px; }
 /* ホバー */
 body .hover\:bg-gray-700:hover { background: var(--hover-2); }
 body .hover\:bg-gray-800:hover { background: var(--hover-3); }
@@ -165,9 +167,9 @@ div.bg-gray-900.border.overflow-hidden > input {
   cursor: pointer;
 }
 #workoutList :is(span, div).text-xs:not(.day-toggle-icon):not(.ex-toggle-icon),
-#cardioList span.text-xs {
+#cardioList :is(span, div).text-xs {
   font-family: var(--num);
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 500;
   letter-spacing: 0.05em;
 }
@@ -1157,8 +1159,8 @@ body.at-meal #bottomNav { display: none; }
 .stock-nm{font-size:13px; font-weight:700; color:var(--text); white-space:nowrap;}
 .stock-st{font-size:12px; color:var(--muted); white-space:nowrap; margin-left:auto;} /* 残量バーを廃止した分、残り日数を右寄せにする（旧 .stock-row .rc-bar{flex:1} の押し出し役を置換） */
 .stock-st.zero{color:#e58984;}
-.hist-date{font-size:14px; font-weight:700; color:var(--gold);}
-.hist-vol{font-size:12px; font-weight:700; color:#fff;}
+.hist-date{font-family:var(--num); font-size:14px; font-weight:700; letter-spacing:.08em; color:var(--gold);}
+.hist-vol{font-size:14px; font-weight:700; color:#fff;}
 .rc-row{display:flex; align-items:center; gap:10px; padding:7px 0;}
 .rc-row + .rc-row{border-top:1px solid rgba(255,255,255,.05);}
 .rc-pt{font-size:12px; font-weight:700; letter-spacing:.14em; width:52px; flex:none;}
@@ -1306,3 +1308,4 @@ body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 .hub-histbd { display: none; }
 .hub-histbd.show { display: block; }
 .hub-ent { display: flex; gap: 10px; align-items: baseline; padding: 6px 2px; border-bottom: 1px solid var(--line-soft); }
+.hub-ent .ml-no { font-size: 14px; } /* ハブ履歴の番号も本文14pxに統一（セット一覧の番号は従来どおり） */
