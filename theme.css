@@ -973,6 +973,18 @@ button:active { transform: scale(.95); }
 
 /* ===== 詳細ページの余白詰め（効く部位行を標準の厚さに戻した分を全体で相殺。#exDetail 内だけに効かせ、他ページ共用の素のルールは変えない） ===== */
 #exDetail .dt-sec { padding-top: 14px; padding-bottom: 7px; } /* 見出し4か所：16/8→14/7（−12px） */
+/* 種目詳細の文字基準：白14px・補助11px・ボタン12px（タイトル16pxだけ例外） */
+#exDetail .hm-sub { font-size: 11px; }
+#exDetail .hm-lb { font-size: 14px; letter-spacing: normal; color: var(--text); }
+#exDetail .dt-row .dt-v { font-size: 14px; }
+#exDetail .dt-date { font-size: 14px; color: var(--text); margin-left: 6px; }
+#exDetail .dt-line { font-size: 14px; color: var(--text); padding: 10px 14px; border-top: 1px solid var(--line); white-space: nowrap; }
+#exDetail .dt-d { font-size: 11px; margin-left: 2px; }
+#exDetail .gr-info { font-size: 11px; color: var(--text); }
+#exDetail .goal-chip { font-size: 11px; }
+#exDetail .dt-ren { font-size: 12px; }
+#exDetail .dt-sec.cmp-sec { padding-bottom: 2px; }
+#exDetail .cmp-aux { padding-top: 0; }
 #exDetail .dt-cell { padding-top: 10px; padding-bottom: 10px; } /* 基本サマリー＋前回比較のセル：12→10（−8px） */
 #exDetail .dt-row.pr-row { padding-top: 9px; padding-bottom: 9px; } /* 自己ベスト3行：10→9（−6px）。目標・効く部位行は対象外 */
 #exDetail .dt-graph { padding-bottom: 10px; } /* グラフ下余白：14→10（−4px）。分析側の .dt-graph は変えない */
