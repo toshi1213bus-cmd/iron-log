@@ -448,7 +448,7 @@ button:not(:disabled):active { transform: scale(.98); }
 .cal-head button { width: 44px; height: 36px; font-size: 22px; line-height: 1; color: var(--gold); }
 .cal-head button:disabled { color: var(--disabled); }
 .cal-title { font-family: var(--num); font-size: 20px; font-weight: 500; letter-spacing: 0.1em; }
-.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; text-align: center; background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); margin: 0 -10px; padding: 3px; border-radius: 16px; overflow: hidden; } /* 外周は下の3カードと同じ3px・角丸16pxで、左右端もそろえる（カード余白14pxから10px広げる）。中の格子は1pxのまま。列は印に押し広げられないよう均等固定 */
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; text-align: center; background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); margin: 0 -10px; padding: 0; border: 3px solid var(--gold); border-radius: 16px; overflow: hidden; } /* 外枠は下の3カードと同じ枠線（3px・金・角丸16px）で、左右端もそろえる（カード余白14pxから10px広げる）。中の格子は1pxの金グラデのまま。列は印に押し広げられないよう均等固定 */
 .cal-w { min-width: 0; font-size: 11px; color: var(--muted); padding: 4px 0 6px; letter-spacing: 0.1em; background: var(--surface); }
 .cal-d { min-width: 0; padding: 5px 0 4px; background: var(--surface); display: flex; flex-direction: column; align-items: center; gap: 3px; font-family: var(--num); font-size: 16px; line-height: 1; }
 .cal-grid > div:not(.cal-d):not(.cal-w) { min-width: 0; background: var(--surface); } /* 月初・月末の空白マス（金が透けて全面金になるのを防ぐ） */
