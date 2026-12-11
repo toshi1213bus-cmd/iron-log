@@ -1316,6 +1316,11 @@ body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 .hub-sec { margin-top: 4px; }
 .hub-sec + .hub-sec { border-top: 1px solid var(--gold-line); margin: 16px -16px 0; padding: 14px 16px 0; }
 .hub-h, .mh-h { font-size: 12px; letter-spacing: .14em; font-weight: 700; color: var(--gold); margin-bottom: 10px; }
+/* 身体管理ホーム・まとめ・食事/サプリページの見出しは14px金文字（トップの見出しは12pxのまま） */
+#mealHomeTab .hub-h, #mealSumTab .mh-h, .hub-h.ml-pset-h { font-size: 14px; }
+/* まとめ：部位名14px白、補助文字11px */
+#mealSumTab .rc-pt { font-size: 14px; }
+#mealSumTab .mh-stat, #mealSumTab .hm-sub, #mealSumTab .rc-st { font-size: 11px; }
 .ml-pset-h { margin-top: 18px; }
 #mealBody .ml-pcard .ml-hd, #mealSuppTab .ml-pcard .ml-hd { padding-left: 12px; } /* 番号の位置をホームの一覧に合わせる（見出しから少しずらす） */ /* 食事・サプリページのセット一覧見出し（位置はホームの一覧に合わせる） */
 .mh-hrow { display: flex; align-items: center; justify-content: space-between; } /* 見出し行：右端に期間切替ボタン */
