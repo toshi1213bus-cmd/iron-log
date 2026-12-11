@@ -3905,10 +3905,10 @@ function renderEditor() {
   const offs = m.off.map((n, i) => '<div class="me-row"><div class="me-name dn">' + escapeHtml(n) + '</div><div class="me-ops"><button type="button" data-act="restore" data-i="' + i + '">戻す</button></div></div>').join('');
   const past = meSugHtml();
   o.innerHTML = '<div class="me-head"><div class="me-tabs">' + tabs + '</div></div><div class="me-body">' +
-    '<div class="me-sec">テンプレート名（全角5文字まで）</div><div class="me-add"><input type="text" id="meName" placeholder="テンプレート名" autocomplete="off" value="' +
+    '<div class="me-sec me-gold">テンプレート名<div class="me-sub">全角5文字まで</div></div><div class="me-add"><input type="text" id="meName" placeholder="テンプレート名" autocomplete="off" value="' +
     escapeHtml(m.name) + '"></div>' +
-    '<div class="me-sec">メニュー（上から順に表示）</div>' + rows +
-    '<div class="me-sec">種目を追加</div><div class="me-add"><input type="text" id="meInput" placeholder="種目名を入力" autocomplete="off" value="' + escapeHtml(keep) +
+    '<div class="me-sec me-gold">メニュー<div class="me-sub">上から順に表示</div></div>' + rows +
+    '<div class="me-sec me-gold">種目を追加</div><div class="me-add"><input type="text" id="meInput" placeholder="種目名を入力" autocomplete="off" value="' + escapeHtml(keep) +
     '"><button type="button" data-act="add">追加</button></div>' +
     '<div class="me-chips" id="meSug"' + (past ? '' : ' style="display:none"') + '>' + past + '</div>' +
     (offs ? '<div class="me-sec">非表示の種目</div>' + offs : '') +

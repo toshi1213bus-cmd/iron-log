@@ -471,6 +471,14 @@ button:not(:disabled):active { transform: scale(.98); }
 #menuEditor, #exDetail { background: var(--bgimg-cardio, var(--bgimg)); background-size: cover; background-position: center; } /* トレーニング側の詳細ページは雄叫びゴリラに統一 */
 #editPage { background: var(--bgimg-cardio, var(--bgimg)); background-size: cover; background-position: center; } /* 編集ページも咆哮ゴリラ */
 #editPage #menuEditor { position: static; background: none; z-index: auto; max-width: none; margin: 0; } /* 1ページ化：枠選択の下にそのまま置く */
+#editPage .me-body { flex: none; overflow: visible; } /* スクロールはページ側（.dt-body）だけにする。二重だと内側が指の動きを吸う */
+#editPage .me-foot { position: sticky; bottom: 0; } /* キャンセル／保存は常に見える */
+#editPage .me-head { padding-top: 2px; }
+#editPage .me-tabs { margin-top: 0; }
+#editPage .ms-t { font-size: 14px; letter-spacing: 0.08em; }
+#editPage .ms-slot { height: 32px; font-size: 11px; }
+#editPage .me-sec.me-gold { color: var(--gold); }
+#editPage .me-sub { font-size: 11px; color: var(--muted); font-weight: 400; letter-spacing: 0.05em; margin-top: 2px; }
 #aiPage { background: var(--bgimg-settings, var(--bgimg)); background-size: cover; background-position: center; } /* AI分析はゴリラなしの飛沫 */
 .me-head { padding: 14px 16px 0; border-bottom: 1px solid var(--line); }
 .me-tabs { display: grid; grid-template-columns: repeat(4, 1fr); margin: 12px -16px 0; }
