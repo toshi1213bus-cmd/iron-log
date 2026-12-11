@@ -421,7 +421,7 @@ button:not(:disabled):active { transform: scale(.98); }
 .hm-row2 .hm-en { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* 長い種目名は省略。右の操作ボタンを押しのけない */
 .hm-en.dn { color: var(--muted); }
 .hm-mini { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; padding-left: 30px; }
-.hm-st { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; font-family: var(--num); font-size: 17px; font-weight: 500; letter-spacing: 0.04em; }
+.hm-st { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; font-family: var(--num); font-size: 14px; font-weight: 500; letter-spacing: 0.04em; }
 /* ホーム：種目タップで展開 */
 .card-sep { border-top: 1px solid var(--line); }
 .hm-act { flex: none; display: flex; align-items: center; gap: 12px; }
@@ -1238,13 +1238,13 @@ body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 .ml-card.ml-draft{border:none; border-bottom:1px solid var(--line); border-radius:0; background:none; margin-bottom:0;}
 .ml-ecard{border:none; border-bottom:1px solid var(--line); border-radius:0; background:none; margin-bottom:0;}
 .ml-card.ml-pcard{border:none; border-bottom:1px solid var(--line); border-radius:0; background:none; margin-bottom:0;}
-.ml-pname{font-weight:700; letter-spacing:.08em; white-space:nowrap;}
+.ml-pname{font-size:14px; font-weight:700; letter-spacing:.08em; white-space:nowrap;}
 .ml-hd{display:flex; align-items:center; gap:8px; padding:11px 12px;}
 .ml-grow{flex:1; display:flex; align-items:center; gap:10px; background:none; border:none; color:var(--text); text-align:left; cursor:pointer; padding:2px 0; min-width:0;}
-.ml-no{font-size:16px; font-weight:700; letter-spacing:.06em; white-space:nowrap;}
+.ml-no{font-size:14px; font-weight:700; letter-spacing:.06em; white-space:nowrap;}
 .ml-no.gold{color:var(--gold); font-size:14px;}
-.ml-mk{font-size:13px; color:var(--muted); white-space:nowrap;}
-.ml-mk b{color:var(--text); font-size:15px;}
+.ml-mk{font-size:14px; color:var(--muted); white-space:nowrap;}
+.ml-mk b{color:var(--text); font-size:14px;}
 .ml-grow .ex-toggle-icon{margin-left:auto;}
 .ml-bd:first-child{border-top:none; padding-top:12px;}
 .ml-bd{display:none; border-top:1px solid rgba(255,255,255,.06); padding:4px 14px 13px;}

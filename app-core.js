@@ -1366,14 +1366,15 @@ function drawCardioList() {
     const div = document.createElement('div');
     div.className = 'p-3.5';
     if (dayCardios.length) {
-      const lines = dayCardios.map(c => {
+      const lines = dayCardios.map((c, i) => {
         const kpm = (typeof window.cardioKcalPerMin === 'function') ? window.cardioKcalPerMin(cardioKindOf(c)) : KCAL_PER_MIN;
-        return `<div class="text-xs text-white">${cardioLabelOf(c.kind)} ${c.minutes}分 / 約${Math.round(c.minutes * kpm)}kcal</div>`;
+        /* HIIT実施日の🔥は日付の横ではなく、最後の有酸素行の後ろ（時間・kcalの後）に付ける */
+        const fire = (i === dayCardios.length - 1 && hiitDoneOn(dateStr)) ? ' 🔥' : '';
+        return `<div class="text-xs text-white">${cardioLabelOf(c.kind)} ${c.minutes}分 / 約${Math.round(c.minutes * kpm)}kcal${fire}</div>`;
       }).join('');
       div.innerHTML = `
       <div class="flex items-center gap-2.5">
         <span class="text-sm font-bold text-orange-400">${formatDate(dateStr)}</span>
-        ${hiitDoneOn(dateStr) ? '<span class="text-xs">🔥</span>' : ''}
       </div>
       <div class="mt-1 space-y-1">${lines}</div>
     `;
