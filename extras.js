@@ -5001,10 +5001,6 @@ function comboGraphHtml() {
     if (b.targetKg > 0) { mn = Math.min(mn, b.targetKg); mx = Math.max(mx, b.targetKg); }
     mn = Math.floor(mn - 1); mx = Math.ceil(mx + 1);
     const yW = v => base - (v - mn) / (mx - mn) * (base - top);
-    [mn, (mn + mx) / 2, mx].forEach(t => {
-      g += '<line x1="0" x2="' + W + '" y1="' + f1(yW(t)) + '" y2="' + f1(yW(t)) + '" stroke="#2a2a2c"/>' +
-        '<text x="2" y="' + f1(yW(t) - 3) + '" font-size="10.5" fill="#ddd6c4" font-family="Barlow Condensed,sans-serif"' + halo + '>' + t + '</text>';
-    });
     const idx = xs.map(x => Math.round((new Date(x.d) - new Date(d0)) / 864e5));
     const P = xs.map((x, i) => [cx(idx[i]), yW(x.kg)]);
     const P2 = xs.map((x, i) => [cx(idx[i]), yW(av[i])]);

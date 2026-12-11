@@ -1140,7 +1140,7 @@ body:not(.at-top) #persistMark { display: none; } /* トップ以外では出さ
 #topNav button.on { color: var(--gold); box-shadow: inset 0 2px 0 var(--gold); background: linear-gradient(180deg, rgba(var(--gold-rgb), .16), rgba(var(--gold-rgb), 0) 72%); }
 #topNav button.on svg { filter: drop-shadow(0 0 6px rgba(var(--gold-rgb), .45)); }
 #topNav button:first-child, #bottomNav button:first-child, #mealNav button:first-child { border-radius: 24px 0 0 24px; }
-#topNav button:last-child, #bottomNav button:last-child { border-radius: 0 24px 24px 0; }
+#topNav button:last-child, #bottomNav button:last-child, #mealNav button:last-child { border-radius: 0 24px 24px 0; }
 #topNav button.nav-c, #bottomNav button.nav-c, #mealNav button.nav-c { position: relative; justify-self: center; width: 56px; height: 56px; margin-top: -20px; padding: 0; border: none; border-radius: 50%; background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); color: var(--on-gold); box-shadow: 0 6px 16px rgba(0,0,0,.5); display: flex; align-items: center; justify-content: center; }
 #topNav button.nav-c svg, #bottomNav button.nav-c svg, #mealNav button.nav-c svg { width: 26px; height: 26px; }
 #topNav button.nav-c.on { color: var(--on-gold); background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); box-shadow: 0 6px 16px rgba(0,0,0,.5), 0 0 0 2px var(--gold), 0 0 18px rgba(var(--gold-rgb), .55); }
