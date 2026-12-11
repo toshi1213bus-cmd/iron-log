@@ -699,7 +699,13 @@ body.np-open { padding-bottom: calc(var(--np-h, 226px) + 16px); }
 .sh-share { margin-left: auto; } /* 「共有」がある時は右寄せ役を共有ボタンが担い、✕はそのすぐ右に付く */
 .sh-head.has-share .sh-x { margin-left: 0; }
 .sh-body { flex: 1; overflow-y: auto; padding: 4px 14px 14px; }
-.sh-sec { padding: 14px 0 8px; font-size: 11px; letter-spacing: 0.2em; color: var(--muted); }
+.sh-sec { padding: 14px 0 8px; font-size: 14px; letter-spacing: 0.2em; color: var(--gold); }
+/* 日付シートの中身：白文字14px／薄灰の補助文字11px（履歴と同基準。編集ボタン・✕・追加ボタンは対象外） */
+#daySheet .text-xs.text-white,
+#daySheet .ex-content .text-white,
+#daySheet .text-xs.text-gray-300 { font-size: 14px; }
+#daySheet .text-gray-500:not(.ex-toggle-icon),
+#daySheet .hm-sub { font-size: 11px; }
 .sh-foot { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 12px 14px calc(12px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); background: var(--bg); }
 .sh-foot button { min-height: 44px; padding: 0 4px; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; border-radius: 3px; border: 1px solid var(--gold-line); color: var(--gold); }
 .sh-foot.five { grid-template-columns: repeat(5, 1fr); }
