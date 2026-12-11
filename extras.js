@@ -4147,8 +4147,7 @@ function sheetHtml(d) {
         e.items.map(it => '<div class="flex justify-between items-start gap-2"><span class="text-xs text-gray-300 flex-1 min-w-0">' + escapeHtml(it.name) + '（' + escapeHtml(it.label || '') + '） <span class="text-gray-500 whitespace-nowrap">P' + mlFmt1(it.p) + 'g/F' + mlFmt1(it.f) + 'g/C' + mlFmt1(it.c) + 'g</span></span><span class="text-xs text-gray-500 shrink-0">' + mlFmt(mealItemKcal(it)) + '</span></div>').join('') +
         '</div></div>';
     }).join('') + '</div>' +
-      '<div class="hm-sub">合計 ' + mlFmt(mealDayKcal(d)) + ' kcal</div>' +
-      '<div class="hm-sub">P' + mlFmt1(mP) + 'g/F' + mlFmt1(mF) + 'g/C' + mlFmt1(mC) + 'g</div>';
+      '<div class="hm-sub">合計 ' + mlFmt(mealDayKcal(d)) + ' kcal（P' + mlFmt1(mP) + 'g/F' + mlFmt1(mF) + 'g/C' + mlFmt1(mC) + 'g）</div>';
   } else {
     h += '<div class="hm-sub">記録なし</div>';
   }
@@ -4565,7 +4564,7 @@ function renderDetail() {
   }
   const best = x => x ? '<div class="dt-row pr-row"><div class="hm-lb">' + x.k + '</div><div><span class="dt-v">' + x.v + '</span><span class="dt-date">（' + fmtD(x.d) + '）</span></div></div>' : '';
   h += (detailState.rename ? renameEditorHtml() : '') + '<div class="dt-sec">基本サマリー</div>' +
-    '<div class="dt-line">総実施回数: ' + st.days.length + '回　累計総負荷: ' + Math.round(st.vol).toLocaleString() + 'kg</div>' +
+    '<div class="dt-line">総実施回数: ' + st.days.length + '回<br>累計総負荷: ' + Math.round(st.vol).toLocaleString() + 'kg</div>' +
     '<div class="dt-sec">自己ベスト（PR）</div>' +
     best(st.pw && { k: '最大重量', v: st.pw.v + 'kg', d: st.pw.d }) +
     best(st.p1 && { k: '推定1RM', v: st.p1.v + 'kg', d: st.p1.d }) +

@@ -725,7 +725,7 @@ body.np-open { padding-bottom: calc(var(--np-h, 226px) + 16px); }
 
 /* ================= 追加: 調子ラベル（ホーム種目行の「今日／前回」の横） =================
    上昇・好調＝金文字＋金枠／停滞注意・下降＝赤文字＋赤枠／プラトー＝赤文字＋金枠／記録なし＝白系・枠なし */
-.hm-tr { font-size: 12px; font-weight: 500; letter-spacing: 0.1em; white-space: nowrap; color: var(--gold); }
+.hm-tr { font-size: 11px; font-weight: 500; letter-spacing: 0.1em; white-space: nowrap; color: var(--gold); }
 .hm-tr.hot { font-weight: 600; letter-spacing: 0.15em; }
 /* プラトー検知！！ ＋ 対処案（種目カードを開いているときだけ）：1行に収める */
 .hm-trw { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
@@ -985,6 +985,7 @@ button:active { transform: scale(.95); }
 #exDetail .dt-ren { font-size: 12px; }
 #exDetail .dt-sec.cmp-sec { padding-bottom: 2px; }
 #exDetail .cmp-aux { padding-top: 0; }
+#exDetail .dt-ttl { flex-direction: column; align-items: flex-start; } /* 最終実施日は種目名の下に固定 */
 #exDetail .dt-cell { padding-top: 10px; padding-bottom: 10px; } /* 基本サマリー＋前回比較のセル：12→10（−8px） */
 #exDetail .dt-row.pr-row { padding-top: 9px; padding-bottom: 9px; } /* 自己ベスト3行：10→9（−6px）。目標・効く部位行は対象外 */
 #exDetail .dt-graph { padding-bottom: 10px; } /* グラフ下余白：14→10（−4px）。分析側の .dt-graph は変えない */
