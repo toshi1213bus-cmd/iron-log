@@ -1518,7 +1518,6 @@ function renderTop() {
   const type = viewing ? todayTypeForView(viewSplitId) : todayType(true), names = menuData[menuKey(viewSplitId, type)].on, today = dstr(new Date()); /* 表示している分割のメニューで数える（見る＝使うの間は viewSplitId＝splitId） */
   const doneN = names.filter(n => workouts.some(w => w.dateStr === today && w.name.trim() === n)).length;
   const TT_SUB = viewDef().sub; /* 部位の説明文も表示している分割の定義から引く（見る＝使うの時は splitDef と同じ。OTHER は両分割とも「その他」＝なんでもいいカテゴリ） */
-  const pct = names.length ? Math.round(doneN / names.length * 100) : 0;
   const allDone = names.length > 0 && doneN === names.length;
   /* 今日の部位を矢印で切り替える入口。出すのは「見るモードでなく、今日トレーニング記録が無い」時だけ
      （有酸素・HIIT のみの日は出す。記録後の付け替えは従来通りカレンダーの日シートから）。
@@ -1538,8 +1537,7 @@ function renderTop() {
     (names.length && !allDone ? '<span class="tt-prog">' + doneN + '/' + names.length + ' 種目完了</span>' : '') + '</span>' +
     (allDone ? TT_MEDAL_HTML : '') +
     arrowHtml(1, 'tt-arrow-next', '次の部位へ', '›') +
-    (names.length ? '' : '<span class="tt-prog tt-prog-empty">種目を入力してください</span>') + '</span>' +
-    (names.length ? '<span class="ml-bar tt-bar"><i style="width:' + pct + '%"></i></span>' : '');
+    (names.length ? '' : '<span class="tt-prog tt-prog-empty">種目を入力してください</span>') + '</span>';
   const tk = document.getElementById('topTicker');
   if (tk) {
     const items = [];

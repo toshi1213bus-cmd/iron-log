@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v276';
+const APP_VER = 'v277';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 23367, hash: '7f897d32d744' },
   { name: 'app-core.js', size: 89202, hash: 'ae2b5e3dcdea' },
   { name: 'foods-data.js', size: 85251, hash: '9f70f105e1ed' },
-  { name: 'extras.js', size: 514683, hash: '0224acc11ac0' },
-  { name: 'theme.css', size: 152517, hash: '007acb10e711' },
+  { name: 'extras.js', size: 514510, hash: 'bd2475f178e9' },
+  { name: 'theme.css', size: 152435, hash: '098fe2ef2b41' },
   { name: 'bg.css', size: 1896111, hash: '9595c16a2579', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: '5b425a3390b4' }
+  { name: 'sw.js', size: 7799, hash: 'de333251ccb6' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -856,7 +856,7 @@ async function main() {
     const gaugeBgs = Array.from(probe.querySelectorAll('i, .hm-prog div')).map(e => W.getComputedStyle(e).backgroundImage);
     const okGauge = gaugeBgs.every(bg => bg.includes('linear-gradient(90deg'));
     probe.remove();
-    /* トップ内ゲージだけ白グラデ（右端が純白）、トップ外の ml-bar は金グラデのまま（純白で終わらない） */
+    /* 食事カード内ゲージだけ白グラデ（右端が純白）、カード外の ml-bar は金グラデのまま（純白で終わらない） */
     const topProbe = doc.createElement('div');
     topProbe.className = 'ml-bar'; topProbe.innerHTML = '<i></i>';
     cards[2].appendChild(topProbe);
@@ -865,13 +865,14 @@ async function main() {
     const okTopWhite = topBg.includes('linear-gradient(90deg') && /rgb\(255,\s*255,\s*255\)/.test(topBg) &&
       !/rgb\(255,\s*255,\s*255\)/.test(gaugeBgs[0]);
     const okClosed = !doc.getElementById('splitPicker');
-    const ok = okCard && okAct && okChev && glowDuring && okDlg && okGauge && okTopWhite && okClosed;
+    const okNoTtBar = !doc.querySelector('#topToday .tt-bar, #topToday .ml-bar'); /* 今日の部位のゲージは v277 で削除（進捗の文字と朱印だけ） */
+    const ok = okCard && okAct && okChev && glowDuring && okDlg && okGauge && okTopWhite && okClosed && okNoTtBar;
     if (!ok) throw new Error('okCard=' + okCard + ' ' + JSON.stringify(cardMeas) +
       ' okAct=' + okAct + ' acts=' + JSON.stringify(acts) +
       ' okChev=' + okChev + ' chev=' + chevDisp +
       ' glowDuring=' + glowDuring + ' glowOp=' + glowOp + ' okDlg=' + okDlg +
       ' okGauge=' + okGauge + ' gauge=' + JSON.stringify(gaugeBgs) +
-      ' okTopWhite=' + okTopWhite + ' topBg=' + topBg + ' okClosed=' + okClosed);
+      ' okTopWhite=' + okTopWhite + ' topBg=' + topBg + ' okClosed=' + okClosed + ' okNoTtBar=' + okNoTtBar);
     return true;
   });
   test('ホーム最上段の分割変更ボタンは見るモードの時だけ', async () => {

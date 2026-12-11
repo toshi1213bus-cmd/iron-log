@@ -1084,7 +1084,7 @@ body:has(#mealPage:not([hidden])) #topNav, body:has(#setPage:not([hidden])) #top
 #topViewSplit:active::after, #topToday:active:not(.no-glow)::after, #topMeal:active::after, #topViewSplit.top-pressed::after, #topToday.top-pressed:not(.no-glow)::after, #topMeal.top-pressed::after { opacity: 1; }
 #topViewSplit.top-pressed, #topToday.top-pressed, #topMeal.top-pressed { transition: transform .12s ease, border-color .12s ease; } /* 遅延230msの間に沈み込みと枠の白化が終わるよう速める。光は層の opacity（.14s） */
 .top-act { font-size: 12px; font-weight: 500; letter-spacing: .1em; color: var(--text); border-bottom: 1px solid var(--gold-line); padding-bottom: 2px; white-space: nowrap; } /* 右上の動作表示（白文字＋金下線） */
-#topToday { display: block; width: calc(100% - 8px); text-align: left; padding: 8px 9px 4px; color: var(--gold); font: inherit; }
+#topToday { display: block; width: calc(100% - 8px); text-align: left; padding: 8px 9px; color: var(--gold); font: inherit; }
 #topToday .tt-part { font-size: 32px; font-weight: 700; letter-spacing: 0.14em; line-height: 1.15; color: var(--text); white-space: nowrap; } /* 部位名は白＋栄養の合計数字と同じ32px */
 #topToday .tt-h { display: block; font-size: 12px; line-height: 1.5; letter-spacing: .14em; font-weight: 700; color: var(--gold); margin-bottom: 10px; }
 #topToday .tt-grid { display: grid; grid-template-columns: 30px minmax(0, auto) auto 1fr 30px; grid-template-rows: auto auto; row-gap: 8px; column-gap: 2px; } /* 1行目「今日の部位」＋右端に「開く ›」、2行目＝左矢印＋部位＋右矢印。進捗と完遂朱印は部位の説明文の右の同じ場所に出し分け（朱印は2段にまたがる）。矢印の列は出さない時も空きとして残し、部位名の位置を跳ねさせない */
@@ -1100,7 +1100,6 @@ body:has(#mealPage:not([hidden])) #topNav, body:has(#setPage:not([hidden])) #top
 #topToday .tt-arrow-off { cursor: default; pointer-events: none; } /* 矢印を出さない時の空き（部位名の位置を固定する） */
 #topToday .tt-medal .seal { width: 52px; height: 52px; filter: drop-shadow(0 1px 2px rgba(0,0,0,.65)); } /* 印52＋「完遂」文字で2段分（約64）の高さに合わせる。ホーム時代（印40）より一回り大きい */
 #topToday .tt-sub { font-size: 13px; color: var(--muted); letter-spacing: .06em; white-space: nowrap; } /* 部位名との間隔は tt-main の column-gap が持つ */
-#topToday .tt-bar { display: block; }
 #topNav .ach-new-badge { position: absolute; top: 3px; right: calc(50% - 25px); background: rgba(var(--bg-rgb), .92); }
 .pf-body { margin: 10px 0 2px; }
 #saveMark { position: fixed; right: 16px; bottom: calc(94px + env(safe-area-inset-bottom, 0px)); z-index: 60; font-size: 10px; letter-spacing: .1em; color: var(--muted); pointer-events: none; } /* 最新の自動控えの日付。全画面レイヤー（z-120）の下に隠れる */
@@ -1225,8 +1224,8 @@ body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 .ml-kcal span{font-size:12px;}
 .ml-bar{height:6px; border-radius:3px; background:var(--line); overflow:hidden; margin:8px 0 4px;} /* 地をベタに・角丸3pxに統一（中身の金グラデが全バーの基準） */
 .ml-bar i{display:block; height:100%; width:0%; background:linear-gradient(90deg, var(--gold-lo), var(--gold-hi) 55%, var(--gold-hi-h)); border-radius:3px; transition:width .35s ease;} /* 全ゲージ共通の横グラデ（左が濃い金→右へ白っぽく光る） */
-#topToday .ml-bar, #topMeal .ml-bar{background:rgba(0,0,0,.55); box-shadow:inset 0 0 0 1px rgba(255,255,255,.16);} /* トップだけ地を濃くして輪郭を出す（太い金枠とゲージがかぶるため v274） */
-#topToday .ml-bar i, #topMeal .ml-bar i{background:linear-gradient(90deg, #9aa0a6, #d7dade 55%, #ffffff);} /* トップだけ白グラデ（他ページは金グラデのまま） */
+#topMeal .ml-bar{background:rgba(0,0,0,.55); box-shadow:inset 0 0 0 1px rgba(255,255,255,.16);} /* トップだけ地を濃くして輪郭を出す（太い金枠とゲージがかぶるため v274） */
+#topMeal .ml-bar i{background:linear-gradient(90deg, #9aa0a6, #d7dade 55%, #ffffff);} /* トップだけ白グラデ（他ページは金グラデのまま） */
 .ml-pfc1{display:flex; gap:14px; margin-top:8px;}
 .ml-pf1{flex:1; display:flex; align-items:center; gap:6px; min-width:0;}
 .ml-pf1 span{font-size:11px; font-weight:700; color:var(--gold);}
