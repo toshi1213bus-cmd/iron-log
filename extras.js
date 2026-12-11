@@ -1517,6 +1517,28 @@ function mealSumHtml(d) {
 }
 /* 完遂朱印（トップの「今日の部位」へ移動。部位の右に置き、1行目・2行目にまたがる大きさにする。出す条件は今までと同じ「今日のメニューを全完了したときだけ」） */
 const TT_MEDAL_HTML = '<span class="hm-medal tt-medal"><span class="seal" role="img" aria-label="今日のメニュー全完了"></span><span class="hm-medal-lb">完遂</span></span>';
+/* トップ3カードのタップ：まず白い光漏れ（.top-pressed）を見せてから、少し遅らせて本来の動作へ。
+   即座に切り替えると :active のグローが見える前に画面が消えてしまうため（v274）。
+   遅延中の再タップは無視して二重遷移・二重ダイアログを防ぐ。矢印（部位切替）は対象外で即時。 */
+let topCardBusy = false;
+window.topCardGo = function (kind, ev) {
+  if (ev && ev.type === 'keydown') {
+    if (ev.key !== 'Enter' && ev.key !== ' ') return;
+    ev.preventDefault();
+  }
+  if (ev && ev.target && ev.target.closest && ev.target.closest('.tt-arrow')) return; /* 矢印は部位切替専用（遅延・遷移・発光なし） */
+  if (topCardBusy) return;
+  topCardBusy = true;
+  const card = document.getElementById({ split: 'topViewSplit', today: 'topToday', meal: 'topMeal' }[kind]);
+  if (card) { card.classList.remove('no-glow'); card.classList.add('top-pressed'); } /* 矢印押下の no-glow が残っていてもカードタップでは光らせる */
+  setTimeout(() => {
+    if (card) card.classList.remove('top-pressed'); /* 遷移・ダイアログの前に外す（戻った時に光りっぱなしにしない） */
+    topCardBusy = false;
+    if (kind === 'split') pickViewSplit();
+    else if (kind === 'today') enterFitness();
+    else enterMealMode();
+  }, 230);
+};
 function renderTop() {
   const sub = document.getElementById('topToday');
   if (!sub) return;

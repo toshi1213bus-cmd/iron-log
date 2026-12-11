@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v273';
+const APP_VER = 'v274';
 const EXPECTED_FILES = [
-  { name: 'index.html', size: 24550, hash: 'b47aed65e4c0' },
+  { name: 'index.html', size: 24462, hash: '82c2cbf4517d' },
   { name: 'app-core.js', size: 89214, hash: '674d9a05b5ab' },
   { name: 'foods-data.js', size: 85251, hash: '9f70f105e1ed' },
-  { name: 'extras.js', size: 514753, hash: '012460f4ed8e' },
-  { name: 'theme.css', size: 152722, hash: '5da8d27e4f7a' },
+  { name: 'extras.js', size: 516146, hash: '3199a9a06c12' },
+  { name: 'theme.css', size: 153544, hash: '5c346285bc60' },
   { name: 'bg.css', size: 1896111, hash: '9595c16a2579', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: 'd160aa969e8b' }
+  { name: 'sw.js', size: 7799, hash: '7834df4bd6e2' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -818,26 +818,52 @@ async function main() {
     T.setViewSplit('PPL'); T.renderTop();
     return okOpts && okSel && okCur && okCancel && JSON.stringify(dumpStorage()) === before;
   });
-  test('トップ3カード化とゲージ横グラデ', () => {
-    /* 3セクションとも太い丸角金枠カード・右上に動作表示・分割カードタップでダイアログ・
-       栄養の合計行›は非表示・全ゲージが横グラデーション（90deg） */
+  test('トップ3カード化とゲージ横グラデ', async () => {
+    /* 3セクションとも太い丸角金枠カード・右上に動作表示・分割カードタップでダイアログ（光を見せる遅延の後）・
+       栄養の合計行›は非表示・全ゲージが横グラデーション（90deg）・トップ内ゲージだけ白グラデ。
+       実機と手元で computed style の表記が違いうる所は数値化・含み判定にして、失敗時は実測値を出す（v274） */
     const doc = W.document;
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
     T.setViewSplit('PPL'); T.renderTop();
     const cards = ['topViewSplit', 'topToday', 'topMeal'].map(id => doc.getElementById(id));
-    const okCard = cards.every(c => { const cs = getComputedStyle(c); return cs.borderTopWidth === '3px' && cs.borderRadius === '16px' && cs.boxShadow === 'none'; });
-    const acts = cards.map(c => { const a = c.querySelector('.top-act'); return a ? a.textContent : ''; });
+    const cardMeas = cards.map(c => { const cs = W.getComputedStyle(c); return { bw: cs.borderTopWidth, br: cs.borderRadius, sh: cs.boxShadow }; });
+    /* 枠3px・角丸16pxは端末の倍率で端数表記になりうるため数値で見る。常時無グローは「白い光の影が無い」ことで見る
+       （box-shadow の表記は環境で 'none' 以外の無効値表記がありうるため決め打ちしない） */
+    const okCard = cardMeas.every(m => Math.abs(parseFloat(m.bw) - 3) < 0.6 && Math.abs(parseFloat(m.br) - 16) < 0.6 &&
+      (m.sh === 'none' || !/rgba\(255,\s*255,\s*255/.test(m.sh)));
+    const acts = cards.map(c => { const a = c.querySelector('.top-act'); return a ? a.textContent.trim() : ''; });
     const okAct = eq(acts, ['切替 ⇄', '開く ›', '開く ›']);
     const chev = doc.querySelector('#topMeal .ml-chev');
-    const okChev = !chev || getComputedStyle(chev).display === 'none';
-    cards[0].click();
+    const chevDisp = chev ? W.getComputedStyle(chev).display : '(なし)';
+    const okChev = !chev || chevDisp === 'none';
+    cards[0].click(); /* 光を見せる遅延（230ms）の後にダイアログが出る */
+    const glowDuring = cards[0].classList.contains('top-pressed');
+    await sleep(450);
     const okDlg = !!doc.getElementById('splitPicker');
     if (okDlg) doc.querySelector('#splitPicker .modal-actions button').click();
     const probe = doc.createElement('div');
     probe.innerHTML = '<div class="ml-bar"><i></i></div><div class="pf-bar"><i></i></div><div class="rc-bar"><i></i></div><div class="goal-bar"><i></i></div><div class="hiit-bar"><i></i></div><div class="hm-prog"><div></div></div>';
     doc.body.appendChild(probe);
-    const okGauge = Array.from(probe.querySelectorAll('i, .hm-prog div')).every(e => getComputedStyle(e).backgroundImage.startsWith('linear-gradient(90deg'));
+    const gaugeBgs = Array.from(probe.querySelectorAll('i, .hm-prog div')).map(e => W.getComputedStyle(e).backgroundImage);
+    const okGauge = gaugeBgs.every(bg => bg.includes('linear-gradient(90deg'));
     probe.remove();
-    return okCard && okAct && okChev && okDlg && okGauge && !doc.getElementById('splitPicker');
+    /* トップ内ゲージだけ白グラデ（右端が純白）、トップ外の ml-bar は金グラデのまま（純白で終わらない） */
+    const topProbe = doc.createElement('div');
+    topProbe.className = 'ml-bar'; topProbe.innerHTML = '<i></i>';
+    cards[2].appendChild(topProbe);
+    const topBg = W.getComputedStyle(topProbe.querySelector('i')).backgroundImage;
+    topProbe.remove();
+    const okTopWhite = topBg.includes('linear-gradient(90deg') && /rgb\(255,\s*255,\s*255\)/.test(topBg) &&
+      !/rgb\(255,\s*255,\s*255\)/.test(gaugeBgs[0]);
+    const okClosed = !doc.getElementById('splitPicker');
+    const ok = okCard && okAct && okChev && glowDuring && okDlg && okGauge && okTopWhite && okClosed;
+    if (!ok) throw new Error('okCard=' + okCard + ' ' + JSON.stringify(cardMeas) +
+      ' okAct=' + okAct + ' acts=' + JSON.stringify(acts) +
+      ' okChev=' + okChev + ' chev=' + chevDisp +
+      ' glowDuring=' + glowDuring + ' okDlg=' + okDlg +
+      ' okGauge=' + okGauge + ' gauge=' + JSON.stringify(gaugeBgs) +
+      ' okTopWhite=' + okTopWhite + ' topBg=' + topBg + ' okClosed=' + okClosed);
+    return true;
   });
   test('ホーム最上段の分割変更ボタンは見るモードの時だけ', async () => {
     /* 普段（使う分割を表示中）は左上に出さない。見るモード（使っていない分割を表示中）だけ左上に出し、名前は使う分割のまま。
