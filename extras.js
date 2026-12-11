@@ -2613,14 +2613,28 @@ window.suppCommitDraft = function () {
   })) { suppDraft = { items: [] }; window.alert('記録した'); renderSupp(); }
 };
 window.openEditPage = function () {
-  openLayer('edit', () => !editEl && !detailEl && !sheetEl && !editorOpen(), () => {
+  openLayer('edit', () => !editEl && !detailEl && !sheetEl, () => {
     editEl = document.getElementById('editPage');
     editEl.hidden = false;
-    return () => safe(renderMenuSummary);
+    ensureMenu();
+    initDraft();
+    editType = viewDef().days[0]; /* 初期タブは見ている分割の初日 */
+    const o = document.getElementById('menuEditor');
+    if (o && !o.dataset.bound) {
+      o.dataset.bound = '1';
+      o.addEventListener('click', onEditorClick);
+      o.addEventListener('input', onEditorInput);
+      o.addEventListener('compositionend', onEditorInput);
+    }
+    return () => safe(() => { renderMenuSummary(); renderEditor(); });
   });
 };
-function removeEditPage() { if (!editEl) return; editEl.hidden = true; editEl = null; }
-window.leaveEditPage = function () { if (!editEl) return; removeEditPage(); leaveLayer(); };
+function removeEditPage() { if (!editEl) return; editEl.hidden = true; editEl = null; draft = null; }
+window.leaveEditPage = async function () {
+  if (!editEl) return;
+  if (draftDirty() && !(await askConfirm('保存していない変更があります。破棄して閉じますか？', '破棄'))) return;
+  removeEditPage(); leaveLayer();
+};
 
 /* ===== 画面更新の入口（描画はここだけ。データを変える側は requestRender を1操作につき1回呼ぶ）
    scope … 文字列 'w' | 'c' | 'menu' | 'all'、または { w, c, menu, view }
@@ -3695,12 +3709,16 @@ window.menuAddExercise = function (type, name) {
   if (!s.on.includes(name) && !s.off.includes(name)) s.on.push(name);
 };
 /* 枠（1〜4）の切り替え。保存できなければ元の枠のまま */
-window.tplSelect = function (t, i) {
+window.tplSelect = async function (t, i) {
   ensureMenu();
   if (!viewDef().days.includes(t) || !(i >= 0 && i < SLOT_N)) return; /* 一覧は見ている分割の行だけ出すので、選べるのもその範囲 */
   const k = menuKey(viewSplitId, t); /* 一覧は見ている分割の行なので、枠も見ている分割のものを切り替える */
   if (tplData[k].idx === i) return;
+  if (editEl && draftDirty()) {
+    if (!(await askConfirm('保存していない変更があります。破棄して枠を切り替えますか？', '破棄'))) return;
+  }
   transact(['menu'], () => { tplData[k].idx = i; });
+  if (editEl) { initDraft(); renderEditor(); }
   requestRender('menu');
 };
 function lastRec(name, today) {
@@ -3886,7 +3904,7 @@ function renderEditor() {
     '<button type="button" data-act="hide" data-i="' + i + '" class="me-del">非表示</button></div></div>').join('') || '<div class="hm-sub me-pad">種目がありません。</div>';
   const offs = m.off.map((n, i) => '<div class="me-row"><div class="me-name dn">' + escapeHtml(n) + '</div><div class="me-ops"><button type="button" data-act="restore" data-i="' + i + '">戻す</button></div></div>').join('');
   const past = meSugHtml();
-  o.innerHTML = '<div class="me-head"><div class="hm-lb">種目の編集</div><div class="me-tabs">' + tabs + '</div></div><div class="me-body">' +
+  o.innerHTML = '<div class="me-head"><div class="me-tabs">' + tabs + '</div></div><div class="me-body">' +
     '<div class="me-sec">テンプレート名（全角5文字まで）</div><div class="me-add"><input type="text" id="meName" placeholder="テンプレート名" autocomplete="off" value="' +
     escapeHtml(m.name) + '"></div>' +
     '<div class="me-sec">メニュー（上から順に表示）</div>' + rows +
@@ -3905,12 +3923,23 @@ function addName(raw) {
   if (k >= 0) m.off.splice(k, 1);
   m.on.push(n);
 }
-function closeEditor() {
-  const o = document.getElementById('menuEditor');
-  if (o) o.remove();
-  draft = null;
+function closeEditor() { draft = null; }
+const editorOpen = () => !!editEl;
+/* 下書きを現在の枠から作り直す（開いた時・保存後・キャンセル・枠切替後） */
+function initDraft() {
+  draft = {};
+  PPL_TYPES.forEach(t => { const s = activeSlot(menuKey(viewSplitId, t)); draft[t] = { name: s.name, on: s.on.slice(), off: s.off.slice() }; }); /* 下書きは全タイプ分（保持用）。「その他」は見ている分割の枠から取る。編集・保存の対象は見ている分割の日だけ */
 }
-const editorOpen = () => !!document.getElementById('menuEditor');
+/* 未保存の変更があるか（見ている分割の日だけ比べる） */
+function draftDirty() {
+  if (!draft) return false;
+  return viewDef().days.some(t => {
+    const s = activeSlot(menuKey(viewSplitId, t)), d = draft[t];
+    if (!d) return false;
+    const name = fitName(String(d.name || '').trim()) || s.name;
+    return name !== s.name || d.on.join('\n') !== s.on.join('\n') || d.off.join('\n') !== s.off.join('\n');
+  });
+}
 
 /* ===== 画面の重なり防止（メニュー編集／日付シート）と履歴スタックの同期
    ・重なる画面は同時に1つだけ。履歴の重なり用エントリ（state: {me:1} か {sheet:1}）も常に1つだけ
@@ -3983,10 +4012,7 @@ window.addEventListener('popstate', () => {
   if (!layerFlagged()) { topOpenPage = ''; document.body.classList.remove('gate-switch'); syncTopNav(); } /* ページを閉じてトップに戻ったら、カレンダーの光にする */
   navDone();
 });
-function leaveEditor() {
-  closeEditor();
-  leaveLayer();
-}
+function leaveEditor() { closeEditor(); }
 /* テンプレート名の入力：変換中は触らず、確定したら文字数を超えた分を切って下書きへ */
 function onEditorInput(e) {
   if (!draft || !e.target || e.isComposing) return;
@@ -4000,7 +4026,7 @@ function onEditorClick(e) {
   const b = e.target.closest('button');
   if (!b || !draft) return;
   const act = b.dataset.act, m = draft[editType], i = parseInt(b.dataset.i, 10);
-  if (act === 'cancel') { leaveEditor(); return; }
+  if (act === 'cancel') { initDraft(); renderEditor(); return; }
   if (act === 'save') {
     /* 保存できなければ、メモリ・保存領域とも元に戻し、編集画面は開いたまま（成功の通知は出さない） */
     const ok = transact(['menu'], () => {
@@ -4013,7 +4039,8 @@ function onEditorClick(e) {
       });
     });
     if (!ok) return;
-    leaveEditor();
+    initDraft();
+    renderEditor();
     requestRender('menu');
     window.alert('メニューを保存しました', 0, 'ok');
     return;
@@ -4027,22 +4054,6 @@ function onEditorClick(e) {
   else if (act === 'add') { const inp = document.getElementById('meInput'); if (inp) { addName(inp.value); inp.value = ''; } }
   renderEditor();
 }
-window.openMenuEditor = function () {
-  openLayer('me', () => !editorOpen() && !detailEl, () => { /* 二重表示しない */
-    removeSheet(); /* 日付シートが開いていれば、先に閉じてから開く（履歴は差し替えるので増えない） */
-    ensureMenu();
-    draft = {};
-    PPL_TYPES.forEach(t => { const s = activeSlot(menuKey(viewSplitId, t)); draft[t] = { name: s.name, on: s.on.slice(), off: s.off.slice() }; }); /* 下書きは全タイプ分（保持用）。「その他」は見ている分割の枠から取る。編集・保存の対象は見ている分割の日だけ */
-    editType = viewDef().days[0]; /* 初期タブは見ている分割の初日 */
-    const o = document.createElement('div');
-    o.id = 'menuEditor';
-    o.addEventListener('click', onEditorClick);
-    o.addEventListener('input', onEditorInput);
-    o.addEventListener('compositionend', onEditorInput);
-    document.body.appendChild(o);
-    return renderEditor;
-  });
-};
 /* 「編集・分析/設定」タブ：各部位の4枠ボタン（オン＝ゴールド塗り、オフ＝金枠）。タップで即切り替え */
 function renderMenuSummary() {
   const el = document.getElementById('menuSummary');

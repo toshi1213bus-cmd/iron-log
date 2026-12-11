@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v287';
+const APP_VER = 'v288';
 const EXPECTED_FILES = [
-  { name: 'index.html', size: 23367, hash: '7f897d32d744' },
+  { name: 'index.html', size: 23185, hash: '73aae789ce07' },
   { name: 'app-core.js', size: 89345, hash: 'aa07fe8eae07' },
   { name: 'foods-data.js', size: 85251, hash: '9f70f105e1ed' },
-  { name: 'extras.js', size: 516061, hash: '1317c8f20daf' },
-  { name: 'theme.css', size: 155521, hash: 'd1daef044143' },
+  { name: 'extras.js', size: 516648, hash: '080aac8e7af0' },
+  { name: 'theme.css', size: 155839, hash: '925d2529dbe3' },
   { name: 'bg.css', size: 1896111, hash: '9595c16a2579', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: 'de49737ef81b' }
+  { name: 'sw.js', size: 7799, hash: 'c407e745cd60' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -1063,12 +1063,11 @@ async function main() {
   test('メニュー編集のタブが見ている分割の日のみ', () => {
     const doc = W.document;
     T.setViewSplit('UL');
-    W.openMenuEditor();
+    W.openEditPage();
     const tabs = Array.from(doc.querySelectorAll('#menuEditor [data-act="type"]')).map(b => b.dataset.t);
-    const ed = doc.getElementById('menuEditor');
-    if (ed) { const c = ed.querySelector('[data-act="cancel"]'); if (c) c.click(); }
+    W.leaveEditPage();
     T.setViewSplit('PPL');
-    return eq(tabs, ['UPPER', 'LOWER', 'OTHER']) && !doc.getElementById('menuEditor');
+    return eq(tabs, ['UPPER', 'LOWER', 'OTHER']);
   });
   test('その他のメニューが分割ごとに分かれる', async () => {
     /* 正規化：OTHER と OTHER_UL は別々に保持され、旧データ（OTHER_UL なし）では UL 用は空の4枠になる */
@@ -1085,11 +1084,11 @@ async function main() {
     const rowsOther = () => Array.from(doc.querySelectorAll('#menuEditor .me-name')).map(e => e.textContent);
     const openOther = async view => {
       T.setViewSplit(view);
-      W.openMenuEditor();
-      for (let i = 0; i < 25 && !doc.getElementById('menuEditor'); i++) await wait(100);
+      W.openEditPage();
+      for (let i = 0; i < 25 && doc.getElementById('editPage').hidden; i++) await wait(100);
       doc.querySelector('#menuEditor [data-act="type"][data-t="OTHER"]').click();
     };
-    const closeEd = async act => { doc.querySelector('#menuEditor [data-act="' + act + '"]').click(); await wait(750); };
+    const closeEd = async act => { doc.querySelector('#menuEditor [data-act="' + act + '"]').click(); await wait(200); W.leaveEditPage(); await wait(750); };
     await openOther('PPL');
     const pBefore = rowsOther();
     doc.getElementById('meInput').value = '分離テストA';
