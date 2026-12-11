@@ -699,7 +699,7 @@ body.np-open { padding-bottom: calc(var(--np-h, 226px) + 16px); }
 .sh-share { margin-left: auto; } /* 「共有」がある時は右寄せ役を共有ボタンが担い、✕はそのすぐ右に付く */
 .sh-head.has-share .sh-x { margin-left: 0; }
 .sh-body { flex: 1; overflow-y: auto; padding: 4px 14px 14px; }
-.sh-sec { padding: 14px 0 8px; font-size: 14px; letter-spacing: 0.2em; color: var(--gold); }
+.sh-sec { padding: 14px 0 8px; font-size: 14px; font-weight: 700; letter-spacing: 0.14em; color: var(--gold); }
 /* 日付シートの中身：白文字14px／薄灰の補助文字11px（履歴と同基準。編集ボタン・✕・追加ボタンは対象外） */
 #daySheet .text-xs.text-white,
 #daySheet .ex-content .text-white,
@@ -1007,6 +1007,11 @@ button:active { transform: scale(.95); }
 .bd-leg .lg-g::before { background: var(--gold); }
 .bd-leg .lg-r { color: #e58984; }
 .bd-leg .lg-r::before { background: #d96b66; }
+.bd-leg .lg-grn { color: #a8d8ae; }
+.bd-leg .lg-grn::before { background: #8fce9b; width: 8px; height: 8px; }
+.mh-h.mh-h14 { font-size: 14px; }
+.combo-stats { margin-bottom: 10px; }
+.combo-stat { font-size: 11px; color: var(--muted); }
 
 /* 会議の採用分：数字の等幅表示とゴリラカード共有ボタン */
 body { font-variant-numeric: tabular-nums; }
