@@ -1450,3 +1450,16 @@ body input::placeholder, body textarea::placeholder { font-weight: 500 !importan
 
 /* 微調整（v297）：セット一覧見出しのkcal単位も白文字 */
 .ml-mk { color: var(--text); }
+
+/* ================= 文章以外の薄灰を白文字に（v298） =================
+   説明文・注意書き、未選択タブ・下ナビ、押せないボタン、未達成、入力欄の薄い文字は薄灰のまま */
+.hm-lb, .mh-stat, .cal-w, .cal-legend, .hm-leg, .bd-leg,
+.dt-u, .dt-date, .dt-d.same, .dt-sum i, .dt-sn,
+.an-bd, .gr-info, .ach-entry-n, .ach-count, .ach-sub,
+.pf-lvl, .pf-xp, .pf-exd, .combo-stat,
+.hiit-v small, .hiit-mv-num, .hiit-round,
+#topToday .tt-sub, #topViewSplit .vs-line,
+#saveMark, #persistMark, .rc-st,
+.ml-slb, .ml-kcal, .hub-fatlb, .ai-conf,
+.set-label { color: var(--text); }
+#daySheet .text-gray-500 { color: var(--text) !important; }
