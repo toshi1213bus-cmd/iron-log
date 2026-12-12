@@ -5300,8 +5300,8 @@ function hiitPaintTotal() {
   const c = hiitCfgFromInputs();
   const tot = c ? hiitTotalSec(c) : 0;
   document.getElementById('hiitTotal').innerHTML = c
-    ? '合計 <b>' + (tot >= 60 ? '約' + Math.round(tot / 60) + '分' : tot + '秒') + '</b>（準備' + HIIT_PREP_SEC + '秒を含む）'
-    : '合計 ―';
+    ? '<span class="hiit-total-main">合計 <b>' + (tot >= 60 ? '約' + Math.round(tot / 60) + '分' : tot + '秒') + '</b></span><span class="hiit-total-note">（準備' + HIIT_PREP_SEC + '秒を含む）</span>'
+    : '<span class="hiit-total-main">合計 ―</span>';
 }
 function hiitOnInput() {
   const c = hiitCfgFromInputs();

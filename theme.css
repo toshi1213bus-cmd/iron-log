@@ -268,7 +268,7 @@ body .ex-toggle-icon.is-open {
   border: 1px solid var(--gold-line);
   border-radius: 3px;
   padding: 12px 22px;
-  font-size: 13px;
+  font-size: 14px;
   letter-spacing: 0.12em;
   box-shadow: 0 10px 28px rgba(0,0,0,.6);
   opacity: 0;
@@ -524,7 +524,7 @@ button:not(:disabled):active { transform: scale(.98); }
 .tm-ring .tm-tk.hd { stroke: var(--gold); }
 .tm-ring .tm-rc { fill: none; stroke: var(--line); stroke-width: .8; }
 /* 丸型メーター風ボタン：細い円枠＋内側の目盛り刻み */
-.tm-btn { position: relative; flex: none; width: 60px; height: 60px; padding: 0; line-height: 1; background: var(--bg); border: 1px solid var(--gold-line); border-radius: 50%; color: var(--gold); font-family: var(--num); font-size: 13px; font-weight: 600; letter-spacing: 0.04em; white-space: nowrap; transition: background .15s, border-color .15s, transform .12s ease, box-shadow .18s ease; }
+.tm-btn { position: relative; flex: none; width: 60px; height: 60px; padding: 0; line-height: 1; background: var(--bg); border: 1px solid var(--gold-line); border-radius: 50%; color: var(--gold); font-family: var(--num); font-size: 12px; font-weight: 600; letter-spacing: 0.04em; white-space: nowrap; transition: background .15s, border-color .15s, transform .12s ease, box-shadow .18s ease; }
 .tm-row > .tm-col:first-child .tm-btn { font-size: 27px; font-weight: 500; letter-spacing: 0; }
 .tm-btn::before { content: ''; position: absolute; inset: 2px; border-radius: 50%; pointer-events: none; background: repeating-conic-gradient(rgba(var(--gold-rgb), .7) 0 1.5deg, transparent 1.5deg 15deg); -webkit-mask: radial-gradient(circle closest-side, transparent calc(100% - 3px), #000 calc(100% - 3px)); mask: radial-gradient(circle closest-side, transparent calc(100% - 3px), #000 calc(100% - 3px)); }
 .tm-btn:hover { border-color: var(--gold); background: var(--hover-1); }
@@ -632,7 +632,7 @@ button.is-busy,
 .set-unit i { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-style: normal; font-size: 12px; font-weight: 700; color: var(--gold); pointer-events: none; } /* セット追加はグラデーションなし（元の金枠に戻す） */ /* 文字が約4px下がって見える分を持ち上げる（実測） */
 input.weight-input, input.reps-input { padding-bottom: 6px; } /* 修行のkg・回も同じズレ（実測 約3.6px） */
 #exerciseName { padding-bottom: 4px; } /* 種目名は実測 約1.6px */
-.cd-row #saveCardioBtn { height: 48px; padding: 0; border-radius: 3px; }
+.cd-row #saveCardioBtn { height: 48px; padding: 0; border-radius: 3px; font-size: 14px; }
 #tabContentCardio .cd-formwrap { padding-bottom: 6px; }
 #tabContentCardio .cd-formwrap + .card-sep { border-top: none; } /* フォーム直下の薄仕切り線を消す（履歴側は残す） */
 #cardioMinutes { transition: box-shadow .28s ease; }
@@ -820,7 +820,7 @@ body.np-open { padding-bottom: calc(var(--np-h, 226px) + 16px); }
 
 /* トースト内の「元に戻す」ボタン */
 #toast.undoable { pointer-events: auto; }
-#toast .toast-undo { font-variant-numeric: tabular-nums; margin-left: 14px; background: none; border: none; color: var(--gold); font-weight: 700; font-size: 13px; letter-spacing: 0.05em; white-space: nowrap; flex: none; cursor: pointer; padding: 4px 2px; text-decoration: underline; }
+#toast .toast-undo { font-variant-numeric: tabular-nums; margin-left: 14px; background: none; border: none; color: var(--gold); font-weight: 700; font-size: 12px; letter-spacing: 0.05em; white-space: nowrap; flex: none; cursor: pointer; padding: 4px 2px; text-decoration: underline; }
 #toast.undoable span { white-space: nowrap; }
 
 /* ================= UI/UX仕上げ：雰囲気合わせ＋動き＋空状態＋タブアイコン ================= */
@@ -1052,7 +1052,7 @@ body::after { content: ''; position: fixed; inset: 0; z-index: -1; pointer-event
 #hiitBody { padding-top: 8px; }
 .hiit-presets { display: flex; gap: 6px; margin-bottom: 4px; }
 .hiit-chip { flex: 1; background: transparent; border: 1px solid var(--line); color: var(--muted); border-radius: 10px; padding: 5px 2px; font-size: 11px; line-height: 1.5; }
-.hiit-chip b { display: block; font-size: 12px; color: var(--text); }
+.hiit-chip b { display: block; font-size: 14px; color: var(--text); }
 .hiit-chip.on { border-color: var(--gold); color: var(--gold); }
 .hiit-chip.on b { color: var(--gold); }
 .hiit-srow { display: flex; align-items: center; justify-content: space-between; padding: 4px 2px; border-bottom: 1px solid var(--line); }
@@ -1063,16 +1063,17 @@ body::after { content: ''; position: fixed; inset: 0; z-index: -1; pointer-event
 #setPage button.bg-gray-900.border:hover { border-color: var(--gold) !important; background: var(--hover-1) !important; }
 .hiit-in { width: 76px; text-align: center; font-family: var(--num); font-size: 22px; font-weight: 500; letter-spacing: .06em; caret-color: transparent; cursor: pointer; padding: 2px 4px; }
 .hiit-v small { font-size: 11px; color: var(--muted); }
-.hiit-total { text-align: center; font-size: 12px; color: var(--muted); margin: 8px 0 6px; }
-.hiit-total b { color: var(--text); font-size: 15px; }
+.hiit-total { text-align: center; font-size: 11px; color: var(--muted); margin: 8px 0 6px; }
+.hiit-total-main { color: var(--text); font-size: 14px; }
+.hiit-total b { color: var(--text); font-size: 14px; }
 /* 動きリスト：欄はトレーニングのセット行と同寸（番号28px／欄48px／✕28px、行間4px）。色は専用クラスだけで決める */
-.hiit-mv-sec { font-size: 12px; letter-spacing: .14em; font-weight: 700; color: var(--gold); margin-top: 10px; }
-.hiit-mv-note { font-size: 12px; color: var(--muted); margin: 4px 0 6px; }
+.hiit-mv-sec { font-size: 14px; letter-spacing: .14em; font-weight: 700; color: var(--gold); margin-top: 10px; }
+.hiit-mv-note { font-size: 11px; color: var(--muted); margin: 4px 0 6px; }
 .hiit-mv-row { display: grid; grid-template-columns: 28px 1fr 28px; align-items: center; gap: 8px; }
 .hiit-mv-row + .hiit-mv-row { margin-top: 4px; }
-.hiit-mv-num { font-size: 12px; font-weight: 700; color: var(--muted); text-align: center; }
+.hiit-mv-num { font-size: 11px; font-weight: 700; color: var(--muted); text-align: center; }
 .hiit-mv-input { width: 100%; text-align: center; font-size: 17px; letter-spacing: .06em; }
-.hiit-mv-row > button { width: 28px; padding: 0; text-align: center; background: none; border: none; cursor: pointer; }
+.hiit-mv-row > button { width: 28px; padding: 0; font-size: 14px; text-align: center; background: none; border: none; cursor: pointer; }
 .hiit-mv-row.row-in { animation: rowIn .28s cubic-bezier(.2,.7,.2,1); }
 /* ボタン行：トレーニングの .act-row と同寸（1fr 1fr／gap 8px／高さ48px／14px太字／字間.25em／角丸3px） */
 .hiit-actrow { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
@@ -1083,12 +1084,12 @@ body::after { content: ''; position: fixed; inset: 0; z-index: -1; pointer-event
 .hiit-phase { text-align: center; font-size: 32px; line-height: 1.2; letter-spacing: .45em; text-indent: .45em; font-weight: 700; color: var(--text); }
 #hiitMove { text-align: center; font-size: 32px; font-weight: 700; letter-spacing: .08em; line-height: 1.25; min-height: 40px; color: var(--text); }
 #hiitDisplay { font-family: 'DSEG7', var(--num); text-align: center; font-size: 64px; font-weight: 700; line-height: 1.3; transform: scaleY(1.15); color: var(--gold); }
-.hiit-round { text-align: center; font-size: 13px; color: var(--muted); }
-.hiit-round b { color: var(--text); font-size: 16px; }
+.hiit-round { text-align: center; font-size: 11px; color: var(--muted); }
+.hiit-round b { color: var(--text); font-size: 14px; }
 .hiit-bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; margin: 12px 4px 0; }
 .hiit-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--gold-lo), var(--gold-hi) 55%, var(--gold-hi-h)); } /* 全ゲージ共通の横グラデ */
 .hiit-ctrls { display: flex; gap: 12px; justify-content: center; margin-top: 18px; }
-.hiit-cbtn { width: 60px; height: 60px; border-radius: 50%; font-size: 11px; background: transparent; }
+.hiit-cbtn { width: 60px; height: 60px; border-radius: 50%; font-size: 12px; background: transparent; }
 .hiit-pause { border: 2px solid var(--gold); color: var(--gold); }
 .hiit-stop { border: 2px solid var(--line); color: var(--muted); }
 .hiit-next { text-align: center; font-size: 32px; font-weight: 700; letter-spacing: .08em; line-height: 1.25; color: var(--text-3); margin-top: 12px; }
@@ -1360,3 +1361,20 @@ body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 .hub-histbd.show { display: block; }
 .hub-ent { display: flex; gap: 10px; align-items: baseline; padding: 6px 2px; border-bottom: 1px solid var(--line-soft); }
 .hub-ent .ml-no { font-size: 14px; } /* ハブ履歴の番号も本文14pxに統一（セット一覧の番号は従来どおり） */
+
+/* ================= 修行・有酸素の文字サイズ統一（v292。見出し金14／白14／補助11／金下線ボタン12。入力数字22と表示用大文字は例外のまま） ================= */
+#tabContentWorkout h2.uppercase,
+#tabContentCardio h2.uppercase { font-size: 14px; font-weight: 700; letter-spacing: 0.14em; }
+#formHeaderContainer button,
+#cardioDateBanner button { background: none; border: 0; border-bottom: 1px solid var(--gold-line); border-radius: 0; color: var(--text) !important; font-size: 12px; font-weight: 500; line-height: 1rem; letter-spacing: 0.1em; padding: 4px; white-space: nowrap; }
+#tabContentWorkout .set-label { font-size: 11px; }
+#tabContentWorkout .set-row > span.font-bold:not(.set-label) { font-size: 14px; }
+#tabContentWorkout .set-row .del-x { font-size: 14px; }
+#tabContentWorkout .set-unit i,
+#tabContentCardio .set-unit i { font-size: 11px; }
+#tabContentWorkout .hm-sub,
+#tabContentCardio .hm-sub { font-size: 11px; }
+#tabContentWorkout .empty-s,
+#tabContentCardio .empty-s { font-size: 11px; }
+#workoutList span.text-xs.text-gray-500,
+#workoutList .ex-content span.w-4 { font-size: 11px !important; }

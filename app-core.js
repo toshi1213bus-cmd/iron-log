@@ -852,7 +852,6 @@ function checkExerciseSuggestion() {
     html += `
       <button type="button" onclick="applySuggestion('${item.id}')" class="w-full px-4 py-3 text-left text-xs text-gray-200 hover:bg-gray-800 hover:text-orange-400 border-b border-gray-800 last:border-b-0 transition flex justify-between items-center">
         <span class="font-bold">${formatDate(item.dateStr)} ${escapeHtml(item.name)}</span>
-        <span class="text-gray-500 text-[10px]">${item.setList.length}セット</span>
       </button>
     `;
   }
