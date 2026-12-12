@@ -1064,8 +1064,8 @@ body::after { content: ''; position: fixed; inset: 0; z-index: -1; pointer-event
 .hiit-in { width: 76px; text-align: center; font-family: var(--num); font-size: 22px; font-weight: 500; letter-spacing: .06em; caret-color: transparent; cursor: pointer; padding: 2px 4px; }
 .hiit-v small { font-size: 11px; color: var(--muted); }
 .hiit-total { text-align: center; font-size: 11px; color: var(--muted); margin: 8px 0 6px; }
-.hiit-total-main { color: var(--text); font-size: 14px; }
-.hiit-total b { color: var(--text); font-size: 14px; }
+.hiit-total-main { color: var(--text); font-size: 14px; font-weight: 700; }
+.hiit-total b { color: var(--text); font-size: 14px; font-weight: 700; }
 /* 動きリスト：欄はトレーニングのセット行と同寸（番号28px／欄48px／✕28px、行間4px）。色は専用クラスだけで決める */
 .hiit-mv-sec { font-size: 14px; letter-spacing: .14em; font-weight: 700; color: var(--gold); margin-top: 10px; }
 .hiit-mv-note { font-size: 11px; color: var(--muted); margin: 4px 0 6px; }
@@ -1378,3 +1378,36 @@ body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 #tabContentCardio .empty-s { font-size: 11px; }
 #workoutList span.text-xs.text-gray-500,
 #workoutList .ex-content span.w-4 { font-size: 11px !important; }
+
+/* ================= 修行履歴・日付シートの仕切り線（v293） ================= */
+/* 修行履歴：日を開いた中の種目カード（暗幕・枠・角丸）をやめ、画面端までの仕切り線だけにする。
+   日の行は左右16pxの余白があるので、線はその分だけ外へ伸ばし、文字の位置は今のまま。
+   種目同士のすき間はなくし、上下の余白も詰める。 */
+#workoutList .day-content {
+  margin: 8px -16px 0;
+  padding: 0 16px;
+  border-top: 1px solid var(--line);
+}
+#workoutList .day-content > div[data-id] {
+  margin: 0 -16px;
+  padding: 8px 16px;
+  background: transparent !important;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+}
+#workoutList .day-content > div[data-id]:first-child { border-top: 0; }
+/* 種目を開いた重量・回数：上の仕切り線も画面端まで。文字の位置は今のまま。 */
+#workoutList .day-content .ex-content {
+  margin: 6px -16px 0;
+  padding: 6px 16px 2px;
+  border-top: 1px solid var(--line);
+}
+/* カレンダーの日付シート：アコーディオンを開いた中身の上の線もシートの端まで。
+   外側の行はすでに端まで伸びていて文字は左右14pxの位置にあるので、その分だけ線を伸ばす。 */
+#daySheet .sh-body .ex-content {
+  margin-left: -14px;
+  margin-right: -14px;
+  padding-left: 14px;
+  padding-right: 14px;
+}
