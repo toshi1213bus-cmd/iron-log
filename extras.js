@@ -2798,8 +2798,7 @@ function decorateHistory() {
       sel.insertAdjacentHTML('afterend', '<button type="button" class="gr-btn" aria-pressed="false" onclick="event.stopPropagation(); toggleDayGraph(\'' + d + '\')">グラフ推移</button>');
     }
     if (!row.querySelector('.day-graph')) {
-      const c = row.querySelector('.day-content');
-      if (c) c.insertAdjacentHTML('afterend', '<div class="day-graph hm-big2 hidden"></div>');
+      row.insertAdjacentHTML('beforeend', '<div class="day-graph hm-big2 hidden"></div>');
     }
     if (graphOpen.has(d)) showGraph(row);
   });
@@ -4116,7 +4115,7 @@ function sheetHtml(d) {
         '.</span><span class="text-white">' + s.weight + ' kg</span> × <span class="text-white">' + s.reps + ' 回</span></div>').join('');
       return '<div class="bg-gray-900 border border-gray-700 rounded-xl p-3" data-id="' + item.id + '">' +
         '<div class="flex justify-between items-center cursor-pointer select-none" onclick="toggleExerciseAccordion(this)">' +
-        '<div class="flex items-center gap-2"><span class="text-sm font-bold text-white">' + escapeHtml(item.name) + '</span><span class="text-xs text-gray-500">(' + item.setList.length + 'セット)</span></div>' +
+        '<div class="flex items-center gap-2"><span class="text-sm font-bold text-white">' + escapeHtml(item.name) + '</span><span class="text-xs text-white">(' + item.setList.length + 'セット)</span></div>' +
         '<div class="flex items-center gap-2">' +
         '<button type="button" onclick="event.stopPropagation(); sheetEdit(\'' + item.id + '\')" class="ex-edit">編集</button>' +
         '<button type="button" onclick="event.stopPropagation(); deleteWorkout(\'' + item.id + '\')" class="del-x p-1">✕</button><span class="text-xs text-gray-400 ex-toggle-icon">▼</span></div></div>' +

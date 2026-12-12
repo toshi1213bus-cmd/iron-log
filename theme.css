@@ -1447,3 +1447,6 @@ body input::placeholder, body textarea::placeholder { font-weight: 500 !importan
 .ml-fa, .ml-fk small { color: var(--text); }
 .stock-st { color: var(--text); }
 .stock-st.zero { color: #e58984; }
+
+/* 微調整（v297）：セット一覧見出しのkcal単位も白文字 */
+.ml-mk { color: var(--text); }
