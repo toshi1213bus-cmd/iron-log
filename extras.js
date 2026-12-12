@@ -4150,7 +4150,7 @@ function sheetHtml(d) {
       e.items.forEach(it => { eP += it.p; eF += it.f; eC += it.c; });
       return '<div class="bg-gray-900 border border-gray-700 rounded-xl p-3" data-mid="' + ei + '">' +
         '<div class="flex justify-between items-center cursor-pointer select-none" onclick="toggleMealAccordion(this)">' +
-        '<div class="flex items-center gap-2"><span class="text-sm font-bold text-white">' + (ei + 1) + '</span><span class="text-xs text-white">' + mlFmt(mealItemsKcal(e.items)) + ' kcal</span><span class="text-xs text-gray-500">P' + mlFmt1(eP) + 'g/F' + mlFmt1(eF) + 'g/C' + mlFmt1(eC) + 'g</span></div>' +
+        '<div class="flex items-center gap-2"><span class="text-sm font-bold text-white">' + (ei + 1) + '</span><span class="text-xs text-white">' + mlFmt(mealItemsKcal(e.items)) + ' kcal</span><span class="text-xs text-white">（P' + mlFmt1(eP) + 'g/F' + mlFmt1(eF) + 'g/C' + mlFmt1(eC) + 'g）</span></div>' +
         '<div class="flex items-center gap-2">' +
         '<button type="button" onclick="event.stopPropagation(); sheetMealEdit(' + ei + ')" class="ex-edit">編集</button>' +
         '<button type="button" onclick="event.stopPropagation(); sheetDelMealEntry(\'' + d + '\', ' + ei + ')" class="del-x p-1">✕</button><span class="text-xs text-gray-400 ex-toggle-icon">▼</span></div></div>' +
@@ -4158,7 +4158,7 @@ function sheetHtml(d) {
         e.items.map(it => '<div class="flex justify-between items-start gap-2"><span class="text-xs text-gray-300 flex-1 min-w-0">' + escapeHtml(it.name) + '（' + escapeHtml(it.label || '') + '） <span class="text-gray-500 whitespace-nowrap">P' + mlFmt1(it.p) + 'g/F' + mlFmt1(it.f) + 'g/C' + mlFmt1(it.c) + 'g</span></span><span class="text-xs text-gray-500 shrink-0">' + mlFmt(mealItemKcal(it)) + '</span></div>').join('') +
         '</div></div>';
     }).join('') + '</div>' +
-      '<div class="hm-sub">合計 ' + mlFmt(mealDayKcal(d)) + ' kcal（P' + mlFmt1(mP) + 'g/F' + mlFmt1(mF) + 'g/C' + mlFmt1(mC) + 'g）</div>';
+      '<div class="sh-meal-total">合計 ' + mlFmt(mealDayKcal(d)) + ' kcal（P' + mlFmt1(mP) + 'g/F' + mlFmt1(mF) + 'g/C' + mlFmt1(mC) + 'g）</div>';
   } else {
     h += '<div class="hm-sub">記録なし</div>';
   }

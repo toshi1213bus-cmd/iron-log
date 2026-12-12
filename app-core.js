@@ -1292,43 +1292,15 @@ function drawWorkoutList() {
     row.className = 'p-4';
     row.dataset.day = dateStr;
     let header = `
-      <div class="flex justify-between items-center cursor-pointer select-none" onclick="toggleDayAccordion(this)">
+      <div class="flex justify-between items-center select-none">
         <div class="flex items-center gap-2.5 flex-wrap">
           <span class="text-sm font-bold text-orange-400">${formatDate(dateStr)}</span>
           <span class="text-xs text-white font-bold">総負荷: <span class="text-white">${formattedVolume}</span>kg</span>
           <span class="day-ppl text-xs text-white font-bold">${currentPpl}</span>
         </div>
-        <span class="text-xs text-gray-400 day-toggle-icon">▼</span>
       </div>
     `;
-    let body = '<div class="day-content hidden mt-3 pt-3 border-t border-gray-700 space-y-2">';
-    dayItems.forEach(item => {
-      const setsHtml = item.setList.map((s, idx) => `
-        <div class="text-xs text-gray-300 font-semibold flex items-center gap-2">
-          <span class="text-gray-500 w-4">${idx + 1}.</span>
-          <span class="text-white">${s.weight} kg</span> ×
-          <span class="text-white">${s.reps} 回</span>
-        </div>
-      `).join('');
-      body += `
-        <div class="bg-gray-900 border border-gray-700 rounded-xl p-3" data-id="${item.id}">
-          <div class="flex justify-between items-center cursor-pointer select-none" onclick="toggleExerciseAccordion(this)">
-            <div class="flex items-center gap-2">
-              <span class="text-sm font-bold text-white">${escapeHtml(item.name)}</span>
-              <span class="text-xs text-gray-500">(${item.setList.length}セット)</span>
-            </div>
-            <div class="flex items-center gap-2">
-              <span class="text-xs text-gray-400 ex-toggle-icon">▼</span>
-            </div>
-          </div>
-          <div class="ex-content hidden mt-2 pt-2 border-t border-gray-800 space-y-1">
-            ${setsHtml}
-          </div>
-        </div>
-      `;
-    });
-    body += '</div>';
-    row.innerHTML = header + body;
+    row.innerHTML = header;
     list.appendChild(row);
   });
   restoreOpen(list, openState);

@@ -1439,3 +1439,11 @@ body input::placeholder, body textarea::placeholder { font-weight: 500 !importan
 .me-add button, .ml-addbtn, .hub-fat button, .mh-wform .goal-btn.danger { font-size: 12px; }
 #topToday .tt-sub, #topViewSplit .vs-line, .gr-info .gr-d, .mus-cur,
 #saveMark, #persistMark, .ml-foot, .ai-dot { font-size: 11px; }
+
+/* ================= 微調整（v296） ================= */
+.sh-meal-total { font-size: 14px; color: var(--text); margin-top: 8px; }
+#exDetail .dt-ttl .hm-sub, #exDetail .cmp-aux { color: var(--text); }
+#exDetail .dt-line .dt-d { font-size: 14px; }
+.ml-fa, .ml-fk small { color: var(--text); }
+.stock-st { color: var(--text); }
+.stock-st.zero { color: #e58984; }
