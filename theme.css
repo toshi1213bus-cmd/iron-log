@@ -1411,3 +1411,17 @@ body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
   padding-left: 14px;
   padding-right: 14px;
 }
+
+/* ================= 文字の太さ統一（v294） ================= */
+/* 読む文字は全画面同じ太さ（中くらい）にそろえる。役割は色とサイズと字間で分ける。
+   見出し・名前・本文・数字・単位・補助文字・ボタン・入力欄・プレースホルダーまで全部同じ。
+   例外は大きい表示と飾りだけ：タイマー数字、HIIT実行中の大きい文字、トップの部位名・分割名、
+   食事の合計kcalの大きい数字、ホームの大きい数字、PR表示、メダルの小さい文字。 */
+body, body * { font-weight: 500 !important; }
+body input::placeholder, body textarea::placeholder { font-weight: 500 !important; }
+#timerDisplay, #hiitDisplay { font-weight: 700 !important; }
+.hiit-phase, #hiitMove, .hiit-next { font-weight: 700 !important; }
+#topToday .tt-part, #topViewSplit .vs-name, .ml-kcal b { font-weight: 700 !important; }
+.hm-big { font-weight: 300 !important; }
+.pr-t { font-weight: 600 !important; }
+.hm-medal-lb { font-weight: 600 !important; }
