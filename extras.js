@@ -1075,7 +1075,7 @@ function achPageHtml() {
   const cats = achievements();
   let total = 0, gotN = 0;
   cats.forEach(c => c.items.forEach(x => { total++; if (x.got) gotN++; }));
-  let h = '<div class="dt-head"><div class="dt-ttl"><span class="hm-en">プロフィール</span><span class="ach-count">実績 ' + gotN + '/' + total + '</span></div>' +
+  let h = '<div class="dt-head"><div class="dt-ttl"><span class="ach-count" style="margin-left:0">実績 ' + gotN + '/' + total + '</span></div>' +
     '<button type="button" class="dt-x" data-ach="close" aria-label="閉じる">✕</button></div><div class="dt-body">' + profileCardHtml();
   const newNames = achNewSnapshot || new Set();
   cats.forEach(c => {
@@ -1393,7 +1393,7 @@ function aiPageHtml() {
   const cf = aiConfidence();
   const confHtml = cf ? '<div class="ai-conf">データ量<span class="ai-conf-b">' + cf.lv + '</span><span>記録' + cf.days + '日分をもとに判定</span></div>' : '';
   const range = wk ? fmtD(r.ws) + '〜' + fmtD(r.we) : fmtD(r.ms) + '〜' + fmtD(r.me);
-  return '<div class="dt-head"><div class="dt-ttl"><div class="dt-name">AI分析</div><div class="hm-en">' + (wk ? '週間' : '月間') + ' ' + range + '</div></div>' +
+  return '<div class="dt-head"><div class="dt-ttl"><div class="hm-en">' + (wk ? '週間' : '月間') + ' ' + range + '</div></div>' +
     '<button type="button" class="dt-x" data-ai="close" aria-label="閉じる">✕</button></div>' +
     '<div class="dt-body">' + viewNoteHtml() + '<div class="ai-per">' +
     ['week', 'month'].map(p => '<button type="button" class="gr-btn' + (anPeriod === p ? ' on' : '') + '" data-ai="per" data-p="' + p + '">' + (p === 'week' ? '週間' : '月間') + '</button>').join('') + '</div>' + confHtml +
@@ -5053,7 +5053,7 @@ function comboGraphHtml() {
 function bodyPageHtml() {
   const b = bodyData, f = bodyState.form, c = bodyCalc(), lw = latestWeight();
   const row = (k, v) => '<div class="dt-row"><div class="hm-lb">' + k + '</div><div><span class="dt-v">' + v + '</span></div></div>';
-  let h = '<div class="dt-head"><div class="dt-ttl"><div class="dt-name">身体データ</div><div class="hm-en">BODY DATA</div></div>' +
+  let h = '<div class="dt-head"><div class="dt-ttl"></div>' +
     '<button type="button" class="dt-x" data-bd="close" aria-label="閉じる">✕</button></div><div class="dt-body">';
   /* 現在 */
   h += '<div class="dt-sec">現在</div>';
