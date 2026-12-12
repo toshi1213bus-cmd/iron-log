@@ -1463,3 +1463,15 @@ body input::placeholder, body textarea::placeholder { font-weight: 500 !importan
 .ml-slb, .ml-kcal, .hub-fatlb, .ai-conf,
 .set-label { color: var(--text); }
 #daySheet .text-gray-500 { color: var(--text) !important; }
+
+/* ================= トレーニングまとめの見せ方（v301） =================
+   数字と増減チップを同じ行に並べ、部位別は回数・総負荷量を右そろえの列にする。
+   金文字は「全部位 トレ回数」「全部位 総負荷量」「部位別」「有酸素」だけ。他は白文字。
+   増減チップの色分け（増＝金／減＝赤／±0＝白）と文字サイズは現行のまま */
+.an-sum .an-gold { color: var(--gold); }
+.an-sum .an-note, .an-sum .an-t, .an-sum .dt-v, .an-sum .dt-u { color: var(--text); }
+.an-vr { display: flex; align-items: center; gap: 6px; margin-top: 3px; white-space: nowrap; }
+.an-sum .dt-cell .an-bd { margin-top: 0; }
+.an-sum .an-hd, .an-sum .an-part { grid-template-columns: 52px 0.8fr 1.35fr; }
+.an-sum .an-r { text-align: right; }
+.an-sum .an-c { flex-direction: row; justify-content: flex-end; align-items: center; gap: 6px; white-space: nowrap; }

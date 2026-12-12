@@ -277,21 +277,21 @@ function cardioIn(test) {
   Object.keys(perKind).forEach(k => { kcal += Math.round(perKind[k] * cardioKcalPerMin(k)); });
   return { min: min, kcal: kcal };
 }
-function anCell(k, v, u, bd) {
-  return '<div class="dt-cell"><div class="hm-lb">' + k + '</div><div class="dt-v">' + v + '<span class="dt-u">' + u + '</span></div>' + bd + '</div>';
+function anCell(k, v, u, bd, gold) {
+  return '<div class="dt-cell"><div class="hm-lb' + (gold ? ' an-gold' : '') + '">' + k + '</div><div class="an-vr"><span class="dt-v">' + v + '<span class="dt-u">' + u + '</span></span>' + bd + '</div></div>';
 }
 function anSection(note, cur, prev, cc, cp) {
-  let h = '<div class="bg-gray-800 border border-gray-700 rounded-2xl"><div class="hm-sub dt-pad an-note">' + note + '</div>' +
-    '<div class="dt-grid">' + anCell('全部位 トレ回数', cur.days, '日', bdg(cur.days, prev.days, '日')) +
-    anCell('全部位 総負荷量', nf(cur.vol), 'kg', bdg(cur.vol, prev.vol, 'kg')) + '</div>' +
-    '<div class="an-hd"><span class="hm-lb">部位別</span><span class="hm-lb">回数</span><span class="hm-lb">総負荷量</span></div>';
+  let h = '<div class="bg-gray-800 border border-gray-700 rounded-2xl an-sum"><div class="hm-sub dt-pad an-note">' + note + '</div>' +
+    '<div class="dt-grid">' + anCell('全部位 トレ回数', cur.days, '日', bdg(cur.days, prev.days, '日'), true) +
+    anCell('全部位 総負荷量', nf(cur.vol), 'kg', bdg(cur.vol, prev.vol, 'kg'), true) + '</div>' +
+    '<div class="an-hd"><span class="hm-lb an-gold">部位別</span><span class="hm-lb an-r">回数</span><span class="hm-lb an-r">総負荷量</span></div>';
   viewDef().days.forEach(t => {
     const a = cur.by[t], b = prev.by[t];
     h += '<div class="an-part"><span class="an-t' + (t === 'SHOULDER' ? ' an-t-long' : '') + '">' + dayLabelBr(t) + '</span>' +
       '<div class="an-c"><span class="dt-v">' + a.days + '<span class="dt-u">日</span></span>' + bdg(a.days, b.days, '日') + '</div>' +
       '<div class="an-c"><span class="dt-v">' + nf(a.vol) + '<span class="dt-u">kg</span></span>' + bdg(a.vol, b.vol, 'kg') + '</div></div>';
   });
-  h += '<div class="an-hd"><span class="hm-lb">有酸素</span></div>' +
+  h += '<div class="an-hd"><span class="hm-lb an-gold">有酸素</span></div>' +
     '<div class="dt-grid">' + anCell('合計時間', nf(cc.min), '分', bdg(cc.min, cp.min, '分')) +
     anCell('消費（約）', nf(cc.kcal), 'kcal', bdg(cc.kcal, cp.kcal, 'kcal')) + '</div></div>';
   return h;
