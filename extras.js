@@ -3112,7 +3112,15 @@ function line(v, w, h, dates, rm, lab, ax, tap, goal) {
       const last = i === n - 1;
       if ((n - 1 - i) % step !== 0) return;
       const lx = Math.min(Math.max(q[0], 15), w - 15); /* 端のラベルが切れないよう内側に寄せる */
-      s += '<text x="' + f(lx) + '" y="' + f(q[1] - 10) + '" text-anchor="middle" font-size="11" fill="' +
+      let ly = q[1] - 10, y2 = P2 ? Math.min(h - pb - 2, P2[i][1] + 15) : 0;
+      if (P2 && Math.abs(ly - y2) < 13) { /* 2本の線が近いときは数字同士が重ならないよう上下へ逃がす */
+        const mid = (ly + y2) / 2, top = ly <= y2;
+        ly = mid + (top ? -7 : 7); y2 = mid + (top ? 7 : -7);
+        ly = Math.max(11, Math.min(h - pb - 2, ly)); y2 = Math.max(11, Math.min(h - pb - 2, y2));
+        if (Math.abs(ly - y2) < 13) { if (ly <= y2) y2 = Math.min(h - pb - 2, ly + 13); else ly = Math.min(h - pb - 2, y2 + 13); }
+        if (Math.abs(ly - y2) < 13) { if (ly <= y2) ly = Math.max(11, y2 - 13); else y2 = Math.max(11, ly - 13); }
+      }
+      s += '<text x="' + f(lx) + '" y="' + f(ly) + '" text-anchor="middle" font-size="11" fill="' +
         (last ? '#ece8dd' : '#ddd6c4') + '" font-family="Barlow Condensed,sans-serif">' + fv(v[i]) + '</text>' +
         '<text x="' + f(lx) + '" y="' + (h - 5) + '" text-anchor="middle" font-size="11" fill="' + (tap && tap.sel === i ? AH : '#ddd6c4') + '" font-family="Barlow Condensed,sans-serif">' + fmtL(dates[i]) + '</text>';
       if (tap && tap.a) {
@@ -3120,7 +3128,6 @@ function line(v, w, h, dates, rm, lab, ax, tap, goal) {
         s += '<rect class="pt-hit" data-' + tap.a + '="pt" data-gi="' + i + '" x="' + f(q[0] - hw / 2) + '" y="' + (h - pb + 2) + '" width="' + f(hw) + '" height="' + (pb - 2) + '" fill="#fff" opacity="0"/>';
       }
       if (P2) {
-        const y2 = Math.min(h - pb - 2, P2[i][1] + 15);
         s += '<text x="' + f(P2[i][0]) + '" y="' + f(y2) + '" text-anchor="middle" font-size="10.5" fill="' +
           (last ? '#f29b96' : '#e89a95') + '" font-family="Barlow Condensed,sans-serif">' + rm[i] + '</text>';
       }
