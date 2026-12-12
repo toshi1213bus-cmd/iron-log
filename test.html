@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v294';
+const APP_VER = 'v295';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 23173, hash: '23fbfc7d7693' },
   { name: 'app-core.js', size: 89258, hash: 'e59ab68fbfcf' },
   { name: 'foods-data.js', size: 85251, hash: '9f70f105e1ed' },
   { name: 'extras.js', size: 516823, hash: '9f8d852be4ac' },
-  { name: 'theme.css', size: 160622, hash: '5809ae3ecd29' },
+  { name: 'theme.css', size: 161740, hash: '13e3a5423ee5' },
   { name: 'bg.css', size: 1896111, hash: '9595c16a2579', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: '51774687dab8' }
+  { name: 'sw.js', size: 7799, hash: '463edafee725' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -1571,9 +1571,9 @@ async function main() {
     ok = ok && !!mb.querySelector('.an-bd.up') && mb.textContent.includes('先週比');
     const ratioTexts = Array.from(mb.querySelectorAll('.an-bd')).map(e => e.textContent);
     ok = ok && ratioTexts.includes('+1340%') && ratioTexts.includes('−40%') && ratioTexts.includes('±0%');
-    /* 部位別2行目の数字は17px */
-    ok = ok && gcs(mb.querySelector('.mv-row .dt-v')).fontSize === '17px';
-    /* PPL週間：3行とも3段、セット数の数字は従来どおり22px、ラベルはチップ */
+    /* 部位別2行目の数字は14px（v295全画面統一） */
+    ok = ok && gcs(mb.querySelector('.mv-row .dt-v')).fontSize === '14px';
+    /* PPL週間：3行とも3段、セット数の数字は14px（v295全画面統一）、ラベルはチップ */
     const pplSec = Array.from(body.querySelectorAll('.dt-sec')).find(e => e.textContent.includes('今週のセット数'));
     const pplCard = pplSec ? pplSec.closest('.rounded-2xl') : null;
     ok = ok && !!pplCard;
@@ -1581,7 +1581,7 @@ async function main() {
       const prs = pplCard.querySelectorAll('.dt-n > div');
       ok = ok && prs.length === 3;
       prs.forEach(r => { ok = ok && r.children.length === 3; });
-      ok = ok && gcs(pplCard.querySelector('.dt-v')).fontSize === '22px' && !!pplCard.querySelector('.an-bd');
+      ok = ok && gcs(pplCard.querySelector('.dt-v')).fontSize === '14px' && !!pplCard.querySelector('.an-bd');
     }
     /* 月間：PPLカードに行内の kg 表示が無い。部位別は先月比チップの形のまま */
     body.querySelector('[data-an="period"][data-p="month"]').click();
@@ -1589,7 +1589,7 @@ async function main() {
     const mpCard = mpSec ? mpSec.closest('.rounded-2xl') : null;
     ok = ok && !!mpCard && !mpCard.textContent.includes('kg');
     const mb2 = body.querySelector('#musBlock'); /* 期間切替で #musBlock は作り直されるので再取得 */
-    ok = ok && !!mb2 && gcs(mb2.querySelector('.mv-row .dt-v')).fontSize === '17px';
+    ok = ok && !!mb2 && gcs(mb2.querySelector('.mv-row .dt-v')).fontSize === '14px';
     body.querySelector('[data-an="period"][data-p="week"]').click();
     T.swap({ ...fx, muscleData: {}, weightData: [] });
     return ok;

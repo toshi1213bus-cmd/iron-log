@@ -1425,3 +1425,17 @@ body input::placeholder, body textarea::placeholder { font-weight: 500 !importan
 .hm-big { font-weight: 300 !important; }
 .pr-t { font-weight: 600 !important; }
 .hm-medal-lb { font-weight: 600 !important; }
+
+/* ================= 文字サイズ全画面統一（v295） ================= */
+/* 読む文字は見出し金14px／白14px／補助11px／ボタン12pxにそろえる。
+   例外は大きい表示と飾りだけ：トップの部位名・分割名・食事合計kcal、カレンダー日付と年月、
+   入力数字、種目名・動き名の入力、タイマー、HIIT実行中、朱印・メダル・レベル表示。 */
+.dt-ttl > span.hm-en, .dt-name, .sh-x, .dt-x, .dt-dd, .dt-sum, .dt-set,
+.hm-past .dt-sum, .hm-past .dt-set, .dt-v, .dt-row .dt-v, .mus-grid .mv-row .dt-v, .an-part .dt-v,
+.pf-title, .pf-sv, .pf-ex, .stock-nm, .me-chip, .me-add input,
+.ml-namein, .ml-gin, .ml-pf input, .ml-go, .empty-btn, .pf-share, .modal-actions button,
+#topTicker, #topToday .tt-prog, .an-t, .ms-t, .ml-pf1 span,
+.ml-del, .ml-icobtn, .del-x, .ach-entry-ar, .ml-chev { font-size: 14px; }
+.me-add button, .ml-addbtn, .hub-fat button, .mh-wform .goal-btn.danger { font-size: 12px; }
+#topToday .tt-sub, #topViewSplit .vs-line, .gr-info .gr-d, .mus-cur,
+#saveMark, #persistMark, .ml-foot, .ai-dot { font-size: 11px; }
