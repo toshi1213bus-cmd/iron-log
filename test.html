@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v318';
+const APP_VER = 'v319';
 const EXPECTED_FILES = [
-  { name: 'index.html', size: 23093, hash: '4f9180522def' },
+  { name: 'index.html', size: 22950, hash: '8c0169afbdb6' },
   { name: 'app-core.js', size: 86990, hash: '8414e66257ae' },
   { name: 'foods-data.js', size: 106505, hash: '79124005891c' },
-  { name: 'extras.js', size: 524756, hash: '1026a1d3357f' },
-  { name: 'theme.css', size: 169343, hash: '5fdf4e272e66' },
+  { name: 'extras.js', size: 529344, hash: '27ba12dec137' },
+  { name: 'theme.css', size: 171868, hash: 'e6f62f971d93' },
   { name: 'bg.css', size: 1896111, hash: '9595c16a2579', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: '1cb566f84eab' }
+  { name: 'sw.js', size: 7799, hash: '36228ba14d6b' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -446,7 +446,7 @@ async function main() {
     const sets = T.partSetsHtml();
     const okSets = sets.includes('<span class="hm-lb">FULL</span>') && !sets.includes('<span class="hm-lb">PUSH</span>') && !sets.includes('<span class="hm-lb">UPPER</span>');
     const rec = T.recoveryHtml();
-    const okRec = (rec.match(/rc-row/g) || []).length === 2 && rec.includes('<span class="rc-pt">FULL</span>') && rec.includes('<span class="rc-pt">OTHER</span>') && !rec.includes('rc-pt">PUSH');
+    const okRec = (rec.match(/rc-circ"/g) || []).length === 2 && rec.includes('>FULL</text>') && rec.includes('>OTHER</text>') && !rec.includes('>PUSH</text>');
     const mus = T.muscleBlockHtml();
     const okMus = mus.includes('<span class="an-t">FULL</span>') && !mus.includes('<span class="an-t">OTHER</span>');
     T.swap({ workouts: [{ id: 'f0', name: 'スクワット', dateStr: iso(0), setList: [{ weight: 100, reps: 5 }] }], cardios: [], dayPplMap: { [iso(0)]: 'FULL' }, goalsData: {} });
@@ -574,8 +574,8 @@ async function main() {
       sets.includes('<span class="hm-lb">Shoulder<br>& Arms</span>') && sets.includes('dt-n dt-n-wrap') &&
       !sets.includes('<span class="hm-lb">OTHER</span>') && !sets.includes('<span class="hm-lb">PUSH</span>');
     const rec = T.recoveryHtml();
-    const okRec = (rec.match(/rc-row/g) || []).length === 5 &&
-      ['CHEST', 'BACK', 'LEG', 'OTHER'].every(x => rec.includes('<span class="rc-pt">' + x + '</span>')) && rec.includes('<span class="rc-pt rc-pt-long">Shoulder<br>& Arms</span>') && !rec.includes('rc-pt">PUSH');
+    const okRec = (rec.match(/rc-circ"/g) || []).length === 5 &&
+      ['Chest', 'Back', 'Legs', 'OTHER'].every(x => rec.includes('>' + x + '</text>')) && rec.includes('>Shoulder</text>') && rec.includes('>&amp; Arms</text>') && (rec.match(/rc-under/g) || []).length === 5 && !rec.includes('>PUSH</text>');
     const mus = T.muscleBlockHtml();
     const okMus = ['CHEST', 'BACK', 'LEG', 'Shoulder & Arms', 'OTHER'].every(x => mus.includes('<span class="an-t">' + x + '</span>'));
     T.swap({ workouts: [{ id: 'b1', name: 'ベンチプレス', dateStr: iso(-1), setList: [{ weight: 60, reps: 10 }] }], cardios: [], dayPplMap: { [iso(-1)]: 'CHEST' }, goalsData: {} });
@@ -679,7 +679,7 @@ async function main() {
     const okSum = sum.includes('an-t">UPPER') && sum.includes('an-t">LOWER') && sum.includes('an-t">OTHER') && !sum.includes('an-t">PUSH') && !sum.includes('an-t">LEGS');
     const okSets = sets.includes('hm-lb">UPPER') && sets.includes('hm-lb">LOWER') && !sets.includes('hm-lb">PUSH');
     const okMus = mus.includes('an-t">UPPER') && mus.includes('an-t">LOWER') && mus.includes('an-t">OTHER') && !mus.includes('an-t">PUSH');
-    const okRec = rec.includes('rc-pt">UPPER') && rec.includes('rc-pt">LOWER') && !rec.includes('rc-pt">PUSH');
+    const okRec = rec.includes('>Upper</text>') && rec.includes('>Lower</text>') && !rec.includes('>PUSH</text>');
     T.setViewSplit('PPL');
     const after = { sum: T.anSummaryHtml(), sets: T.partSetsHtml(), mus: T.muscleBlockHtml(), rec: T.recoveryHtml(), rep: JSON.stringify(T.aiReport()) };
     return okSum && okSets && okMus && okRec && rep.length > 0 && eq(after, before);
@@ -1870,19 +1870,26 @@ async function main() {
     T.swap(fx); T.renderTop();
     return okShow && okView && okRec;
   });
-  test('トップの3マスと分割・部位の横並び', () => {
+  test('トップ再配置（回復円・グラフ・下バー保存済み）', () => {
     const doc = W.document;
     T.swap({ workouts: [{ id: 'k1', name: 'ベンチプレス', dateStr: iso(-1), setList: [{ weight: 60, reps: 10 }] }], cardios: [], dayPplMap: { [iso(-1)]: 'OTHER' }, goalsData: {} });
     T.setSplit('PPL', null); T.setViewSplit('PPL'); T.renderTop();
-    const cond = doc.getElementById('topCond');
-    const cells = cond ? cond.querySelectorAll('.tc-cell') : [];
-    const heads = Array.from(cells).map(c => c.querySelector('.tc-h').textContent);
     const vs = doc.getElementById('topViewSplit'), top = doc.getElementById('topToday');
     const rv = vs.getBoundingClientRect(), rt = top.getBoundingClientRect();
     const okDuo = Math.abs(rv.top - rt.top) <= 1 && Math.abs(rv.height - rt.height) <= 1 && rv.right <= rt.left + 1;
-    const okCond = cells.length === 3 && eq(heads, ['体重', '睡眠', '疲労度']) && !doc.getElementById('topTicker');
+    const rec = doc.getElementById('topRecovery'), graph = doc.getElementById('topGraph');
+    const okSections = !doc.getElementById('topCond') && !!rec && !!graph &&
+      rec.querySelectorAll('.rc-circ').length === 4 && graph.textContent.includes('体重・摂取kcal推移') &&
+      rec.getBoundingClientRect().bottom <= rv.top + 1 && graph.getBoundingClientRect().top >= rv.bottom - 1;
+    const nav = doc.getElementById('topNav');
+    const kids = Array.from(nav.children);
+    const cr = nav.querySelector('.nav-c').getBoundingClientRect();
+    const okNav = kids.length === 5 && kids[4].id === 'navSave' && !!doc.getElementById('navSave') &&
+      Math.abs((cr.left + cr.right) / 2 - W.innerWidth / 2) <= 1 && !doc.getElementById('saveMark') && !doc.getElementById('persistMark');
+    const cal = doc.getElementById('calendarCard');
+    const okCal = cal.querySelectorAll('.cal-d').length === 7 && cal.querySelectorAll('.cal-part').length >= 1;
     T.swap(fx); T.renderTop();
-    return okDuo && okCond;
+    return okDuo && okSections && okNav && okCal;
   });
   test('矢印で今日の部位が一周し、トップ・目印・ホームが揃う', () => {
     /* 右で次へ・左で前へ、一周する（PUSHの左はOther）。実際のクリックでもセクション遷移（enterFitness）に

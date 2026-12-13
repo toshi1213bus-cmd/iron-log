@@ -1565,10 +1565,8 @@ window.topCardGo = function (kind, ev) {
     else enterMealMode();
   }, 230);
 };
-/* 体重・睡眠・疲労度の3マス（v305）。表示のみ。最新記録が今日でない日は日付を出し、警告は枠内最上段 */
-function topCondHtml() {
-  const today = dstr(new Date());
-  const dateLb = d => d === today ? '' : '<span class="tc-date">' + Number(d.slice(5, 7)) + '/' + Number(d.slice(8, 10)) + '</span>';
+/* サプリ残量の警告（旧・体重/睡眠/疲労度カードの最上段。v319でカード廃止に伴い回復量の上へ） */
+function stockWarnHtml() {
   const warns = [];
   if (typeof stockStore !== 'undefined' && Array.isArray(stockStore)) {
     stockStore.forEach(it => {
@@ -1578,24 +1576,23 @@ function topCondHtml() {
       else if (c.daysLeft <= 14) warns.push(escapeHtml(String(it.name || '')) + ' 残りあと' + c.daysLeft + '日分');
     });
   }
-  let wHtml = '<div class="tc-val tc-none">未記録</div>';
-  if (weightData.length) {
-    const lw = weightData[weightData.length - 1], pw = weightData[weightData.length - 2];
-    let df = '';
-    if (pw) { const d = Math.round((lw.kg - pw.kg) * 10) / 10; df = '<span class="tc-sub"> 前回' + (d > 0 ? '+' : d < 0 ? '−' : '±') + Math.abs(d).toFixed(1) + '</span>'; }
-    wHtml = '<div class="tc-val">' + lw.kg + '<span class="tc-unit">kg</span>' + df + dateLb(lw.d) + '</div>';
-  }
-  let sHtml = '<div class="tc-val tc-none">未記録</div>';
-  if (sleepData.length) { const ls = sleepData[sleepData.length - 1];
-    sHtml = '<div class="tc-val">' + ls.h + '<span class="tc-unit">時間</span>' + dateLb(ls.d) + '</div>'; }
-  let fHtml = '<div class="tc-val tc-none">未記録</div>';
-  if (fatigueData.length) { const lf = fatigueData[fatigueData.length - 1];
-    fHtml = '<div class="tc-val">' + (['なし', '少し', '強い'][lf.f] || '') + dateLb(lf.d) + '</div>'; }
-  return (warns.length ? '<div class="tc-warn">' + warns.join('・') + '</div>' : '') +
-    '<div class="tc-grid">' +
-    '<div class="tc-cell"><div class="tc-h">体重</div>' + wHtml + '</div>' +
-    '<div class="tc-cell"><div class="tc-h">睡眠</div>' + sHtml + '</div>' +
-    '<div class="tc-cell"><div class="tc-h">疲労度</div>' + fHtml + '</div></div>';
+  return warns.length ? '<div class="tc-warn">' + warns.join('・') + '</div>' : '';
+}
+/* トップの回復量セクション（v319）：見出し右に睡眠平均・疲労。円グラフは recoveryHtml */
+function topRecoveryHtml() {
+  const st = mhStats(mhDays());
+  const sTxt = st.s === null ? '睡眠 未記録' : '睡眠 平均 ' + String(Math.round(st.s * 10) / 10) + '時間';
+  const lf = fatigueData.length ? fatigueData[fatigueData.length - 1] : null;
+  const fTxt = lf ? '疲労 ' + (['なし', '少し', '強い'][lf.f] || '') : '疲労 未記録';
+  return stockWarnHtml() + '<div class="mh-hrow top-sec-hrow"><div class="mh-h mh-h14">回復量</div>' +
+    '<div class="top-sec-sub">' + sTxt + '・' + fTxt + '</div></div>' + viewNoteHtml() + recoveryHtml();
+}
+/* トップの体重・摂取kcal推移セクション（v319）：平均kcalと凡例を同じ行に */
+function topGraphHtml() {
+  const st = mhStats(mhDays()), pv = mhStats(mhPrevDays());
+  const kStat = st.k === null ? '<span></span>' : '<span class="combo-stat">平均 ' + nf(st.k) + 'kcal' + mhDiff(st.k, pv.k, v => Math.round(v)) + '</span>';
+  return '<div class="mh-hrow top-sec-hrow"><div class="mh-h mh-h14">体重・摂取kcal推移</div><div class="mh-spans">' + mhPagerBtns() + '</div></div>' +
+    '<div class="combo-stats">' + kStat + comboLegendHtml() + '</div>' + comboGraphHtml();
 }
 function renderTop() {
   const sub = document.getElementById('topToday');
@@ -1627,8 +1624,10 @@ function renderTop() {
     (allDone ? TT_MEDAL_HTML : '') +
     arrowHtml(1, 'tt-arrow-next', '次の部位へ', '›') +
     (names.length ? '' : '<span class="tt-prog tt-prog-empty">種目を入力してください</span>') + '</span>';
-  const tc = document.getElementById('topCond');
-  if (tc) tc.innerHTML = topCondHtml();
+  const tr = document.getElementById('topRecovery');
+  if (tr) tr.innerHTML = topRecoveryHtml();
+  const tg = document.getElementById('topGraph');
+  if (tg) tg.innerHTML = topGraphHtml();
   const pb = document.getElementById('topProfBadge');
   if (pb) { const nn = achNewCount(achievements()); pb.textContent = nn > 0 ? '＋' + nn : ''; pb.style.display = nn > 0 ? '' : 'none'; }
   const tm = document.getElementById('topMeal');
@@ -1637,6 +1636,7 @@ function renderTop() {
   if (vs) vs.innerHTML = viewSplitHtml(); /* 見る切り替え（表示だけ。記録・保存には効かない） */
 }
 function enterTop() {
+  calResetWeek(); /* トップを開き直したら必ず1週間表示から（v319） */
   exitMealMode();
   override = null; /* トップへ戻ったら部位の閲覧切替を今日に戻す */
   closePad();
@@ -1656,6 +1656,7 @@ window.enterTop = enterTop;
 window.navHome = function () { try { navigator.vibrate && navigator.vibrate(10); } catch (e) {} enterTop(); };
 /* トップの下バー：カレンダーへ直接戻る（開いているページを全部閉じる） */
 window.goCalendar = function () {
+  calResetWeek();
   removeBodyPage(); removeMealPage(); removeAch(); removeSetPage(); removeHubPage(); removeAiPage();
   topOpenPage = '';
   try { history.replaceState({}, ''); } catch (e) {}
@@ -1783,7 +1784,10 @@ window.mealTab = function (tab, d0) {
    （従来の「PUSH/PULL/LEGS 以外は OTHER へ」振り分けは廃止。PPL を見ている時・PPL のみの記録では従来と一致する） */
 function recoveryHtml() {
   const vd = viewDef();
-  const rows = vd.days.map(t => {
+  const bro = viewSplitId === 'BRO'; /* Broだけ時間は円の下（Shoulder & Arms が円内2行のため全部位で揃える） */
+  const LB = { FULL: 'FULL', UPPER: 'Upper', LOWER: 'Lower', CHEST: 'Chest', BACK: 'Back', LEG: 'Legs' };
+  const C = 2 * Math.PI * 26; /* 円周（r=26） */
+  const cells = vd.days.map((t, i) => {
     let last = null;
     workouts.forEach(w => {
       if (pplOf(w.dateStr) === t && (!last || w.dateStr > last)) last = w.dateStr;
@@ -1794,11 +1798,29 @@ function recoveryHtml() {
       pct = Math.min(100, Math.floor(elapsed / vd.recH[t] * 100));
       remain = Math.max(0, Math.ceil(vd.recH[t] - elapsed));
     }
-    return '<div class="rc-row"><span class="rc-pt' + (t === 'SHOULDER' ? ' rc-pt-long' : '') + '">' + dayLabelBr(t) + '</span>' +
-      '<span class="rc-bar"><i style="width:' + pct + '%"></i></span>' +
-      '<span class="rc-st' + (pct < 70 ? ' rest' : '') + '">' + (pct >= 100 ? '回復済' : 'あと' + remain + '時間') + '（' + pct + '%）</span></div>';
+    const stTxt = pct >= 100 ? '回復済' : 'あと' + remain + '時間';
+    const stFill = pct < 70 ? '#e58984' : '#8fce9b'; /* 回復70%未満の残り時間だけ赤 */
+    const gid = 'rcg' + i;
+    let inner;
+    if (t === 'SHOULDER') {
+      inner = '<text x="32" y="25" text-anchor="middle" font-size="9.5" font-weight="700" textLength="42" lengthAdjust="spacingAndGlyphs" fill="#8fce9b">Shoulder</text>' +
+        '<text x="32" y="37" text-anchor="middle" font-size="9.5" font-weight="700" fill="#8fce9b">&amp; Arms</text>' +
+        '<text x="32" y="52" text-anchor="middle" font-size="13" fill="#8fce9b">' + pct + '%</text>';
+    } else if (bro) {
+      inner = '<text x="32" y="29" text-anchor="middle" font-size="11" font-weight="700" fill="#8fce9b">' + (LB[t] || t) + '</text>' +
+        '<text x="32" y="46" text-anchor="middle" font-size="14" fill="#8fce9b">' + pct + '%</text>';
+    } else {
+      inner = '<text x="32" y="24" text-anchor="middle" font-size="11" font-weight="700" fill="#8fce9b">' + (LB[t] || t) + '</text>' +
+        '<text x="32" y="39" text-anchor="middle" font-size="14" fill="#8fce9b">' + pct + '%</text>' +
+        '<text x="32" y="51" text-anchor="middle" font-size="9.5" textLength="40" lengthAdjust="spacingAndGlyphs" fill="' + stFill + '">' + stTxt + '</text>';
+    }
+    return '<div class="rc-cell"><svg class="rc-circ" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="' + (LB[t] || t) + ' ' + pct + '% ' + stTxt + '">' +
+      '<defs><linearGradient id="' + gid + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#8f8a7d"/></linearGradient></defs>' +
+      '<circle cx="32" cy="32" r="26" fill="none" stroke="#2a2a2c" stroke-width="6"/>' +
+      '<circle cx="32" cy="32" r="26" fill="none" stroke="url(#' + gid + ')" stroke-width="6" stroke-linecap="round" stroke-dasharray="' + (C * pct / 100).toFixed(1) + ' ' + C.toFixed(1) + '" transform="rotate(-90 32 32)"/>' +
+      inner + '</svg>' + (bro ? '<div class="rc-under' + (pct < 70 ? ' rest' : '') + '">' + stTxt + '</div>' : '') + '</div>';
   }).join('');
-  return rows;
+  return '<div class="rc-circs">' + cells + '</div>';
 }
 function waterHtml() {
   const today = dstr(new Date());
@@ -1845,8 +1867,8 @@ function mhPagerBtns() {
     '<button type="button" class="gr-btn' + (mhWeekOff === 0 ? ' on' : '') + '" onclick="mhWeekToday()">今日</button>' +
     '<button type="button" class="gr-btn" onclick="mhWeekMove(1)"' + (mhWeekOff === 0 ? ' disabled' : '') + ' aria-label="次の週">▶</button>';
 }
-window.mhWeekMove = function (dir) { if (dir > 0 && mhWeekOff === 0) return; if (dir < 0 && !mhCanPrev()) return; mhWeekOff += dir; renderMealHome(); };
-window.mhWeekToday = function () { if (mhWeekOff === 0) return; mhWeekOff = 0; renderMealHome(); };
+window.mhWeekMove = function (dir) { if (dir > 0 && mhWeekOff === 0) return; if (dir < 0 && !mhCanPrev()) return; mhWeekOff += dir; renderTop(); };
+window.mhWeekToday = function () { if (mhWeekOff === 0) return; mhWeekOff = 0; renderTop(); };
 window.mhWPrev = function () { const base = bodyState.date || dstr(new Date()); const nd = shiftDate(base, -1); if (nd <= dstr(new Date())) { bodyState.date = nd; renderHub(); } };
 window.mhWNext = function () { const base = bodyState.date || dstr(new Date()); const nd = shiftDate(base, 1); if (nd <= dstr(new Date())) { bodyState.date = nd; renderHub(); } };
 window.mhWSave = function () {
@@ -1948,13 +1970,7 @@ function microHtml() {
 function renderMealHome() {
   const el = document.getElementById('mealSumTab');
   if (!el) return;
-  const st = mhStats(mhDays()), pv = mhStats(mhPrevDays());
-  const wStat = st.w === null ? '' : '<div class="combo-stat">平均 ' + fmtKg(st.w) + 'kg' + mhDiff(st.w, pv.w, v => Math.round(v * 10) / 10) + '</div>';
-  const kStat = st.k === null ? '' : '<div class="combo-stat">平均 ' + nf(st.k) + 'kcal' + mhDiff(st.k, pv.k, v => Math.round(v)) + '</div>';
-  const sStat = st.s === null ? '' : '<div class="mh-stat">睡眠 平均 ' + String(Math.round(st.s * 10) / 10) + '時間</div>';
-  el.innerHTML = '<div class="mh-hrow"><div class="mh-h mh-h14">体重・摂取kcal推移</div><div class="mh-spans">' + mhPagerBtns() + '</div></div>' +
-    '<div class="combo-stats">' + wStat + kStat + '</div>' + comboGraphHtml() +
-    '<div class="mh-sec"><div class="mh-h">回復量</div>' + sStat + viewNoteHtml() + recoveryHtml() + '</div>' + microHtml();
+  el.innerHTML = microHtml(); /* 体重グラフと回復量はトップへ移設（v319）。まとめには微量栄養素だけ残す */
 }
 
 /* ===== 入力ハブ（トップの下タブ「入力」から開く全画面：体重・睡眠・疲労感の入力＋食事/サプリのプリセット記録と履歴） ===== */
@@ -3972,7 +3988,7 @@ function syncTopNav() {
   const kids = tn.children; /* 空き枠（span）を含む子要素で数える。button だけで数えると番号がずれて光とタップ判定が壊れる */
   if (!kids.length) return;
   tn.querySelectorAll('button').forEach(b => b.classList.remove('on'));
-  const t = topOpenPage === 'ai' ? kids[0] : topOpenPage === 'hub' ? kids[1] : topOpenPage === 'ach' ? kids[3] : topOpenPage === 'set' ? kids[4] : kids[2];
+  const t = topOpenPage === 'ai' ? kids[0] : topOpenPage === 'ach' ? kids[1] : topOpenPage === 'set' ? kids[3] : kids[2]; /* 分析0・プロフ1・丸2・設定3・保存表示4（span） */
   if (t && t.tagName === 'BUTTON') t.classList.add('on');
 }
 function enterLayer(flag) {
@@ -4077,12 +4093,43 @@ function renderMenuSummary() {
 
 /* ===== カレンダー（編集・分析/設定タブの一番上。記録の編集・削除はここから開く日付シートに一本化） ===== */
 let cal = (() => { const n = new Date(); return { y: n.getFullYear(), m: n.getMonth() }; })();
+let calOpen = false; /* false=1週間表示（普段）／true=月表示。保存しない（開き直しで1週間へ） */
+let calWeek = null; /* 1週間表示の週の初日（日曜）。null の間は今週 */
+function calSundayOf(ds) { const d = new Date(ds + 'T00:00:00'); return shiftDate(ds, -d.getDay()); }
+function calResetWeek() {
+  const n = new Date();
+  calOpen = false;
+  calWeek = calSundayOf(dstr(n));
+  cal = { y: n.getFullYear(), m: n.getMonth() };
+}
+window.calToggle = function () {
+  calOpen = !calOpen;
+  if (calOpen) { const d = new Date((calWeek || calSundayOf(dstr(new Date()))) + 'T00:00:00'); d.setDate(d.getDate() + 3); cal = { y: d.getFullYear(), m: d.getMonth() }; }
+  requestRender({ view: 'calendar' });
+};
 window.calShift = function (d) {
+  if (!calOpen) { /* 1週間表示中の矢印は週送り。今週より未来へは送らない */
+    const cur = calSundayOf(dstr(new Date()));
+    const next = shiftDate(calWeek || cur, 7 * d);
+    if (next > cur) return;
+    calWeek = next;
+    requestRender({ view: 'calendar' });
+    return;
+  }
   const n = new Date(), t = cal.y * 12 + cal.m + d;
   if (t > n.getFullYear() * 12 + n.getMonth()) return;
   cal = { y: Math.floor(t / 12), m: t % 12 };
   requestRender({ view: 'calendar' });
 };
+/* 未来日の回転予定：今日の部位（見る分割）から数えるだけ。保存しないので記録しなければ翌日も同じ部位にずれる */
+function calPartOf(ds, today) {
+  const vd = viewDef();
+  const cur = viewSplitId !== splitId ? todayTypeForView(viewSplitId) : todayType(true);
+  const i = vd.days.indexOf(cur);
+  const off = Math.round((new Date(ds + 'T00:00:00') - new Date(today + 'T00:00:00')) / 86400000);
+  const t = vd.days[(((i < 0 ? 0 : i) + off) % vd.days.length + vd.days.length) % vd.days.length];
+  return t === 'SHOULDER' ? 'Shoulder' : t === 'FULL' ? 'FULL' : t;
+}
 function renderCalendar() {
   const el = document.getElementById('calendarCard');
   if (!el) return;
@@ -4090,19 +4137,32 @@ function renderCalendar() {
   const mDays = new Set(Object.keys(mealStore.days).filter(k => mealStore.days[k] && mealStore.days[k].length));
   const sDays = new Set(Object.keys(suppStore.days).filter(k => suppStore.days[k] && suppStore.days[k].length));
   const n = new Date(), today = dstr(n);
-  const first = new Date(cal.y, cal.m, 1).getDay(), len = new Date(cal.y, cal.m + 1, 0).getDate();
-  const atCur = cal.y * 12 + cal.m >= n.getFullYear() * 12 + n.getMonth();
-  let g = '日月火水木金土'.split('').map(w => '<div class="cal-w">' + w + '</div>').join('') +
-    '<div></div>'.repeat(first);
-  for (let d = 1; d <= len; d++) {
-    const s = cal.y + '-' + pad(cal.m + 1) + '-' + pad(d);
-    g += '<div class="cal-d' + (s === today ? ' today' : '') + '" data-d="' + s + '" role="button"><span>' + d + '</span><span class="cal-m">' +
-      (tDays.has(s) ? '<i class="cal-dot"></i>' : '') + (cDays.has(s) ? '<i class="cal-ring"></i>' : '') + (hDays.has(s) ? '<span class="cal-fire">🔥</span>' : '') + (mDays.has(s) ? '<span class="cal-rice">🍚</span>' : '') + (sDays.has(s) ? '<span class="cal-rice">💊</span>' : '') +
-      '</span></div>';
+  const marks = s => (tDays.has(s) ? '<i class="cal-dot"></i>' : '') + (cDays.has(s) ? '<i class="cal-ring"></i>' : '') + (hDays.has(s) ? '<span class="cal-fire">🔥</span>' : '') + (mDays.has(s) ? '<span class="cal-rice">🍚</span>' : '') + (sDays.has(s) ? '<span class="cal-rice">💊</span>' : '');
+  const cell = s => {
+    const d = Number(s.slice(8, 10));
+    const sub = s < today ? marks(s)
+      : '<span class="cal-part' + (s === today ? ' cal-part-today' : '') + '">' + calPartOf(s, today) + '</span>';
+    return '<div class="cal-d' + (s === today ? ' today' : '') + '" data-d="' + s + '" role="button"><span>' + d + '</span><span class="cal-m">' + sub + '</span></div>';
+  };
+  let g = '日月火水木金土'.split('').map(w => '<div class="cal-w">' + w + '</div>').join('');
+  let title, atCur;
+  if (!calOpen) {
+    const ws = calWeek || calSundayOf(today);
+    for (let i = 0; i < 7; i++) g += cell(shiftDate(ws, i));
+    const mid = new Date(shiftDate(ws, 3) + 'T00:00:00');
+    title = mid.getFullYear() + '年' + (mid.getMonth() + 1) + '月';
+    atCur = ws >= calSundayOf(today);
+  } else {
+    const first = new Date(cal.y, cal.m, 1).getDay(), len = new Date(cal.y, cal.m + 1, 0).getDate();
+    atCur = cal.y * 12 + cal.m >= n.getFullYear() * 12 + n.getMonth();
+    g += '<div></div>'.repeat(first);
+    for (let d = 1; d <= len; d++) g += cell(cal.y + '-' + pad(cal.m + 1) + '-' + pad(d));
+    g += '<div></div>'.repeat((7 - (first + len) % 7) % 7); /* 月末の余りマス（月初の空白と同じ。金の格子の下地が透けないように） */
+    title = cal.y + '年' + (cal.m + 1) + '月';
   }
-  g += '<div></div>'.repeat((7 - (first + len) % 7) % 7); /* 月末の余りマス（月初の空白と同じ。金の格子の下地が透けないように） */
-  el.innerHTML = '<div class="cal-head"><button type="button" onclick="calShift(-1)">‹</button><div class="cal-title">' + cal.y + '年' + (cal.m + 1) +
-    '月</div><button type="button" onclick="calShift(1)"' + (atCur ? ' disabled' : '') + '>›</button></div><div class="cal-grid">' + g +
+  el.innerHTML = '<div class="cal-head"><button type="button" onclick="calShift(-1)" aria-label="' + (calOpen ? '前の月' : '前の週') + '">‹</button>' +
+    '<button type="button" class="cal-title" onclick="calToggle()" aria-expanded="' + calOpen + '">' + title + '<span class="cal-chev">' + (calOpen ? '▲' : '▼') + '</span></button>' +
+    '<button type="button" onclick="calShift(1)"' + (atCur ? ' disabled' : '') + ' aria-label="' + (calOpen ? '次の月' : '次の週') + '">›</button></div><div class="cal-grid">' + g +
     '</div><div class="cal-legend"><span><i class="cal-dot"></i>修行</span><span><i class="cal-ring"></i>有酸素</span><span>🔥 HIIT</span><span>🍚 食事</span><span>💊 サプリ</span></div>';
 }
 
@@ -4382,7 +4442,9 @@ window.sheetEdit = function (id) {
 };
 document.addEventListener('click', e => {
   const c = e.target.closest('.cal-d[data-d]');
-  if (c) openSheet(c.dataset.d);
+  if (!c) return;
+  if (calOpen) { calWeek = calSundayOf(c.dataset.d); calOpen = false; renderCalendar(); } /* 月表示で選んだ日を含む週へ戻る */
+  openSheet(c.dataset.d);
 });
 
 /* ===== 種目別の詳細ページ（ホームの種目行を開いて「詳細」→ 独立した全画面。右上の金の「✕」／戻る操作／余白タップで閉じる）
@@ -4796,21 +4858,23 @@ async function restoreSnapshot(date) {
   paintSnapshots();
 }
 window.restoreSnapshot = restoreSnapshot; /* 設定のスナップショット欄の「復元」ボタン（onclick）から呼ぶため */
-let saveMarkTxt = '', persistState = null;
-function paintSaveLine() { /* トップ右下に保存日とデータ保持を1行で（v306） */
-  const el = document.getElementById('persistMark');
+let saveState = { saved: false, capWarn: false }, persistState = null;
+function paintSaveLine() { /* 下バー右端に保存済み・データ永続化を2行で（v319）。永続化できていない時だけ赤警告 */
+  const el = document.getElementById('navSave');
   if (!el) return;
-  const parts = [];
-  if (saveMarkTxt) parts.push(saveMarkTxt);
-  if (persistState !== null) parts.push(persistState ? 'データ保持：永続化されています' : 'データ保持：永続化されていません');
-  el.innerHTML = parts.join('・');
-  el.classList.toggle('persist-warn', persistState === false);
+  if (persistState === false) {
+    el.innerHTML = '<span class="ns-warn">⚠ データ永続化</span><span class="ns-warn">されていません</span>';
+  } else if (saveState.capWarn) {
+    el.innerHTML = '<span class="ns-warn">⚠ 保存上限8割</span><span>データ永続化</span>';
+  } else {
+    el.innerHTML = '<span class="ns-ok">' + (saveState.saved ? '✓ 保存済み' : '保存なし') + '</span><span>データ永続化</span>';
+  }
 }
 function paintSaveMark() {
   const snaps = loadSnaps();
-  let warn = '';
-  try { const lim = Math.floor(730 * 0.8); if (Object.keys(mealStore.days).length >= lim || Object.keys(suppStore.days).length >= lim) warn = '<span style="color:#e5484d">（警告 保存上限8割）</span>'; } catch (e) {}
-  saveMarkTxt = (snaps.length ? fmtD(snaps[snaps.length - 1].date) + ' 保存済み' : '') + warn;
+  let capWarn = false;
+  try { const lim = Math.floor(730 * 0.8); if (Object.keys(mealStore.days).length >= lim || Object.keys(suppStore.days).length >= lim) capWarn = true; } catch (e) {}
+  saveState = { saved: snaps.length > 0, capWarn: capWarn };
   paintSaveLine();
 }
 function paintPersist() {
@@ -5084,6 +5148,15 @@ function stashBodyForm() {
 }
 /* 体重・摂取kcalの重ねグラフ（薄緑の棒＝摂取kcal、金の線＝体重、赤の線＝週平均。
    目標kcal・目標体重の破線と数字、体重目盛りは従来の2グラフのまま。記録なしの日は棒なし） */
+function comboLegendHtml() {
+  const days = mhDays();
+  const hasW = weightData.filter(x => x.d >= days[0] && x.d <= days[days.length - 1]).length >= 2;
+  const hasK = days.some(d => mealEntriesOn(d).length);
+  return '<div class="bd-leg">' + (hasW ? '<span class="lg-g">体重</span><span class="lg-r">週平均</span>' : '') +
+    (hasK ? '<span class="lg-grn">摂取kcal</span>' : '') + '</div>';
+}
+/* 体重・摂取kcal推移（v319で圧縮）：体重目盛りは記録範囲の周辺だけに絞り、摂取kcal棒は下部の短い帯にし、
+   目標体重の破線は棒の下部付近に置く（目標までの距離は実寸ではなく圧縮した見え方になる） */
 function comboGraphHtml() {
   const days = mhDays(), N = days.length, d0 = days[0];
   const vals = days.map(d => mealEntriesOn(d).length ? mealDayKcal(d) : null);
@@ -5092,23 +5165,24 @@ function comboGraphHtml() {
   const hasW = xs.length >= 2;
   if (!rec.length && !hasW) return '<div class="mh-note">' + (mhWeekOff === 0 ? '体重・食事の記録がまだありません。' : 'この週の記録はありません。') + '</div>';
   const b = bodyData, c = bodyCalc(), goalK = c ? c.kcal : 0;
-  const W = 340, H = 190, base = H - 22, top = 26, bw = W / N;
+  const W = 340, H = 132, base = H - 22, top = 30, bw = W / N;
   const f1 = x => Math.round(x * 10) / 10;
   const cx = i => i * bw + bw / 2;
   const halo = ' paint-order="stroke" stroke="#101012" stroke-width="3" stroke-linejoin="round"';
   let g = '';
-  /* 摂取kcalの棒（薄緑・少し透かす） */
+  /* 摂取kcalの棒（薄緑・下部の短い帯。目標に届いているかの確認が役割） */
   if (rec.length) {
     const mxK = Math.max.apply(null, rec.concat(goalK > 0 ? [goalK] : [])) * 1.1;
+    const bandH = 30;
     vals.forEach((v, i) => {
       if (v === null) return;
-      const bh = Math.max(1, v / mxK * (base - 14));
+      const bh = Math.max(1, v / mxK * bandH);
       g += '<rect x="' + f1(i * bw + 2) + '" y="' + f1(base - bh) + '" width="' + f1(bw - 4) + '" height="' + f1(bh) + '" rx="1" fill="#8fce9b" opacity=".55"/>';
     });
     if (goalK > 0) {
-      const gy = f1(base - goalK / mxK * (base - 14));
+      const gy = f1(base - goalK / mxK * bandH);
       g += '<line x1="0" x2="' + W + '" y1="' + gy + '" y2="' + gy + '" stroke="#d96b66" stroke-width="1" stroke-dasharray="4 3"/>' +
-        '<text x="' + (W - 2) + '" y="' + (gy - 4) + '" text-anchor="end" font-size="10.5" fill="#e58984"' + halo + '>目標 ' + nf(goalK) + 'kcal</text>';
+        '<text x="' + (W - 2) + '" y="' + f1(gy + 12) + '" text-anchor="end" font-size="10.5" fill="#e58984" font-family="Barlow Condensed,sans-serif"' + halo + '>目標 ' + nf(goalK) + 'kcal</text>';
     }
   }
   /* 体重の線・週平均・目標体重 */
@@ -5116,9 +5190,9 @@ function comboGraphHtml() {
     const vs = xs.map(x => x.kg);
     const av = xs.map(x => { const a = weightAvg(shiftDate(x.d, -6), x.d); return a === null ? x.kg : Math.round(a * 10) / 10; });
     let mn = Math.min.apply(null, vs.concat(av)), mx = Math.max.apply(null, vs.concat(av));
-    if (b.targetKg > 0) { mn = Math.min(mn, b.targetKg); mx = Math.max(mx, b.targetKg); }
-    mn = Math.floor(mn - 1); mx = Math.ceil(mx + 1);
-    const yW = v => base - (v - mn) / (mx - mn) * (base - top);
+    mn = Math.floor((mn - 0.3) * 10) / 10; mx = Math.ceil((mx + 0.3) * 10) / 10;
+    if (mx - mn < 1) { const mid = (mx + mn) / 2; mn = mid - 0.5; mx = mid + 0.5; }
+    const yW = v => (base - 34) - (v - mn) / (mx - mn) * (base - 34 - top);
     const idx = xs.map(x => Math.round((new Date(x.d) - new Date(d0)) / 864e5));
     const P = xs.map((x, i) => [cx(idx[i]), yW(x.kg)]);
     const P2 = xs.map((x, i) => [cx(idx[i]), yW(av[i])]);
@@ -5129,27 +5203,23 @@ function comboGraphHtml() {
       if (last) g += '<circle cx="' + f1(q[0]) + '" cy="' + f1(q[1]) + '" r="9" fill="#c9a96a" opacity=".18"/>';
       g += '<circle cx="' + f1(q[0]) + '" cy="' + f1(q[1]) + '" r="' + (last ? 3.5 : 3) + '" fill="#dcc28a"/>';
       const lx = Math.min(Math.max(q[0], 15), W - 15);
-      g += '<text x="' + f1(lx) + '" y="' + f1(q[1] - 10) + '" text-anchor="middle" font-size="11" fill="' + (last ? '#ece8dd' : '#ddd6c4') + '" font-family="Barlow Condensed,sans-serif"' + halo + '>' + vs[i] + '</text>' +
-        '<text x="' + f1(lx) + '" y="' + f1(Math.min(base - 2, P2[i][1] + 15)) + '" text-anchor="middle" font-size="10.5" fill="' + (last ? '#f29b96' : '#e89a95') + '" font-family="Barlow Condensed,sans-serif"' + halo + '>' + av[i] + '</text>';
+      g += '<text x="' + f1(lx) + '" y="' + f1(Math.max(11, q[1] - 10)) + '" text-anchor="middle" font-size="11" fill="#ece8dd" font-family="Barlow Condensed,sans-serif"' + halo + '>' + vs[i] + '</text>' +
+        '<text x="' + f1(lx) + '" y="' + f1(Math.min(base - 36, P2[i][1] + 15)) + '" text-anchor="middle" font-size="10.5" fill="#e89a95" font-family="Barlow Condensed,sans-serif"' + halo + '>' + av[i] + '</text>';
     });
     if (b.targetKg > 0) {
-      const gy = Math.max(top - 2, Math.min(base + 2, yW(b.targetKg)));
+      const gy = base - 14; /* 目標体重の破線は棒の下部付近（圧縮表示） */
       const gtxt = '目標' + (Math.round(b.targetKg * 10) / 10) + 'kg';
       const lw = gtxt.split('').reduce((a, ch) => a + (ch.charCodeAt(0) > 255 ? 11 : 6.2), 0) + 10;
-      const ly = gy - 15 < top - 8 ? gy + 5 : gy - 16;
-      g += '<line x1="0" x2="' + W + '" y1="' + f1(gy) + '" y2="' + f1(gy) + '" stroke="#ece8dd" stroke-width="1.2" stroke-dasharray="5 4" opacity=".85"/>' +
-        '<rect x="34" y="' + f1(ly) + '" width="' + f1(lw) + '" height="15" rx="3" fill="#101012" opacity=".82"/>' +
-        '<text x="39" y="' + f1(ly + 11.5) + '" font-size="11" font-weight="700" fill="#dcc28a" font-family="Barlow Condensed,sans-serif">' + gtxt + '</text>';
+      g += '<line x1="0" x2="' + W + '" y1="' + gy + '" y2="' + gy + '" stroke="#ece8dd" stroke-width="1.2" stroke-dasharray="5 4" opacity=".85"/>' +
+        '<rect x="34" y="' + (gy - 8) + '" width="' + f1(lw) + '" height="15" rx="3" fill="#101012" opacity=".82"/>' +
+        '<text x="39" y="' + (gy + 3.5) + '" font-size="11" font-weight="700" fill="#dcc28a" font-family="Barlow Condensed,sans-serif">' + gtxt + '</text>';
     }
   }
   g += '<line x1="0" x2="' + W + '" y1="' + base + '" y2="' + base + '" stroke="#2a2a2c"/>';
   days.forEach((d, i) => {
-    g += '<text x="' + f1(cx(i)) + '" y="' + (H - 5) + '" text-anchor="middle" font-size="11" fill="#ddd6c4" font-family="Barlow Condensed,sans-serif">' + fmtD(d) + '</text>';
+    g += '<text x="' + f1(cx(i)) + '" y="' + (H - 5) + '" text-anchor="middle" font-size="11" fill="#ece8dd" font-family="Barlow Condensed,sans-serif">' + fmtD(d) + '</text>';
   });
-  const leg = '<div class="bd-leg">' + (hasW ? '<span class="lg-g">体重</span><span class="lg-r">週平均</span>' : '') +
-    (rec.length ? '<span class="lg-grn">摂取kcal</span>' : '') + '</div>';
-  const note = rec.length ? '<div class="hm-sub">' + (mhWeekOff === 0 ? '直近1週間' : fmtD(days[0]) + '〜' + fmtD(days[N - 1])) + '・記録 ' + rec.length + '日</div>' : '';
-  return '<div class="bd-graph">' + leg + '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img">' + g + '</svg></div>' + note;
+  return '<div class="bd-graph"><svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img">' + g + '</svg></div>';
 }
 function bodyPageHtml() {
   const b = bodyData, f = bodyState.form, c = bodyCalc(), lw = latestWeight();

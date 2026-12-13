@@ -24,24 +24,23 @@
 <!-- ================= トップページ（玄関。カレンダー＋筋トレ／食事／設定の入口） ================= -->
 <div id="topPage">
   <div id="calendarCard" class="bg-gray-800 border border-gray-700 rounded-2xl p-3.5"></div>
-  <div id="topCond"></div> <!-- 体重・睡眠・疲労度の3マス（表示のみ。警告は枠内最上段） -->
+  <div id="topRecovery"></div> <!-- 回復量の円グラフ＋睡眠平均・疲労（v319でトップへ移設） -->
   <div class="top-duo">
     <div id="topViewSplit" role="button" tabindex="0" aria-label="表示する分割を切り替える" onclick="topCardGo('split',event)" onkeydown="topCardGo('split',event)"></div> <!-- 表示する分割の切り替え（見るだけ。記録は使う分割で行う）。カード全体タップで選択ダイアログ -->
     <button type="button" id="topToday" onclick="topCardGo('today',event)"></button>
   </div>
+  <div id="topGraph"></div> <!-- 体重・摂取kcal推移（v319でトップへ移設・圧縮） -->
   <div id="topMeal" role="button" tabindex="0" aria-label="食事ページを開く" onclick="topCardGo('meal',event)" onkeydown="topCardGo('meal',event)"></div>
 </div>
 
 <!-- トップ用下固定バー（筋トレ側の下タブと同じ形） -->
 <nav id="topNav">
-  <button type="button" aria-label="分析ページを開く" onclick="gateGo(this, openAiAnalysis)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20v-6"/><path d="M9.5 20V5"/><path d="M15 20v-9"/><path d="M20 20V8"/><path d="M2.5 20h19"/></svg><span>分析</span></button> <!-- 分析（旧・空き枠） -->
-  <span class="nav-sp" aria-hidden="true"></span> <!-- 入力ハブ -->
-  <button type="button" class="nav-c" aria-label="カレンダーへ戻る" onclick="gateGo(this, goCalendar)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5.5" width="16" height="15" rx="2"/><path d="M4 10.2h16"/><path d="M8.5 3.5v4M15.5 3.5v4"/></svg></button>
+  <button type="button" aria-label="分析ページを開く" onclick="gateGo(this, openAiAnalysis)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20v-6"/><path d="M9.5 20V5"/><path d="M15 20v-9"/><path d="M20 20V8"/><path d="M2.5 20h19"/></svg><span>分析</span></button>
   <button type="button" onclick="gateGo(this, openAchievements)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c1.2-3.6 3.8-5.2 7-5.2s5.8 1.6 7 5.2"/></svg><span>プロフ</span><span class="ach-new-badge" id="topProfBadge" style="display:none"></span></button>
+  <button type="button" class="nav-c" aria-label="カレンダーへ戻る" onclick="gateGo(this, goCalendar)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5.5" width="16" height="15" rx="2"/><path d="M4 10.2h16"/><path d="M8.5 3.5v4M15.5 3.5v4"/></svg></button>
   <button type="button" onclick="gateGo(this, openSetPage)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.2 5.2l1.8 1.8M17 17l1.8 1.8M18.8 5.2L17 7M7 17l-1.8 1.8"/></svg><span>設定</span></button>
+  <span id="navSave" aria-hidden="true"></span> <!-- 保存済み・データ永続化（v319で下バー右端へ） -->
 </nav>
-<div id="saveMark" aria-hidden="true"></div> <!-- 最新の自動控えの日付。トップの右下に小さく出す -->
-<div id="persistMark" aria-hidden="true"></div> <!-- 永続化の状態。保存日のすぐ下に、同じ文字サイズで出す -->
 
 <!-- ================= 0. ホームタブ（extras.js が描画） ================= -->
 <div id="tabContentHome" class="hidden"></div>
