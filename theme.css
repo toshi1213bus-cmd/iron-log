@@ -1525,3 +1525,8 @@ body input::placeholder, body textarea::placeholder { font-weight: 500 !importan
 .rt-num b { font-size: 32px; font-weight: 700 !important; color: var(--text); }
 .rt-num .rt-approx { font-size: 14px; }
 .rt-num span { font-size: 12px; }
+
+/* トップの下余白は下バー分だけ（v309。余分な余白でスクロールさせない） */
+body.at-top { padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+.top-duo #topToday .tt-medal { right: auto; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(-6deg); }
+.top-duo #topToday .tt-medal .seal { width: 64px; height: 64px; }
