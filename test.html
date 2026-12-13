@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v303';
+const APP_VER = 'v304';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 23030, hash: 'a52558130cc3' },
   { name: 'app-core.js', size: 86990, hash: '8414e66257ae' },
   { name: 'foods-data.js', size: 85251, hash: '9f70f105e1ed' },
-  { name: 'extras.js', size: 515731, hash: 'c0b6a90d25e8' },
-  { name: 'theme.css', size: 163068, hash: '7b468d7b3308' },
+  { name: 'extras.js', size: 520959, hash: 'f027c43c9e22' },
+  { name: 'theme.css', size: 163880, hash: '3e69db76b84e' },
   { name: 'bg.css', size: 1896111, hash: '9595c16a2579', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: '7f70bbc3721f' }
+  { name: 'sw.js', size: 7799, hash: 'a08454066a8d' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -1723,6 +1723,25 @@ async function main() {
       weightData: [{ d: iso(-15), kg: 72 }, { d: iso(-8), kg: 72 }, { d: iso(-1), kg: 72 }] });
     const r2 = T.bodyAdjustCalc();
     return !!r2 && r2.step === 0;
+  });
+  test('実TDEE逆算', () => {
+    const mk = (mealN, kcal, firstKg, lastKg, lowN) => {
+      const days = {}, ws = [];
+      for (let i = 0; i < mealN; i++) days[iso(-28 + i)] = [{ items: [{ kcal: kcal }] }];
+      for (let i = 0; i < (lowN || 0); i++) days[iso(-28 + mealN + i)] = [{ items: [{ kcal: 300 }] }];
+      for (let i = 0; i < 7; i++) { ws.push({ d: iso(-28 + i), kg: firstKg }); ws.push({ d: iso(-7 + i), kg: lastKg }); }
+      return T.realTdeeCalc(iso(-1), days, ws);
+    };
+    const loss = mk(28, 2400, 80, 79.3);
+    if (!loss.ok || loss.tdee !== 2660 || loss.conf !== '高') return false;
+    const gain = mk(28, 2800, 80, 80.5);
+    if (!gain.ok || gain.tdee !== 2620) return false;
+    const few = mk(13, 2400, 80, 79);
+    if (few.ok || few.missing.length !== 1) return false;
+    const low = mk(20, 2400, 80, 80, 3);
+    if (!low.ok || low.mealN !== 20 || low.lowN !== 3 || low.tdee !== 2400 || low.conf !== '中') return false;
+    const ref = mk(14, 2400, 80, 80);
+    return ref.ok && ref.conf === '低' && ref.start === iso(-28) && ref.end === iso(-1);
   });
   test('AI分析の身体セクション', () => {
     T.swap({ workouts: fx.workouts, cardios: fx.cardios, dayPplMap: fx.dayPplMap, goalsData: fx.goalsData,

@@ -1278,6 +1278,16 @@ body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 .ml-pf1 b{font-size:12px; white-space:nowrap;}
 .ml-pf1 .ml-bar{flex:1; margin:0; min-width:14px;}
 .ml-note{font-size:11px; color:var(--muted); margin-top:8px; line-height:1.6;}
+/* 実TDEE（v304）：トップ栄養カード内の2箱横並び＋内訳。見出し金14px・白14px・補助11px、太さ500 */
+.rt-wrap{margin-top:8px; padding-top:8px; border-top:1px solid var(--line);}
+.rt-boxes{display:grid; grid-template-columns:1fr 1fr; gap:8px;}
+.rt-box{border:1px solid var(--line); border-radius:6px; padding:8px 10px; min-width:0;}
+.rt-h{font-size:14px; font-weight:500; color:var(--gold); letter-spacing:.08em;}
+.rt-num{font-size:14px; font-weight:500; color:var(--text); margin-top:2px; white-space:nowrap;}
+.rt-num span{font-size:11px; color:var(--muted);}
+.rt-none{color:var(--text);}
+.rt-sub{font-size:11px; font-weight:500; color:var(--muted); line-height:1.5; margin-top:2px;}
+.rt-note{font-size:11px; font-weight:500; color:var(--muted); line-height:1.6; margin-top:6px;}
 .ml-card{border:1px solid var(--line); border-radius:12px; margin-bottom:10px; background:rgba(var(--bg-rgb),.35); overflow:hidden;}
 .ml-card.ml-draft{border:none; border-bottom:1px solid var(--line); border-radius:0; background:none; margin-bottom:0;}
 .ml-ecard{border:none; border-bottom:1px solid var(--line); border-radius:0; background:none; margin-bottom:0;}
