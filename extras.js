@@ -5173,7 +5173,7 @@ function comboGraphHtml() {
   /* 摂取kcalの棒（薄緑・下部の短い帯。目標に届いているかの確認が役割） */
   if (rec.length) {
     const mxK = Math.max.apply(null, rec.concat(goalK > 0 ? [goalK] : [])) * 1.1;
-    const bandH = 38; /* v320：緑棒を少し伸ばす */
+    const bandH = 46; /* v321：緑棒をさらに伸ばす（v320で30→38） */
     vals.forEach((v, i) => {
       if (v === null) return;
       const bh = Math.max(1, v / mxK * bandH);
@@ -5192,7 +5192,7 @@ function comboGraphHtml() {
     let mn = Math.min.apply(null, vs.concat(av)), mx = Math.max.apply(null, vs.concat(av));
     mn = Math.floor((mn - 0.3) * 10) / 10; mx = Math.ceil((mx + 0.3) * 10) / 10;
     if (mx - mn < 1) { const mid = (mx + mn) / 2; mn = mid - 0.5; mx = mid + 0.5; }
-    const yW = v => (base - 42) - (v - mn) / (mx - mn) * (base - 42 - top); /* v320：折れ線を少し上へ詰める */
+    const yW = v => (base - 50) - (v - mn) / (mx - mn) * (base - 50 - top); /* v321：折れ線をもうちょっと上へ詰める（v320で下限を8px上） */
     const idx = xs.map(x => Math.round((new Date(x.d) - new Date(d0)) / 864e5));
     const P = xs.map((x, i) => [cx(idx[i]), yW(x.kg)]);
     const P2 = xs.map((x, i) => [cx(idx[i]), yW(av[i])]);
@@ -5204,7 +5204,7 @@ function comboGraphHtml() {
       g += '<circle cx="' + f1(q[0]) + '" cy="' + f1(q[1]) + '" r="' + (last ? 3.5 : 3) + '" fill="#dcc28a"/>';
       const lx = Math.min(Math.max(q[0], 15), W - 15);
       g += '<text x="' + f1(lx) + '" y="' + f1(Math.max(11, q[1] - 10)) + '" text-anchor="middle" font-size="11" fill="#ece8dd" font-family="Barlow Condensed,sans-serif"' + halo + '>' + vs[i] + '</text>' +
-        '<text x="' + f1(lx) + '" y="' + f1(Math.min(base - 44, P2[i][1] + 15)) + '" text-anchor="middle" font-size="10.5" fill="#e89a95" font-family="Barlow Condensed,sans-serif"' + halo + '>' + av[i] + '</text>';
+        '<text x="' + f1(lx) + '" y="' + f1(Math.min(base - 52, P2[i][1] + 15)) + '" text-anchor="middle" font-size="10.5" fill="#e89a95" font-family="Barlow Condensed,sans-serif"' + halo + '>' + av[i] + '</text>';
     });
     if (b.targetKg > 0) {
       const gy = base - 14; /* 目標体重の破線は棒の下部付近（圧縮表示） */
@@ -5651,7 +5651,7 @@ function hiitFinish() {
 })();
 
 window.PPLTest = {
-  version: 'extras v84',
+  version: 'extras v85',
   dstr: dstr, fmtD: fmtD, trendOf: trendOf, seriesAll: seriesAll, maxWeightOf: maxWeightOf,
   volByDay: volByDay, trainIn: trainIn, cardioIn: cardioIn, cardioKcalPerMin: cardioKcalPerMin,
   achievements: achievements, profileStats: profileStats, shareDayCard: shareDayCard,

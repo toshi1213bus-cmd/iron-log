@@ -1586,8 +1586,15 @@ body.at-top { overflow: visible; padding-bottom: calc(84px + env(safe-area-inset
 .cal-part { font-size: 10px; line-height: 1; letter-spacing: .02em; color: var(--muted); white-space: nowrap; }
 .cal-part-today { color: var(--text); font-weight: 700; }
 .cal-legend { color: var(--text); }
-/* 下バー：分析｜プロフ｜◯真ん中固定｜設定｜保存済み・データ永続化 */
-#topNav { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 56px minmax(0, .8fr) minmax(0, 1.2fr); }
+/* 下バー：分析｜プロフ｜◯真ん中固定｜設定｜保存済み・データ永続化
+   v321：◯はグリッド列任せにせずバー基準の絶対配置で真ん中に固定（実機で中心差-2.8px出たため）。
+   バー自体も left:0/right:0＋自動マージンで中央寄せし、translateX(-50%) の丸めに頼らない。
+   中央の56px列は場所取りとして残し、隣のタップ範囲は従来通り。 */
+#topNav { left: 0; right: 0; margin-left: auto; margin-right: auto; transform: none; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 56px minmax(0, .8fr) minmax(0, 1.2fr); }
+#topNav button.nav-c { position: absolute; left: 50%; top: calc(50% - 10px); margin: 0; transform: translate(-50%, -50%); z-index: 1; }
+#topNav button.nav-c:active { transform: translate(-50%, -50%) scale(.95); } /* 共通の button:active scale(.95) に translate が消されないよう合成する */
+#topNav > :nth-child(4) { grid-column: 4; } /* ◯が絶対配置で流れから外れる分、設定・保存済みの列を明示してずらさない */
+#topNav > :nth-child(5) { grid-column: 5; }
 #topNav .ach-new-badge { right: calc(50% - 25px); }
 #navSave { display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: 1px; padding-right: 14px; font-size: 10px; line-height: 1.3; letter-spacing: .04em; color: var(--text); white-space: nowrap; pointer-events: none; }
 #navSave .ns-ok { color: #8fce9b; font-size: 11px; }
