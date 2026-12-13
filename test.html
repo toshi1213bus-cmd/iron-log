@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v302';
+const APP_VER = 'v303';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 23030, hash: 'a52558130cc3' },
   { name: 'app-core.js', size: 86990, hash: '8414e66257ae' },
   { name: 'foods-data.js', size: 85251, hash: '9f70f105e1ed' },
-  { name: 'extras.js', size: 512897, hash: '331a49fd71bc' },
+  { name: 'extras.js', size: 515731, hash: 'c0b6a90d25e8' },
   { name: 'theme.css', size: 163068, hash: '7b468d7b3308' },
   { name: 'bg.css', size: 1896111, hash: '9595c16a2579', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: '3045a0d66b29' }
+  { name: 'sw.js', size: 7799, hash: '7f70bbc3721f' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -1355,35 +1355,46 @@ async function main() {
     T.swap({ ...fx, muscleData: {}, weightData: [] });
     return ok;
   });
-  test('部位別グラフ（月間・直近5回）とボタン', () => {
+  test('部位別グラフ（月間・その月）とボタン', () => {
+    const now = new Date(), ym = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+    const mo = now.getMonth() + 1, lastDay = new Date(now.getFullYear(), mo, 0).getDate();
+    const d = day => ym + '-' + String(day).padStart(2, '0');
+    const prev = new Date(now.getFullYear(), now.getMonth() - 1, 15);
+    const prevStr = prev.getFullYear() + '-' + String(prev.getMonth() + 1).padStart(2, '0') + '-15';
+    const days = [2, 5, 9, 12, 16, 19, 23, 25, 26], weights = [84, 91, 88, 102, 97, 108, 101, 115, 109];
     const pushMap = {};
-    [0, -7, -14, -28, -35, -42].forEach(off => { pushMap[iso(off)] = 'PUSH'; });
+    days.forEach(day => { pushMap[d(day)] = 'PUSH'; });
+    pushMap[prevStr] = 'PUSH';
     T.swap({
-      workouts: [
-        { id: 'q1', name: 'ベンチプレス', dateStr: iso(0), setList: [{ weight: 60, reps: 10 }] },
-        { id: 'q2', name: 'ベンチプレス', dateStr: iso(-7), setList: [{ weight: 50, reps: 10 }] },
-        { id: 'q3', name: 'ベンチプレス', dateStr: iso(-14), setList: [{ weight: 40, reps: 10 }] },
-        { id: 'q5', name: 'ベンチプレス', dateStr: iso(-28), setList: [{ weight: 35, reps: 10 }] },
-        { id: 'q6', name: 'ベンチプレス', dateStr: iso(-35), setList: [{ weight: 30, reps: 10 }] },
-        { id: 'q7', name: 'ベンチプレス', dateStr: iso(-42), setList: [{ weight: 25, reps: 10 }] },
-        { id: 'q4', name: 'レッグレイズ', dateStr: iso(0), setList: [{ weight: 0, reps: 15 }] }
-      ],
+      workouts: days.map((day, i) => ({ id: 'q' + i, name: 'ベンチプレス', dateStr: d(day), setList: [{ weight: weights[i], reps: 10 }] })).concat([
+        { id: 'qp', name: 'ベンチプレス', dateStr: prevStr, setList: [{ weight: 200, reps: 10 }] },
+        { id: 'qa', name: 'レッグレイズ', dateStr: d(26), setList: [{ weight: 0, reps: 15 }] }
+      ]),
       cardios: [], dayPplMap: pushMap, goalsData: {}, weightData: [],
       muscleData: { 'ベンチプレス': { chest: 1 }, 'レッグレイズ': { abs: 1 } }
     });
-    /* 直近5回・実施日ごと古い順：胸は 300／350／400／500／600kg（6回前の250は入らない） */
+    /* その月の実施日だけ古い順（先月の2,000kgは入らない）：胸は9回分 */
     const s = T.muscleSessionVolSeries('chest');
-    let ok = s.length === 5 && eq(s.map(x => x.vol), [300, 350, 400, 500, 600])
-      && s[0].d === iso(-35) && s[4].d === iso(0);
-    /* グループ（PUSH全体）も直近5回で同じ値になる */
-    ok = ok && eq(T.partSessionVolSeries('PUSH').map(x => x.vol), [300, 350, 400, 500, 600]);
-    /* グラフ本体：線＋凡例＋最新点の下の総負荷（600kg）が出る */
+    let ok = s.length === 9 && eq(s.map(x => x.vol), weights.map(wt => wt * 10))
+      && s[0].d === d(2) && s[8].d === d(26);
+    /* グループ（PUSH全体）も同じ範囲で同じ値になる */
+    ok = ok && eq(T.partSessionVolSeries('PUSH').map(x => x.vol), weights.map(wt => wt * 10));
+    /* グラフ本体：凡例は月表示、横軸は1日・10日・20日・末日の4つ、数字は最大（1,150kg）と最新（1,090kg）だけ */
     const g = T.musGraphHtml('chest');
-    ok = ok && g.includes('<svg') && g.includes('胸 総負荷量（直近5回）') && g.includes('600kg');
-    ok = ok && T.grpGraphHtml('PUSH').includes('PUSH 総負荷量（直近5回）');
+    ok = ok && g.includes('<svg') && g.includes('胸 総負荷量（' + mo + '月）')
+      && g.includes('>1日<') && g.includes('>10日<') && g.includes('>20日<') && g.includes('>' + lastDay + '日<')
+      && g.includes('1,150kg') && g.includes('1,090kg') && !g.includes('910kg')
+      && g.includes(mo + '/26　総負荷 1,090');
+    const gg = T.grpGraphHtml('PUSH');
+    ok = ok && gg.includes('PUSH 総負荷量（' + mo + '月）') && gg.includes('>' + lastDay + '日<') && gg.includes('mus-g-info');
     /* 自重のみの部位は線を引かず理由の文言、記録のない部位は空状態の文言 */
     ok = ok && T.musGraphHtml('abs').includes('自重のみのため負荷量は0です') && !T.musGraphHtml('abs').includes('<svg');
-    ok = ok && T.musGraphHtml('lats').includes('2回以上の記録で推移グラフを表示');
+    ok = ok && T.musGraphHtml('lats').includes('今月はまだ記録がありません');
+    /* 1回だけでも点1つで出す。最大＝最新なら数字は1つ。2月の末日軸（平年28日・うるう年29日） */
+    const one = T.monthGraphHtml('胸', [{ d: '2026-02-03', vol: 500 }], '2026-02');
+    ok = ok && one.includes('<svg') && one.includes('胸 総負荷量（2月）') && one.includes('>28日<') && one.includes('2/3　総負荷 500');
+    const leap = T.monthGraphHtml('胸', [{ d: '2024-02-03', vol: 500 }, { d: '2024-02-27', vol: 900 }], '2024-02');
+    ok = ok && leap.includes('>29日<') && (leap.match(/900kg/g) || []).length === 1;
     /* 週間ブロックに詳細ボタンは無く、月間ブロックに16部位＋グループ4つの詳細ボタンが出る */
     const body = W.document.getElementById('analysisBody');
     T.renderAnalysis();
@@ -1397,10 +1408,17 @@ async function main() {
     /* 同時に開くグラフは1つだけ：グループ→部位の順に開くとグループは閉じる */
     body.querySelector('[data-kind="grp"][data-mid="PUSH"]').click();
     ok = ok && body.querySelectorAll('#musBlock .mus-g:not([hidden])').length === 1
-      && body.querySelector('#musBlock .mus-g:not([hidden])').textContent.includes('PUSH 総負荷量（直近5回）');
+      && body.querySelector('#musBlock .mus-g:not([hidden])').textContent.includes('PUSH 総負荷量（' + mo + '月）');
     body.querySelector('[data-kind="mus"][data-mid="chest"]').click();
+    const openBox = body.querySelector('#musBlock .mus-g:not([hidden])');
     ok = ok && body.querySelectorAll('#musBlock .mus-g:not([hidden])').length === 1
-      && body.querySelector('#musBlock .mus-g:not([hidden])').textContent.includes('胸 総負荷量（直近5回）');
+      && openBox.textContent.includes('胸 総負荷量（' + mo + '月）')
+      && openBox.querySelector('.mus-g-info').textContent === mo + '/26　総負荷 1,090';
+    /* 点タップ：一番左の点の位置を押すと情報行がその日に切り替わる */
+    const hit = openBox.querySelector('[data-an="muspt"]'), svgR = hit.ownerSVGElement.getBoundingClientRect();
+    const firstX = parseFloat(hit.dataset.pts.split(';')[0].split(',')[0]);
+    hit.dispatchEvent(new W.MouseEvent('click', { bubbles: true, clientX: svgR.left + firstX / 320 * svgR.width, clientY: svgR.top + 10 }));
+    ok = ok && openBox.querySelector('.mus-g-info').textContent === mo + '/2　総負荷 840';
     body.querySelector('[data-an="period"][data-p="week"]').click();
     /* グループ見出し（PUSH／PULL／LEGS／OTHER）とブロック内の並び：三頭はPUSHの最後、三角筋後部はPULLの先頭 */
     const block = T.muscleBlockHtml();

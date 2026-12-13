@@ -550,11 +550,12 @@ function muscleRowsHtml(agg, volAgg, prevVolAgg) {
   return h;
 }
 let musOpen = null; /* 部位別アコーディオンで開いているキー（grp:PUSH／mus:chest。同時に1つだけ。ブロックを描き直すたび閉じる） */
-/* 部位ごとの直近5回（実施日ごと）の総負荷量（古い順）。実施日はその部位のセット数が0より大きい日で、
+/* 部位ごとの今月（月間集計と同じ anRanges().ym）の実施日ごとの総負荷量（古い順）。実施日はその部位のセット数が0より大きい日で、
    自重で負荷0の日も含める。負荷量は muscleVolAgg と同じ配分係数で按分する。sets は自重のみ判定に使う */
 function muscleSessionVolSeries(mid) {
-  const per = {};
+  const ym = anRanges().ym, per = {};
   workouts.forEach(w => {
+    if (w.dateStr.slice(0, 7) !== ym) return;
     const mp = muscleData[w.name.trim()], coef = mp && mp[mid];
     if (!coef) return;
     const sets = w.setList || [];
@@ -563,59 +564,82 @@ function muscleSessionVolSeries(mid) {
     e.sets += sets.length * coef;
     sets.forEach(s => { e.vol += (s.weight || 0) * (s.reps || 0) * coef; });
   });
-  return Object.keys(per).sort().slice(-5).map(d => ({ d: d, vol: Math.round(per[d].vol), sets: per[d].sets }));
+  return Object.keys(per).sort().map(d => ({ d: d, vol: Math.round(per[d].vol), sets: per[d].sets }));
 }
-/* 分割グループ（PUSH等）の直近5回（実施日ごと）の総負荷量（古い順）。旧・修行履歴グラフの中身で、
-   その日タイプの記録日の全種目の Σ weight × reps。対象日以前ではなく全体の直近5回 */
+/* 分割グループ（PUSH等）の今月の実施日ごとの総負荷量（古い順）。その日タイプの記録日の全種目の Σ weight × reps */
 function partSessionVolSeries(t) {
-  const per = {};
+  const ym = anRanges().ym, per = {};
   workouts.forEach(w => {
+    if (w.dateStr.slice(0, 7) !== ym) return;
     if (pplOf(w.dateStr) !== t) return;
     per[w.dateStr] = (per[w.dateStr] || 0) + (w.setList || []).reduce((a, s) => a + (s.weight || 0) * (s.reps || 0), 0);
   });
-  return Object.keys(per).sort().slice(-5).map(d => ({ d: d, vol: Math.round(per[d]) }));
+  return Object.keys(per).sort().map(d => ({ d: d, vol: Math.round(per[d]) }));
 }
-function grpGraphHtml(t) {
-  const s = partSessionVolSeries(t);
-  if (s.length < 2) return '<div class="hm-sub">' + dayLabel(t) + ' が2回以上の記録でグラフが出ます。</div>';
-  return '<div class="hm-leg"><span class="lg-g">' + dayLabel(t) + ' 総負荷量（直近5回）</span></div>' + line(s.map(x => x.vol), 320, 138, s.map(x => x.d));
-}
-/* 部位別・直近5回グラフ（総負荷の線。点の上には値を出さず、点の下に日付／総負荷の2行を出す専用描画。共有の line() は詳細ページ等と共用なので触らない）。
-   実施が2回未満なら線は引かず文言だけ。自重のみ（セット記録はあるが負荷が全部0）の部位は理由の文言に分ける */
-function musGraphHtml(mid) {
-  const s = muscleSessionVolSeries(mid), v = s.map(x => x.vol);
-  if (s.length && v.every(x => x === 0) && s.some(x => x.sets > 0)) return '<div class="hm-sub">自重のみのため負荷量は0です</div>';
-  if (s.length < 2) return '<div class="hm-sub">2回以上の記録で推移グラフを表示</div>';
-  const w = 320, h = 168, px = 38, pt = 14, pb = 46;
-  const mx = niceMax(Math.max(...v), 1000, Infinity);
-  const X = i => px + i / (v.length - 1) * (w - 2 * px);
-  const Y = val => h - pb - val / mx * (h - pt - pb);
+/* 月間まとめ詳細グラフの共通描画（16部位・グループとも同じ部品）。その月の1日〜末日を横軸にし、点は実施日だけを日付どおりの位置に打つ（休んだ日は0に落とさない）。
+   横軸の日付は1日・10日・20日・末日の4つだけ、点の数字は最大と最新だけ（月末に点が増えてもぐちゃぐちゃにならないため）。
+   点の近くをタップすると一番近い点が選ばれ、下の情報行に日付と総負荷が出る（初期は最新）。共有の line() は詳細ページ等と共用なので触らない */
+function monthGraphHtml(label, s, ym) {
+  const y = parseInt(ym.slice(0, 4), 10), mo = parseInt(ym.slice(5, 7), 10);
+  const lastDay = new Date(y, mo, 0).getDate();
+  const w = 320, h = 132, px = 38, pr = 16, pt = 20, pb = 26, bot = h - pb;
+  const v = s.map(x => x.vol), mx = niceMax(Math.max(...v), 1000, Infinity);
+  const X = d => px + (parseInt(d.slice(8, 10), 10) - 1) / (lastDay - 1) * (w - px - pr);
+  const Y = val => bot - val / mx * (bot - pt);
   const f = x => x.toFixed(1);
   const cs = getComputedStyle(document.documentElement);
   const AG = (cs.getPropertyValue('--gold') || '').trim() || '#c9a96a';
   const AH = (cs.getPropertyValue('--gold-hi') || '').trim() || '#dcc28a';
-  const P = v.map((val, i) => [X(i), Y(val)]), d = curvePath(P), id = 'g' + (++gid), L = P[P.length - 1];
+  const P = s.map(x => [X(x.d), Y(x.vol)]), li = P.length - 1, L = P[li];
+  let mi = li; /* 最大の点（同値なら一番新しい点。最大＝最新なら数字は1つになる） */
+  v.forEach((val, i) => { if (val >= v[mi]) mi = i; });
   let grid = '';
   [0, mx / 2, mx].forEach(t => {
-    const y = Y(t);
-    grid += '<line x1="' + px + '" y1="' + f(y) + '" x2="' + (w - px) + '" y2="' + f(y) + '" stroke="#2a2a2c"/>' +
-      '<text x="' + (px - 6) + '" y="' + f(y + 3.5) + '" text-anchor="end" font-size="10.5" fill="#ddd6c4" font-family="Barlow Condensed,sans-serif">' + nf(t) + '</text>';
+    const gy = Y(t);
+    grid += '<line x1="' + px + '" y1="' + f(gy) + '" x2="' + (w - pr) + '" y2="' + f(gy) + '" stroke="#2a2a2c"/>' +
+      '<text x="' + (px - 6) + '" y="' + f(gy + 3.5) + '" text-anchor="end" font-size="10.5" fill="#ddd6c4" font-family="Barlow Condensed,sans-serif">' + nf(t) + '</text>';
   });
-  let svg = '<div class="hm-leg"><span class="lg-g">' + muscleName(mid) + ' 総負荷量（直近5回）</span></div>' +
-    '<svg width="100%" viewBox="0 0 ' + w + ' ' + h + '">' +
-    '<defs><linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + AG + '" stop-opacity=".3"/><stop offset="1" stop-color="' + AG + '" stop-opacity="0"/></linearGradient></defs>' + grid +
-    '<path d="' + d + ' L' + f(L[0]) + ',' + (h - pb) + ' L' + f(P[0][0]) + ',' + (h - pb) + ' Z" fill="url(#' + id + ')"/>' +
-    '<path class="ln" pathLength="1" d="' + d + '" fill="none" stroke="' + AG + '" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>';
-  P.forEach((q, i) => { if (i < P.length - 1) svg += '<circle cx="' + f(q[0]) + '" cy="' + f(q[1]) + '" r="2.5" fill="' + AG + '"/>'; });
+  let svg = '<div class="hm-leg"><span class="lg-g">' + label + ' 総負荷量（' + mo + '月）</span></div>' +
+    '<svg width="100%" viewBox="0 0 ' + w + ' ' + h + '">' + grid;
+  if (P.length > 1) {
+    const d = curvePath(P), id = 'g' + (++gid);
+    svg += '<defs><linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + AG + '" stop-opacity=".3"/><stop offset="1" stop-color="' + AG + '" stop-opacity="0"/></linearGradient></defs>' +
+      '<path d="' + d + ' L' + f(L[0]) + ',' + bot + ' L' + f(P[0][0]) + ',' + bot + ' Z" fill="url(#' + id + ')"/>' +
+      '<path class="ln" pathLength="1" d="' + d + '" fill="none" stroke="' + AG + '" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>';
+  }
+  P.forEach((q, i) => { if (i < li) svg += '<circle cx="' + f(q[0]) + '" cy="' + f(q[1]) + '" r="2.5" fill="' + AG + '"/>'; });
   svg += '<circle cx="' + f(L[0]) + '" cy="' + f(L[1]) + '" r="9" fill="' + AG + '" opacity=".18"/>' +
     '<circle cx="' + f(L[0]) + '" cy="' + f(L[1]) + '" r="3.5" fill="' + AH + '"/>' +
-    '<line x1="' + px + '" y1="' + (h - pb + 6) + '" x2="' + (w - px) + '" y2="' + (h - pb + 6) + '" stroke="#2a2a2c"/>';
-  P.forEach((q, i) => {
-    const lx = Math.min(Math.max(q[0], 30), w - 30); /* 端のラベルが切れないよう内側に寄せる */
-    svg += '<text x="' + f(lx) + '" y="' + (h - pb + 22) + '" text-anchor="middle" font-size="11" fill="#ddd6c4" font-family="Barlow Condensed,sans-serif">' + fmtD(s[i].d) + '</text>' +
-      '<text x="' + f(lx) + '" y="' + (h - pb + 38) + '" text-anchor="middle" font-size="11" fill="' + (i === P.length - 1 ? '#ece8dd' : '#ddd6c4') + '" font-family="Barlow Condensed,sans-serif">' + nf(v[i]) + 'kg</text>';
+    '<circle class="mus-g-sel" cx="' + f(L[0]) + '" cy="' + f(L[1]) + '" r="7" fill="none" stroke="' + AH + '" stroke-width="1.6"/>' +
+    '<line x1="' + px + '" y1="' + (bot + 6) + '" x2="' + (w - pr) + '" y2="' + (bot + 6) + '" stroke="#2a2a2c"/>';
+  [1, 10, 20, lastDay].forEach(day => {
+    const ax = px + (day - 1) / (lastDay - 1) * (w - px - pr);
+    svg += '<text x="' + f(ax) + '" y="' + (h - 4) + '" text-anchor="middle" font-size="11" fill="#ddd6c4" font-family="Barlow Condensed,sans-serif">' + day + '日</text>';
   });
-  return svg + '</svg>';
+  /* 数字は最大と最新だけ。近いときは最新を点の下へ逃がし、それも収まらなければ最大をさらに上へ */
+  const labX = q => Math.min(Math.max(q[0], 28), w - 28);
+  let mLy = Math.max(11, Math.min(bot - 2, P[mi][1] - 9));
+  let lLy = Math.max(11, Math.min(bot - 2, L[1] - 9));
+  if (mi !== li && Math.abs(labX(P[mi]) - labX(L)) < 46 && Math.abs(mLy - lLy) < 14) {
+    lLy = L[1] + 17;
+    if (lLy > bot - 2) { lLy = Math.max(11, Math.min(bot - 2, L[1] - 9)); mLy = Math.max(11, mLy - 14); }
+  }
+  svg += '<text x="' + f(labX(P[mi])) + '" y="' + f(mLy) + '" text-anchor="middle" font-size="11" fill="' + (mi === li ? '#ece8dd' : '#ddd6c4') + '" font-family="Barlow Condensed,sans-serif">' + nf(v[mi]) + 'kg</text>';
+  if (mi !== li) svg += '<text x="' + f(labX(L)) + '" y="' + f(lLy) + '" text-anchor="middle" font-size="11" fill="#ece8dd" font-family="Barlow Condensed,sans-serif">' + nf(v[li]) + 'kg</text>';
+  const pts = s.map((x, i) => f(P[i][0]) + ',' + f(P[i][1]) + ',' + x.d + ',' + x.vol).join(';');
+  svg += '<rect data-an="muspt" data-pts="' + pts + '" x="' + px + '" y="0" width="' + (w - px - pr) + '" height="' + h + '" fill="#fff" opacity="0"/></svg>';
+  return svg + '<div class="mus-g-info" style="font-size:14px;color:var(--text);margin-top:2px">' + fmtD(s[li].d) + '　総負荷 ' + nf(v[li]) + '</div>';
+}
+function grpGraphHtml(t) {
+  const s = partSessionVolSeries(t);
+  if (!s.length) return '<div class="hm-sub">' + dayLabel(t) + ' は今月まだ記録がありません。</div>';
+  return monthGraphHtml(dayLabel(t), s, anRanges().ym);
+}
+function musGraphHtml(mid) {
+  const s = muscleSessionVolSeries(mid), v = s.map(x => x.vol);
+  if (s.length && v.every(x => x === 0) && s.some(x => x.sets > 0)) return '<div class="hm-sub">自重のみのため負荷量は0です</div>';
+  if (!s.length) return '<div class="hm-sub">今月はまだ記録がありません</div>';
+  return monthGraphHtml(muscleName(mid), s, anRanges().ym);
 }
 /* 部位別アコーディオンの開閉（その部位だけ差し替える。ブロック全体を描き直すとシェブロンの回転が再生されないため） */
 function toggleMusGraph(b) {
@@ -730,6 +754,20 @@ document.addEventListener('click', e => {
     if ((p !== 'week' && p !== 'month') || p === anPeriod) return;
     anPeriod = p;
     paintAnCard();
+  } else if (b.dataset.an === 'muspt') {
+    /* 月間詳細グラフの点タップ：押した横位置に一番近い点を選び、輪と情報行を差し替える（グラフ全体は描き直さない） */
+    const box = b.closest('.mus-g'), svg = b.ownerSVGElement;
+    if (!box || !svg) return;
+    const r = svg.getBoundingClientRect(), vx = (e.clientX - r.left) / r.width * 320;
+    let best = null;
+    (b.dataset.pts || '').split(';').forEach(p => {
+      const a = p.split(',');
+      if (a.length === 4 && (!best || Math.abs(parseFloat(a[0]) - vx) < Math.abs(best[0] - vx))) best = [parseFloat(a[0]), parseFloat(a[1]), a[2], parseInt(a[3], 10)];
+    });
+    if (!best) return;
+    const ring = box.querySelector('.mus-g-sel'), info = box.querySelector('.mus-g-info');
+    if (ring) { ring.setAttribute('cx', best[0]); ring.setAttribute('cy', best[1]); }
+    if (info) info.textContent = fmtD(best[2]) + '　総負荷 ' + nf(best[3]);
   } else if (b.dataset.an === 'musgraph') {
     toggleMusGraph(b);
   } else if (b.dataset.an === 'musopen') {
@@ -5379,7 +5417,7 @@ function hiitFinish() {
 })();
 
 window.PPLTest = {
-  version: 'extras v82',
+  version: 'extras v83',
   dstr: dstr, fmtD: fmtD, trendOf: trendOf, seriesAll: seriesAll, maxWeightOf: maxWeightOf,
   volByDay: volByDay, trainIn: trainIn, cardioIn: cardioIn, cardioKcalPerMin: cardioKcalPerMin,
   achievements: achievements, profileStats: profileStats, shareDayCard: shareDayCard,
@@ -5389,7 +5427,7 @@ window.PPLTest = {
   muscleSuggest: muscleSuggest, muscleAgg: muscleAgg, muscleAggPeriod: muscleAggPeriod,
   muscleVolAgg: muscleVolAgg, muscleVolAggPeriod: muscleVolAggPeriod, muscleVolAggPrev: muscleVolAggPrev,
   muscleBlockHtml: muscleBlockHtml, renderAnalysis: renderAnalysis,
-  muscleSessionVolSeries: muscleSessionVolSeries, musGraphHtml: musGraphHtml, grpGraphHtml: grpGraphHtml, partSessionVolSeries: partSessionVolSeries,
+  muscleSessionVolSeries: muscleSessionVolSeries, musGraphHtml: musGraphHtml, grpGraphHtml: grpGraphHtml, partSessionVolSeries: partSessionVolSeries, monthGraphHtml: monthGraphHtml,
   anWeekSeries: anWeekSeries, anWeekGraphHtml: anWeekGraphHtml, anWeekInfoHtml: anWeekInfoHtml, anSeries: anSeries,
   getAnPeriod: function () { return anPeriod; },
   sanitizeWorkouts: (typeof sanitizeWorkouts === 'function') ? sanitizeWorkouts : null,
