@@ -1734,6 +1734,7 @@ function hideMealEl() {
   if (mealEl) { mealEl.hidden = true; mealEl = null; }
   mealAcc = { e: -1, p: -1, pm: '' };
   mealEditPreset = -1;
+  mealRecipeReg = -1; mealRecipeOpen = -1; mealEditRecipe = -1; mealRecipeWork = null;
 }
 window.mealTab = function (tab, d0) {
   if (mealCurTab === 'record' && tab !== 'record') mealResetMode();
@@ -1926,8 +1927,13 @@ function microHtml() {
   const today = dstr(new Date());
   const sums = MICRO_DEFS.map(() => 0);
   const eaten = {};
-  let unknown = 0;
+  let unknown = 0, partial = 0;
   mealEntriesOn(today).forEach(e => e.items.forEach(it => {
+    if (Array.isArray(it.mi) && it.mi.length === 9) { /* マイレシピ記録：その時点の数字をそのまま合算 */
+      it.mi.forEach((v, i) => { sums[i] += Number(v) || 0; });
+      if (it.miPartial) partial++;
+      return;
+    }
     const k = byName[it.name];
     if (!k) { unknown++; return; }
     eaten[it.name] = 1;
@@ -1964,7 +1970,10 @@ function microHtml() {
         (top.length ? '<div>' + top.map(k => escapeHtml(k.fn)).join('、') + '</div>' : '') + '</div>';
     }).join('') + '</div>';
   }
-  const note = unknown ? '<div class="mi-note">手入力の' + unknown + '件は含みません（辞書から選んだ食品だけ反映）</div>' : '';
+  const noteParts = [];
+  if (unknown) noteParts.push('手入力の' + unknown + '件は含みません');
+  if (partial) noteParts.push('マイレシピの' + partial + '件は手入力の材料分を含みません');
+  const note = noteParts.length ? '<div class="mi-note">' + noteParts.join('／') + '（辞書から選んだ食品とマイレシピだけ反映）</div>' : '';
   return '<div class="mh-sec"><div class="mh-h">微量栄養素（今日）</div>' + rows + rec + note + '</div>';
 }
 function renderMealHome() {
@@ -2186,6 +2195,12 @@ let mealNewPreset = null;       /* セット登録タブで作成中の新規プ
 let mealEditEntry = null;       /* 枠編集中 {e, items:作業コピー}（null = 通常）。入口は日シートだけ */
 let mealPendingEdit = null;     /* 日シートから開いた時の枠編集予約 {e} */
 let mealSheetEdit = false;      /* 日シートから開いた枠編集は、キャンセル／更新でトップ（カレンダー）へ戻る */
+let mealRecipeReg = -1;         /* レシピ登録パネルを開いているセット番号（-1 = 閉じている） */
+let mealRecipeRegDraft = { name: '', finished: '' }; /* 登録パネルの入力途中（再描画で消えないよう保持） */
+let mealRecipeOpen = -1;        /* 展開中のマイレシピ番号（-1 = 全部閉じている） */
+let mealRecipeGram = '';        /* マイレシピ小分けのグラム入力途中 */
+let mealEditRecipe = -1;        /* フォームで編集中のマイレシピ番号（-1 = 通常） */
+let mealRecipeWork = null;      /* レシピ編集の作業コピー {name, finished, items} */
 const mlFmt = n => Math.round(n).toLocaleString('ja-JP');
 const mlFmt1 = n => (Math.round(n * 10) / 10).toString();
 function mealMut(fn) { const ok = transact(['meals'], fn); if (!ok) window.alert('保存できませんでした'); return ok; }
@@ -2202,6 +2217,212 @@ function mealItemRows(items, delFn) {
     '<div class="ml-fk">' + mlFmt(mealItemKcal(it)) + ' <small>kcal</small></div>' +
     (delFn ? '<button type="button" class="ml-del" onclick="' + delFn + '(' + ii + ')">✕</button>' : '') + '</div>').join('');
 }
+
+/* ===== マイレシピ（v324。材料セットから登録し、グラムで小分けして1品として記録） ===== */
+function mealRecipes() { return (mealStore && Array.isArray(mealStore.recipes)) ? mealStore.recipes : []; }
+function recipeDictByName() {
+  const byName = {}, D = window.PPLFoodData;
+  if (D) D.groups.forEach(g => g.ks.forEach(k => { if (k.mi) byName[k.fn] = k; }));
+  return byName;
+}
+const mrRound = (v, d) => { const m = Math.pow(10, d); return Math.round(v * m) / m; };
+/* 材料合計から100gあたりの確定値を作る。完成重量が無ければ材料合計で割る。
+   微量栄養素は辞書名と一致する材料だけ合算し、一致しない材料があれば一部不明にする */
+function recipePer100(items, finishedG) {
+  const byName = recipeDictByName();
+  let kcal = 0, pp = 0, ff = 0, cc = 0, totalG = 0, partial = false;
+  const mi = MICRO_DEFS.map(() => 0);
+  (items || []).forEach(it => {
+    kcal += Number(it.kcal) || 0; pp += Number(it.p) || 0; ff += Number(it.f) || 0; cc += Number(it.c) || 0; totalG += Number(it.g) || 0;
+    const k = byName[it.name];
+    if (k) k.mi.forEach((v, i) => { mi[i] += v * (Number(it.g) || 0) / 100; });
+    else partial = true;
+  });
+  const denom = finishedG || totalG;
+  if (!denom) return null;
+  const per = v => mrRound(v / denom * 100, 3);
+  return { kcal: per(kcal), p: per(pp), f: per(ff), c: per(cc), mi: mi.map(per), miPartial: partial, totalG: totalG };
+}
+function recipePortionItem(recipe, gram) {
+  const per = recipe.per100, r = gram / 100;
+  const item = { name: recipe.name, kcal: mrRound(per.kcal * r, 1), p: mrRound(per.p * r, 1), f: mrRound(per.f * r, 1), c: mrRound(per.c * r, 1), g: gram, label: gram + 'g',
+    mi: per.mi.map(v => mrRound(v * r, 4)) };
+  if (per.miPartial) item.miPartial = true;
+  return item;
+}
+function recipeParseFinished(str) {
+  const t = String(str == null ? '' : str).trim();
+  if (!t) return { ok: true, value: null };
+  const n = Number(t);
+  if (!isFinite(n) || Math.round(n) !== n || n < 1 || n > 10000) return { ok: false, value: null };
+  return { ok: true, value: n };
+}
+function recipePreviewText(items, finishedStr) {
+  const fin = recipeParseFinished(finishedStr);
+  if (!fin.ok) return '完成重量は1〜10000gで入れてください';
+  const per = recipePer100(items, fin.value);
+  if (!per) return '';
+  return '材料合計 ' + mlFmt(per.totalG) + 'g／100gあたり ' + mlFmt(per.kcal) + 'kcal（P' + mlFmt1(per.p) + ' F' + mlFmt1(per.f) + ' C' + mlFmt1(per.c) + '）' +
+    (per.miPartial ? '／微量栄養素は一部不明' : '');
+}
+function recipeRegItems(pi) {
+  /* そのセットを編集中なら、保存前の作業コピーの材料で登録する */
+  if (mealEditPreset === pi && mealEditWork) return mealEditWork.items;
+  const pr = mealStore.presets[pi];
+  return pr ? pr.items : [];
+}
+function mealRecipeRegPanel(pi) {
+  const pr = mealStore.presets[pi];
+  if (!pr) return '';
+  return '<div class="mr-panel">' +
+    '<div class="mr-h">マイレシピに登録</div>' +
+    '<div class="ml-frow"><input id="recipeRegName" class="ml-namein mr-namein" type="text" maxlength="20" placeholder="料理名" autocomplete="off" value="' + escapeHtml(mealRecipeRegDraft.name) + '" oninput="mealRecipeRegNameInput(this)">' +
+    '<span class="set-unit gin-unit"><input id="recipeRegFinished" class="ml-gin mr-fin" type="text" readonly inputmode="none" placeholder="完成重量" value="' + escapeHtml(mealRecipeRegDraft.finished) + '" oninput="mealRecipeRegInput(' + pi + ')"><i>g</i></span></div>' +
+    '<div class="ml-cap">完成重量は任意です。空にすると材料合計で計算します</div>' +
+    '<div class="mr-prev" id="recipeRegPrev">' + escapeHtml(recipePreviewText(recipeRegItems(pi), mealRecipeRegDraft.finished)) + '</div>' +
+    '<div class="ml-acts"><button type="button" class="ml-addbtn" onclick="mealRecipeRegCancel()">キャンセル</button>' +
+    '<button type="button" class="ml-go" onclick="mealRecipeRegister(' + pi + ')">登録</button></div></div>';
+}
+window.mealRecipeRegNameInput = function (el) { mealRecipeRegDraft.name = el.value; };
+window.mealRecipeWorkInput = function (field, el) { if (mealRecipeWork) mealRecipeWork[field] = el.value; };
+window.mealRecipeRegInput = function (pi) {
+  const el = document.getElementById('recipeRegFinished');
+  mealRecipeRegDraft.finished = el ? el.value : '';
+  const pv = document.getElementById('recipeRegPrev');
+  if (pv && mealStore.presets[pi]) pv.textContent = recipePreviewText(recipeRegItems(pi), mealRecipeRegDraft.finished);
+};
+window.mealRecipeRegStart = function (pi) {
+  const pr = mealStore.presets[pi];
+  if (!pr || !recipeRegItems(pi).length) { window.alert('食品が入ってない'); return; }
+  if (mealRecipeReg === pi) { mealRecipeReg = -1; renderMeal(); return; }
+  mealRecipeReg = pi;
+  mealRecipeRegDraft = { name: pr.name || '', finished: '' };
+  mealAcc = { e: -1, p: pi, pm: 'view' };
+  mealNameEdit = -1;
+  renderMeal();
+};
+window.mealRecipeRegCancel = function () { mealRecipeReg = -1; renderMeal(); };
+window.mealRecipeRegister = async function (pi) {
+  const pr = mealStore.presets[pi];
+  if (!pr || !recipeRegItems(pi).length) { window.alert('食品が入ってない'); return; }
+  const nameEl = document.getElementById('recipeRegName');
+  const name = (nameEl ? nameEl.value : mealRecipeRegDraft.name).trim().slice(0, 20);
+  if (!name) { window.alert('料理名を入れて'); return; }
+  const fin = recipeParseFinished(mealRecipeRegDraft.finished);
+  if (!fin.ok) { window.alert('完成重量は1〜10000gで入れてください'); return; }
+  const recipes = mealRecipes();
+  const dup = recipes.findIndex(r => r.name === name);
+  if (dup < 0 && recipes.length >= 50) { window.alert('マイレシピは50件までです'); return; }
+  if (dup >= 0 && !(await askConfirm('同じ名前のマイレシピがあります。上書きしますか？', '上書き'))) return;
+  const items = JSON.parse(JSON.stringify(recipeRegItems(pi)));
+  const per = recipePer100(items, fin.value);
+  if (!per) { window.alert('材料のグラムを入れてください'); return; }
+  const recipe = { name: name, items: items, finishedG: fin.value,
+    per100: { kcal: per.kcal, p: per.p, f: per.f, c: per.c, mi: per.mi, miPartial: per.miPartial } };
+  const ok = mealMut(() => {
+    if (!Array.isArray(mealStore.recipes)) mealStore.recipes = [];
+    if (dup >= 0) mealStore.recipes[dup] = recipe; else mealStore.recipes.push(recipe);
+  });
+  if (!ok) return;
+  mealRecipeReg = -1;
+  mealRecipeOpen = dup >= 0 ? dup : mealRecipes().length - 1;
+  mealRecipeGram = '';
+  window.alert('登録した');
+  renderMeal();
+};
+function mealRecipeBody(ri) {
+  const r = mealRecipes()[ri];
+  if (!r) return '';
+  const gram = parseFloat(mealRecipeGram);
+  const prev = (isFinite(gram) && gram >= 1 && gram <= 2000)
+    ? (() => { const it = recipePortionItem(r, Math.round(gram)); return mlFmt(it.kcal) + 'kcal（P' + mlFmt1(it.p) + ' F' + mlFmt1(it.f) + ' C' + mlFmt1(it.c) + '）'; })()
+    : 'グラムを入れると換算します';
+  return mealItemRows(r.items, null) +
+    (r.per100.miPartial ? '<div class="ml-note">微量栄養素は一部不明（手入力の材料を含む）</div>' : '') +
+    '<div class="mr-gramrow"><span class="set-unit gin-unit mr-gunit"><input id="recipeGram" class="ml-gin mr-gin" type="text" readonly inputmode="none" placeholder="食べた量" value="' + escapeHtml(mealRecipeGram) + '" oninput="mealRecipeGramInput(' + ri + ')"><i>g</i></span>' +
+    '<span class="mr-prev" id="recipeGramPrev">' + escapeHtml(prev) + '</span></div>' +
+    '<div class="ml-acts"><button type="button" class="ml-addbtn mr-delbtn" onclick="mealRecipeDelete(' + ri + ')">削除</button>' +
+    '<button type="button" class="ml-go" onclick="mealRecipeRecord(' + ri + ')">記録</button></div>';
+}
+window.mealRecipeGramInput = function (ri) {
+  const el = document.getElementById('recipeGram');
+  mealRecipeGram = el ? el.value : '';
+  const pv = document.getElementById('recipeGramPrev'), r = mealRecipes()[ri];
+  if (!pv || !r) return;
+  const gram = parseFloat(mealRecipeGram);
+  if (isFinite(gram) && gram >= 1 && gram <= 2000) {
+    const it = recipePortionItem(r, Math.round(gram));
+    pv.textContent = mlFmt(it.kcal) + 'kcal（P' + mlFmt1(it.p) + ' F' + mlFmt1(it.f) + ' C' + mlFmt1(it.c) + '）';
+  } else pv.textContent = 'グラムを入れると換算します';
+};
+function mealRecipesHtml() {
+  const recipes = mealRecipes();
+  if (!recipes.length) return '';
+  return '<div class="hub-h ml-pset-h">マイレシピ</div>' + recipes.map((r, ri) => {
+    const open = mealRecipeOpen === ri;
+    return '<div class="ml-card ml-pcard ml-rcard' + (open ? ' open' : '') + '"><div class="ml-hd">' +
+      '<button type="button" class="ml-grow" onclick="mealToggleRecipe(' + ri + ')"><span class="mr-name">' + escapeHtml(r.name) + '</span>' +
+      '<span class="ml-mk"><b>' + mlFmt(r.per100.kcal) + '</b> kcal <span class="mr-per">/100g</span></span></button>' +
+      '<button type="button" class="ex-edit" onclick="mealRecipeEditStart(' + ri + ')">編集</button>' +
+      '<button type="button" class="ml-chevbtn" onclick="mealToggleRecipe(' + ri + ')" aria-label="マイレシピを開く"><span class="ex-toggle-icon' + (open ? ' is-open' : '') + '"></span></button></div>' +
+      '<div class="ml-bd">' + (open ? mealRecipeBody(ri) : '') + '</div></div>';
+  }).join('');
+}
+window.mealToggleRecipe = function (ri) {
+  const cards = document.querySelectorAll('#mealBody .ml-rcard');
+  const next = mealRecipeOpen === ri ? -1 : ri;
+  if (!cards.length) { mealRecipeOpen = next; mealRecipeGram = ''; renderMeal(); return; }
+  mealKeepPos(cards[ri], () => {
+    mealRecipeOpen = next;
+    mealRecipeGram = '';
+    cards.forEach((c, i) => {
+      const o = mealRecipeOpen === i;
+      c.classList.toggle('open', o);
+      const cv = c.querySelector('.ex-toggle-icon');
+      if (cv) cv.classList.toggle('is-open', o);
+      if (o) { const bd = c.querySelector('.ml-bd'); if (bd) bd.innerHTML = mealRecipeBody(i); }
+    });
+  });
+};
+window.mealRecipeRecord = function (ri) {
+  const r = mealRecipes()[ri];
+  if (!r) return;
+  const gram = Math.round(parseFloat(mealRecipeGram));
+  if (!isFinite(gram) || gram < 1 || gram > 2000) { window.alert('グラムは1〜2000gで入れてください'); return; }
+  const item = recipePortionItem(r, gram);
+  if (mealMut(() => {
+    if (!mealStore.days[mealDate]) mealStore.days[mealDate] = [];
+    mealStore.days[mealDate].push({ items: [item] });
+  })) { mealRecipeGram = ''; window.alert('記録した'); renderMeal(); }
+};
+window.mealRecipeDelete = async function (ri) {
+  const r = mealRecipes()[ri];
+  if (!r) return;
+  if (!(await askConfirm('マイレシピ「' + escapeHtml(r.name) + '」を削除しますか？', '削除'))) return;
+  if (mealMut(() => { mealStore.recipes.splice(ri, 1); })) {
+    if (mealRecipeOpen === ri) mealRecipeOpen = -1; else if (mealRecipeOpen > ri) mealRecipeOpen--;
+    if (mealEditRecipe === ri) { mealEditRecipe = -1; mealRecipeWork = null; mealNewPreset = { name: '', items: [] }; } else if (mealEditRecipe > ri) mealEditRecipe--;
+    window.alert('削除した');
+    renderMeal();
+  }
+};
+window.mealRecipeEditStart = function (ri) {
+  const r = mealRecipes()[ri];
+  if (!r) return;
+  mealEditRecipe = ri;
+  mealRecipeWork = { name: r.name, finished: r.finishedG ? String(r.finishedG) : '', items: JSON.parse(JSON.stringify(r.items)) };
+  mealEditPreset = -1; mealEditWork = null; mealNewPreset = null; mealEditEntry = null; mealRecipeReg = -1; mealNameEdit = -1;
+  mealAcc = { e: -1, p: -1, pm: '' };
+  renderMeal();
+  const b = document.getElementById('mealBody');
+  if (b) setTimeout(() => { b.scrollTop = 0; }, 30);
+};
+window.mealCancelRecipeEdit = function () {
+  mealEditRecipe = -1; mealRecipeWork = null;
+  mealNewPreset = { name: '', items: [] }; /* キャンセルでもセット登録に残る */
+  renderMeal();
+};
+window.mealDelRecipeWorkItem = function (ii) { if (mealRecipeWork) { mealRecipeWork.items.splice(ii, 1); renderMeal(); } };
 function renderMeal() {
   const body = document.getElementById('mealBody');
   if (!body || !mealDate) return;
@@ -2217,14 +2438,18 @@ function renderMeal() {
   const showDate = mealDate !== today; /* 日付は過去日の時だけ出す（全部共通のルール） */
   let h = '';
   const fEdit = mealEditPreset >= 0 && mealStore.presets[mealEditPreset] ? mealEditPreset : -1;
-  const fNew = (!fEntry && fEdit < 0 && mealNewPreset) ? mealNewPreset : null;
-  const fItems = fEntry ? fEntry.items : fEdit >= 0 ? (mealEditWork ? mealEditWork.items : []) : fNew ? fNew.items : mealDraft.items;
-  h += '<div class="hm-ord"><button type="button" class="' + ((fEdit >= 0 || fNew) ? '' : 'cur') + '" onclick="mealTabMode(\'item\')">個別記録</button>' +
-    '<button type="button" class="' + ((fEdit >= 0 || fNew) ? 'cur' : '') + '" onclick="mealTabMode(\'preset\')">セット登録</button></div>';
+  const fRecipe = (!fEntry && mealEditRecipe >= 0 && mealRecipes()[mealEditRecipe] && mealRecipeWork) ? mealEditRecipe : -1;
+  const fNew = (!fEntry && fEdit < 0 && fRecipe < 0 && mealNewPreset) ? mealNewPreset : null;
+  const fSetMode = fEdit >= 0 || fRecipe >= 0 || fNew;
+  const fItems = fEntry ? fEntry.items : fRecipe >= 0 ? mealRecipeWork.items : fEdit >= 0 ? (mealEditWork ? mealEditWork.items : []) : fNew ? fNew.items : mealDraft.items;
+  h += '<div class="hm-ord"><button type="button" class="' + (fSetMode ? '' : 'cur') + '" onclick="mealTabMode(\'item\')">個別記録</button>' +
+    '<button type="button" class="' + (fSetMode ? 'cur' : '') + '" onclick="mealTabMode(\'preset\')">セット登録</button></div>';
   h += '<div class="ml-card ml-draft">' +
     (fEntry ? '<div class="ml-hd"><span class="ml-no gold">編集中' + (showDate ? '　' + dlabel : '') + '</span><button type="button" class="ex-edit" onclick="mealCancelEntryEdit()">キャンセル</button></div>'
       : showDate ? '<div class="ml-hd"><span class="ml-no gold">' + dlabel + '</span></div>' : '') +
-    (fEdit >= 0 ? '<div class="ml-hd"><span class="ml-no gold">編集中</span>' +
+    (fRecipe >= 0 ? '<div class="ml-hd"><span class="ml-no gold">編集中　' + escapeHtml(mealRecipeWork.name) + '</span>' +
+    '<button type="button" class="ex-edit" onclick="mealCancelRecipeEdit()">キャンセル</button></div>'
+      : fEdit >= 0 ? '<div class="ml-hd"><span class="ml-no gold">編集中</span>' +
     '<button type="button" class="ex-edit" onclick="mealCancelPresetEdit()">キャンセル</button></div>'
       : fNew ? '<div class="ml-hd"><span class="ml-no gold">新規セット</span></div>' : '') +
     '<div class="ml-bd show">' +
@@ -2236,12 +2461,15 @@ function renderMeal() {
     '<div class="ml-pf"><span>P</span><span class="set-unit pf-unit"><input id="mealP" type="text" readonly inputmode="none"><i>g</i></span></div>' +
     '<div class="ml-pf"><span>F</span><span class="set-unit pf-unit"><input id="mealF" type="text" readonly inputmode="none"><i>g</i></span></div>' +
     '<div class="ml-pf"><span>C</span><span class="set-unit pf-unit"><input id="mealC" type="text" readonly inputmode="none"><i>g</i></span></div></div>' +
-    mealItemRows(fItems, fEntry ? 'mealDelEntryEditItem' : fEdit >= 0 ? 'mealDelEditWorkItem' : fNew ? 'mealDelNewPresetItem' : 'mealDelDraftItem') +
+    (fRecipe >= 0 ? '<div class="ml-frow"><input id="recipeEditName" class="ml-namein mr-namein" type="text" maxlength="20" placeholder="料理名" autocomplete="off" value="' + escapeHtml(mealRecipeWork.name) + '" oninput="mealRecipeWorkInput(\'name\',this)">' +
+      '<span class="set-unit gin-unit"><input id="recipeEditFinished" class="ml-gin mr-fin" type="text" readonly inputmode="none" placeholder="完成重量" value="' + escapeHtml(mealRecipeWork.finished) + '" oninput="mealRecipeWorkInput(\'finished\',this)"><i>g</i></span></div>' +
+      '<div class="ml-cap">完成重量は任意です。空にすると材料合計で計算します</div>' : '') +
+    mealItemRows(fItems, fEntry ? 'mealDelEntryEditItem' : fRecipe >= 0 ? 'mealDelRecipeWorkItem' : fEdit >= 0 ? 'mealDelEditWorkItem' : fNew ? 'mealDelNewPresetItem' : 'mealDelDraftItem') +
     (fEntry ? '<div class="ml-acts"><button type="button" class="ml-addbtn" onclick="mealAddManual()">食品追加</button>' +
         '<button type="button" class="ml-go" onclick="mealEntryUpdate()">更新</button></div></div></div>'
       : '<div class="ml-acts"><button type="button" class="ml-addbtn" onclick="mealAddManual()">食品追加</button>' +
-        '<button type="button" class="ml-go" onclick="mealFormDone()">' + ((fEdit >= 0 || fNew) ? '完了' : '記録') + '</button></div></div></div>');
-  if (fEdit >= 0 || fNew) h += (mealStore.presets.length ? '<div class="hub-h ml-pset-h">セット一覧</div>' : '') + mealStore.presets.map((pr, pi) => { /* セット一覧はセット登録の時だけ出す（個別記録では二重になるため） */
+        '<button type="button" class="ml-go" onclick="mealFormDone()">' + (fSetMode ? '完了' : '記録') + '</button></div></div></div>');
+  if (fSetMode) h += (mealStore.presets.length ? '<div class="hub-h ml-pset-h">セット一覧</div>' : '') + mealStore.presets.map((pr, pi) => { /* セット一覧はセット登録の時だけ出す（個別記録では二重になるため） */
     const open = mealAcc.p === pi;
     if (mealNameEdit === pi) return '<div class="ml-card ml-pcard"><div class="ml-hd"><span class="ml-no">' + (pi + 1) + '</span>' +
       '<input id="mealNameEditIn" class="ml-nameedit" type="text" maxlength="4" value="' + escapeHtml(pr.name || '') + '" onblur="mealNameSave(' + pi + ')" onkeydown="if(event.key===\'Enter\'){this.blur();}">' +
@@ -2249,19 +2477,20 @@ function renderMeal() {
     return '<div class="ml-card ml-pcard' + (open ? ' open' : '') + '"><div class="ml-hd">' +
       '<button type="button" class="ml-grow" onclick="mealTogglePreset(' + pi + ',\'view\')"><span class="ml-no">' + (pi + 1) + '</span>' + (pr.name ? '<span class="ml-pname ml-nametap" onclick="event.stopPropagation();mealNameEditStart(' + pi + ')">' + escapeHtml(pr.name) + '</span>' : '<span class="ml-nametap empty" onclick="event.stopPropagation();mealNameEditStart(' + pi + ')">名前をつける</span>') +
       '<span class="ml-mk"><b>' + mlFmt(mealItemsKcal(pr.items)) + '</b> kcal</span></button>' +
+      '<button type="button" class="ex-edit" onclick="mealRecipeRegStart(' + pi + ')">レシピ</button>' +
       '<button type="button" class="ex-edit" onclick="mealTogglePreset(' + pi + ',\'edit\')">編集</button>' +
       '<button type="button" class="ml-icobtn" onclick="mealDelPreset(' + pi + ')" aria-label="プリセットを削除">✕</button>' +
       '<button type="button" class="ml-chevbtn" onclick="mealTogglePreset(' + pi + ',\'view\')" aria-label="セットの中身を開く"><span class="ex-toggle-icon' + (open ? ' is-open' : '') + '"></span></button></div>' +
-      '<div class="ml-bd">' + (open ? mealPresetBody(pi) : '') + '</div></div>';
-  }).join('');
-  if (!(fEdit >= 0 || fNew)) h += mealHistoryHtml(); /* セット登録の時は履歴を隠す（部品自体は残す） */
+      '<div class="ml-bd">' + (open ? mealPresetBody(pi) + (mealRecipeReg === pi ? mealRecipeRegPanel(pi) : '') : '') + '</div></div>';
+  }).join('') + mealRecipesHtml();
+  if (!fSetMode) h += mealHistoryHtml(); /* セット登録の時は履歴を隠す（部品自体は残す） */
   body.innerHTML = h;
   mealCandReset();
   mealStore.presets.forEach((pr, pi) => { window['mealDelPresetItem_' + pi] = ii => { mealMut(() => { mealStore.presets[pi].items.splice(ii, 1); }); renderMeal(); }; });
 }
 let mealEditWork = null;      /* preset edit working copy */
 let mealNameEdit = -1;        /* list name-editing preset index */
-function mealResetMode() { mealNewPreset = null; mealEditPreset = -1; mealEditWork = null; mealNameEdit = -1; mealAcc = { e: -1, p: -1, pm: '' }; }
+function mealResetMode() { mealNewPreset = null; mealEditPreset = -1; mealEditWork = null; mealNameEdit = -1; mealRecipeReg = -1; mealRecipeOpen = -1; mealRecipeGram = ''; mealEditRecipe = -1; mealRecipeWork = null; mealAcc = { e: -1, p: -1, pm: '' }; }
 window.mealCancelPresetEdit = function () { mealEditPreset = -1; mealEditWork = null; mealNewPreset = { name: '', items: [] }; renderMeal(); }; /* キャンセルでもセット登録に残る（空の新規セットへ） */
 window.mealDelEditWorkItem = function (ii) { if (mealEditWork) { mealEditWork.items.splice(ii, 1); renderMeal(); } };
 function mealNameCommit(pi) { const i = document.getElementById('mealNameEditIn'); const v = i ? i.value.trim().slice(0, 4) : (mealStore.presets[pi] ? mealStore.presets[pi].name : ''); let ok = true; if (mealStore.presets[pi] && mealStore.presets[pi].name !== v) ok = mealMut(() => { mealStore.presets[pi].name = v; }); mealNameEdit = -1; return ok; }
@@ -2288,7 +2517,7 @@ function mealHistoryHtml() {
 window.mealHistStep = function (n) { mealHistDays = Math.max(5, mealHistDays + n); renderMeal(); };
 window.mealTabMode = function (mode) {
   if (mode === 'preset') {
-    if (mealEditEntry || mealEditPreset >= 0 || mealNewPreset) return;
+    if (mealEditEntry || mealEditPreset >= 0 || mealEditRecipe >= 0 || mealNewPreset) return;
     mealNewPreset = { name: '', items: [] };
     mealNameEdit = -1;
     mealAcc = { e: -1, p: -1, pm: '' };
@@ -2353,7 +2582,7 @@ window.mealToggleEntry = function (ei) {
 window.mealTogglePreset = function (pi, mode) {
   if (mode === 'edit') {
     if (mealEditPreset === pi) { mealEditPreset = -1; mealEditWork = null; }
-    else { mealEditPreset = pi; mealEditWork = { items: JSON.parse(JSON.stringify(mealStore.presets[pi].items)) }; mealEditEntry = null; mealNewPreset = null; mealNameEdit = -1; mealAcc = { e: -1, p: -1, pm: '' }; }
+    else { mealEditPreset = pi; mealEditWork = { items: JSON.parse(JSON.stringify(mealStore.presets[pi].items)) }; mealEditEntry = null; mealNewPreset = null; mealEditRecipe = -1; mealRecipeWork = null; mealRecipeReg = -1; mealNameEdit = -1; mealAcc = { e: -1, p: -1, pm: '' }; }
     renderMeal();
     if (mealEditPreset === pi) { const b = document.getElementById('mealBody'); if (b) setTimeout(() => { b.scrollTop = 0; }, 30); }
     return;
@@ -2369,7 +2598,7 @@ window.mealTogglePreset = function (pi, mode) {
       c.classList.toggle('open', o);
       const cv = c.querySelector('.ex-toggle-icon');
       if (cv) cv.classList.toggle('is-open', o);
-      if (o) { const bd = c.querySelector('.ml-bd'); if (bd) bd.innerHTML = mealPresetBody(i); }
+      if (o) { const bd = c.querySelector('.ml-bd'); if (bd) bd.innerHTML = mealPresetBody(i) + (mealRecipeReg === i ? mealRecipeRegPanel(i) : ''); }
     });
   });
 };
@@ -2393,7 +2622,7 @@ window.mealDelEntry = async function (ei) {
 };
 window.mealDelPreset = async function (pi) {
   if (!(await askConfirm('プリセット ' + (pi + 1) + ' を削除しますか？', '削除'))) return;
-  if (mealMut(() => { mealStore.presets.splice(pi, 1); })) { mealAcc.p = -1; if (mealEditPreset === pi) mealEditPreset = -1; else if (mealEditPreset > pi) mealEditPreset--; window.alert('削除した'); renderMeal(); }
+  if (mealMut(() => { mealStore.presets.splice(pi, 1); })) { mealAcc.p = -1; if (mealRecipeReg === pi) mealRecipeReg = -1; else if (mealRecipeReg > pi) mealRecipeReg--; if (mealEditPreset === pi) mealEditPreset = -1; else if (mealEditPreset > pi) mealEditPreset--; window.alert('削除した'); renderMeal(); }
 };
 window.mealAddPreset = function () {
   if (mealMut(() => { mealStore.presets.push({ items: [] }); })) {
@@ -2414,6 +2643,7 @@ function mealReadFormItem() {
 }
 function mealPushFormItem(item) {
   if (mealEditEntry) { mealEditEntry.items.push(item); return true; }
+  if (mealEditRecipe >= 0 && mealRecipeWork) { mealRecipeWork.items.push(item); return true; }
   if (mealNewPreset) { mealNewPreset.items.push(item); return true; }
   if (mealEditPreset >= 0 && mealEditWork) { mealEditWork.items.push(item); return true; }
   mealDraft.items.push(item);
@@ -2431,6 +2661,24 @@ window.mealFormDone = function () {
   if (nameEmpty && hasNums) { window.alert('食品名を入れて'); return; }
   const item = mealReadFormItem();
   if (item && !mealPushFormItem(item)) return;
+  if (mealEditRecipe >= 0) {
+    const ri = mealEditRecipe, wk = mealRecipeWork;
+    if (!wk || !wk.items.length) { window.alert('食品が入ってない'); return; }
+    const name = String(wk.name || '').trim().slice(0, 20);
+    if (!name) { window.alert('料理名を入れて'); return; }
+    const fin = recipeParseFinished(wk.finished);
+    if (!fin.ok) { window.alert('完成重量は1〜10000gで入れてください'); return; }
+    if (mealRecipes().some((r, i) => i !== ri && r.name === name)) { window.alert('同じ名前のマイレシピがあります'); return; }
+    const per = recipePer100(wk.items, fin.value);
+    if (!per) { window.alert('材料のグラムを入れてください'); return; }
+    const recipe = { name: name, items: wk.items, finishedG: fin.value,
+      per100: { kcal: per.kcal, p: per.p, f: per.f, c: per.c, mi: per.mi, miPartial: per.miPartial } };
+    if (!mealMut(() => { mealStore.recipes[ri] = recipe; })) { renderMeal(); return; }
+    mealEditRecipe = -1; mealRecipeWork = null; mealAcc = { e: -1, p: -1, pm: '' };
+    mealNewPreset = { name: '', items: [] }; mealRecipeOpen = ri; mealRecipeGram = '';
+    window.alert('更新した');
+    renderMeal(); return;
+  }
   if (mealNewPreset) {
     const np = mealNewPreset;
     if (!np.items.length) { window.alert('食品が入ってない'); return; }
@@ -2946,7 +3194,7 @@ timerSync();
    ・入力欄は readonly。タップで金枠ハイライト＋画面下にテンキー
    ・. は kg のときだけ有効（1回だけ／小数点以下は2桁まで）
    ・完了：kg → 同じ行の回へ移動（テンキーは開いたまま）／回・分 → 閉じる ===== */
-const PAD_SEL = '.weight-input, .reps-input, #cardioMinutes, #hiitWork, #hiitRest, #hiitRounds, #mealG, #mealP, #mealF, #mealC, #suppG, #stockTotal, #stockDaily';
+const PAD_SEL = '.weight-input, .reps-input, #cardioMinutes, #hiitWork, #hiitRest, #hiitRounds, #mealG, #mealP, #mealF, #mealC, #suppG, #stockTotal, #stockDaily, .mr-gin, .mr-fin';
 const CARDIO_MAX = 1440;
 const padEl = document.createElement('div');
 padEl.id = 'numpad';
@@ -2968,11 +3216,11 @@ padEl.innerHTML =
   '<button type="button" class="np-k np-w2 np-ok" data-k="ok">完了</button>';
 document.body.appendChild(padEl);
 let padInput = null;
-const padKind = el => (el.id === 'stockTotal' || el.id === 'stockDaily') ? 'amt' : (el.id === 'mealG' || el.id === 'suppG') ? 'g' : (el.id === 'mealP' || el.id === 'mealF' || el.id === 'mealC') ? 'pfc' : el.id === 'cardioMinutes' ? 'min' : el.id === 'bdKcal' ? 'kcal' : (el.id === 'hiitWork' || el.id === 'hiitRest') ? 'sec' : el.id === 'hiitRounds' ? 'round' : el.classList.contains('weight-input') ? 'kg' : 'rep';
+const padKind = el => (el.id === 'stockTotal' || el.id === 'stockDaily') ? 'amt' : el.classList.contains('mr-fin') ? 'fg' : (el.id === 'mealG' || el.id === 'suppG' || el.classList.contains('mr-gin')) ? 'g' : (el.id === 'mealP' || el.id === 'mealF' || el.id === 'mealC') ? 'pfc' : el.id === 'cardioMinutes' ? 'min' : el.id === 'bdKcal' ? 'kcal' : (el.id === 'hiitWork' || el.id === 'hiitRest') ? 'sec' : el.id === 'hiitRounds' ? 'round' : el.classList.contains('weight-input') ? 'kg' : 'rep';
 function padLimitOk(kind, str) {
   const n = parseFloat(str);
   if (!isFinite(n)) return false;
-  return kind === 'kg' ? n <= LIMITS.weight : kind === 'rep' ? n <= LIMITS.reps : kind === 'kcal' ? n <= 6000 : kind === 'sec' ? n <= 3600 : kind === 'round' ? n <= 99 : kind === 'g' ? n <= 2000 : kind === 'pfc' ? n <= 999 : kind === 'amt' ? n <= 999999 : n <= CARDIO_MAX;
+  return kind === 'kg' ? n <= LIMITS.weight : kind === 'rep' ? n <= LIMITS.reps : kind === 'kcal' ? n <= 6000 : kind === 'sec' ? n <= 3600 : kind === 'round' ? n <= 99 : kind === 'g' ? n <= 2000 : kind === 'fg' ? n <= 10000 : kind === 'pfc' ? n <= 999 : kind === 'amt' ? n <= 999999 : n <= CARDIO_MAX;
 }
 function syncPad() {
   const dot = padEl.querySelector('[data-k="dot"]');
@@ -5671,6 +5919,7 @@ window.PPLTest = {
   sanitizeCardios: (typeof sanitizeCardios === 'function') ? sanitizeCardios : null,
   sanitizeHiitDays: (typeof sanitizeHiitDays === 'function') ? sanitizeHiitDays : null,
   sanitizeMeals: (typeof sanitizeMeals === 'function') ? sanitizeMeals : null,
+  recipePer100: recipePer100, recipePortionItem: recipePortionItem, recipeParseFinished: recipeParseFinished, microHtml: microHtml,
   mealDayKcal: (typeof mealDayKcal === 'function') ? mealDayKcal : null,
   hiitSeconds: (typeof hiitSeconds === 'function') ? hiitSeconds : null,
   sanitizeDayPpl: (typeof sanitizeDayPpl === 'function') ? sanitizeDayPpl : null,

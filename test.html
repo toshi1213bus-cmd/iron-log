@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v323';
+const APP_VER = 'v324';
 const EXPECTED_FILES = [
-  { name: 'index.html', size: 22950, hash: '8c0169afbdb6' },
-  { name: 'app-core.js', size: 86990, hash: '8414e66257ae' },
+  { name: 'index.html', size: 23507, hash: '625ff96957f0' },
+  { name: 'app-core.js', size: 88975, hash: '964904508ef3' },
   { name: 'foods-data.js', size: 106505, hash: '79124005891c' },
-  { name: 'extras.js', size: 530158, hash: '2521ee00b12c' },
-  { name: 'theme.css', size: 172885, hash: 'c5fc2308059a' },
+  { name: 'extras.js', size: 546709, hash: 'f6c5b4a71642' },
+  { name: 'theme.css', size: 173561, hash: 'b94c32f7fb40' },
   { name: 'bg.css', size: 1896111, hash: '9595c16a2579', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: '9a7c5ea07c8c' }
+  { name: 'sw.js', size: 7799, hash: '80f73cf54d82' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -302,7 +302,45 @@ async function main() {
     [{ d: '2026-11-26', name: '休0', w: 30, r: 0, n: 6 }, { d: '2026-11-27', name: 'タバタ', w: 20, r: 10, n: 8 }, { d: '2026-11-27', name: '変' }]));
   test('HIITセット時間の計算', () => eq([T.hiitSeconds({ w: 20, r: 10, n: 8 }), T.hiitSeconds({ w: 30, r: 15, n: 10 }), T.hiitSeconds({ name: 'タバタ' })], [230, 435, null]));
   test('食事データの検証', () => eq(T.sanitizeMeals({ presets: [{ name: '朝ごはん', items: [{ name: 'ごはん', kcal: 156, p: 2.5, f: 0.3, c: 37.1, g: 150, label: '1杯（150g）' }] }, { items: [] }, 'x'], days: { '2026-11-28': [{ items: [{ name: 'ゆで卵', kcal: 134, p: 12.5, f: 10.4, c: 0.3, g: 50, label: '1個（50g）' }] }, { items: [] }], '2026-02-30': [{ items: [{ name: 'x', kcal: 1, p: 0, f: 0, c: 0, g: 10 }] }], '2026-11-27': [{ items: [{ name: '悪', kcal: 99999, p: 0, f: 0, c: 0, g: 10 }] }] } }),
-    { presets: [{ name: '朝ごはん', items: [{ name: 'ごはん', kcal: 156, p: 2.5, f: 0.3, c: 37.1, g: 150, label: '1杯（150g）' }] }, { name: '', items: [] }], days: { '2026-11-28': [{ items: [{ name: 'ゆで卵', kcal: 134, p: 12.5, f: 10.4, c: 0.3, g: 50, label: '1個（50g）' }] }] } }));
+    { presets: [{ name: '朝ごはん', items: [{ name: 'ごはん', kcal: 156, p: 2.5, f: 0.3, c: 37.1, g: 150, label: '1杯（150g）' }] }, { name: '', items: [] }], recipes: [], days: { '2026-11-28': [{ items: [{ name: 'ゆで卵', kcal: 134, p: 12.5, f: 10.4, c: 0.3, g: 50, label: '1個（50g）' }] }] } }));
+  test('マイレシピの検証と旧データ互換', () => {
+    const mi9 = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+    const out = T.sanitizeMeals({ presets: [], recipes: [
+      { name: ' うちのカレー ', items: [{ name: '鶏', kcal: 100, p: 20, f: 2, c: 0, g: 100 }], finishedG: 800, per100: { kcal: 150, p: 10, f: 5, c: 8, mi: mi9, miPartial: true } },
+      { name: 'うちのカレー', items: [{ name: 'x', kcal: 1, p: 0, f: 0, c: 0, g: 1 }], finishedG: null, per100: { kcal: 1, p: 0, f: 0, c: 0, mi: mi9 } },
+      { name: '壊れた', items: [{ name: 'x', kcal: 1, p: 0, f: 0, c: 0, g: 1 }], finishedG: 0, per100: { kcal: 1, p: 0, f: 0, c: 0, mi: [1, 2] } }
+    ], days: { '2026-01-01': [{ items: [
+      { name: 'うちのカレー', kcal: 450, p: 30, f: 15, c: 24, g: 300, mi: mi9.map(v => v * 3), miPartial: true },
+      { name: '旧記録', kcal: 80, p: 6, f: 5, c: 0, g: 50 }
+    ] }] } });
+    return out.recipes.length === 1 && out.recipes[0].name === 'うちのカレー' && out.recipes[0].finishedG === 800 &&
+      eq(out.days['2026-01-01'][0].items[0].mi, mi9.map(v => v * 3)) && out.days['2026-01-01'][0].items[0].miPartial === true &&
+      !('mi' in out.days['2026-01-01'][0].items[1]);
+  });
+  test('マイレシピ換算（完成重量・材料合計・小分け）', () => {
+    const items = [
+      { name: '存在しない手入力材料', kcal: 600, p: 30, f: 20, c: 60, g: 400 },
+      { name: '存在しない手入力材料2', kcal: 600, p: 30, f: 20, c: 60, g: 400 }
+    ];
+    const byTotal = T.recipePer100(items, null);
+    const heavier = T.recipePer100(items, 1000);
+    const lighter = T.recipePer100(items, 600);
+    const portion = T.recipePortionItem({ name: 'うちのカレー', per100: byTotal }, 300);
+    return byTotal.totalG === 800 && byTotal.kcal === 150 && byTotal.p === 7.5 && byTotal.miPartial === true &&
+      heavier.kcal === 120 && lighter.kcal === 200 &&
+      portion.kcal === 450 && portion.p === 22.5 && portion.g === 300 && portion.miPartial === true &&
+      T.recipeParseFinished('').value === null && !T.recipeParseFinished('0').ok &&
+      !T.recipeParseFinished('-5').ok && !T.recipeParseFinished('10001').ok && T.recipeParseFinished('10000').value === 10000;
+  });
+  test('バックアップにマイレシピが含まれる', () => {
+    const recipe = { name: 'うちのカレー', items: [{ name: '鶏', kcal: 100, p: 20, f: 2, c: 0, g: 100 }], finishedG: null,
+      per100: { kcal: 100, p: 20, f: 2, c: 0, mi: [1, 2, 3, 4, 5, 6, 7, 8, 9], miPartial: false } };
+    T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {}, mealStore: { presets: [], recipes: [recipe], days: {} } });
+    const b = T.buildBackupData();
+    const back = T.sanitizeMeals(JSON.parse(JSON.stringify(b.meals)));
+    T.swap(fx);
+    return eq(back.recipes, [Object.assign({}, recipe, { items: [Object.assign({}, recipe.items[0], { label: '100g' })] })]);
+  });
   test('曜日タイプの検証', () => eq(T.sanitizeDayPpl({ '2026-01-05': 'PUSH', '2026-02-30': 'PULL', '2026-01-06': 'XXX' }), { '2026-01-05': 'PUSH' }));
   test('分割定義の並び', () => { const d = T.splitDef(); return eq(d.days, ['PUSH', 'PULL', 'LEGS', 'OTHER']) && eq(d.analysisDays, ['PUSH', 'PULL', 'LEGS']); });
   test('分割IDの検証', () => T.sanitizeSplitId('PPL') === 'PPL' && T.sanitizeSplitId('XXX') === 'PPL' && T.sanitizeSplitId(null) === 'PPL' && T.sanitizeSplitId(123) === 'PPL');
