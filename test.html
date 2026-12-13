@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v319';
+const APP_VER = 'v320';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 22950, hash: '8c0169afbdb6' },
   { name: 'app-core.js', size: 86990, hash: '8414e66257ae' },
   { name: 'foods-data.js', size: 106505, hash: '79124005891c' },
-  { name: 'extras.js', size: 529344, hash: '27ba12dec137' },
-  { name: 'theme.css', size: 171868, hash: 'e6f62f971d93' },
+  { name: 'extras.js', size: 529429, hash: 'a4a145448111' },
+  { name: 'theme.css', size: 171953, hash: '88034a986b50' },
   { name: 'bg.css', size: 1896111, hash: '9595c16a2579', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: '36228ba14d6b' }
+  { name: 'sw.js', size: 7799, hash: '64a0724ac478' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -1870,17 +1870,40 @@ async function main() {
     T.swap(fx); T.renderTop();
     return okShow && okView && okRec;
   });
-  test('トップ再配置（回復円・グラフ・下バー保存済み）', () => {
+  test('トップ再配置（回復円・グラフ・下バー保存済み）', async () => {
     const doc = W.document;
+    /* 実機で状態依存に落ちないよう、測る前に表示状態を普段のトップへ揃える（v320）。
+       月表示・過去週・カード押下アニメーション・トップ非表示が残っていると、
+       見た目が正常でも幾何の判定だけ落ちるため */
+    const tp = doc.getElementById('topPage'); if (tp) tp.classList.remove('hidden');
+    const tn = doc.getElementById('topNav'); if (tn) tn.classList.remove('hidden');
+    doc.querySelectorAll('.top-pressed').forEach(e => e.classList.remove('top-pressed'));
+    const calTitle = doc.querySelector('#calendarCard .cal-title');
+    if (calTitle && calTitle.getAttribute('aria-expanded') === 'true' && W.calToggle) W.calToggle(); /* 月表示→1週間 */
+    for (let k = 0; k < 60; k++) { /* 過去週にいたら今週まで戻す（未来・今日の部位名が出る週） */
+      const cal0 = doc.getElementById('calendarCard');
+      if (!cal0 || cal0.querySelectorAll('.cal-part').length >= 1) break;
+      const btns = cal0.querySelectorAll('.cal-head button');
+      const nextBtn = btns[btns.length - 1];
+      if (!nextBtn || nextBtn.disabled || !W.calShift) break;
+      W.calShift(1);
+    }
+    if (doc.fonts && doc.fonts.ready) { try { await Promise.race([doc.fonts.ready, new Promise(r => setTimeout(r, 1500))]); } catch (e) {} }
+    await new Promise(r => setTimeout(r, 300)); /* 押下・表示アニメーションの完了待ち */
     T.swap({ workouts: [{ id: 'k1', name: 'ベンチプレス', dateStr: iso(-1), setList: [{ weight: 60, reps: 10 }] }], cardios: [], dayPplMap: { [iso(-1)]: 'OTHER' }, goalsData: {} });
     T.setSplit('PPL', null); T.setViewSplit('PPL'); T.renderTop();
     const vs = doc.getElementById('topViewSplit'), top = doc.getElementById('topToday');
     const rv = vs.getBoundingClientRect(), rt = top.getBoundingClientRect();
     const okDuo = Math.abs(rv.top - rt.top) <= 1 && Math.abs(rv.height - rt.height) <= 1 && rv.right <= rt.left + 1;
     const rec = doc.getElementById('topRecovery'), graph = doc.getElementById('topGraph');
+    const circs = rec ? Array.from(rec.querySelectorAll('.rc-circ')) : [];
     const okSections = !doc.getElementById('topCond') && !!rec && !!graph &&
-      rec.querySelectorAll('.rc-circ').length === 4 && graph.textContent.includes('体重・摂取kcal推移') &&
+      circs.length === 4 && graph.textContent.includes('体重・摂取kcal推移') &&
       rec.getBoundingClientRect().bottom <= rv.top + 1 && graph.getBoundingClientRect().top >= rv.bottom - 1;
+    /* 左右の端の円が金枠カードの左右端に合っているか（v320） */
+    const cFirst = circs.length ? circs[0].getBoundingClientRect() : null;
+    const cLast = circs.length ? circs[circs.length - 1].getBoundingClientRect() : null;
+    const okCircEdges = !!cFirst && Math.abs(cFirst.left - rv.left) <= 1 && Math.abs(cLast.right - rt.right) <= 1;
     const nav = doc.getElementById('topNav');
     const kids = Array.from(nav.children);
     const cr = nav.querySelector('.nav-c').getBoundingClientRect();
@@ -1888,8 +1911,14 @@ async function main() {
       Math.abs((cr.left + cr.right) / 2 - W.innerWidth / 2) <= 1 && !doc.getElementById('saveMark') && !doc.getElementById('persistMark');
     const cal = doc.getElementById('calendarCard');
     const okCal = cal.querySelectorAll('.cal-d').length === 7 && cal.querySelectorAll('.cal-part').length >= 1;
+    const detail = 'duo=' + okDuo + '(dTop' + (rv.top - rt.top).toFixed(1) + '/dH' + (rv.height - rt.height).toFixed(1) + ')' +
+      ' sections=' + okSections + '(円' + circs.length + ')' +
+      ' circEdges=' + okCircEdges + (cFirst ? '(左差' + (cFirst.left - rv.left).toFixed(1) + '/右差' + (cLast.right - rt.right).toFixed(1) + ')' : '') +
+      ' nav=' + okNav + '(子' + kids.length + '/中心差' + (((cr.left + cr.right) / 2) - W.innerWidth / 2).toFixed(1) + ')' +
+      ' cal=' + okCal + '(マス' + cal.querySelectorAll('.cal-d').length + '/部位名' + cal.querySelectorAll('.cal-part').length + ')';
     T.swap(fx); T.renderTop();
-    return okDuo && okSections && okNav && okCal;
+    if (!(okDuo && okSections && okCircEdges && okNav && okCal)) throw new Error(detail);
+    return true;
   });
   test('矢印で今日の部位が一周し、トップ・目印・ホームが揃う', () => {
     /* 右で次へ・左で前へ、一周する（PUSHの左はOther）。実際のクリックでもセクション遷移（enterFitness）に
