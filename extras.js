@@ -1565,6 +1565,38 @@ window.topCardGo = function (kind, ev) {
     else enterMealMode();
   }, 230);
 };
+/* 体重・睡眠・疲労度の3マス（v305）。表示のみ。最新記録が今日でない日は日付を出し、警告は枠内最上段 */
+function topCondHtml() {
+  const today = dstr(new Date());
+  const dateLb = d => d === today ? '' : '<span class="tc-date">' + Number(d.slice(5, 7)) + '/' + Number(d.slice(8, 10)) + '</span>';
+  const warns = [];
+  if (typeof stockStore !== 'undefined' && Array.isArray(stockStore)) {
+    stockStore.forEach(it => {
+      if (!it) return;
+      const c = stockCalc(it);
+      if (c.remain <= 0) warns.push(escapeHtml(String(it.name || '')) + ' なくなった');
+      else if (c.daysLeft <= 14) warns.push(escapeHtml(String(it.name || '')) + ' 残りあと' + c.daysLeft + '日分');
+    });
+  }
+  let wHtml = '<div class="tc-val tc-none">未記録</div>';
+  if (weightData.length) {
+    const lw = weightData[weightData.length - 1], pw = weightData[weightData.length - 2];
+    let df = '';
+    if (pw) { const d = Math.round((lw.kg - pw.kg) * 10) / 10; df = '<span class="tc-sub">前回 ' + (d > 0 ? '+' : d < 0 ? '−' : '±') + Math.abs(d).toFixed(1) + '</span>'; }
+    wHtml = '<div class="tc-val">' + lw.kg + '<span class="tc-unit">kg</span>' + dateLb(lw.d) + '</div>' + df;
+  }
+  let sHtml = '<div class="tc-val tc-none">未記録</div>';
+  if (sleepData.length) { const ls = sleepData[sleepData.length - 1];
+    sHtml = '<div class="tc-val">' + ls.h + '<span class="tc-unit">時間</span>' + dateLb(ls.d) + '</div>'; }
+  let fHtml = '<div class="tc-val tc-none">未記録</div>';
+  if (fatigueData.length) { const lf = fatigueData[fatigueData.length - 1];
+    fHtml = '<div class="tc-val">' + (['なし', '少し', '強い'][lf.f] || '') + dateLb(lf.d) + '</div>'; }
+  return (warns.length ? '<div class="tc-warn">' + warns.join('・') + '</div>' : '') +
+    '<div class="tc-grid">' +
+    '<div class="tc-cell"><div class="tc-h">体重</div>' + wHtml + '</div>' +
+    '<div class="tc-cell"><div class="tc-h">睡眠</div>' + sHtml + '</div>' +
+    '<div class="tc-cell"><div class="tc-h">疲労度</div>' + fHtml + '</div></div>';
+}
 function renderTop() {
   const sub = document.getElementById('topToday');
   if (!sub) return;
@@ -1579,10 +1611,11 @@ function renderTop() {
      （有酸素・HIIT のみの日は出す。記録後の付け替えは従来通りカレンダーの日シートから）。
      セクション自体がボタン（enterFitness）なので、矢印は span にして伝播を止める（button の入れ子にしない）。
      出さない時も空きを残して部位名の位置を跳ねさせない */
-  const showArrows = !viewing && !workouts.some(w => w.dateStr === today);
-  const arrowHtml = (dir, cls, label, glyph) => showArrows
+  const arrowsOn = !viewing && !workouts.some(w => w.dateStr === today);
+  /* 矢印は常設（v305）。効かない時は薄表示で、押してもカード側の入口として働く */
+  const arrowHtml = (dir, cls, label, glyph) => arrowsOn
     ? '<span class="tt-arrow ' + cls + '" role="button" aria-label="' + label + '" onpointerdown="event.stopPropagation();document.getElementById(\'topToday\').classList.add(\'no-glow\')" onpointerup="document.getElementById(\'topToday\').classList.remove(\'no-glow\')" onpointercancel="document.getElementById(\'topToday\').classList.remove(\'no-glow\')" onpointerleave="document.getElementById(\'topToday\').classList.remove(\'no-glow\')" onclick="event.stopPropagation();shiftTodayType(' + dir + ')">' + glyph + '</span>'
-    : '<span class="tt-arrow ' + cls + ' tt-arrow-off" aria-hidden="true"></span>';
+    : '<span class="tt-arrow ' + cls + ' tt-arrow-off" aria-hidden="true">' + glyph + '</span>';
   /* 進捗「○/○ 種目完了」は部位の説明文（例：胸・肩・三頭）の右に出す（見出し行の右端に進捗と完遂朱印が並ぶとゴチャゴチャするため）。
      全部完了したら進捗は消えて、同じ場所に完遂朱印が出る。
      メニューが空の時の入力の案内は、部位名と説明文の長さで横に付いたり折り返したりしないよう、
@@ -1594,35 +1627,8 @@ function renderTop() {
     (allDone ? TT_MEDAL_HTML : '') +
     arrowHtml(1, 'tt-arrow-next', '次の部位へ', '›') +
     (names.length ? '' : '<span class="tt-prog tt-prog-empty">種目を入力してください</span>') + '</span>';
-  const tk = document.getElementById('topTicker');
-  if (tk) {
-    const items = [];
-    const warns = []; /* サプリ残量の警告（残り14日分以下を先頭に流す。注文が届くまでの時間を見込む） */
-    if (typeof stockStore !== 'undefined' && Array.isArray(stockStore)) {
-      stockStore.forEach(it => {
-        if (!it) return;
-        const c = stockCalc(it);
-        if (c.remain <= 0) warns.push('<span class="tk-warn">' + escapeHtml(String(it.name || '')) + ' なくなった</span>');
-        else if (c.daysLeft <= 14) warns.push('<span class="tk-warn">' + escapeHtml(String(it.name || '')) + ' 残りあと' + c.daysLeft + '日分</span>');
-      });
-    }
-    if (weightData.length) {
-      const lw = weightData[weightData.length - 1], pw = weightData[weightData.length - 2];
-      let t = '体重 ' + lw.kg + 'kg';
-      if (pw) { const df = Math.round((lw.kg - pw.kg) * 10) / 10; t += '（前回 ' + (df > 0 ? '+' : df < 0 ? '−' : '±') + Math.abs(df).toFixed(1) + '）'; }
-      items.push(t);
-    }
-    if (sleepData.length) items.push('睡眠 ' + sleepData[sleepData.length - 1].h + '時間');
-    if (fatigueData.length) { const fl = ['なし', '少し', '強い'][fatigueData[fatigueData.length - 1].f]; if (fl) items.push('疲労感 ' + fl); }
-    const parts = warns.concat(items);
-    if (parts.length) {
-      const html = parts.join('　・　') + '　・　';
-      const plainLen = parts.map(x => x.replace(/<[^>]*>/g, '')).join('　・　').length + 3;
-      const dur = Math.max(10, Math.round(plainLen * 0.44)); /* 流れる速さは今までより約2割速く */
-      tk.innerHTML = '<span class="tk-track" style="animation-duration:' + dur + 's"><span>' + html + '</span><span>' + html + '</span></span>';
-      tk.style.display = '';
-    } else { tk.innerHTML = ''; tk.style.display = 'none'; }
-  }
+  const tc = document.getElementById('topCond');
+  if (tc) tc.innerHTML = topCondHtml();
   const pb = document.getElementById('topProfBadge');
   if (pb) { const nn = achNewCount(achievements()); pb.textContent = nn > 0 ? '＋' + nn : ''; pb.style.display = nn > 0 ? '' : 'none'; }
   const tm = document.getElementById('topMeal');
@@ -3240,17 +3246,11 @@ function daysLineOf(def) { return def.days.map(t => DAY_LINE_LABEL[t] || t).join
    カード全体のタップで選択ダイアログを開き、見る分割だけを切り替える（使う分割・保存には効かない） */
 function viewSplitHtml() {
   const vd = viewDef();
-  /* 目印：回し方の並びの中で今日の部位だけ金色＋太字。見るモードではその分割での「今日」に付ける。普段から常に出す */
-  const curType = viewSplitId !== splitId ? todayTypeForView(viewSplitId) : todayType(true);
-  const line = vd.days.map(t => '<span class="vs-day' + (t === curType ? ' cur' : '') + '">' + (DAY_LINE_LABEL[t] || t) + '</span>').join(' → ');
-  let h = '<div class="vs-head"><div class="mh-h">現在の分割</div>' +
+  const viewing = viewSplitId !== splitId;
+  return '<div class="vs-head"><div class="mh-h">現在の分割</div>' +
     '<span class="top-act">切替 ⇄</span></div>' +
-    '<div class="vs-main"><span class="vs-name">' + vd.name + '</span><span class="vs-line">' + line + '</span></div>';
-  if (viewSplitId !== splitId) {
-    /* 今日の部位そのものが見る分割の今日で出る（renderTop）ので、ここは「表示中である旨＋記録先」だけに絞る（今日の二重表示にしない） */
-    h += '<div class="vs-note">' + vd.name + ' を表示しています。記録は ' + splitDef().name + ' で行います。</div>';
-  }
-  return h;
+    '<div class="vs-main"><span class="vs-name">' + vd.name + '</span></div>' +
+    '<div class="vs-note">' + (viewing ? '表示中（記録は ' + splitDef().name + '）' : '使用中') + '</div>';
 }
 /* 分割選択の表示順（定義の並びとは別。選択画面の2か所だけこの順で出す。将来分割が増えたら末尾に付く） */
 const SPLIT_PICK_ORDER = ['BRO', 'PPL', 'UL', 'FB'].filter(id => SPLITS[id])

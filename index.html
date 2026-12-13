@@ -24,9 +24,11 @@
 <!-- ================= トップページ（玄関。カレンダー＋筋トレ／食事／設定の入口） ================= -->
 <div id="topPage">
   <div id="calendarCard" class="bg-gray-800 border border-gray-700 rounded-2xl p-3.5"></div>
-  <div id="topTicker"></div> <!-- 掲示板は表示のみ（タップで飛ばない） -->
-  <div id="topViewSplit" role="button" tabindex="0" aria-label="表示する分割を切り替える" onclick="topCardGo('split',event)" onkeydown="topCardGo('split',event)"></div> <!-- 表示する分割の切り替え（見るだけ。記録は使う分割で行う）。カード全体タップで選択ダイアログ -->
-  <button type="button" id="topToday" onclick="topCardGo('today',event)"></button>
+  <div id="topCond"></div> <!-- 体重・睡眠・疲労度の3マス（表示のみ。警告は枠内最上段） -->
+  <div class="top-duo">
+    <div id="topViewSplit" role="button" tabindex="0" aria-label="表示する分割を切り替える" onclick="topCardGo('split',event)" onkeydown="topCardGo('split',event)"></div> <!-- 表示する分割の切り替え（見るだけ。記録は使う分割で行う）。カード全体タップで選択ダイアログ -->
+    <button type="button" id="topToday" onclick="topCardGo('today',event)"></button>
+  </div>
   <div id="topMeal" role="button" tabindex="0" aria-label="食事ページを開く" onclick="topCardGo('meal',event)" onkeydown="topCardGo('meal',event)"></div>
 </div>
 

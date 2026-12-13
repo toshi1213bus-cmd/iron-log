@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v304';
+const APP_VER = 'v305';
 const EXPECTED_FILES = [
-  { name: 'index.html', size: 23030, hash: 'a52558130cc3' },
+  { name: 'index.html', size: 23093, hash: '4f9180522def' },
   { name: 'app-core.js', size: 86990, hash: '8414e66257ae' },
   { name: 'foods-data.js', size: 85251, hash: '9f70f105e1ed' },
-  { name: 'extras.js', size: 520959, hash: 'f027c43c9e22' },
-  { name: 'theme.css', size: 163880, hash: '3e69db76b84e' },
+  { name: 'extras.js', size: 520727, hash: '16279e31fd58' },
+  { name: 'theme.css', size: 165078, hash: '5f168f188413' },
   { name: 'bg.css', size: 1896111, hash: '9595c16a2579', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: 'a08454066a8d' }
+  { name: 'sw.js', size: 7799, hash: '7a5f06c62453' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -787,19 +787,18 @@ async function main() {
     const head = sec ? sec.querySelector('.mh-h').textContent : '';
     const pick = sec ? sec.querySelector('.vs-head .top-act').textContent : '';
     const nameP = sec ? sec.querySelector('.vs-name').textContent : '';
-    const lineP = sec ? sec.querySelector('.vs-line').textContent : '';
+    const noteP = sec ? sec.querySelector('.vs-note').textContent : '';
+    const noLine = !sec.querySelector('.vs-line'); /* 回し方は外した（v305） */
     const todayP = doc.getElementById('topToday').textContent;
     T.setViewSplit('UL'); T.renderTop();
     const nameU = sec ? sec.querySelector('.vs-name').textContent : '';
-    const lineU = sec ? sec.querySelector('.vs-line').textContent : '';
-    const note = sec ? sec.textContent : '';
+    const noteU = sec ? sec.querySelector('.vs-note').textContent : '';
     const todayU = doc.getElementById('topToday').textContent;
     T.setViewSplit('PPL'); T.renderTop();
     const todayBack = doc.getElementById('topToday').textContent;
-    return head === '現在の分割' && pick === '切替 ⇄' && !sec.querySelector('.vs-head button') && nameP === 'PPL' && lineP === 'PUSH → PULL → LEGS → Other' &&
-      nameU === 'Upper / Lower' && lineU === 'Upper → Lower → Other' &&
-      note.includes('Upper / Lower を表示しています') && note.includes('記録は PPL で行います') &&
-      !note.includes('の今日：') && todayP.includes('PUSH') && todayU.includes('UPPER') && todayP !== todayU && todayBack === todayP;
+    return head === '現在の分割' && pick === '切替 ⇄' && !sec.querySelector('.vs-head button') && nameP === 'PPL' && noteP === '使用中' && noLine &&
+      nameU === 'Upper / Lower' && noteU === '表示中（記録は PPL）' &&
+      todayP.includes('PUSH') && todayU.includes('UPPER') && todayP !== todayU && todayBack === todayP;
   });
   test('分割選択モーダルで見る分割を切り替える', () => {
     const doc = W.document;
@@ -1820,104 +1819,70 @@ async function main() {
     return ok === true && T.data().workouts.length === n + 1 && saved.some(w => w.id === 'zz8');
   });
 
-  test('回し方の並びの組み立てがdaysLineと一致し、目印は今日の部位だけ', () => {
-    /* 対応表から組み立てた並び＝定義の daysLine（全分割）。目印（.vs-day.cur）は今日の部位の1つだけに付き、
-       見るモードでは見ている分割の「今日」に付く。並びの文字列自体は従来と一致する */
+  test('回し方の並びの組み立てがdaysLineと一致する', () => {
     const doc = W.document;
     const okLine = ['PPL', 'UL', 'FB', 'BRO'].every(id => T.daysLineOf(T.splits[id]) === T.splits[id].daysLine);
-    T.swap({ workouts: [{ id: 'k1', name: 'ベンチプレス', dateStr: iso(-1), setList: [{ weight: 60, reps: 10 }] }], cardios: [], dayPplMap: { [iso(-1)]: 'PUSH' }, goalsData: {} });
     T.setSplit('PPL', null); T.setViewSplit('PPL'); T.renderTop();
-    const sec = doc.getElementById('topViewSplit');
-    const cur1 = sec.querySelectorAll('.vs-day.cur');
-    const okCur = cur1.length === 1 && cur1[0].textContent === 'PULL' && /* 昨日PUSH→今日はPULL */
-      sec.querySelector('.vs-line').textContent === 'PUSH → PULL → LEGS → Other';
-    T.setViewSplit('UL'); T.renderTop();
-    const cur2 = sec.querySelectorAll('.vs-day.cur');
-    const okView = cur2.length === 1 && cur2[0].textContent === 'Upper' && /* ULでは記録なし＝初日Upper */
-      sec.querySelector('.vs-line').textContent === 'Upper → Lower → Other';
-    T.setViewSplit('PPL'); T.renderTop();
-    T.swap(fx);
-    return okLine && okCur && okView;
+    const okNoLine = !doc.querySelector('#topViewSplit .vs-line'); /* トップには回し方を出さない（v305） */
+    T.swap(fx); T.renderTop();
+    return okLine && okNoLine;
   });
-  test('進捗は説明文の右にあり、全完了で消えて同じ場所に朱印が出る', () => {
-    /* 未完了：進捗「○/○ 種目完了」は部位の説明文（例：胸・肩・三頭）の右、朱印は出ない。見出し行の右端には何も無い。
-       全完了：進捗は消え、同じ場所に完遂朱印が出る */
+  test('進捗は説明文の下にあり、全完了で消えて朱印が部位名に重なる', () => {
     const doc = W.document;
-    const vs = doc.getElementById('topViewSplit'), top = doc.getElementById('topToday');
+    const top = doc.getElementById('topToday');
     T.swap({ workouts: [{ id: 'k1', name: '腹筋', dateStr: iso(-1), setList: [{ weight: 0, reps: 20 }] }], cardios: [], dayPplMap: { [iso(-1)]: 'OTHER' }, goalsData: {} });
     T.setSplit('PPL', null); T.setViewSplit('PPL'); T.renderTop(); T.renderHome();
     const names = Array.from(doc.querySelectorAll('#tabContentHome .hm-en')).map(e => e.textContent.trim());
-    const prog = top.querySelector('.tt-prog'), subEl = top.querySelector('.tt-sub'), head = top.querySelector('.tt-h');
-    if (!names.length) { /* メニューが空の環境では案内文が同じ場所に出て、朱印は出ないことだけ確認する */
+    const prog = top.querySelector('.tt-prog'), subEl = top.querySelector('.tt-sub');
+    if (!names.length) {
       const okEmpty = !!prog && prog.textContent.includes('種目を入力してください') && !top.querySelector('.tt-medal');
       T.swap(fx); T.renderTop();
       return okEmpty;
     }
-    const rp = prog.getBoundingClientRect(), rs = subEl.getBoundingClientRect();
-    const okProg = prog.textContent === '0/' + names.length + ' 種目完了' && !vs.querySelector('.vs-prog') && !top.querySelector('.tt-medal') &&
-      (rp.left >= rs.right - 2 || rp.top >= rs.bottom - 2) && /* 進捗は説明文の右（入りきらなければ下の行へ回る） */
-      rp.top >= head.getBoundingClientRect().bottom - 2; /* 見出し行には置かない */
+    const okProg = prog.textContent === '0/' + names.length + ' 種目完了' && !top.querySelector('.tt-medal') &&
+      prog.getBoundingClientRect().top >= subEl.getBoundingClientRect().bottom - 2;
     T.swap({ workouts: names.map((n, i) => ({ id: 'kd' + i, name: n, dateStr: iso(0), setList: [{ weight: 10, reps: 10 }] })), cardios: [], dayPplMap: { [iso(0)]: 'PUSH' }, goalsData: {} });
     T.renderTop();
-    const medal = top.querySelector('.tt-medal'), sub = top.querySelector('.tt-sub');
-    const okDone = !top.querySelector('.tt-prog') && !!medal && /* 全完了で進捗は消え、同じ場所に朱印が出る */
-      medal.getBoundingClientRect().left >= sub.getBoundingClientRect().right - 2; /* 朱印は説明文の右 */
+    const medal = top.querySelector('.tt-medal');
+    const okDone = !top.querySelector('.tt-prog') && !!medal &&
+      W.getComputedStyle(medal).position === 'absolute'; /* 部位名への重ね押し（v305） */
     T.swap(fx); T.renderTop();
     return okProg && okDone;
   });
-  test('今日の部位の矢印の出し分けと配置', () => {
-    /* 出すのは「見るモードでなく、今日トレーニング記録が無い」時だけ。有酸素のみの日は出す。
-       左は部位名のすぐ左、右は同じ行の右端。タップ範囲44×44、進捗は説明文の右（見出し行の右端には何も置かない）、見出し左端は部位名に揃う */
+  test('今日の部位の矢印は常設で、効かない時は薄表示', () => {
     const doc = W.document;
     const top = doc.getElementById('topToday');
     T.swap({ workouts: [{ id: 'k1', name: 'ベンチプレス', dateStr: iso(-1), setList: [{ weight: 60, reps: 10 }] }], cardios: [{ id: 'c9', minutes: 20, dateStr: iso(0) }], dayPplMap: { [iso(-1)]: 'PUSH' }, goalsData: {} });
     T.setSplit('PPL', null); T.setViewSplit('PPL'); T.renderTop();
     const prev = top.querySelector('.tt-arrow-prev'), next = top.querySelector('.tt-arrow-next');
-    const part = top.querySelector('.tt-part'), head = top.querySelector('.tt-h');
-    const prog = top.querySelector('.tt-prog'), subEl = top.querySelector('.tt-sub');
-    const rp = prev.getBoundingClientRect(), rn = next.getBoundingClientRect(), rpart = part.getBoundingClientRect();
-    const okShow = !!prev && !!next && prev.getAttribute('aria-label') === '前の部位へ' && next.getAttribute('aria-label') === '次の部位へ' &&
-      rp.width >= 44 && rp.height >= 44 && rn.width >= 44 && rn.height >= 44 && /* タップ範囲 */
-      rp.right <= rpart.left + 8 && Math.abs(rn.right - top.getBoundingClientRect().right) <= 24 && /* 左は部位名の左、右は行の右端付近 */
-      Math.abs(head.getBoundingClientRect().left - rpart.left) <= 1 && /* 見出し左端＝部位名左端 */
-      !!prog && (prog.getBoundingClientRect().left >= subEl.getBoundingClientRect().right - 2 || prog.getBoundingClientRect().top >= subEl.getBoundingClientRect().bottom - 2) && /* 進捗は説明文の右（入りきらなければ下の行） */
-      prog.getBoundingClientRect().top >= head.getBoundingClientRect().bottom - 2; /* 見出し行には置かない */
-    const nameX = rpart.left;
-    T.setViewSplit('UL'); T.renderTop(); /* 見るモードでは出さない（空きだけ残り、部位名は跳ねない） */
-    const okView = !top.querySelector('.tt-arrow[role="button"]') && Math.abs(top.querySelector('.tt-part').getBoundingClientRect().left - nameX) <= 1;
+    const part = top.querySelector('.tt-part');
+    const okShow = !!prev && !!next && prev.getAttribute('role') === 'button' && next.getAttribute('role') === 'button' &&
+      prev.textContent === '‹' && next.textContent === '›';
+    const nameX = part.getBoundingClientRect().left;
+    T.setViewSplit('UL'); T.renderTop(); /* 見るモード: 矢印は残るが薄表示で効かない */
+    const okView = !!top.querySelector('.tt-arrow-prev.tt-arrow-off') && !top.querySelector('.tt-arrow[role="button"]') &&
+      Math.abs(top.querySelector('.tt-part').getBoundingClientRect().left - nameX) <= 1;
     T.setViewSplit('PPL');
     T.swap({ workouts: [{ id: 'k2', name: 'ベンチプレス', dateStr: iso(0), setList: [{ weight: 60, reps: 10 }] }], cardios: [], dayPplMap: { [iso(0)]: 'PUSH' }, goalsData: {} });
-    T.renderTop(); /* 今日記録がある日は出さない */
-    const okRec = !top.querySelector('.tt-arrow[role="button"]') && Math.abs(top.querySelector('.tt-part').getBoundingClientRect().left - nameX) <= 1;
+    T.renderTop(); /* 今日記録がある日も矢印は残って薄表示 */
+    const okRec = !!top.querySelector('.tt-arrow-next.tt-arrow-off') && !top.querySelector('.tt-arrow[role="button"]') &&
+      Math.abs(top.querySelector('.tt-part').getBoundingClientRect().left - nameX) <= 1;
     T.swap(fx); T.renderTop();
     return okShow && okView && okRec;
   });
-  test('トップの左端が今日の部位に揃う', () => {
-    /* 現在の分割の見出し・分割名、今日の栄養摂取の見出し・奨励水分量・合計の左端が、
-       左矢印の分だけ右にある「今日の部位」見出し・部位名の左端と一致する（全分割・見るモード・記録後） */
+  test('トップの3マスと分割・部位の横並び', () => {
     const doc = W.document;
-    const leftOf = sel => { const e = doc.querySelector(sel); return e ? e.getBoundingClientRect().left : null; };
-    const aligned = () => {
-      const x = leftOf('#topToday .tt-part');
-      if (x === null) return false;
-      return ['#topToday .tt-h', '#topViewSplit .vs-head .mh-h', '#topViewSplit .vs-name',
-        '#topMeal .mh-h', '#topMeal .mh-water span', '#topMeal .ml-slb']
-        .every(sel => { const v = leftOf(sel); return v !== null && Math.abs(v - x) <= 1; });
-    };
     T.swap({ workouts: [{ id: 'k1', name: 'ベンチプレス', dateStr: iso(-1), setList: [{ weight: 60, reps: 10 }] }], cardios: [], dayPplMap: { [iso(-1)]: 'OTHER' }, goalsData: {} });
-    let ok = true;
-    ['PPL', 'UL', 'FB', 'BRO'].forEach(id => { T.setSplit(id, null); T.setViewSplit(id); T.renderTop(); ok = ok && aligned(); });
-    T.setSplit('PPL', null); T.setViewSplit('UL'); T.renderTop(); /* 見るモード（注記の左端も揃う） */
-    const note = doc.querySelector('#topViewSplit .vs-note');
-    let noteX = null;
-    if (note && note.firstChild) { const r = doc.createRange(); r.selectNodeContents(note); noteX = r.getBoundingClientRect().left; }
-    const okView = aligned() && noteX !== null && Math.abs(noteX - leftOf('#topToday .tt-part')) <= 1;
-    T.setViewSplit('PPL');
-    T.swap({ workouts: [{ id: 'k2', name: 'ベンチプレス', dateStr: iso(0), setList: [{ weight: 60, reps: 10 }] }], cardios: [], dayPplMap: { [iso(0)]: 'PUSH' }, goalsData: {} });
-    T.renderTop(); /* 記録後（矢印なし）でも左端は跳ねない */
-    const okRec = aligned();
+    T.setSplit('PPL', null); T.setViewSplit('PPL'); T.renderTop();
+    const cond = doc.getElementById('topCond');
+    const cells = cond ? cond.querySelectorAll('.tc-cell') : [];
+    const heads = Array.from(cells).map(c => c.querySelector('.tc-h').textContent);
+    const vs = doc.getElementById('topViewSplit'), top = doc.getElementById('topToday');
+    const rv = vs.getBoundingClientRect(), rt = top.getBoundingClientRect();
+    const okDuo = Math.abs(rv.top - rt.top) <= 1 && Math.abs(rv.height - rt.height) <= 1 && rv.right <= rt.left + 1;
+    const okCond = cells.length === 3 && eq(heads, ['体重', '睡眠', '疲労度']) && !doc.getElementById('topTicker');
     T.swap(fx); T.renderTop();
-    return ok && okView && okRec;
+    return okDuo && okCond;
   });
   test('矢印で今日の部位が一周し、トップ・目印・ホームが揃う', () => {
     /* 右で次へ・左で前へ、一周する（PUSHの左はOther）。実際のクリックでもセクション遷移（enterFitness）に
@@ -1931,8 +1896,7 @@ async function main() {
     top.querySelector('.tt-arrow-next').click(); /* 本物のクリック（伝播停止の確認を兼ねる） */
     seq.push(T.todayType(true));
     const okClick = !doc.getElementById('topPage').classList.contains('hidden') && /* トップから遷移していない */
-      top.querySelector('.tt-part').textContent === 'PULL' &&
-      doc.querySelector('#topViewSplit .vs-day.cur').textContent === 'PULL';
+      top.querySelector('.tt-part').textContent === 'PULL';
     T.shiftTodayType(1); seq.push(T.todayType(true));
     T.shiftTodayType(1); seq.push(T.todayType(true));
     T.shiftTodayType(1); seq.push(T.todayType(true)); /* Otherの右はPUSH（一周） */

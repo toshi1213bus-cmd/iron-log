@@ -1112,13 +1112,7 @@ body:has(#mealPage:not([hidden])) #topNav, body:has(#setPage:not([hidden])) #top
    6. #mealSuppTab .stock-acts 系（残量チェッカー）は .ml-acts より詳細度で勝たせるために
       ID付きで書いてある。IDを外さない。 */
 #mealPage .dt-body, #setPage .dt-body, #achPage .dt-body, #bodyPage .dt-body { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
-#calendarCard { border-bottom: none; } /* 下辺の薄い線は掲示板の二重線に任せる */
-#topTicker { display: block; width: 100%; overflow: hidden; white-space: nowrap; background: none; border: none; border-top: 3px double var(--gold-line); border-bottom: 3px double var(--gold-line); margin-top: 0; padding: 5px 0; cursor: pointer; color: var(--gold); font-family: 'Barlow Condensed','Noto Sans JP',system-ui,sans-serif; font-size: 13px; letter-spacing: .08em; text-align: left; }
-#topTicker .tk-track { display: inline-flex; animation-name: tkMove; animation-timing-function: linear; animation-iteration-count: infinite; }
-#topTicker .tk-track > span { padding-right: 8px; text-shadow: none; background: linear-gradient(100deg, var(--gold) 0%, var(--gold) 42%, var(--gold-hi) 50%, var(--gold) 58%, var(--gold) 100%); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent; animation: tkShine 7s linear infinite; } /* 他の金の光と同じトーンで、光の帯が文字の中を流れる */
-#topTicker .tk-warn { color: #e58984; -webkit-text-fill-color: #e58984; } /* 警告だけ残量チェッカーの「なくなりました」と同じ柔らかい赤 */
-@keyframes tkShine { from { background-position: 120% 0; } to { background-position: -120% 0; } }
-@keyframes tkMove { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+#calendarCard { border-bottom: none; }
 /* ===== トップの3カード（現在の分割／今日の部位／今日の栄養摂取）：太い丸角金枠で「押せる入口」と分かる形に。
    押した瞬間だけ白い光が枠から強く漏れる（常時は光らせない）。内側の左端・右端は従来の位置（左56px・右388px@412幅）に合わせ、
    カード化で中身が跳ねないように余白を逆算している ===== */
@@ -1418,7 +1412,6 @@ body input::placeholder, body textarea::placeholder { font-weight: 500 !importan
 .hm-past .dt-sum, .hm-past .dt-set, .dt-v, .dt-row .dt-v, .mus-grid .mv-row .dt-v, .an-part .dt-v,
 .pf-title, .pf-sv, .pf-ex, .stock-nm, .me-chip, .me-add input,
 .ml-namein, .ml-gin, .ml-pf input, .ml-go, .empty-btn, .pf-share, .modal-actions button,
-#topTicker, #topToday .tt-prog, .an-t, .ms-t, .ml-pf1 span,
 .ml-del, .ml-icobtn, .del-x, .ach-entry-ar, .ml-chev { font-size: 14px; }
 .me-add button, .ml-addbtn, .hub-fat button, .mh-wform .goal-btn.danger { font-size: 12px; }
 #topToday .tt-sub, #topViewSplit .vs-line, .gr-info .gr-d, .mus-cur,
@@ -1463,3 +1456,38 @@ body input::placeholder, body textarea::placeholder { font-weight: 500 !importan
 /* ================= 修行履歴は日付・分割・部位のみ（v302） ================= */
 .hist-date { color: var(--gold); font-size: 14px; font-weight: 500; }
 .hist-split, .hist-part { color: var(--text); font-size: 14px; font-weight: 500; }
+
+/* ===== トップのダッシュボード化（v305）：3マス＋分割・部位の横並び ===== */
+#topCond { position: relative; margin: 10px 4px 0; border: 3px solid var(--gold); border-radius: 16px; background: rgba(var(--bg-rgb), .35); padding: 8px 9px; }
+.tc-warn { color: #e58984; font-size: 11px; line-height: 1.5; margin-bottom: 6px; }
+.tc-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; }
+.tc-cell { padding: 0 10px; min-width: 0; }
+.tc-cell:first-child { padding-left: 2px; }
+.tc-cell + .tc-cell { border-left: 1px solid var(--line); }
+.tc-h { font-size: 14px; color: var(--gold); letter-spacing: .14em; }
+.tc-val { font-size: 14px; color: var(--text); margin-top: 2px; white-space: nowrap; }
+.tc-unit { font-size: 11px; color: var(--muted); margin-left: 2px; }
+.tc-date { font-size: 11px; color: var(--muted); margin-left: 6px; }
+.tc-sub { display: block; font-size: 11px; color: var(--muted); margin-top: 1px; white-space: nowrap; }
+.tc-none { color: var(--muted); }
+.top-duo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; margin: 10px 4px 0; align-items: stretch; }
+.top-duo #topViewSplit, .top-duo #topToday { margin: 0; width: auto; }
+.top-duo #topViewSplit .vs-head { margin-left: 0; }
+.top-duo #topViewSplit .vs-main { margin-left: 0; }
+.top-duo #topViewSplit .vs-name { font-size: 22px; letter-spacing: .06em; }
+.top-duo #topViewSplit .vs-note { padding: 4px 0 0; font-size: 11px; color: var(--muted); }
+.top-duo #topToday .tt-grid { grid-template-columns: 24px minmax(0, 1fr) 24px; grid-template-rows: auto auto; row-gap: 4px; column-gap: 0; }
+.top-duo #topToday .tt-grid .tt-h { grid-column: 1 / span 2; grid-row: 1; }
+.top-duo #topToday .tt-act { grid-column: 3; grid-row: 1; justify-self: end; }
+.top-duo #topToday .tt-grid .tt-main { grid-column: 2; grid-row: 2; display: block; }
+.top-duo #topToday .tt-part { font-size: 22px; letter-spacing: .06em; }
+.top-duo #topToday .tt-sub { display: block; margin-top: 2px; }
+.top-duo #topToday .tt-prog { display: block; margin-top: 2px; font-size: 11px; }
+.top-duo #topToday .tt-prog-empty { grid-column: 2; grid-row: 3; }
+.top-duo #topToday .tt-arrow { width: 36px; height: 44px; margin: 0 -6px; font-size: 24px; }
+.top-duo #topToday .tt-arrow-prev { grid-column: 1; grid-row: 2; }
+.top-duo #topToday .tt-arrow-next { grid-column: 3; grid-row: 2; }
+#topToday .tt-arrow-off { opacity: .3; }
+.top-duo #topToday .tt-medal { position: absolute; right: 14px; top: 30px; opacity: .9; pointer-events: none; transform: rotate(-6deg); }
+.top-duo #topToday .tt-medal .seal { width: 44px; height: 44px; }
+.top-duo #topToday .tt-medal .hm-medal-lb { display: none; }
