@@ -1555,7 +1555,7 @@ body.at-top { overflow: hidden; }
 
 /* 実TDEEの根拠（v315、v316で見出しの右へ）：見出し行の右端に白文字＋金下線。押せる範囲は上下に広げ、行の高さは変えない */
 .rt-headrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.rt-basis { flex: none; margin: -8px 0; padding: 8px 0 6px; background: none; border: none; border-bottom: 1px solid var(--gold-line); font-size: 12px; font-weight: 500; letter-spacing: .1em; color: var(--text); white-space: nowrap; cursor: pointer; }
+.rt-basis { flex: none; margin: -12px 0 -2px; padding: 12px 0 2px; background: none; border: none; border-bottom: 1px solid var(--gold-line); font-size: 12px; font-weight: 500; letter-spacing: .1em; color: var(--text); white-space: nowrap; cursor: pointer; }
 .rt-basis-h { font-size: 14px; font-weight: 500; color: var(--gold); letter-spacing: .08em; margin-bottom: 12px; }
 .rt-basis-line { font-size: 14px; font-weight: 500; color: var(--text); line-height: 1.7; }
 .rt-basis-box .modal-actions { margin-top: 18px; }
