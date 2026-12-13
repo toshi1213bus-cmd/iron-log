@@ -1908,22 +1908,28 @@ function microHtml() {
     k.mi.forEach((v, i) => { sums[i] += v * it.g / 100; });
   }));
   const sex = (typeof bodyData !== 'undefined' && bodyData && bodyData.sex === 'f') ? 'f' : 'm';
-  let worst = -1, worstPct = 101;
+  const pcts = [];
   const rows = MICRO_DEFS.map((d, i) => {
     const target = d[sex];
     const pct = Math.round(sums[i] / target * 100);
-    if (pct < worstPct) { worstPct = pct; worst = i; }
+    pcts.push(pct);
     const cur = sums[i].toFixed(d.dec);
     return '<div class="mi-row"><span class="mi-lb">' + d.lb + '</span>' +
       '<span class="rc-bar"><i style="width:' + Math.min(100, pct) + '%"></i></span>' +
       '<span class="mi-num">' + cur + ' / ' + target + d.unit + '（' + pct + '%）</span></div>';
   }).join('');
+  /* 不足栄養素（v314）：70%未満を低い順に全部出し、各栄養素に食材を3つまで付ける */
+  const lows = MICRO_DEFS.map((d, i) => ({ i: i, pct: pcts[i] }))
+    .filter(x => x.pct < 70)
+    .sort((a, b) => a.pct - b.pct || a.i - b.i);
   let rec = '';
-  if (worst >= 0 && worstPct < 100) {
-    const top = all.filter(k => !eaten[k.fn] && k.mi[worst] > 0)
-      .sort((a, b) => b.mi[worst] - a.mi[worst]).slice(0, 3);
-    if (top.length) rec = '<div class="mi-rec">不足：' + MICRO_DEFS[worst].lb + '（' + worstPct + '%）／推奨食品：' +
-      top.map(k => escapeHtml(k.fn)).join('、') + '</div>';
+  if (lows.length) {
+    rec = '<div class="mi-rec"><div class="mi-rec-h">不足栄養素</div>' + lows.map(x => {
+      const top = all.filter(k => !eaten[k.fn] && k.mi[x.i] > 0)
+        .sort((a, b) => b.mi[x.i] - a.mi[x.i]).slice(0, 3);
+      return '<div class="mi-rec-item"><div>' + MICRO_DEFS[x.i].lb + '（' + x.pct + '%）</div>' +
+        (top.length ? '<div>' + top.map(k => escapeHtml(k.fn)).join('、') + '</div>' : '') + '</div>';
+    }).join('') + '</div>';
   }
   const note = unknown ? '<div class="mi-note">手入力の' + unknown + '件は含みません（辞書から選んだ食品だけ反映）</div>' : '';
   return '<div class="mh-sec"><div class="mh-h">微量栄養素（今日）</div>' + rows + rec + note + '</div>';

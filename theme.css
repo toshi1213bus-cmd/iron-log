@@ -1547,5 +1547,8 @@ body.at-top { overflow: hidden; }
 .mi-bar { flex: 1; height: 10px; border-radius: 99px; background: rgba(255,255,255,.08); overflow: hidden; }
 .mi-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--gold-lo, #8a6d3b), var(--gold)); border-radius: 99px; }
 .mi-num { flex: none; color: var(--text); font-size: 12px; white-space: nowrap; }
-.mi-rec { margin-top: 10px; font-size: 14px; color: var(--gold); line-height: 1.6; }
+.mi-rec { margin-top: 10px; font-size: 14px; color: var(--text); line-height: 1.6; }
+.mi-rec-h { color: var(--gold); }
+.mi-rec-item { margin-top: 10px; }
+.mi-rec-h + .mi-rec-item { margin-top: 2px; }
 .mi-note { margin-top: 6px; font-size: 11px; color: var(--muted); }
