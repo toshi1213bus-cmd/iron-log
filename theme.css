@@ -1534,3 +1534,9 @@ body.at-top { padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
 /* v310: トップ下余白なし（下バーは固定表示で重なるだけ）・朱印はカード真ん中 */
 body.at-top { padding-bottom: 0; }
 .top-duo #topToday .tt-medal { left: calc(50% - 32px) !important; right: auto !important; top: calc(50% - 32px) !important; transform: rotate(-6deg) !important; }
+
+/* v311: トップはスクロールさせない（カレンダー行を詰めて収め、トップだけ固定） */
+.cal-d { padding: 3px 0 2px; }
+.cal-w { padding: 2px 0 3px; }
+#topCond, .top-duo, #topMeal { margin-top: 8px; }
+body.at-top { overflow: hidden; }
