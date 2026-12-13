@@ -2281,7 +2281,8 @@ function mealRecipeRegPanel(pi) {
     '<div class="ml-cap">完成重量は任意です。空にすると材料合計で計算します</div>' +
     '<div class="mr-prev" id="recipeRegPrev">' + escapeHtml(recipePreviewText(recipeRegItems(pi), mealRecipeRegDraft.finished)) + '</div>' +
     '<div class="ml-acts"><button type="button" class="ml-addbtn" onclick="mealRecipeRegCancel()">キャンセル</button>' +
-    '<button type="button" class="ml-go" onclick="mealRecipeRegister(' + pi + ')">登録</button></div></div>';
+    '<button type="button" class="ml-go" onclick="mealRecipeRegister(' + pi + ')">登録</button></div>' +
+    '<div class="mr-padslot"></div></div>';
 }
 window.mealRecipeRegNameInput = function (el) { mealRecipeRegDraft.name = el.value; };
 window.mealRecipeWorkInput = function (field, el) { if (mealRecipeWork) mealRecipeWork[field] = el.value; };
@@ -2325,7 +2326,8 @@ window.mealRecipeRegister = async function (pi) {
   });
   if (!ok) return;
   mealRecipeReg = -1;
-  mealRecipeOpen = dup >= 0 ? dup : mealRecipes().length - 1;
+  mealRecipeOpen = -1; /* 登録したら開いていたアコーディオンは閉じる（v325） */
+  mealAcc = { e: -1, p: -1, pm: '' };
   mealRecipeGram = '';
   window.alert('登録した');
   renderMeal();
@@ -2342,7 +2344,8 @@ function mealRecipeBody(ri) {
     '<div class="mr-gramrow"><span class="set-unit gin-unit mr-gunit"><input id="recipeGram" class="ml-gin mr-gin" type="text" readonly inputmode="none" placeholder="食べた量" value="' + escapeHtml(mealRecipeGram) + '" oninput="mealRecipeGramInput(' + ri + ')"><i>g</i></span>' +
     '<span class="mr-prev" id="recipeGramPrev">' + escapeHtml(prev) + '</span></div>' +
     '<div class="ml-acts"><button type="button" class="ml-addbtn mr-delbtn" onclick="mealRecipeDelete(' + ri + ')">削除</button>' +
-    '<button type="button" class="ml-go" onclick="mealRecipeRecord(' + ri + ')">記録</button></div>';
+    '<button type="button" class="ml-go" onclick="mealRecipeRecord(' + ri + ')">記録</button></div>' +
+    '<div class="mr-padslot"></div>';
 }
 window.mealRecipeGramInput = function (ri) {
   const el = document.getElementById('recipeGram');
@@ -2369,6 +2372,7 @@ function mealRecipesHtml() {
   }).join('');
 }
 window.mealToggleRecipe = function (ri) {
+  closePad(); /* 中身を差し替える前に、差し込み中のテンキーを戻す（v325） */
   const cards = document.querySelectorAll('#mealBody .ml-rcard');
   const next = mealRecipeOpen === ri ? -1 : ri;
   if (!cards.length) { mealRecipeOpen = next; mealRecipeGram = ''; renderMeal(); return; }
@@ -2393,9 +2397,10 @@ window.mealRecipeRecord = function (ri) {
   if (mealMut(() => {
     if (!mealStore.days[mealDate]) mealStore.days[mealDate] = [];
     mealStore.days[mealDate].push({ items: [item] });
-  })) { mealRecipeGram = ''; window.alert('記録した'); renderMeal(); }
+  })) { closePad(); mealRecipeGram = ''; window.alert('記録した'); renderMeal(); }
 };
 window.mealRecipeDelete = async function (ri) {
+  closePad();
   const r = mealRecipes()[ri];
   if (!r) return;
   if (!(await askConfirm('マイレシピ「' + escapeHtml(r.name) + '」を削除しますか？', '削除'))) return;
@@ -2426,6 +2431,8 @@ window.mealDelRecipeWorkItem = function (ii) { if (mealRecipeWork) { mealRecipeW
 function renderMeal() {
   const body = document.getElementById('mealBody');
   if (!body || !mealDate) return;
+  const npEl = document.getElementById('numpad');
+  if (npEl && npEl.classList.contains('np-inline')) closePad(); /* 差し込み先ごと消える前にテンキーを戻す（v325） */
   const today = dstr(new Date());
   if (mealPendingEdit) {
     const pe = mealPendingEdit; mealPendingEdit = null;
@@ -2468,7 +2475,8 @@ function renderMeal() {
     (fEntry ? '<div class="ml-acts"><button type="button" class="ml-addbtn" onclick="mealAddManual()">食品追加</button>' +
         '<button type="button" class="ml-go" onclick="mealEntryUpdate()">更新</button></div></div></div>'
       : '<div class="ml-acts"><button type="button" class="ml-addbtn" onclick="mealAddManual()">食品追加</button>' +
-        '<button type="button" class="ml-go" onclick="mealFormDone()">' + (fSetMode ? '完了' : '記録') + '</button></div></div></div>');
+        '<button type="button" class="ml-go" onclick="mealFormDone()">' + (fSetMode ? '完了' : '記録') + '</button></div>' +
+        (fRecipe >= 0 ? '<div class="mr-padslot"></div>' : '') + '</div></div>');
   if (fSetMode) h += (mealStore.presets.length ? '<div class="hub-h ml-pset-h">セット一覧</div>' : '') + mealStore.presets.map((pr, pi) => { /* セット一覧はセット登録の時だけ出す（個別記録では二重になるため） */
     const open = mealAcc.p === pi;
     if (mealNameEdit === pi) return '<div class="ml-card ml-pcard"><div class="ml-hd"><span class="ml-no">' + (pi + 1) + '</span>' +
@@ -3237,20 +3245,29 @@ window.addEventListener('resize', () => { if (padInput) padMetrics(); });
 function openPad(el) {
   if (padInput && padInput !== el) padInput.classList.remove('np-active');
   padInput = el;
+  /* マイレシピのグラム欄・完成重量欄は、テンキーをボタンの下に差し込む（v325。画面下固定だとボタンが隠れてスクロールもできない） */
+  const host = (el.classList.contains('mr-gin') || el.classList.contains('mr-fin')) ? el.closest('.mr-panel, .ml-rcard, .ml-draft') : null;
+  const slot = host ? host.querySelector('.mr-padslot') : null;
+  if (slot) { slot.appendChild(padEl); padEl.classList.add('np-inline'); }
+  else { document.body.appendChild(padEl); padEl.classList.remove('np-inline'); }
   padEl.classList.toggle('np-over', !!(el.closest && el.closest('#exDetail, #achPage, #menuEditor, #bodyPage, #mealPage, #mealSuppTab, #mealHomeTab, #hubPage'))); /* 全画面ページの中の入力欄では、テンキーをページより手前に出す */
   padMetrics();
   el.classList.add('np-active');
   padEl.classList.add('show');
   padEl.setAttribute('aria-hidden', 'false');
-  document.body.classList.add('np-open');
+  if (!padEl.classList.contains('np-inline')) document.body.classList.add('np-open');
   syncPad();
   setTimeout(() => {
-    if (padInput === el && el.scrollIntoView) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    if (padInput !== el) return;
+    if (padEl.classList.contains('np-inline')) { const mb = document.getElementById('mealBody'); if (mb) mb.scrollBy({ top: padEl.getBoundingClientRect().bottom - mb.getBoundingClientRect().bottom + 104, behavior: 'smooth' }); } /* 下タブの分だけ余分に送る */
+    else if (el.scrollIntoView) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }, 30);
 }
 function closePad() {
   if (padInput) padInput.classList.remove('np-active');
   padInput = null;
+  padEl.classList.remove('np-inline');
+  document.body.appendChild(padEl); /* 差し込み先が再描画で消えても、テンキー本体は失わない */
   padEl.classList.remove('np-over');
   padEl.classList.remove('show');
   padEl.setAttribute('aria-hidden', 'true');
@@ -5902,7 +5919,7 @@ function hiitFinish() {
 })();
 
 window.PPLTest = {
-  version: 'extras v86',
+  version: 'extras v87',
   dstr: dstr, fmtD: fmtD, trendOf: trendOf, seriesAll: seriesAll, maxWeightOf: maxWeightOf,
   volByDay: volByDay, trainIn: trainIn, cardioIn: cardioIn, cardioKcalPerMin: cardioKcalPerMin,
   achievements: achievements, profileStats: profileStats, shareDayCard: shareDayCard,

@@ -1611,3 +1611,6 @@ body.at-top { overflow: visible; padding-bottom: calc(84px + env(safe-area-inset
 .mr-gunit { width: 110px; }
 .mr-gramrow .mr-prev { margin-top: 0; }
 .mr-delbtn { color: var(--np-red); }
+/* マイレシピのグラム入力用：テンキーを削除・記録ボタンの下に差し込む（v325） */
+#numpad.np-inline { position: static; transform: none; width: 100%; max-width: none; margin-top: 8px; border-top: none; }
+.mr-padslot:has(#numpad) { padding-bottom: 104px; } /* 下タブに最後の行が隠れないよう、差し込み中だけ下に余白 */
