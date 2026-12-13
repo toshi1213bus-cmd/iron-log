@@ -4824,9 +4824,23 @@ function bodyCalc() {
    平均摂取（記録した日だけ）− 体重平均の変化×7700÷間隔。今日は食事が途中のため含めない ===== */
 function realTdeeCalc(endDs, mealDays, weights) {
   const end = endDs || shiftDate(dstr(new Date()), -1);
-  const start = shiftDate(end, -24); /* 昨日までの25日（v306） */
+  const start = shiftDate(end, -24); /* 昨日までの25日。記録が途中からなら、ある範囲で出す（v307） */
   const days = mealDays || ((typeof mealStore !== 'undefined' && mealStore && mealStore.days) || {});
-  const ws = weights || weightData || [];
+  const ws = (weights || weightData || []).filter(x => x && x.d >= start && x.d <= end && x.kg > 0)
+    .slice().sort((a, b) => a.d < b.d ? -1 : 1);
+  const dayNo = ds => { const p = ds.split('-').map(Number); return Date.UTC(p[0], p[1] - 1, p[2]) / 86400000; };
+  const wWin = xs => !xs.length ? { n: 0, avg: null, center: null }
+    : { n: xs.length, avg: xs.reduce((a, x) => a + x.kg, 0) / xs.length,
+        center: xs.reduce((a, x) => a + dayNo(x.d), 0) / xs.length };
+  let first = { n: 0, avg: null, center: null }, last = { n: 0, avg: null, center: null }, gap = 0;
+  if (ws.length) {
+    const fD = ws[0].d, lD = ws[ws.length - 1].d;
+    /* はじめ側は記録開始から7日、終わり側は直近7日。重なるほど短い時は3日に縮める */
+    const win = (dayNo(lD) - dayNo(fD) >= 13) ? 6 : 2;
+    first = wWin(ws.filter(x => dayNo(x.d) - dayNo(fD) <= win));
+    last = wWin(ws.filter(x => dayNo(lD) - dayNo(x.d) <= win));
+    if (first.center !== null && last.center !== null) gap = last.center - first.center;
+  }
   let mealN = 0, mealSum = 0, lowN = 0;
   for (let i = 0; i < 25; i++) {
     const ents = days[shiftDate(start, i)];
@@ -4836,30 +4850,18 @@ function realTdeeCalc(endDs, mealDays, weights) {
     if (kcal < 800) lowN++; /* 部分記録の疑い：平均から外し、日数だけ内訳に出す */
     else { mealN++; mealSum += kcal; }
   }
-  const dayNo = ds => { const p = ds.split('-').map(Number); return Date.UTC(p[0], p[1] - 1, p[2]) / 86400000; };
-  const wWin = (fromDs, toDs) => {
-    const xs = ws.filter(x => x && x.d >= fromDs && x.d <= toDs && x.kg > 0);
-    if (!xs.length) return { n: 0, avg: null, center: null };
-    return { n: xs.length,
-      avg: xs.reduce((a, x) => a + x.kg, 0) / xs.length,
-      center: xs.reduce((a, x) => a + dayNo(x.d), 0) / xs.length }; /* 記録日の平均日付＝窓の実質的な中心 */
-  };
-  const first = wWin(start, shiftDate(start, 6));
-  const last = wWin(shiftDate(end, -6), end);
   const base = { ok: false, start: start, end: end, mealN: mealN, lowN: lowN,
     firstN: first.n, lastN: last.n, missing: [] };
-  if (mealN < 14) base.missing.push('食事記録あと' + (14 - mealN) + '日分');
-  if (first.n < 3) base.missing.push('期間はじめの体重あと' + (3 - first.n) + '件');
-  if (last.n < 3) base.missing.push('直近の体重あと' + (3 - last.n) + '件');
+  if (mealN < 7) base.missing.push('食事記録あと' + (7 - mealN) + '日分');
+  if (first.n < 2 || last.n < 2) base.missing.push('体重記録が足りません');
+  else if (!(gap >= 7)) base.missing.push('体重記録の間隔が短い');
   if (base.missing.length) return base;
-  const gap = last.center - first.center;
-  if (!(gap >= 7)) { base.missing.push('体重記録の間隔が短い'); return base; }
   const intake = mealSum / mealN;
   const dw = last.avg - first.avg;
   const tdee = Math.round((intake - dw * 7700 / gap) / 10) * 10;
   if (!(tdee >= 800 && tdee <= 6000)) { base.outOfRange = true; return base; }
-  const conf = (mealN >= 21 && first.n >= 5 && last.n >= 5) ? '高'
-    : (mealN >= 16 && first.n >= 4 && last.n >= 4) ? '中' : '低';
+  const conf = (mealN >= 21 && gap >= 18 && first.n >= 5 && last.n >= 5) ? '高'
+    : (mealN >= 16 && gap >= 12 && first.n >= 4 && last.n >= 4) ? '中' : '低';
   return Object.assign(base, { ok: true, tdee: tdee, conf: conf,
     intake: Math.round(intake), firstAvg: first.avg, lastAvg: last.avg, gap: gap });
 }

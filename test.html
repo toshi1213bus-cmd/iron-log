@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v306';
+const APP_VER = 'v307';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 23093, hash: '4f9180522def' },
   { name: 'app-core.js', size: 86990, hash: '8414e66257ae' },
   { name: 'foods-data.js', size: 85251, hash: '9f70f105e1ed' },
-  { name: 'extras.js', size: 519934, hash: '6a6ca8fe3647' },
-  { name: 'theme.css', size: 165703, hash: '83d80fd2c24c' },
+  { name: 'extras.js', size: 520263, hash: 'dc3a238207e2' },
+  { name: 'theme.css', size: 166194, hash: 'bde50f341dc8' },
   { name: 'bg.css', size: 1896111, hash: '9595c16a2579', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: '70f4f6078452' }
+  { name: 'sw.js', size: 7799, hash: '08cf631cf51a' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -1735,7 +1735,7 @@ async function main() {
     if (!loss.ok || loss.tdee !== 2700 || loss.conf !== '高') return false;
     const gain = mk(25, 2800, 80, 80.5);
     if (!gain.ok || gain.tdee !== 2590) return false;
-    const few = mk(13, 2400, 80, 79);
+    const few = mk(6, 2400, 80, 79);
     if (few.ok || few.missing.length !== 1) return false;
     const low = mk(20, 2400, 80, 80, 3);
     if (!low.ok || low.mealN !== 20 || low.lowN !== 3 || low.tdee !== 2400 || low.conf !== '中') return false;

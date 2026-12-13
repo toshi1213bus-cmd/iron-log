@@ -1502,3 +1502,12 @@ body input::placeholder, body textarea::placeholder { font-weight: 500 !importan
 .top-duo #topToday .tt-arrow { height: 60px; font-size: 30px; align-self: stretch; }
 #saveMark { display: none; }
 #persistMark { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+
+/* ===== トップ文字と矢印（v307） ===== */
+.tc-sub, .tc-unit { font-size: 14px; color: var(--text); }
+.top-duo #topViewSplit .vs-note { font-size: 14px; color: var(--text); }
+.top-duo #topToday .tt-arrow { transform: scaleY(1.7); }
+/* 実TDEEより上の補助文字は白文字（v307、ひでぴ指示） */
+.cal-legend, .tc-date, .tc-none,
+.top-duo #topToday .tt-sub, .top-duo #topToday .tt-prog,
+#topMeal .mh-water, #topMeal .ml-slb, #topMeal .ml-kcal { color: var(--text); }
