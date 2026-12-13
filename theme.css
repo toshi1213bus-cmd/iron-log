@@ -1511,3 +1511,17 @@ body input::placeholder, body textarea::placeholder { font-weight: 500 !importan
 .cal-legend, .tc-date, .tc-none,
 .top-duo #topToday .tt-sub, .top-duo #topToday .tt-prog,
 #topMeal .mh-water, #topMeal .ml-slb, #topMeal .ml-kcal { color: var(--text); }
+
+/* ===== 栄養カード左寄せ・実TDEEカード廃止（v308） ===== */
+#topMeal .mh-headrow { margin-left: 0; }
+#topMeal .mh-water { padding-left: 0; font-size: 14px; }
+#topMeal .ml-top { padding-left: 0; }
+#topMeal .ml-note { padding-left: 0; }
+.rt-wrap { margin-top: 2px; padding-top: 0; border-top: none; }
+.rt-box { border: none; padding: 0; }
+.rt-note { margin-top: 4px; }
+.rt-h { letter-spacing: .14em; }
+.rt-num span { font-size: 14px; color: var(--text); }
+.rt-num b { font-size: 32px; font-weight: 700 !important; color: var(--text); }
+.rt-num .rt-approx { font-size: 14px; }
+.rt-num span { font-size: 12px; }

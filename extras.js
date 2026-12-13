@@ -4869,7 +4869,7 @@ function realTdeeHtml() {
   const r = realTdeeCalc();
   const bc = bodyCalc();
   const main = r.ok
-    ? '<div class="rt-num">約 ' + nf(r.tdee) + ' <span>kcal</span></div>' +
+    ? '<div class="rt-num"><span class="rt-approx">約</span> <b>' + nf(r.tdee) + '</b> <span>kcal</span></div>' +
       '<div class="rt-sub">信頼度 ' + r.conf + (r.conf === '低' ? '（参考値）' : '') +
       '・食事' + r.mealN + '日／体重' + (r.firstN + r.lastN) + '件</div>'
     : '<div class="rt-num rt-none">まだ出せません</div>' +
