@@ -61,7 +61,7 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v321';
+const APP_VER = 'v322';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 22950, hash: '8c0169afbdb6' },
   { name: 'app-core.js', size: 86990, hash: '8414e66257ae' },
@@ -69,7 +69,7 @@ const EXPECTED_FILES = [
   { name: 'extras.js', size: 529492, hash: '912bedb3231e' },
   { name: 'theme.css', size: 172885, hash: 'c5fc2308059a' },
   { name: 'bg.css', size: 1896111, hash: '9595c16a2579', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: 'de67e84fc8f7' }
+  { name: 'sw.js', size: 7799, hash: '637873db86d7' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -1907,14 +1907,18 @@ async function main() {
     const nav = doc.getElementById('topNav');
     const kids = Array.from(nav.children);
     const cr = nav.querySelector('.nav-c').getBoundingClientRect();
+    /* 中心の基準はスクロールバーを除いた表示幅の真ん中（v322）。
+       innerWidth はスクロールバーの分を含むため、実機ではその半分だけ
+       ◯が左にずれて見え、見た目が正常でも判定だけ落ちていた */
+    const centerX = doc.documentElement.clientWidth / 2;
     const okNav = kids.length === 5 && kids[4].id === 'navSave' && !!doc.getElementById('navSave') &&
-      Math.abs((cr.left + cr.right) / 2 - W.innerWidth / 2) <= 1 && !doc.getElementById('saveMark') && !doc.getElementById('persistMark');
+      Math.abs((cr.left + cr.right) / 2 - centerX) <= 1 && !doc.getElementById('saveMark') && !doc.getElementById('persistMark');
     const cal = doc.getElementById('calendarCard');
     const okCal = cal.querySelectorAll('.cal-d').length === 7 && cal.querySelectorAll('.cal-part').length >= 1;
     const detail = 'duo=' + okDuo + '(dTop' + (rv.top - rt.top).toFixed(1) + '/dH' + (rv.height - rt.height).toFixed(1) + ')' +
       ' sections=' + okSections + '(円' + circs.length + ')' +
       ' circEdges=' + okCircEdges + (cFirst ? '(左差' + (cFirst.left - rv.left).toFixed(1) + '/右差' + (cLast.right - rt.right).toFixed(1) + ')' : '') +
-      ' nav=' + okNav + '(子' + kids.length + '/中心差' + (((cr.left + cr.right) / 2) - W.innerWidth / 2).toFixed(1) + ')' +
+      ' nav=' + okNav + '(子' + kids.length + '/中心差' + (((cr.left + cr.right) / 2) - centerX).toFixed(1) + ')' +
       ' cal=' + okCal + '(マス' + cal.querySelectorAll('.cal-d').length + '/部位名' + cal.querySelectorAll('.cal-part').length + ')';
     T.swap(fx); T.renderTop();
     if (!(okDuo && okSections && okCircEdges && okNav && okCal)) throw new Error(detail);
