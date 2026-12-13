@@ -1896,7 +1896,11 @@ function microHtml() {
   if (!D) return '';
   const byName = {};
   const all = [];
-  D.groups.forEach(g => g.ks.forEach(k => { if (k.mi) { byName[k.fn] = k; all.push(k); } }));
+  const unitOf = {}; /* 補える食品の重複除去用：グループ名から脂有・脂無・皮有・皮無を除いた単位（v318） */
+  D.groups.forEach(g => {
+    const unit = g.n.replace(/脂有|脂無|皮有|皮無/g, '').replace(/\s+/g, ' ').trim();
+    g.ks.forEach(k => { if (k.mi) { byName[k.fn] = k; all.push(k); unitOf[k.fn] = unit; } });
+  });
   const today = dstr(new Date());
   const sums = MICRO_DEFS.map(() => 0);
   const eaten = {};
@@ -1925,8 +1929,15 @@ function microHtml() {
   let rec = '';
   if (lows.length) {
     rec = '<div class="mi-rec"><div class="mi-rec-h">不足栄養素</div>' + lows.map(x => {
-      const top = all.filter(k => !eaten[k.fn] && k.mi[x.i] > 0)
-        .sort((a, b) => b.mi[x.i] - a.mi[x.i]).slice(0, 3);
+      /* 同じ単位（調理違い・脂や皮の有無違い）は含有量が一番多い1つだけ採用して3つ集める（v318） */
+      const seen = {};
+      const top = [];
+      all.filter(k => !eaten[k.fn] && k.mi[x.i] > 0)
+        .sort((a, b) => b.mi[x.i] - a.mi[x.i])
+        .forEach(k => {
+          const unit = unitOf[k.fn] || k.fn;
+          if (top.length < 3 && !seen[unit]) { seen[unit] = 1; top.push(k); }
+        });
       return '<div class="mi-rec-item"><div>' + MICRO_DEFS[x.i].lb + '（' + x.pct + '%）</div>' +
         (top.length ? '<div>' + top.map(k => escapeHtml(k.fn)).join('、') + '</div>' : '') + '</div>';
     }).join('') + '</div>';
