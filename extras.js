@@ -1915,14 +1915,14 @@ function microHtml() {
     if (pct < worstPct) { worstPct = pct; worst = i; }
     const cur = sums[i].toFixed(d.dec);
     return '<div class="mi-row"><span class="mi-lb">' + d.lb + '</span>' +
-      '<span class="mi-bar"><i style="width:' + Math.min(100, pct) + '%"></i></span>' +
+      '<span class="rc-bar"><i style="width:' + Math.min(100, pct) + '%"></i></span>' +
       '<span class="mi-num">' + cur + ' / ' + target + d.unit + '（' + pct + '%）</span></div>';
   }).join('');
   let rec = '';
   if (worst >= 0 && worstPct < 100) {
     const top = all.filter(k => !eaten[k.fn] && k.mi[worst] > 0)
       .sort((a, b) => b.mi[worst] - a.mi[worst]).slice(0, 3);
-    if (top.length) rec = '<div class="mi-rec">' + MICRO_DEFS[worst].lb + 'が足りないよ。これ食べようね：' +
+    if (top.length) rec = '<div class="mi-rec">不足：' + MICRO_DEFS[worst].lb + '（' + worstPct + '%）／推奨食品：' +
       top.map(k => escapeHtml(k.fn)).join('、') + '</div>';
   }
   const note = unknown ? '<div class="mi-note">手入力の' + unknown + '件は含みません（辞書から選んだ食品だけ反映）</div>' : '';
