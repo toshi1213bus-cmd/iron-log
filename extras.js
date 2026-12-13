@@ -4140,7 +4140,10 @@ function renderCalendar() {
   const marks = s => (tDays.has(s) ? '<i class="cal-dot"></i>' : '') + (cDays.has(s) ? '<i class="cal-ring"></i>' : '') + (hDays.has(s) ? '<span class="cal-fire">🔥</span>' : '') + (mDays.has(s) ? '<span class="cal-rice">🍚</span>' : '') + (sDays.has(s) ? '<span class="cal-rice">💊</span>' : '');
   const cell = s => {
     const d = Number(s.slice(8, 10));
-    const sub = s < today ? marks(s)
+    /* 今日・未来日も、記録が入った時点で部位名を記録スタンプに入れ替える（v323）。
+       記録が何もない間だけ部位名。全部消えれば描画時に自然と部位名へ戻る */
+    const mk = marks(s);
+    const sub = mk || s < today ? mk
       : '<span class="cal-part' + (s === today ? ' cal-part-today' : '') + '">' + calPartOf(s, today) + '</span>';
     return '<div class="cal-d' + (s === today ? ' today' : '') + '" data-d="' + s + '" role="button"><span>' + d + '</span><span class="cal-m">' + sub + '</span></div>';
   };
@@ -5651,7 +5654,7 @@ function hiitFinish() {
 })();
 
 window.PPLTest = {
-  version: 'extras v85',
+  version: 'extras v86',
   dstr: dstr, fmtD: fmtD, trendOf: trendOf, seriesAll: seriesAll, maxWeightOf: maxWeightOf,
   volByDay: volByDay, trainIn: trainIn, cardioIn: cardioIn, cardioKcalPerMin: cardioKcalPerMin,
   achievements: achievements, profileStats: profileStats, shareDayCard: shareDayCard,
@@ -5684,18 +5687,21 @@ window.PPLTest = {
   menuKey: menuKey, MENU_KEYS: MENU_KEYS, waterHtml: waterHtml, /* 診断用：メニューキー一般化と水分の確認 */
   viewDef: viewDef, getViewSplit: function () { return viewSplitId; },
   setViewSplit: function (id) { viewSplitId = SPLITS[id] ? id : 'PPL'; viewTypeSel = null; }, /* 診断用：メモリだけ差し替える（保存はしない） */
-  anSummaryHtml: anSummaryHtml, partSetsHtml: partSetsHtml, recoveryHtml: recoveryHtml, renderTop: renderTop, renderHome: renderHome, renderMenuSummary: renderMenuSummary,
+  anSummaryHtml: anSummaryHtml, partSetsHtml: partSetsHtml, recoveryHtml: recoveryHtml, renderTop: renderTop, renderCalendar: renderCalendar, renderHome: renderHome, renderMenuSummary: renderMenuSummary,
   applyRename: applyRename,
   bodyCalc: bodyCalc, realTdeeCalc: realTdeeCalc, realTdeeHtml: realTdeeHtml, weeklyAvgWeight: weeklyAvgWeight, bodyAdjustCalc: bodyAdjustCalc, aiReport: aiReport, aiBody: aiBody, aiConfidence: aiConfidence, gorillaWord: gorillaWord, plateauEx: plateauEx, gorillaHeads: gorillaHeads, trendWord: trendWord, snapData: snapData, buildBackupData: (typeof buildBackupData === 'function') ? buildBackupData : null, usageWarn: usageWarn, KCAL_PER_MIN: typeof KCAL_PER_MIN !== 'undefined' ? KCAL_PER_MIN : null,
   sanitizeBody: (typeof sanitizeBody === 'function') ? sanitizeBody : null,
   sanitizeWeightLog: (typeof sanitizeWeightLog === 'function') ? sanitizeWeightLog : null,
   data: function () { return { workouts: workouts, cardios: cardios, dayPplMap: dayPplMap, goalsData: goalsData, muscleData: muscleData, bodyData: bodyData, weightData: weightData }; },
   swap: function (fx) {
-    const keep = { w: workouts, c: cardios, p: dayPplMap, g: goalsData, m: muscleData, b: bodyData, wt: weightData };
+    const keep = { w: workouts, c: cardios, p: dayPplMap, g: goalsData, m: muscleData, b: bodyData, wt: weightData, h: hiitDays, ms: mealStore, ss: suppStore };
     workouts = fx.workouts || []; cardios = fx.cardios || []; dayPplMap = fx.dayPplMap || {}; goalsData = fx.goalsData || {};
     if (fx.muscleData !== undefined) muscleData = fx.muscleData;
     if (fx.bodyData !== undefined) bodyData = fx.bodyData;
     if (fx.weightData !== undefined) weightData = fx.weightData;
+    if (fx.hiitDays !== undefined) hiitDays = fx.hiitDays;
+    if (fx.mealStore !== undefined) mealStore = fx.mealStore;
+    if (fx.suppStore !== undefined) suppStore = fx.suppStore;
     return keep;
   },
   restore: function (keep) {
@@ -5703,6 +5709,9 @@ window.PPLTest = {
     if (keep.m !== undefined) muscleData = keep.m;
     if (keep.b !== undefined) bodyData = keep.b;
     if (keep.wt !== undefined) weightData = keep.wt;
+    if (keep.h !== undefined) hiitDays = keep.h;
+    if (keep.ms !== undefined) mealStore = keep.ms;
+    if (keep.ss !== undefined) suppStore = keep.ss;
   }
 };
 
