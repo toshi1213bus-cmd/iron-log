@@ -4922,23 +4922,41 @@ function realTdeeCalc(endDs, mealDays, weights) {
 }
 function realTdeeHtml() {
   const r = realTdeeCalc();
-  const bc = bodyCalc();
   const main = r.ok
     ? '<div class="rt-num"><span class="rt-approx">約</span> <b>' + nf(r.tdee) + '</b> <span>kcal</span></div>' +
-      '<div class="rt-sub">信頼度 ' + r.conf + (r.conf === '低' ? '（参考値）' : '') +
-      '・食事' + r.mealN + '日／体重' + (r.firstN + r.lastN) + '件</div>'
+      '<div class="rt-sub rt-subrow"><span>信頼度 ' + r.conf + (r.conf === '低' ? '（参考値）' : '') +
+      '・食事' + r.mealN + '日／体重' + (r.firstN + r.lastN) + '件</span>' +
+      '<button type="button" class="rt-basis" onclick="event.stopPropagation();showRealTdeeBasis()">根拠 ›</button></div>'
     : '<div class="rt-num rt-none">まだ出せません</div>' +
       '<div class="rt-sub">' + (r.outOfRange ? '記録の確認が必要です' : r.missing.join('・')) + '</div>';
-  const note = r.ok
-    ? 'あなたの記録から：昨日までの25日、食事' + r.mealN + '日平均 ' + nf(r.intake) + 'kcal、体重平均 ' +
-      fmtKg(r.firstAvg) + '→' + fmtKg(r.lastAvg) + 'kg。' +
-      (r.lowN ? '800kcal未満の' + r.lowN + '日は除きました。' : '') +
-      (bc && !bc.manual ? '仮定の維持' + nf(bc.maint) + 'kcalとの差は' + (r.tdee - bc.maint >= 0 ? '+' : '−') + nf(Math.abs(r.tdee - bc.maint)) + 'kcal。' : '') +
-      '水分でもぶれます。目標とはまだ連動していません。'
-    : 'あなたの記録から出すため、昨日までの25日の記録がそろうと、ここに内訳が出ます。';
-  return '<div class="rt-wrap"><div class="rt-box"><div class="rt-h">実TDEE</div>' + main + '</div>' +
-    '<div class="rt-note">' + note + '</div></div>';
+  const note = r.ok ? ''
+    : '<div class="rt-note">あなたの記録から出すため、昨日までの25日の記録がそろうと、ここに内訳が出ます。</div>';
+  return '<div class="rt-wrap"><div class="rt-box"><div class="rt-h">実TDEE</div>' + main + '</div>' + note + '</div>';
 }
+/* 実TDEEの根拠（v315）：トップには出さず、信頼度の右の「根拠 ›」からいつものダイアログで出す */
+window.showRealTdeeBasis = function () {
+  if (document.getElementById('modal')) return;
+  const r = realTdeeCalc();
+  if (!r.ok) return;
+  const bc = bodyCalc();
+  const lines = [
+    '昨日までの25日、食事' + r.mealN + '日平均 ' + nf(r.intake) + 'kcal',
+    '体重平均 ' + fmtKg(r.firstAvg) + '→' + fmtKg(r.lastAvg) + 'kg'
+  ];
+  if (r.lowN) lines.push('800kcal未満の' + r.lowN + '日は除きました');
+  if (bc && !bc.manual) lines.push('仮定の維持' + nf(bc.maint) + 'kcalとの差は' +
+    (r.tdee - bc.maint >= 0 ? '+' : '−') + nf(Math.abs(r.tdee - bc.maint)) + 'kcal');
+  lines.push('水分でもぶれます。目標とはまだ連動していません。');
+  const o = document.createElement('div');
+  o.id = 'modal';
+  o.innerHTML = '<div class="modal-box rt-basis-box"><div class="rt-basis-h">実TDEEの根拠</div>' +
+    lines.map(l => '<div class="rt-basis-line">' + l + '</div>').join('') +
+    '<div class="modal-actions"><button type="button" class="modal-danger">閉じる</button></div></div>';
+  o.addEventListener('click', e => {
+    if (e.target === o || e.target.closest('button')) o.remove();
+  });
+  document.body.appendChild(o);
+};
 
 /* ===== 自動補正（第2弾）：体重の週平均の動きが目標の想定とずれたら、目標カロリーを少しずつ寄せる。
    「目標通りに食べている」前提の目安補正。1回 ±150kcal まで・週1回まで・累積 ±600kcal まで。
