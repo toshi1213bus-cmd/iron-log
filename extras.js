@@ -518,7 +518,8 @@ function muscleRowsHtml(agg, volAgg, prevVolAgg) {
       mids = MUSCLES.map(m => m.id).filter(id => !used.has(id));
     }
     if (!mids.length) return; /* 展開後に部位が0件の見出しはブロックごと出さない（FB の OTHER は FULL が全部位を含むため残りが無い） */
-    h += '<div class="mus-grp"><span class="an-t">' + dayLabel(g[0]) + '</span></div>';
+    const grpBtn = wkMode ? '' : '<button type="button" class="hm-dt mus-dt" data-an="musgraph" data-kind="grp" data-mid="' + g[0] + '" aria-expanded="false" aria-label="' + dayLabel(g[0]) + 'の詳細">詳細<span class="hm-chev"></span></button>';
+    h += '<div class="mus-grp" data-musgrp="' + g[0] + '"><div class="mus-grp-hd"><span class="an-t">' + dayLabel(g[0]) + '</span>' + grpBtn + '</div>' + (wkMode ? '' : '<div class="mus-g" hidden></div>') + '</div>';
     mids.forEach(mid => { const m = MUSCLES.find(x => x.id === mid); if (!m) return;
     const v = agg.tot[m.id];
     const vol = volAgg.tot[m.id], pv = prevVolAgg.tot[m.id];
@@ -532,7 +533,7 @@ function muscleRowsHtml(agg, volAgg, prevVolAgg) {
       const rc = pct === 0 ? 'same' : (pct > 0 ? 'up' : 'down');
       ratio = '<span style="margin-left:10px;white-space:nowrap"><span class="dt-u" style="margin-left:0">' + (wkMode ? '先週比' : '先月比') + '</span> <span class="an-bd ' + rc + '">' + rs + '</span></span>';
     }
-    const dtBtn = wkMode ? '<button type="button" class="hm-dt mus-dt" data-an="musgraph" data-mid="' + m.id + '" aria-expanded="false">詳細<span class="hm-chev"></span></button>' : '';
+    const dtBtn = wkMode ? '' : '<button type="button" class="hm-dt mus-dt" data-an="musgraph" data-kind="mus" data-mid="' + m.id + '" aria-expanded="false" aria-label="' + m.name + 'の詳細">詳細<span class="hm-chev"></span></button>';
     h += '<div style="margin-bottom:10px" data-musrow="' + m.id + '"><div style="display:flex;justify-content:space-between;align-items:center"><span class="hm-lb" style="white-space:nowrap">' + m.name + '</span>' + dtBtn + '</div>' +
       '<div class="mv-row" style="display:flex;align-items:center;flex-wrap:nowrap;margin-top:2px">' +
       '<span style="white-space:nowrap"><span class="dt-v">' + fmtMuscleSets(v) + '</span><span class="dt-u">セット</span></span>' +
@@ -542,33 +543,49 @@ function muscleRowsHtml(agg, volAgg, prevVolAgg) {
     h += '<div style="position:relative;height:6px;border-radius:3px;background:var(--line);margin-top:4px">' +
       '<div style="position:absolute;left:40%;width:40%;top:0;bottom:0;border-radius:3px;background:var(--band)"></div>' +
       '<div style="position:absolute;left:0;top:0;bottom:0;width:' + pct + '%;border-radius:3px;background:linear-gradient(90deg,var(--gold-lo),var(--gold-hi) 55%,var(--gold-hi-h))"></div></div>';
-    if (wkMode) h += '<div class="mus-g" hidden></div>';
+    if (!wkMode) h += '<div class="mus-g" hidden></div>';
     h += '</div>';
     });
   });
   return h;
 }
-let musOpen = null; /* 部位別アコーディオンで開いている部位id（同時に1つだけ。ブロックを描き直すたび閉じる） */
-/* 部位ごとの直近4週の総負荷量（古い順）。集計は muscleVolAgg／muscleAgg を週ごとに使うので、今週の点は部位別ブロックの今週の数字と必ず一致する。sets は自重のみ判定に使う */
-function muscleWeekVolSeries(mid) {
-  const r = anRanges(), out = [];
-  const p = r.ws.split('-').map(Number), mon = new Date(p[0], p[1] - 1, p[2]); /* 今週の月曜 */
-  for (let i = 3; i >= 0; i--) {
-    const st = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() - i * 7);
-    const ws = dstr(st), we = dstr(new Date(st.getFullYear(), st.getMonth(), st.getDate() + 6));
-    const test = d => d >= ws && d <= we;
-    out.push({ ws: ws, vol: Math.round(muscleVolAgg(test).tot[mid] || 0), sets: muscleAgg(test).tot[mid] || 0 });
-  }
-  return out;
+let musOpen = null; /* 部位別アコーディオンで開いているキー（grp:PUSH／mus:chest。同時に1つだけ。ブロックを描き直すたび閉じる） */
+/* 部位ごとの直近5回（実施日ごと）の総負荷量（古い順）。実施日はその部位のセット数が0より大きい日で、
+   自重で負荷0の日も含める。負荷量は muscleVolAgg と同じ配分係数で按分する。sets は自重のみ判定に使う */
+function muscleSessionVolSeries(mid) {
+  const per = {};
+  workouts.forEach(w => {
+    const mp = muscleData[w.name.trim()], coef = mp && mp[mid];
+    if (!coef) return;
+    const sets = w.setList || [];
+    if (!sets.length) return;
+    const e = per[w.dateStr] || (per[w.dateStr] = { d: w.dateStr, vol: 0, sets: 0 });
+    e.sets += sets.length * coef;
+    sets.forEach(s => { e.vol += (s.weight || 0) * (s.reps || 0) * coef; });
+  });
+  return Object.keys(per).sort().slice(-5).map(d => ({ d: d, vol: Math.round(per[d].vol), sets: per[d].sets }));
 }
-/* 部位別4週グラフ（総負荷の線。点の上には値を出さず、点の下に日付／総負荷の2行を出す専用描画。共有の line() は詳細ページ等と共用なので触らない）。
-   負荷のある週が2週未満なら線は引かず文言だけ。自重のみ（セット記録はあるが負荷が全部0）の部位は理由の文言に分ける */
+/* 分割グループ（PUSH等）の直近5回（実施日ごと）の総負荷量（古い順）。旧・修行履歴グラフの中身で、
+   その日タイプの記録日の全種目の Σ weight × reps。対象日以前ではなく全体の直近5回 */
+function partSessionVolSeries(t) {
+  const per = {};
+  workouts.forEach(w => {
+    if (pplOf(w.dateStr) !== t) return;
+    per[w.dateStr] = (per[w.dateStr] || 0) + (w.setList || []).reduce((a, s) => a + (s.weight || 0) * (s.reps || 0), 0);
+  });
+  return Object.keys(per).sort().slice(-5).map(d => ({ d: d, vol: Math.round(per[d]) }));
+}
+function grpGraphHtml(t) {
+  const s = partSessionVolSeries(t);
+  if (s.length < 2) return '<div class="hm-sub">' + dayLabel(t) + ' が2回以上の記録でグラフが出ます。</div>';
+  return '<div class="hm-leg"><span class="lg-g">' + dayLabel(t) + ' 総負荷量（直近5回）</span></div>' + line(s.map(x => x.vol), 320, 138, s.map(x => x.d));
+}
+/* 部位別・直近5回グラフ（総負荷の線。点の上には値を出さず、点の下に日付／総負荷の2行を出す専用描画。共有の line() は詳細ページ等と共用なので触らない）。
+   実施が2回未満なら線は引かず文言だけ。自重のみ（セット記録はあるが負荷が全部0）の部位は理由の文言に分ける */
 function musGraphHtml(mid) {
-  const s = muscleWeekVolSeries(mid), v = s.map(x => x.vol);
-  if (v.filter(x => x > 0).length < 2) {
-    if (v.every(x => x === 0) && s.some(x => x.sets > 0)) return '<div class="hm-sub">自重のみのため負荷量は0です</div>';
-    return '<div class="hm-sub">2週以上の記録で推移グラフを表示</div>';
-  }
+  const s = muscleSessionVolSeries(mid), v = s.map(x => x.vol);
+  if (s.length && v.every(x => x === 0) && s.some(x => x.sets > 0)) return '<div class="hm-sub">自重のみのため負荷量は0です</div>';
+  if (s.length < 2) return '<div class="hm-sub">2回以上の記録で推移グラフを表示</div>';
   const w = 320, h = 168, px = 38, pt = 14, pb = 46;
   const mx = niceMax(Math.max(...v), 1000, Infinity);
   const X = i => px + i / (v.length - 1) * (w - 2 * px);
@@ -584,7 +601,7 @@ function musGraphHtml(mid) {
     grid += '<line x1="' + px + '" y1="' + f(y) + '" x2="' + (w - px) + '" y2="' + f(y) + '" stroke="#2a2a2c"/>' +
       '<text x="' + (px - 6) + '" y="' + f(y + 3.5) + '" text-anchor="end" font-size="10.5" fill="#ddd6c4" font-family="Barlow Condensed,sans-serif">' + nf(t) + '</text>';
   });
-  let svg = '<div class="hm-leg"><span class="lg-g">総負荷量（kg）</span></div>' +
+  let svg = '<div class="hm-leg"><span class="lg-g">' + muscleName(mid) + ' 総負荷量（直近5回）</span></div>' +
     '<svg width="100%" viewBox="0 0 ' + w + ' ' + h + '">' +
     '<defs><linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + AG + '" stop-opacity=".3"/><stop offset="1" stop-color="' + AG + '" stop-opacity="0"/></linearGradient></defs>' + grid +
     '<path d="' + d + ' L' + f(L[0]) + ',' + (h - pb) + ' L' + f(P[0][0]) + ',' + (h - pb) + ' Z" fill="url(#' + id + ')"/>' +
@@ -595,19 +612,20 @@ function musGraphHtml(mid) {
     '<line x1="' + px + '" y1="' + (h - pb + 6) + '" x2="' + (w - px) + '" y2="' + (h - pb + 6) + '" stroke="#2a2a2c"/>';
   P.forEach((q, i) => {
     const lx = Math.min(Math.max(q[0], 30), w - 30); /* 端のラベルが切れないよう内側に寄せる */
-    svg += '<text x="' + f(lx) + '" y="' + (h - pb + 22) + '" text-anchor="middle" font-size="11" fill="#ddd6c4" font-family="Barlow Condensed,sans-serif">' + fmtD(s[i].ws) + '</text>' +
+    svg += '<text x="' + f(lx) + '" y="' + (h - pb + 22) + '" text-anchor="middle" font-size="11" fill="#ddd6c4" font-family="Barlow Condensed,sans-serif">' + fmtD(s[i].d) + '</text>' +
       '<text x="' + f(lx) + '" y="' + (h - pb + 38) + '" text-anchor="middle" font-size="11" fill="' + (i === P.length - 1 ? '#ece8dd' : '#ddd6c4') + '" font-family="Barlow Condensed,sans-serif">' + nf(v[i]) + 'kg</text>';
   });
   return svg + '</svg>';
 }
 /* 部位別アコーディオンの開閉（その部位だけ差し替える。ブロック全体を描き直すとシェブロンの回転が再生されないため） */
 function toggleMusGraph(b) {
-  const wrap = b.closest('[data-musrow]'), root = document.getElementById('musBlock');
+  const wrap = b.closest('[data-musrow],[data-musgrp]'), root = document.getElementById('musBlock');
   if (!wrap || !root) return;
   const box = wrap.querySelector('.mus-g');
   if (!box) return;
-  const wasOpen = musOpen === b.dataset.mid;
-  root.querySelectorAll('[data-musrow]').forEach(w2 => {
+  const key = (b.dataset.kind === 'grp' ? 'grp:' : 'mus:') + b.dataset.mid;
+  const wasOpen = musOpen === key;
+  root.querySelectorAll('[data-musrow],[data-musgrp]').forEach(w2 => {
     const bx = w2.querySelector('.mus-g');
     if (bx) { bx.hidden = true; bx.innerHTML = ''; }
     w2.classList.remove('mus-open');
@@ -616,11 +634,11 @@ function toggleMusGraph(b) {
   });
   musOpen = null;
   if (wasOpen) return;
-  box.innerHTML = musGraphHtml(b.dataset.mid);
+  box.innerHTML = b.dataset.kind === 'grp' ? grpGraphHtml(b.dataset.mid) : musGraphHtml(b.dataset.mid);
   box.hidden = false;
   wrap.classList.add('mus-open');
   b.setAttribute('aria-expanded', 'true');
-  musOpen = b.dataset.mid;
+  musOpen = key;
 }
 /* 未分類行の中身（数はセット数。チップは musUnList と対応させる） */
 function muscleUnInnerHtml(agg) {
@@ -2641,7 +2659,7 @@ window.leaveEditPage = async function () {
      w … トレ記録・部位が変わった ／ c … 有酸素が変わった ／ menu … メニュー（テンプレート）が変わった
      view … データは変えず、その画面の表示だけ更新する（'home' | 'settings' | 'calendar'）
    どの変更でどの画面を描くか（見えていないホーム／月間・設定は描かず、タブを開いたとき view 付きで描く）
-     履歴リスト＋「グラフ推移」ボタン … w ／ 有酸素リスト … c ／ 分析（今週・今月・週間推移・月間推移） … w, c, view=settings
+     履歴リスト … w ／ 有酸素リスト … c ／ 分析（今週・今月・週間推移・月間推移） … w, c, view=settings
      カレンダー＋トップ … w, c, view=calendar（トップ表示中のみ） ／ メニュー表示 … menu, view=settings
      ホーム … w, menu, view=home ／ 開いている日付シート … w, c
    描く順は固定（リスト → 分析 → カレンダー → メニュー → ホーム → シート）。1つ失敗しても後続は描く ===== */
@@ -2650,7 +2668,7 @@ const safe = fn => { try { fn(); } catch (e) { console.log(e); } };
 const SCOPES = { w: { w: true }, c: { c: true }, menu: { menu: true }, all: { w: true, c: true, menu: true } };
 function paint(s) {
   const data = !!(s.w || s.c);
-  if (s.w) safe(() => { drawWorkoutList(); decorateHistory(); }); /* 描いたあとに「グラフ推移」ボタンとグラフ枠を足す */
+  if (s.w) safe(drawWorkoutList);
   if (s.c) safe(drawCardioList);
   if (isShown('tabContentSettings')) {
     if (data || s.view === 'settings') safe(renderAnalysis);
@@ -2682,139 +2700,21 @@ function toggle(h, sel) {
   const ic = h.querySelector(sel);
   if (ic) ic.classList.toggle('is-open', !hidden);
 }
-/* シェブロンの向きを、開閉の実際の状態（.hidden の有無）に必ず合わせる（日付行・種目行とも ∨＝閉 / ∧＝開） */
+/* シェブロンの向きを、開閉の実際の状態（.hidden の有無）に必ず合わせる（種目行 ∨＝閉 / ∧＝開） */
 function syncChev(root) {
   if (!root) return;
   const all = sel => [...(root.matches(sel) ? [root] : []), ...root.querySelectorAll(sel)]; /* root 自身も対象に含める */
-  all('[data-day]').forEach(r => {
-    const c = r.querySelector('.day-content'), ic = r.querySelector('.day-toggle-icon');
-    if (c && ic) ic.classList.toggle('is-open', !c.classList.contains('hidden'));
-  });
   all('[data-id]').forEach(r => {
     const c = r.querySelector('.ex-content'), ic = r.querySelector('.ex-toggle-icon');
     if (c && ic) ic.classList.toggle('is-open', !c.classList.contains('hidden'));
   });
 }
-/* 日付行：種目一覧を開いたらグラフは閉じる（排他） */
-window.toggleDayAccordion = h => {
-  const row = h.closest('[data-day]');
-  keepPos(h, () => {
-    toggle(h, '.day-toggle-icon');
-    if (row && h.nextElementSibling && !h.nextElementSibling.classList.contains('hidden')) {
-      hideGraph(row);
-      const list = row.parentElement;
-      if (list) list.querySelectorAll('[data-day]').forEach(r => {
-        if (r === row) return;
-        const c = r.querySelector('.day-content');
-        if (c && !c.classList.contains('hidden')) {
-          c.classList.add('hidden');
-          r.querySelectorAll('.ex-content').forEach(x => x.classList.add('hidden'));
-        }
-        hideGraph(r);
-        syncChev(r);
-      });
-    }
-    if (row) syncChev(row);
-  });
-};
 window.toggleExerciseAccordion = h => {
   const sb = h.closest('#daySheet .sheet-box');
-  if (sb) {
-    if (!sb.style.height) sb.style.height = sb.offsetHeight + 'px';
-    toggle(h, '.ex-toggle-icon');
-    syncChev(h.closest('[data-id]'));
-    return;
-  }
-  keepPos(h, () => {
-    toggle(h, '.ex-toggle-icon');
-    const row = h.closest('[data-id]');
-    const list = h.closest('#workoutList');
-    if (list && row) {
-      const c = row.querySelector('.ex-content');
-      if (c && !c.classList.contains('hidden')) list.querySelectorAll('[data-id]').forEach(r => {
-        if (r === row) return;
-        const x = r.querySelector('.ex-content');
-        if (x && !x.classList.contains('hidden')) { x.classList.add('hidden'); syncChev(r); }
-      });
-    }
-    syncChev(row);
-  });
+  if (sb && !sb.style.height) sb.style.height = sb.offsetHeight + 'px';
+  toggle(h, '.ex-toggle-icon');
+  syncChev(h.closest('[data-id]'));
 };
-
-/* ===== 履歴の「グラフ推移」（対象日の部位と同じ部位の記録日だけを集め、その日以前の直近5回分の総負荷 Σ weight × reps）
-   ・部位（PUSH/PULL/LEGS/OTHER）をカレンダーの日付シートで変えると、開いているグラフもその新しい部位の直近5回分に追従する
-   ・日付ヘッダーの総負荷量・部位（文字表示）の横にボタン。大きさはホームの展開グラフと同じ（320×138・日付あり）
-   ・グラフを開く → その日の種目一覧（.day-content）を閉じる。種目一覧を開く → グラフを閉じる ===== */
-const graphOpen = new Set();
-function graphHtml(d) {
-  const t = pplOf(d), per = {};
-  workouts.forEach(w => {
-    if (w.dateStr <= d && pplOf(w.dateStr) === t) per[w.dateStr] = (per[w.dateStr] || 0) + w.setList.reduce((a, x) => a + x.weight * x.reps, 0);
-  });
-  const ds = Object.keys(per).sort().slice(-5);
-  if (ds.length < 2) return '<div class="hm-sub">' + t + ' が2回以上の記録でグラフが出ます。</div>';
-  return '<div class="hm-leg"><span class="lg-g">' + t + ' 総負荷</span></div>' + line(ds.map(x => Math.round(per[x])), 320, 138, ds);
-}
-function hideGraph(row) {
-  const g = row.querySelector('.day-graph'), b = row.querySelector('.gr-btn');
-  graphOpen.delete(row.dataset.day);
-  if (g) { g.classList.add('hidden'); g.innerHTML = ''; }
-  if (b) { b.classList.remove('on'); b.setAttribute('aria-pressed', 'false'); }
-  syncChev(row);
-}
-function showGraph(row) {
-  const list = document.getElementById('workoutList');
-  if (list) list.querySelectorAll('[data-day]').forEach(r => {
-    if (r === row) return;
-    if (graphOpen.has(r.dataset.day)) hideGraph(r);
-    const c = r.querySelector('.day-content');
-    if (c && !c.classList.contains('hidden')) { c.classList.add('hidden'); r.querySelectorAll('.ex-content').forEach(x => x.classList.add('hidden')); syncChev(r); }
-  }); /* 履歴で開けるのは全体で1つだけ */
-  const g = row.querySelector('.day-graph'), b = row.querySelector('.gr-btn'), c = row.querySelector('.day-content');
-  if (!g) return;
-  graphOpen.add(row.dataset.day);
-  g.innerHTML = graphHtml(row.dataset.day);
-  g.classList.remove('hidden');
-  if (b) { b.classList.add('on'); b.setAttribute('aria-pressed', 'true'); }
-  if (c) c.classList.add('hidden'); /* 種目一覧（セット内訳）は隠す */
-  syncChev(row); /* 種目一覧を閉じたので日付行のシェブロンも ∨ に戻す */
-}
-window.toggleDayGraph = function (d) {
-  const list = document.getElementById('workoutList');
-  const row = list && list.querySelector('[data-day="' + d + '"]');
-  if (!row) return;
-  const g = row.querySelector('.day-graph');
-  if (g && g.classList.contains('hidden')) showGraph(row); else hideGraph(row);
-};
-function decorateHistory() {
-  const list = document.getElementById('workoutList');
-  if (!list) return;
-  const days = new Set();
-  list.querySelectorAll('[data-day]').forEach(row => {
-    const d = row.dataset.day;
-    days.add(d);
-    const sel = row.querySelector('.day-ppl');
-    if (sel && !row.querySelector('.gr-btn')) {
-      sel.insertAdjacentHTML('afterend', '<button type="button" class="gr-btn" aria-pressed="false" onclick="event.stopPropagation(); toggleDayGraph(\'' + d + '\')">グラフ推移</button>');
-    }
-    if (!row.querySelector('.day-graph')) {
-      row.insertAdjacentHTML('beforeend', '<div class="day-graph hm-big2 hidden"></div>');
-    }
-    if (graphOpen.has(d)) showGraph(row);
-  });
-  [...graphOpen].forEach(d => { if (!days.has(d)) graphOpen.delete(d); }); /* 一覧に出ていない日は忘れる */
-  syncChev(list); /* 再描画・グラフ復元のあとも、開閉とシェブロンの向きを揃える */
-}
-/* 別ページへ移動したら、履歴の種目一覧・セット内訳・グラフをすべて閉じる */
-function closeHistory() {
-  const list = document.getElementById('workoutList');
-  if (!list) return;
-  list.querySelectorAll('.day-content, .ex-content').forEach(e => e.classList.add('hidden'));
-  list.querySelectorAll('.day-toggle-icon, .ex-toggle-icon').forEach(e => e.classList.remove('is-open'));
-  list.querySelectorAll('[data-day]').forEach(hideGraph);
-  graphOpen.clear();
-  syncChev(list);
-}
 
 /* ===== タイマー：終了時の発光・振動／時間表示を左右ボタンのギリギリまで拡大（要素が無くても止まらない） ===== */
 const disp = document.getElementById('timerDisplay');
@@ -4730,7 +4630,6 @@ const TABS = { home: 'tabContentHome', workout: 'tabContentWorkout', cardio: 'ta
 function showTab(name, extra) {
   if (alarmInterval) stopTimer();
   closePad(); /* 下タブが前面にあっても、移動先にテンキーを残さない */
-  if (name !== 'workout') closeHistory(); /* 別ページへ移動したら履歴の種目一覧・セット内訳・グラフを閉じる */
   if (name !== 'cardio') closeHiit(); /* 有酸素以外へ移動したらHIITアコーディオンも閉じる（実行中でも表示だけ閉じる。中身は止めない） */
   if (name !== 'cardio' && typeof window.resetCardioKindSel === 'function') window.resetCardioKindSel(); /* 有酸素を離れたら種目選択は初期（ウォーク）に戻す */
   if (name !== 'home') homeOpen = null;
@@ -5480,7 +5379,7 @@ function hiitFinish() {
 })();
 
 window.PPLTest = {
-  version: 'extras v81',
+  version: 'extras v82',
   dstr: dstr, fmtD: fmtD, trendOf: trendOf, seriesAll: seriesAll, maxWeightOf: maxWeightOf,
   volByDay: volByDay, trainIn: trainIn, cardioIn: cardioIn, cardioKcalPerMin: cardioKcalPerMin,
   achievements: achievements, profileStats: profileStats, shareDayCard: shareDayCard,
@@ -5490,7 +5389,7 @@ window.PPLTest = {
   muscleSuggest: muscleSuggest, muscleAgg: muscleAgg, muscleAggPeriod: muscleAggPeriod,
   muscleVolAgg: muscleVolAgg, muscleVolAggPeriod: muscleVolAggPeriod, muscleVolAggPrev: muscleVolAggPrev,
   muscleBlockHtml: muscleBlockHtml, renderAnalysis: renderAnalysis,
-  muscleWeekVolSeries: muscleWeekVolSeries, musGraphHtml: musGraphHtml,
+  muscleSessionVolSeries: muscleSessionVolSeries, musGraphHtml: musGraphHtml, grpGraphHtml: grpGraphHtml, partSessionVolSeries: partSessionVolSeries,
   anWeekSeries: anWeekSeries, anWeekGraphHtml: anWeekGraphHtml, anWeekInfoHtml: anWeekInfoHtml, anSeries: anSeries,
   getAnPeriod: function () { return anPeriod; },
   sanitizeWorkouts: (typeof sanitizeWorkouts === 'function') ? sanitizeWorkouts : null,

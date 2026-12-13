@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v301';
+const APP_VER = 'v302';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 23030, hash: 'a52558130cc3' },
-  { name: 'app-core.js', size: 87829, hash: '20b51a53608f' },
+  { name: 'app-core.js', size: 86990, hash: '8414e66257ae' },
   { name: 'foods-data.js', size: 85251, hash: '9f70f105e1ed' },
-  { name: 'extras.js', size: 517361, hash: '7e016dc57b12' },
-  { name: 'theme.css', size: 163842, hash: '0cfe19048d95' },
+  { name: 'extras.js', size: 512897, hash: '331a49fd71bc' },
+  { name: 'theme.css', size: 163068, hash: '7b468d7b3308' },
   { name: 'bg.css', size: 1896111, hash: '9595c16a2579', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: '6ab9beaf1e99' }
+  { name: 'sw.js', size: 7799, hash: '3045a0d66b29' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -424,7 +424,7 @@ async function main() {
   test('部位別ブロックで空の見出しを出さない（FB）', () => {
     /* FB は FULL が全部位を含むため OTHER の展開結果が0件になり、見出しごと出ない（部位行は FULL の16件）。
        PPL／UL では空になる見出しは無く、従来どおり全見出しが出る */
-    const heads = h => Array.from(h.matchAll(/<div class="mus-grp"><span class="an-t">([^<]+)<\/span><\/div>/g)).map(m => m[1]);
+    const heads = h => Array.from(h.matchAll(/<div class="mus-grp" data-musgrp="[^"]+"><div class="mus-grp-hd"><span class="an-t">([^<]+)<\/span>/g)).map(m => m[1]);
     T.setViewSplit('FB');
     const musF = T.muscleBlockHtml();
     const okFb = eq(heads(musF), ['FULL']) && (musF.match(/data-musrow=/g) || []).length === 16;
@@ -556,7 +556,7 @@ async function main() {
     return okTop && okSub && okBig && okChips && okFlush;
   });
   test('部位別ブロックの5見出し（BRO）', () => {
-    const heads = h => Array.from(h.matchAll(/<div class="mus-grp"><span class="an-t">([^<]+)<\/span><\/div>/g)).map(m => m[1]);
+    const heads = h => Array.from(h.matchAll(/<div class="mus-grp" data-musgrp="[^"]+"><div class="mus-grp-hd"><span class="an-t">([^<]+)<\/span>/g)).map(m => m[1]);
     T.setViewSplit('BRO');
     const mus = T.muscleBlockHtml();
     const ok = eq(heads(mus), ['CHEST', 'BACK', 'LEG', 'Shoulder & Arms', 'OTHER']) && (mus.match(/data-musrow=/g) || []).length === 16;
@@ -1355,37 +1355,76 @@ async function main() {
     T.swap({ ...fx, muscleData: {}, weightData: [] });
     return ok;
   });
-  test('部位別4週グラフの集計とボタン', () => {
+  test('部位別グラフ（月間・直近5回）とボタン', () => {
+    const pushMap = {};
+    [0, -7, -14, -28, -35, -42].forEach(off => { pushMap[iso(off)] = 'PUSH'; });
     T.swap({
       workouts: [
         { id: 'q1', name: 'ベンチプレス', dateStr: iso(0), setList: [{ weight: 60, reps: 10 }] },
         { id: 'q2', name: 'ベンチプレス', dateStr: iso(-7), setList: [{ weight: 50, reps: 10 }] },
         { id: 'q3', name: 'ベンチプレス', dateStr: iso(-14), setList: [{ weight: 40, reps: 10 }] },
+        { id: 'q5', name: 'ベンチプレス', dateStr: iso(-28), setList: [{ weight: 35, reps: 10 }] },
+        { id: 'q6', name: 'ベンチプレス', dateStr: iso(-35), setList: [{ weight: 30, reps: 10 }] },
+        { id: 'q7', name: 'ベンチプレス', dateStr: iso(-42), setList: [{ weight: 25, reps: 10 }] },
         { id: 'q4', name: 'レッグレイズ', dateStr: iso(0), setList: [{ weight: 0, reps: 15 }] }
       ],
-      cardios: [], dayPplMap: {}, goalsData: {}, weightData: [],
+      cardios: [], dayPplMap: pushMap, goalsData: {}, weightData: [],
       muscleData: { 'ベンチプレス': { chest: 1 }, 'レッグレイズ': { abs: 1 } }
     });
-    /* 4週ぶん古い順：胸は 0／400／500／600kg。最新週は部位別ブロックの今週の負荷量と一致する */
-    const s = T.muscleWeekVolSeries('chest');
-    let ok = s.length === 4 && s[0].vol === 0 && s[1].vol === 400 && s[2].vol === 500 && s[3].vol === 600
-      && s[3].vol === T.muscleVolAggPeriod('week').tot.chest
-      && (new Date(s[1].ws) - new Date(s[0].ws)) === 7 * 86400000 && (new Date(s[3].ws) - new Date(s[2].ws)) === 7 * 86400000;
+    /* 直近5回・実施日ごと古い順：胸は 300／350／400／500／600kg（6回前の250は入らない） */
+    const s = T.muscleSessionVolSeries('chest');
+    let ok = s.length === 5 && eq(s.map(x => x.vol), [300, 350, 400, 500, 600])
+      && s[0].d === iso(-35) && s[4].d === iso(0);
+    /* グループ（PUSH全体）も直近5回で同じ値になる */
+    ok = ok && eq(T.partSessionVolSeries('PUSH').map(x => x.vol), [300, 350, 400, 500, 600]);
     /* グラフ本体：線＋凡例＋最新点の下の総負荷（600kg）が出る */
     const g = T.musGraphHtml('chest');
-    ok = ok && g.includes('<svg') && g.includes('総負荷量（kg）') && g.includes('600kg');
+    ok = ok && g.includes('<svg') && g.includes('胸 総負荷量（直近5回）') && g.includes('600kg');
+    ok = ok && T.grpGraphHtml('PUSH').includes('PUSH 総負荷量（直近5回）');
     /* 自重のみの部位は線を引かず理由の文言、記録のない部位は空状態の文言 */
     ok = ok && T.musGraphHtml('abs').includes('自重のみのため負荷量は0です') && !T.musGraphHtml('abs').includes('<svg');
-    ok = ok && T.musGraphHtml('lats').includes('2週以上の記録で推移グラフを表示');
-    /* 週間ブロックには部位ごとの詳細ボタンが16部位ぶん出る（未分類行は部位行ではないので付かない） */
-    const block = T.muscleBlockHtml();
-    ok = ok && (block.match(/data-an="musgraph"/g) || []).length === 16 && block.includes('data-musrow="chest"');
+    ok = ok && T.musGraphHtml('lats').includes('2回以上の記録で推移グラフを表示');
+    /* 週間ブロックに詳細ボタンは無く、月間ブロックに16部位＋グループ4つの詳細ボタンが出る */
+    const body = W.document.getElementById('analysisBody');
+    T.renderAnalysis();
+    if (T.getAnPeriod() !== 'week') body.querySelector('[data-an="period"][data-p="week"]').click();
+    ok = ok && body.querySelectorAll('#musBlock [data-an="musgraph"]').length === 0;
+    body.querySelector('[data-an="period"][data-p="month"]').click();
+    const btns = body.querySelectorAll('#musBlock [data-an="musgraph"]');
+    ok = ok && btns.length === 20
+      && body.querySelectorAll('#musBlock [data-kind="mus"]').length === 16
+      && body.querySelectorAll('#musBlock [data-kind="grp"]').length === 4;
+    /* 同時に開くグラフは1つだけ：グループ→部位の順に開くとグループは閉じる */
+    body.querySelector('[data-kind="grp"][data-mid="PUSH"]').click();
+    ok = ok && body.querySelectorAll('#musBlock .mus-g:not([hidden])').length === 1
+      && body.querySelector('#musBlock .mus-g:not([hidden])').textContent.includes('PUSH 総負荷量（直近5回）');
+    body.querySelector('[data-kind="mus"][data-mid="chest"]').click();
+    ok = ok && body.querySelectorAll('#musBlock .mus-g:not([hidden])').length === 1
+      && body.querySelector('#musBlock .mus-g:not([hidden])').textContent.includes('胸 総負荷量（直近5回）');
+    body.querySelector('[data-an="period"][data-p="week"]').click();
     /* グループ見出し（PUSH／PULL／LEGS／OTHER）とブロック内の並び：三頭はPUSHの最後、三角筋後部はPULLの先頭 */
+    const block = T.muscleBlockHtml();
     const grpOrder = Array.from(block.matchAll(/<span class="an-t">(PUSH|PULL|LEGS|OTHER)<\/span>/g)).map(x => x[1]);
     const rowOrder = Array.from(block.matchAll(/data-musrow="([a-zA-Z]+)"/g)).map(x => x[1]);
     ok = ok && eq(grpOrder, ['PUSH', 'PULL', 'LEGS', 'OTHER'])
       && eq(rowOrder, ['chest', 'upperChest', 'deltFront', 'deltSide', 'triceps', 'deltRear', 'lats', 'upperBack', 'erector', 'biceps', 'forearm', 'quads', 'hams', 'glutes', 'calves', 'abs']);
     T.swap({ ...fx, muscleData: {}, weightData: [] });
+    return ok;
+  });
+  test('修行履歴は日付・分割・部位のみ', () => {
+    const map = {};
+    map[iso(0)] = 'PUSH'; map[iso(-1)] = 'OTHER'; map[iso(-2)] = 'UPPER'; map[iso(-3)] = 'CHEST';
+    const one = (id, off) => ({ id: id, name: 'ベンチプレス', dateStr: iso(off), setList: [{ weight: 60, reps: 10 }] });
+    T.swap({ workouts: [one('h1', 0), one('h2', -1), one('h3', -2), one('h4', -3)], cardios: [], dayPplMap: map, goalsData: {}, weightData: [], muscleData: {} });
+    W.drawWorkoutList();
+    const list = W.document.getElementById('workoutList');
+    const txt = Array.from(list.querySelectorAll('[data-day]')).map(r => Array.from(r.querySelectorAll('span')).map(s => s.textContent).join(' ')).join(' | ');
+    let ok = txt.includes('PPL Push') && txt.includes('PPL Other')
+      && txt.includes('Upper / Lower Upper') && txt.includes('Bro Split Chest')
+      && !txt.includes('総負荷') && !txt.includes('グラフ推移')
+      && list.querySelectorAll('.hist-date').length === 4;
+    T.swap({ ...fx, muscleData: {}, weightData: [] });
+    W.drawWorkoutList();
     return ok;
   });
   test('部位別ブロックの比率ルール', () => {
@@ -1558,11 +1597,11 @@ async function main() {
       s.remove();
     });
     const chipStyle = el => { const cs = gcs(el); return [cs.fontSize, cs.padding, cs.color, cs.borderTopColor, cs.borderTopWidth, cs.borderRadius].join('|'); };
-    /* 部位別：16行すべて 部位名／数字行／ゲージ の3段＋アコーディオンの受け皿（週間・初期は hidden）。チップは down/up/same の全種が基準と完全一致 */
+    /* 部位別：週間は16行すべて 部位名／数字行／ゲージ の3段（詳細ボタンとグラフ枠は月間だけ）。チップは down/up/same の全種が基準と完全一致 */
     const mb = body.querySelector('#musBlock');
     const rows = mb.querySelectorAll('.mus-grid > [data-musrow]'); /* グループ見出しは部位行に数えない */
     let ok = rows.length === 16;
-    rows.forEach(r => { ok = ok && r.children.length === 4 && r.children[1].classList.contains('mv-row') && r.children[3].classList.contains('mus-g') && r.children[3].hidden; });
+    rows.forEach(r => { ok = ok && r.children.length === 3 && r.children[1].classList.contains('mv-row') && !r.querySelector('[data-an="musgraph"]'); });
     ['down', 'up', 'same'].forEach(cls => {
       const chip = mb.querySelector('.an-bd.' + cls);
       ok = ok && !!chip && chipStyle(chip) === ref[cls];

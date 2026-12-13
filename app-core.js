@@ -1206,32 +1206,6 @@ function updateDayPpl(dateStr, v) {
 }
 
 /* ===================== 履歴リスト（描画だけ。呼ぶのは extras.js の paint） ===================== */
-/* ===== 履歴の開閉状態（再描画しても維持する） ===== */
-function captureOpen(list) {
-  const o = { days: new Set(), exs: new Set() };
-  list.querySelectorAll('.day-content:not(.hidden)').forEach(e => {
-    const r = e.closest('[data-day]');
-    if (r) o.days.add(r.dataset.day);
-  });
-  list.querySelectorAll('.ex-content:not(.hidden)').forEach(e => {
-    const c = e.closest('[data-id]');
-    if (c) o.exs.add(c.dataset.id);
-  });
-  return o;
-}
-function restoreOpen(list, o) {
-  list.querySelectorAll('[data-day]').forEach(r => {
-    if (!o.days.has(r.dataset.day)) return;
-    r.querySelector('.day-content').classList.remove('hidden');
-    r.querySelector('.day-toggle-icon').classList.add('is-open');
-  });
-  list.querySelectorAll('[data-id]').forEach(c => {
-    if (!o.exs.has(c.dataset.id)) return;
-    c.querySelector('.ex-content').classList.remove('hidden');
-    c.querySelector('.ex-toggle-icon').classList.add('is-open');
-  });
-}
-
 /* ===== 履歴の件数ボタン（− N件 / ＋ N件。＋ボタンを2分割した幅で横並び）
    N はトレーニング履歴＝PAGE_STEP（5件）、有酸素履歴＝CARDIO_PAGE_STEP（5件） ===== */
 function renderPager(container, visible, total, step, onLess, onMore) {
@@ -1254,13 +1228,17 @@ function renderPager(container, visible, total, step, onLess, onMore) {
   container.appendChild(wrap);
 }
 
+/* 修行履歴の行表示：日付・分割名・部位名のみ。分割名は部位タイプから判定し、
+   OTHER だけはどの分割か記録に残っていないので選択中の分割名を出す */
+const HIST_PART_LABEL = { PUSH: 'Push', PULL: 'Pull', LEGS: 'Legs', UPPER: 'Upper', LOWER: 'Lower', FULL: 'Full', CHEST: 'Chest', BACK: 'Back', LEG: 'Leg', SHOULDER: 'Shoulder & Arms', OTHER: 'Other' };
+const HIST_SPLIT_OF = { PUSH: 'PPL', PULL: 'PPL', LEGS: 'PPL', UPPER: 'Upper / Lower', LOWER: 'Upper / Lower', FULL: 'Full Body', CHEST: 'Bro Split', BACK: 'Bro Split', LEG: 'Bro Split', SHOULDER: 'Bro Split' };
+const histSplitLabel = t => HIST_SPLIT_OF[t] || splitDef().name;
 function drawWorkoutList() {
   const wrapper = document.getElementById('workoutListWrapper');
   const list = document.getElementById('workoutList');
   const moreContainer = document.getElementById('workoutMoreContainer');
   const empty = document.getElementById('emptyMessage');
   if (!list || !wrapper) return;
-  const openState = captureOpen(list);
   list.innerHTML = '';
   if (moreContainer) moreContainer.innerHTML = '';
   if (workouts.length === 0) {
@@ -1281,31 +1259,18 @@ function drawWorkoutList() {
   const displayDates = sortedDates.slice(0, visibleDaysCount);
 
   displayDates.forEach(dateStr => {
-    const dayItems = grouped[dateStr];
-    let totalVolume = 0;
-    dayItems.forEach(item => {
-      item.setList.forEach(set => { totalVolume += (set.weight * set.reps); });
-    });
-    const formattedVolume = Math.round(totalVolume).toLocaleString();
-    const currentPpl = pplOf(dateStr);
+    const t = pplOf(dateStr);
     const row = document.createElement('div');
     row.className = 'p-4';
     row.dataset.day = dateStr;
-    let header = `
-      <div class="flex justify-between items-center select-none">
-        <div class="flex items-center gap-2.5 flex-wrap">
-          <span class="text-sm font-bold text-orange-400">${formatDate(dateStr)}</span>
-          <span class="text-xs text-white font-bold">総負荷: <span class="text-white">${formattedVolume}</span>kg</span>
-          <span class="day-ppl text-xs text-white font-bold">${currentPpl}</span>
-        </div>
-      </div>
-    `;
-    row.innerHTML = header;
+    row.innerHTML = '<div class="flex items-center gap-2.5 flex-wrap select-none">' +
+      '<span class="hist-date">' + formatDate(dateStr) + '</span>' +
+      '<span class="hist-split">' + histSplitLabel(t) + '</span>' +
+      '<span class="hist-part">' + (HIST_PART_LABEL[t] || t) + '</span></div>';
     list.appendChild(row);
   });
-  restoreOpen(list, openState);
   renderPager(moreContainer, visibleDaysCount, sortedDates.length, PAGE_STEP, loadLessDays, loadMoreDays);
-  /* 履歴は閲覧専用（編集・削除・部位変更は、カレンダーの日付シートから）。「グラフ推移」ボタンの追加・分析・ホーム・カレンダーは extras.js の paint が続けて更新する */
+  /* 履歴は閲覧専用（編集・削除・部位変更は、カレンダーの日付シートから）。分析・ホーム・カレンダーは extras.js の paint が続けて更新する */
 }
 
 /* 有酸素リスト。今月・今週の有酸素の集計は「編集・分析」（extras.js の renderAnalysis）が描く */

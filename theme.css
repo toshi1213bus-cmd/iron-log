@@ -12,7 +12,7 @@
      ・ID を含む規則（#workoutList …）は ID だけでクラスに勝つので body は付けない
      ・自作クラス（.hm-* / .tm-* / .me-* / .dt-* など）は Tailwind と競合しないので body は付けない
      ・要素＋クラスを重ねた規則（button.bg-gray-900.border など）は、それだけで Tailwind のクラスに勝つので body は付けない
-     ・例外：Tailwind のクラスと同じ要素に付く自作クラス（履歴のシェブロン .day-toggle-icon / .ex-toggle-icon は text-xs と競合）は body を付ける
+     ・例外：Tailwind のクラスと同じ要素に付く自作クラス（シェブロン .ex-toggle-icon は text-xs と競合）は body を付ける
    ■ index.html の要素に色系クラスを付けない：入力欄は「入力欄」ブロックだけで見た目を決める */
 :root {
   --bg: #0a0a0b;
@@ -164,7 +164,7 @@ div.bg-gray-900.border.overflow-hidden > input {
   caret-color: transparent;
   cursor: pointer;
 }
-#workoutList :is(span, div).text-xs:not(.day-toggle-icon):not(.ex-toggle-icon),
+#workoutList :is(span, div).text-xs:not(.ex-toggle-icon),
 #cardioList :is(span, div).text-xs {
   font-family: var(--num);
   font-size: 14px;
@@ -237,7 +237,6 @@ button.bg-gray-900.border:hover {
 }
 
 /* ================= 履歴の開閉アイコン（細いシェブロン。text-xs と同じ要素に付くので body 付き） ================= */
-body .day-toggle-icon,
 body .ex-toggle-icon {
   display: inline-block;
   flex: none;
@@ -251,7 +250,6 @@ body .ex-toggle-icon {
   transform: rotate(45deg);
   transition: transform .2s ease;
 }
-body .day-toggle-icon.is-open,
 body .ex-toggle-icon.is-open {
   transform: rotate(-135deg); /* ∧（開）。閉＝rotate(45deg)＝∨ */
   margin-bottom: -3px;
@@ -433,12 +431,12 @@ button:not(:disabled):active { transform: scale(.98); }
 /* 部位別アコーディオン（分析の部位別ブロック）：「詳細」の中のシェブロンをボタンと横並びにし、開いた時はホームと同じ回転にする */
 .mus-dt { display: inline-flex; align-items: center; }
 .mus-dt .hm-chev { display: inline-block; margin: 0 0 3px 6px; }
-[data-musrow].mus-open .hm-chev { transform: rotate(-135deg); margin-bottom: -3px; }
+[data-musrow].mus-open .hm-chev, [data-musgrp].mus-open .hm-chev { transform: rotate(-135deg); margin-bottom: -3px; }
 .mus-g { margin-top: 8px; }
 /* 部位別ブロックのグループ見出し（PUSH／PULL／LEGS／OTHER）：まとめ側の .an-t と同じ金の小文字。2つ目以降は細い線で区切る */
 .mus-grp { margin: 4px 0 6px; padding-top: 12px; border-top: 1px solid var(--line); }
+.mus-grp-hd { display: flex; align-items: center; gap: 10px; } /* 見出しのすぐ隣に「詳細」ボタン（右寄せにしない） */
 .mus-grid > .mus-grp:first-child { margin-top: 0; padding-top: 0; border-top: none; }
-.hm-big2 { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
 /* 金の折れ線：光と、左から右へ描かれる動き */
 .ln { stroke-dasharray: 1 1; stroke-dashoffset: 1; animation: drawLn .9s ease-out forwards; filter: drop-shadow(0 0 3px rgba(201,169,106,.5)); }
 @keyframes drawLn { to { stroke-dashoffset: 0; } }
@@ -742,7 +740,7 @@ body.np-open { padding-bottom: calc(var(--np-h, 226px) + 16px); }
 .hm-tip { font-size: 11px; letter-spacing: 0; color: var(--text-3); white-space: nowrap; }
 
 /* ================= 追加: 単体ボタンの統一（白文字＋細い金下線・コンパクト）
-   対象：.hm-in（ホーム「入力」）／.hm-dt（ホーム「詳細」）／.gr-btn（グラフ推移・詳細ページの件数切替）／.ppl-btn（部位分類）／.ex-edit（履歴・日付シートの「編集」）／.sh-share（日付シートの「共有」）
+   対象：.hm-in（ホーム「入力」）／.hm-dt（ホーム・部位別の「詳細」）／.gr-btn（詳細ページの件数切替）／.ppl-btn（部位分類）／.ex-edit（履歴・日付シートの「編集」）／.sh-share（日付シートの「共有」）
    保存・更新などのゴールド塗りボタンは対象外（従来のまま）。押下・選択中は下線が金になる ================= */
 .hm-in, .hm-dt, .gr-btn, .ppl-btn, .ex-edit, .sh-share {
   position: relative;
@@ -1376,33 +1374,9 @@ body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 #tabContentCardio .hm-sub { font-size: 11px; }
 #tabContentWorkout .empty-s,
 #tabContentCardio .empty-s { font-size: 11px; }
-#workoutList span.text-xs.text-gray-500,
-#workoutList .ex-content span.w-4 { font-size: 11px !important; }
+#workoutList span.text-xs.text-gray-500 { font-size: 11px !important; }
 
-/* ================= 修行履歴・日付シートの仕切り線（v293） ================= */
-/* 修行履歴：日を開いた中の種目カード（暗幕・枠・角丸）をやめ、画面端までの仕切り線だけにする。
-   日の行は左右16pxの余白があるので、線はその分だけ外へ伸ばし、文字の位置は今のまま。
-   種目同士のすき間はなくし、上下の余白も詰める。 */
-#workoutList .day-content {
-  margin: 8px -16px 0;
-  padding: 0 16px;
-  border-top: 1px solid var(--line);
-}
-#workoutList .day-content > div[data-id] {
-  margin: 0 -16px;
-  padding: 8px 16px;
-  background: transparent !important;
-  border: 0;
-  border-top: 1px solid var(--line);
-  border-radius: 0;
-}
-#workoutList .day-content > div[data-id]:first-child { border-top: 0; }
-/* 種目を開いた重量・回数：上の仕切り線も画面端まで。文字の位置は今のまま。 */
-#workoutList .day-content .ex-content {
-  margin: 6px -16px 0;
-  padding: 6px 16px 2px;
-  border-top: 1px solid var(--line);
-}
+/* ================= 日付シートの仕切り線（v293） ================= */
 /* カレンダーの日付シート：アコーディオンを開いた中身の上の線もシートの端まで。
    外側の行はすでに端まで伸びていて文字は左右14pxの位置にあるので、その分だけ線を伸ばす。 */
 #daySheet .sh-body .ex-content {
@@ -1475,3 +1449,7 @@ body input::placeholder, body textarea::placeholder { font-weight: 500 !importan
 .an-sum .an-hd, .an-sum .an-part { grid-template-columns: 52px 0.8fr 1.35fr; }
 .an-sum .an-r { text-align: right; }
 .an-sum .an-c { flex-direction: row; justify-content: flex-end; align-items: center; gap: 6px; white-space: nowrap; }
+
+/* ================= 修行履歴は日付・分割・部位のみ（v302） ================= */
+.hist-date { color: var(--gold); font-size: 14px; font-weight: 500; }
+.hist-split, .hist-part { color: var(--text); font-size: 14px; font-weight: 500; }
