@@ -1582,8 +1582,8 @@ function topCondHtml() {
   if (weightData.length) {
     const lw = weightData[weightData.length - 1], pw = weightData[weightData.length - 2];
     let df = '';
-    if (pw) { const d = Math.round((lw.kg - pw.kg) * 10) / 10; df = '<span class="tc-sub">前回 ' + (d > 0 ? '+' : d < 0 ? '−' : '±') + Math.abs(d).toFixed(1) + '</span>'; }
-    wHtml = '<div class="tc-val">' + lw.kg + '<span class="tc-unit">kg</span>' + dateLb(lw.d) + '</div>' + df;
+    if (pw) { const d = Math.round((lw.kg - pw.kg) * 10) / 10; df = '<span class="tc-sub"> 前回' + (d > 0 ? '+' : d < 0 ? '−' : '±') + Math.abs(d).toFixed(1) + '</span>'; }
+    wHtml = '<div class="tc-val">' + lw.kg + '<span class="tc-unit">kg</span>' + df + dateLb(lw.d) + '</div>';
   }
   let sHtml = '<div class="tc-val tc-none">未記録</div>';
   if (sleepData.length) { const ls = sleepData[sleepData.length - 1];
@@ -4730,23 +4730,30 @@ async function restoreSnapshot(date) {
   paintSnapshots();
 }
 window.restoreSnapshot = restoreSnapshot; /* 設定のスナップショット欄の「復元」ボタン（onclick）から呼ぶため */
-function paintSaveMark() { /* トップ右下の「○/○ 保存済」：最新の自動控えの日付 */
-  const el = document.getElementById('saveMark');
+let saveMarkTxt = '', persistState = null;
+function paintSaveLine() { /* トップ右下に保存日とデータ保持を1行で（v306） */
+  const el = document.getElementById('persistMark');
   if (!el) return;
+  const parts = [];
+  if (saveMarkTxt) parts.push(saveMarkTxt);
+  if (persistState !== null) parts.push(persistState ? 'データ保持：永続化されています' : 'データ保持：永続化されていません');
+  el.innerHTML = parts.join('・');
+  el.classList.toggle('persist-warn', persistState === false);
+}
+function paintSaveMark() {
   const snaps = loadSnaps();
   let warn = '';
-  try { const lim = Math.floor(730 * 0.8); if (Object.keys(mealStore.days).length >= lim || Object.keys(suppStore.days).length >= lim) warn = '<span style="color:#e5484d">（警告 保存上限8割）</span>'; } catch (e) {} /* 食事・サプリの記録日数が上限730日の8割で警告 */
-  el.innerHTML = (snaps.length ? fmtD(snaps[snaps.length - 1].date) + ' 保存済' : '') + warn;
+  try { const lim = Math.floor(730 * 0.8); if (Object.keys(mealStore.days).length >= lim || Object.keys(suppStore.days).length >= lim) warn = '<span style="color:#e5484d">（警告 保存上限8割）</span>'; } catch (e) {}
+  saveMarkTxt = (snaps.length ? fmtD(snaps[snaps.length - 1].date) + ' 保存済み' : '') + warn;
+  paintSaveLine();
 }
 function paintPersist() {
-  /* 永続化の状態表示（トップ右下の保存日の下＋設定のスナップショット欄）。されていなければ赤字・太字（.persist-warn）で目立たせる */
-  const targets = [document.getElementById('persistMark'), document.getElementById('snapPersistInfo')];
-  if (!targets.some(Boolean)) return;
+  const info = document.getElementById('snapPersistInfo');
   const apply = p => {
-    /* トップ右下は短い文言で1行（括弧の説明は設定側だけに残す） */
-    const shortTxt = p ? 'データ保持：永続化されています' : 'データ保持：永続化されていません';
-    const fullTxt = p ? 'データ保持：永続化されています' : 'データ保持：永続化されていません（ブラウザの判断で消える場合があります）';
-    targets.forEach(el => { if (!el) return; el.textContent = el.id === 'persistMark' ? shortTxt : fullTxt; el.classList.toggle('persist-warn', !p); });
+    persistState = p;
+    if (info) { info.textContent = p ? 'データ保持：永続化されています' : 'データ保持：永続化されていません（ブラウザの判断で消える場合があります）';
+      info.classList.toggle('persist-warn', !p); }
+    paintSaveLine();
   };
   if (navigator.storage && navigator.storage.persisted) navigator.storage.persisted().then(apply).catch(() => {});
 }
@@ -4812,16 +4819,16 @@ function bodyCalc() {
     pG: pG, fG: fG, cG: cG, trainWk: act.trainWk, cardioWk: act.cardioWk };
 }
 
-/* ===== 実TDEE逆算（v304）：昨日までの直近28日の記録から、実際の消費カロリーを逆算して表示だけする。
+/* ===== 実TDEE逆算（v304）：昨日までの直近25日の記録から、実際の消費カロリーを逆算して表示だけする。
    目標kcal・自動補正には連動しない。新しい入力・保存は増やさない。
    平均摂取（記録した日だけ）− 体重平均の変化×7700÷間隔。今日は食事が途中のため含めない ===== */
 function realTdeeCalc(endDs, mealDays, weights) {
   const end = endDs || shiftDate(dstr(new Date()), -1);
-  const start = shiftDate(end, -27);
+  const start = shiftDate(end, -24); /* 昨日までの25日（v306） */
   const days = mealDays || ((typeof mealStore !== 'undefined' && mealStore && mealStore.days) || {});
   const ws = weights || weightData || [];
   let mealN = 0, mealSum = 0, lowN = 0;
-  for (let i = 0; i < 28; i++) {
+  for (let i = 0; i < 25; i++) {
     const ents = days[shiftDate(start, i)];
     if (!ents || !ents.length) continue;
     let kcal = 0;
@@ -4851,41 +4858,29 @@ function realTdeeCalc(endDs, mealDays, weights) {
   const dw = last.avg - first.avg;
   const tdee = Math.round((intake - dw * 7700 / gap) / 10) * 10;
   if (!(tdee >= 800 && tdee <= 6000)) { base.outOfRange = true; return base; }
-  const conf = (mealN >= 24 && first.n >= 5 && last.n >= 5) ? '高'
-    : (mealN >= 18 && first.n >= 4 && last.n >= 4) ? '中' : '低';
+  const conf = (mealN >= 21 && first.n >= 5 && last.n >= 5) ? '高'
+    : (mealN >= 16 && first.n >= 4 && last.n >= 4) ? '中' : '低';
   return Object.assign(base, { ok: true, tdee: tdee, conf: conf,
     intake: Math.round(intake), firstAvg: first.avg, lastAvg: last.avg, gap: gap });
 }
 function realTdeeHtml() {
   const r = realTdeeCalc();
   const bc = bodyCalc();
-  const left = r.ok
+  const main = r.ok
     ? '<div class="rt-num">約 ' + nf(r.tdee) + ' <span>kcal</span></div>' +
       '<div class="rt-sub">信頼度 ' + r.conf + (r.conf === '低' ? '（参考値）' : '') +
       '・食事' + r.mealN + '日／体重' + (r.firstN + r.lastN) + '件</div>'
     : '<div class="rt-num rt-none">まだ出せません</div>' +
       '<div class="rt-sub">' + (r.outOfRange ? '記録の確認が必要です' : r.missing.join('・')) + '</div>';
-  let right;
-  if (!bc) right = '<div class="rt-sub">身体データを入れると、目標の作り方が出ます</div>';
-  else if (bc.manual) right = '<div class="rt-num">' + nf(bc.kcal) + ' <span>kcal</span></div>' +
-    '<div class="rt-sub">手入力の目標です</div>';
-  else {
-    const g = BODY_GOALS[bc.goal];
-    right = '<div class="rt-num">' + nf(bc.kcal) + ' <span>kcal</span></div>' +
-      '<div class="rt-sub">仮定の維持 ' + nf(bc.maint) + 'kcal' +
-      (g.adj ? ' ' + g.label + ' ' + (g.adj > 0 ? '+' : '−') + Math.abs(g.adj) : ' ' + g.label) +
-      (bc.adj ? '・補正 ' + (bc.adj > 0 ? '+' : '−') + Math.abs(bc.adj) : '') + '</div>';
-  }
   const note = r.ok
-    ? 'あなたの記録から：昨日までの28日、食事' + r.mealN + '日平均 ' + nf(r.intake) + 'kcal、体重平均 ' +
+    ? 'あなたの記録から：昨日までの25日、食事' + r.mealN + '日平均 ' + nf(r.intake) + 'kcal、体重平均 ' +
       fmtKg(r.firstAvg) + '→' + fmtKg(r.lastAvg) + 'kg。' +
       (r.lowN ? '800kcal未満の' + r.lowN + '日は除きました。' : '') +
+      (bc && !bc.manual ? '仮定の維持' + nf(bc.maint) + 'kcalとの差は' + (r.tdee - bc.maint >= 0 ? '+' : '−') + nf(Math.abs(r.tdee - bc.maint)) + 'kcal。' : '') +
       '水分でもぶれます。目標とはまだ連動していません。'
-    : 'あなたの記録から出すため、昨日までの28日の記録がそろうと、ここに内訳が出ます。';
-  return '<div class="rt-wrap"><div class="rt-boxes">' +
-    '<div class="rt-box"><div class="rt-h">実TDEE</div>' + left + '</div>' +
-    '<div class="rt-box"><div class="rt-h">目標の作り方</div>' + right + '</div>' +
-    '</div><div class="rt-note">' + note + '</div></div>';
+    : 'あなたの記録から出すため、昨日までの25日の記録がそろうと、ここに内訳が出ます。';
+  return '<div class="rt-wrap"><div class="rt-box"><div class="rt-h">実TDEE</div>' + main + '</div>' +
+    '<div class="rt-note">' + note + '</div></div>';
 }
 
 /* ===== 自動補正（第2弾）：体重の週平均の動きが目標の想定とずれたら、目標カロリーを少しずつ寄せる。
@@ -4954,7 +4949,7 @@ function aiBody() {
     }
     const rt = realTdeeCalc();
     lines.push(rt.ok
-      ? '実TDEEは約' + nf(rt.tdee) + 'kcalです（信頼度' + rt.conf + '、昨日までの28日の記録から逆算。目標カロリーとはまだ連動していません）。'
+      ? '実TDEEは約' + nf(rt.tdee) + 'kcalです（信頼度' + rt.conf + '、昨日までの25日の記録から逆算。目標カロリーとはまだ連動していません）。'
       : '実TDEEはまだ出せません（' + (rt.outOfRange ? '記録の確認が必要です' : rt.missing.join('・')) + '）。');
   } catch (e) { return []; }
   return lines;

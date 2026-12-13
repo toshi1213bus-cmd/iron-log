@@ -1491,3 +1491,14 @@ body input::placeholder, body textarea::placeholder { font-weight: 500 !importan
 .top-duo #topToday .tt-medal { position: absolute; right: 14px; top: 30px; opacity: .9; pointer-events: none; transform: rotate(-6deg); }
 .top-duo #topToday .tt-medal .seal { width: 44px; height: 44px; }
 .top-duo #topToday .tt-medal .hm-medal-lb { display: none; }
+
+/* ===== トップ詰め（v306）：カレンダー際まで・実TDEE一箱・矢印縦伸ばし・保存表示1行 ===== */
+#calendarCard { padding-top: 4px !important; padding-bottom: 4px !important; }
+.cal-head { margin-bottom: 2px; }
+.cal-head button { height: 28px; }
+.cal-legend { margin-top: 6px; }
+#topCond { margin-top: 6px; } /* 凡例との間は他の枠同士と同じ10px */
+.tc-sub { display: inline; margin-left: 4px; }
+.top-duo #topToday .tt-arrow { height: 60px; font-size: 30px; align-self: stretch; }
+#saveMark { display: none; }
+#persistMark { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
