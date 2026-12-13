@@ -2387,6 +2387,14 @@ window.mealToggleRecipe = function (ri) {
       if (o) { const bd = c.querySelector('.ml-bd'); if (bd) bd.innerHTML = mealRecipeBody(i); }
     });
   });
+  if (next >= 0) { /* 開いたら削除・記録ボタンが下タブの上に見える所まで送る（v326） */
+    const body = document.getElementById('mealBody');
+    const acts = cards[next] && cards[next].querySelector('.ml-acts');
+    if (body && acts) {
+      const dy = acts.getBoundingClientRect().bottom - (body.getBoundingClientRect().bottom - 104);
+      if (dy > 0) body.scrollBy({ top: dy, behavior: 'smooth' });
+    }
+  }
 };
 window.mealRecipeRecord = function (ri) {
   const r = mealRecipes()[ri];
@@ -2397,7 +2405,7 @@ window.mealRecipeRecord = function (ri) {
   if (mealMut(() => {
     if (!mealStore.days[mealDate]) mealStore.days[mealDate] = [];
     mealStore.days[mealDate].push({ items: [item] });
-  })) { closePad(); mealRecipeGram = ''; window.alert('記録した'); renderMeal(); }
+  })) { closePad(); mealRecipeGram = ''; mealRecipeOpen = -1; window.alert('記録した'); renderMeal(); } /* 記録したらアコーディオンを閉じる（v326） */
 };
 window.mealRecipeDelete = async function (ri) {
   closePad();
@@ -5919,7 +5927,7 @@ function hiitFinish() {
 })();
 
 window.PPLTest = {
-  version: 'extras v87',
+  version: 'extras v88',
   dstr: dstr, fmtD: fmtD, trendOf: trendOf, seriesAll: seriesAll, maxWeightOf: maxWeightOf,
   volByDay: volByDay, trainIn: trainIn, cardioIn: cardioIn, cardioKcalPerMin: cardioKcalPerMin,
   achievements: achievements, profileStats: profileStats, shareDayCard: shareDayCard,
