@@ -1530,3 +1530,7 @@ body input::placeholder, body textarea::placeholder { font-weight: 500 !importan
 body.at-top { padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
 .top-duo #topToday .tt-medal { right: auto; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(-6deg); }
 .top-duo #topToday .tt-medal .seal { width: 64px; height: 64px; }
+
+/* v310: トップ下余白なし（下バーは固定表示で重なるだけ）・朱印はカード真ん中 */
+body.at-top { padding-bottom: 0; }
+.top-duo #topToday .tt-medal { left: calc(50% - 32px) !important; right: auto !important; top: calc(50% - 32px) !important; transform: rotate(-6deg) !important; }
