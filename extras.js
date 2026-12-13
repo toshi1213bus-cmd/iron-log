@@ -4924,16 +4924,19 @@ function realTdeeHtml() {
   const r = realTdeeCalc();
   const main = r.ok
     ? '<div class="rt-num"><span class="rt-approx">約</span> <b>' + nf(r.tdee) + '</b> <span>kcal</span></div>' +
-      '<div class="rt-sub rt-subrow"><span>信頼度 ' + r.conf + (r.conf === '低' ? '（参考値）' : '') +
-      '・食事' + r.mealN + '日／体重' + (r.firstN + r.lastN) + '件</span>' +
-      '<button type="button" class="rt-basis" onclick="event.stopPropagation();showRealTdeeBasis()">根拠 ›</button></div>'
+      '<div class="rt-sub">信頼度 ' + r.conf + (r.conf === '低' ? '（参考値）' : '') +
+      '・食事' + r.mealN + '日／体重' + (r.firstN + r.lastN) + '件</div>'
     : '<div class="rt-num rt-none">まだ出せません</div>' +
       '<div class="rt-sub">' + (r.outOfRange ? '記録の確認が必要です' : r.missing.join('・')) + '</div>';
   const note = r.ok ? ''
     : '<div class="rt-note">あなたの記録から出すため、昨日までの25日の記録がそろうと、ここに内訳が出ます。</div>';
-  return '<div class="rt-wrap"><div class="rt-box"><div class="rt-h">実TDEE</div>' + main + '</div>' + note + '</div>';
+  const head = r.ok
+    ? '<div class="rt-headrow"><div class="rt-h">実TDEE</div>' +
+      '<button type="button" class="rt-basis" onclick="event.stopPropagation();showRealTdeeBasis()">根拠 ›</button></div>'
+    : '<div class="rt-h">実TDEE</div>';
+  return '<div class="rt-wrap"><div class="rt-box">' + head + main + '</div>' + note + '</div>';
 }
-/* 実TDEEの根拠（v315）：トップには出さず、信頼度の右の「根拠 ›」からいつものダイアログで出す */
+/* 実TDEEの根拠（v315、v316で見出しの右へ）：トップには出さず、見出しの右の「根拠 ›」からいつものダイアログで出す */
 window.showRealTdeeBasis = function () {
   if (document.getElementById('modal')) return;
   const r = realTdeeCalc();
