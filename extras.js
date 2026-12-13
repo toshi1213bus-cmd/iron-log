@@ -1879,6 +1879,55 @@ function mhStats(days) { /* 表示週の数字行用（体重＝記録日の平�
   };
 }
 function mhDiff(cur, prev, fmt) { if (cur === null || prev === null) return ''; const d = fmt(cur - prev); return '（先週比 ' + (d > 0 ? '+' : '') + d + '）'; }
+/* ===== 微量栄養素ゲージ（v312。辞書の食品だけ反映、手入力は不明） ===== */
+const MICRO_DEFS = [
+  { lb: 'ビタミンB1', unit: 'mg', m: 1.4, f: 1.1, dec: 2 },
+  { lb: 'ビタミンB6', unit: 'mg', m: 1.4, f: 1.1, dec: 2 },
+  { lb: 'ビタミンD', unit: 'μg', m: 8.5, f: 8.5, dec: 1 },
+  { lb: 'ビタミンC', unit: 'mg', m: 100, f: 100, dec: 0 },
+  { lb: '鉄', unit: 'mg', m: 7.5, f: 6.5, dec: 1 },
+  { lb: '亜鉛', unit: 'mg', m: 11, f: 8, dec: 1 },
+  { lb: 'マグネシウム', unit: 'mg', m: 370, f: 290, dec: 0 },
+  { lb: 'カリウム', unit: 'mg', m: 3000, f: 2600, dec: 0 },
+  { lb: 'カルシウム', unit: 'mg', m: 750, f: 650, dec: 0 }
+];
+function microHtml() {
+  const D = window.PPLFoodData;
+  if (!D) return '';
+  const byName = {};
+  const all = [];
+  D.groups.forEach(g => g.ks.forEach(k => { if (k.mi) { byName[k.fn] = k; all.push(k); } }));
+  const today = dstr(new Date());
+  const sums = MICRO_DEFS.map(() => 0);
+  const eaten = {};
+  let unknown = 0;
+  mealEntriesOn(today).forEach(e => e.items.forEach(it => {
+    const k = byName[it.name];
+    if (!k) { unknown++; return; }
+    eaten[it.name] = 1;
+    k.mi.forEach((v, i) => { sums[i] += v * it.g / 100; });
+  }));
+  const sex = (typeof bodyData !== 'undefined' && bodyData && bodyData.sex === 'f') ? 'f' : 'm';
+  let worst = -1, worstPct = 101;
+  const rows = MICRO_DEFS.map((d, i) => {
+    const target = d[sex];
+    const pct = Math.round(sums[i] / target * 100);
+    if (pct < worstPct) { worstPct = pct; worst = i; }
+    const cur = sums[i].toFixed(d.dec);
+    return '<div class="mi-row"><span class="mi-lb">' + d.lb + '</span>' +
+      '<span class="mi-bar"><i style="width:' + Math.min(100, pct) + '%"></i></span>' +
+      '<span class="mi-num">' + cur + ' / ' + target + d.unit + '（' + pct + '%）</span></div>';
+  }).join('');
+  let rec = '';
+  if (worst >= 0 && worstPct < 100) {
+    const top = all.filter(k => !eaten[k.fn] && k.mi[worst] > 0)
+      .sort((a, b) => b.mi[worst] - a.mi[worst]).slice(0, 3);
+    if (top.length) rec = '<div class="mi-rec">' + MICRO_DEFS[worst].lb + 'が足りないよ。これ食べようね：' +
+      top.map(k => escapeHtml(k.fn)).join('、') + '</div>';
+  }
+  const note = unknown ? '<div class="mi-note">手入力の' + unknown + '件は含みません（辞書から選んだ食品だけ反映）</div>' : '';
+  return '<div class="mh-sec"><div class="mh-h">微量栄養素（今日）</div>' + rows + rec + note + '</div>';
+}
 function renderMealHome() {
   const el = document.getElementById('mealSumTab');
   if (!el) return;
@@ -1888,7 +1937,7 @@ function renderMealHome() {
   const sStat = st.s === null ? '' : '<div class="mh-stat">睡眠 平均 ' + String(Math.round(st.s * 10) / 10) + '時間</div>';
   el.innerHTML = '<div class="mh-hrow"><div class="mh-h mh-h14">体重・摂取kcal推移</div><div class="mh-spans">' + mhPagerBtns() + '</div></div>' +
     '<div class="combo-stats">' + wStat + kStat + '</div>' + comboGraphHtml() +
-    '<div class="mh-sec"><div class="mh-h">回復量</div>' + sStat + viewNoteHtml() + recoveryHtml() + '</div>';
+    '<div class="mh-sec"><div class="mh-h">回復量</div>' + sStat + viewNoteHtml() + recoveryHtml() + '</div>' + microHtml();
 }
 
 /* ===== 入力ハブ（トップの下タブ「入力」から開く全画面：体重・睡眠・疲労感の入力＋食事/サプリのプリセット記録と履歴） ===== */
