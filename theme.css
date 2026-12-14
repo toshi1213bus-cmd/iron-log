@@ -1572,7 +1572,7 @@ body.at-top { overflow: hidden; }
 #tabContentCardio::before { content: '有酸素'; }
 #tabContentSettings::before, #mealSumTab::before { content: 'まとめ'; }
 #mealHomeTab::before { content: 'ホーム'; }
-#mealBody::before { content: '食事管理'; margin: -2px -16px 2px; } /* 見出しの高さをホームに合わせる（v336） */ /* タブ開始位置をサプリに揃える */
+#mealBody::before { content: '食事管理'; margin: 3px -16px -3px; } /* 見出しの高さをホームに合わせる（v336） */ /* タブ開始位置をサプリに揃える */
 #mealSuppTab::before { content: 'サプリ管理'; margin: 0 -16px; }
 #mealSumTab::before { margin: -18px -16px 0; }
 #mealSumTab .mh-sec { border-top: none; margin-top: 0; padding-top: 6px; } /* まとめの金線廃止 */
@@ -1623,6 +1623,14 @@ body.at-top { overflow: visible; padding-bottom: calc(84px + env(safe-area-inset
 #topNav > :nth-child(4) { grid-column: 4; } /* ◯が絶対配置で流れから外れる分、設定・保存済みの列を明示してずらさない */
 #topNav > :nth-child(5) { grid-column: 5; }
 #topNav > button { width: 100%; min-width: 0; } /* 列いっぱいに広げてアイコンを列の真ん中に（v336） */
+/* トップ下バーは絶対配置で5等分位置に固定（v337） */
+#topNav { height: 52px; }
+#topNav > button:not(.nav-c), #topNav > #navSave { grid-column: 1 / -1; grid-row: 1; } /* 絶対配置の基準をバー全体にする */
+#topNav > button:not(.nav-c) { position: absolute; top: 0; height: 100%; width: 20%; padding: 0; }
+#topNav > button:nth-child(1) { left: 0; }
+#topNav > button:nth-child(2) { left: 20%; }
+#topNav > button:nth-child(4) { left: 60%; }
+#navSave { position: absolute; right: 0; top: 0; height: 100%; width: 20%; }
 #topNav .ach-new-badge { right: calc(50% - 25px); }
 #navSave { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding-right: 0; font-size: 10px; line-height: 1.3; letter-spacing: .04em; color: var(--text); white-space: nowrap; pointer-events: none; }
 #navSave .ns-ok { color: #8fce9b; font-size: 11px; }
