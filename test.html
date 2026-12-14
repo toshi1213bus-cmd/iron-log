@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v351';
+const APP_VER = 'v352';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 20164, hash: 'a96b100456ee' },
   { name: 'app-core.js', size: 93779, hash: '0f3036808663' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
   { name: 'extras.js', size: 566115, hash: 'd4b6dfac362e' },
-  { name: 'theme.css', size: 180863, hash: 'bbb5e24003e3' },
+  { name: 'theme.css', size: 181132, hash: '9770388e6a7b' },
   { name: 'bg.css', size: 1896111, hash: '9595c16a2579', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: 'f70ba0487cd2' }
+  { name: 'sw.js', size: 7799, hash: '66a62b3f8310' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -2200,6 +2200,20 @@ async function main() {
     ['exDetail', 'bodyPage', 'editPage'].forEach(id => {
       if (headStyle(id) !== '0px/0px/12px') throw new Error(id + ' の見出し余白が想定と違います: ' + headStyle(id));
     });
+    return true;
+  });
+  /* ヘルプ位置（v352）：絶対配置8ページの左位置は実フォント実測で見出し＋17px、高さは見出しと下端揃え */
+  test('ページ別ヘルプの位置が設定と同じ間隔（v352）', () => {
+    const doc = W.document;
+    const want = { tabContentHome: '90px', tabContentWorkout: '147px', tabContentCardio: '117px', tabContentSettings: '139px', mealHomeTab: '90px', mealBody: '105px', mealSuppTab: '202px', mealSumTab: '139px' };
+    Object.keys(want).forEach(id => {
+      const el = doc.getElementById(id);
+      if (!el) throw new Error(id + ' がありません');
+      const x = W.getComputedStyle(el).getPropertyValue('--help-x').trim();
+      if (x !== want[id]) throw new Error(id + ' のヘルプ左位置が想定と違います: ' + x);
+    });
+    const help = doc.querySelector('#tabContentWorkout .pg-help');
+    if (!help || W.getComputedStyle(help).top !== '11px') throw new Error('ヘルプの高さが想定と違います');
     return true;
   });
 

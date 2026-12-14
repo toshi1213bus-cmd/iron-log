@@ -1576,22 +1576,23 @@ body.at-top { overflow: hidden; }
 .pg-h { color: #8fce9b; font-size: 20px; font-weight: 500; letter-spacing: .35em; } /* 英語見出し・棒グラフの緑（v344） */
 .pg-sub { color: var(--text); font-size: 14px; font-weight: 500; }
 
-/* ページ別ヘルプ（v350）：緑見出しのすぐ右に白文字12px＋金下線。見出し・本文の位置は動かさない。
-   ::before見出しのページは絶対配置で重ね、leftは見出し文字幅＋間隔で決める（見出し文字を変えたらここも直す）。
+/* ページ別ヘルプ（v350、位置はv352で実フォント実測に修正）：緑見出しのすぐ右に白文字12px＋金下線。見出し・本文の位置は動かさない。
+   ::before見出しのページは絶対配置で重ね、leftは見出し左端16px＋見出し文字幅（Barlow Condensed実測）＋間隔17pxで決める（見出し文字を変えたらここも直す）。
+   間隔17pxと文字の下端揃えは、見出し行の中に通常配置するSETTINGS（.dt-ttlのgap10px＋見出し末尾の字間7px）に合わせたもの。
    PROFILE／AI／SETTINGSは見出し行の中（副題の後ろ）に通常配置する */
 #mealHomeTab, #mealBody, #mealSuppTab, #mealSumTab { position: relative; } /* ヘルプ絶対配置の基準（食事側だけstaticだった） */
-#tabContentHome { --help-x: 114px; }
-#tabContentWorkout { --help-x: 179px; }
-#tabContentCardio { --help-x: 144px; }
-#tabContentSettings { --help-x: 175px; }
-#mealHomeTab { --help-x: 114px; }
-#mealBody { --help-x: 125px; }
-#mealSuppTab { --help-x: 242px; }
-#mealSumTab { --help-x: 175px; }
-.pg-help { position: absolute; top: 5px; left: var(--help-x, 114px); z-index: 5; background: none; border: none; border-bottom: 1px solid var(--gold-line); border-radius: 0; padding: 0 0 2px; font-size: 12px; font-weight: 500; line-height: 1.2; letter-spacing: .1em; color: var(--text); white-space: nowrap; cursor: pointer; }
+#tabContentHome { --help-x: 90px; }
+#tabContentWorkout { --help-x: 147px; }
+#tabContentCardio { --help-x: 117px; }
+#tabContentSettings { --help-x: 139px; }
+#mealHomeTab { --help-x: 90px; }
+#mealBody { --help-x: 105px; }
+#mealSuppTab { --help-x: 202px; }
+#mealSumTab { --help-x: 139px; }
+.pg-help { position: absolute; top: 11px; left: var(--help-x, 90px); z-index: 5; background: none; border: none; border-bottom: 1px solid var(--gold-line); border-radius: 0; padding: 0 0 2px; font-size: 12px; font-weight: 500; line-height: 1.2; letter-spacing: .1em; color: var(--text); white-space: nowrap; cursor: pointer; }
 .pg-help::after { content: ''; position: absolute; inset: -14px -8px -14px -6px; } /* 見た目はそのまま、タップ範囲だけ44px四方以上に広げる */
 .pg-help:active, .pg-help:focus-visible { border-bottom-color: var(--gold); outline: none; }
-#mealBody .pg-help, #mealSumTab .pg-help { top: 1px; } /* 器の上端が他ページより4px下にある分を補正し、見出しとの高さを揃える */
+#mealBody .pg-help, #mealSumTab .pg-help { top: 7px; } /* 器の上端が他ページより4px下にある分を補正し、見出しとの高さを揃える */
 .dt-ttl .pg-help { position: relative; top: auto; left: auto; flex: none; }
 .pg-help-inline { position: relative; top: auto; left: auto; flex: none; margin-left: 12px; margin-right: auto; } /* 筋トレHOME見るモード：分割変更ボタンの右に並べる */
 .help-box { max-width: 360px; max-height: calc(100dvh - 48px); overflow-y: auto; padding: 20px 20px 16px; }
