@@ -843,7 +843,7 @@ body.np-open { padding-bottom: calc(var(--np-h, 226px) + 16px); }
 #daySheet .sheet-box { animation: sheetUp .38s cubic-bezier(.16,.84,.3,1); }
 
 /* --- 動き：タブ切替のフェード --- */
-.view-in { animation: pplViewIn .34s ease both; }
+.view-in { animation: none; } /* 出現アニメなし・即時表示（v346） */
 @keyframes pplViewIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
 
 /* --- 動き：ボタンの押し感 --- */
