@@ -1548,11 +1548,12 @@ body.at-top { padding-bottom: 0; }
 body.at-top { overflow: hidden; }
 
 /* 微量栄養素ゲージ（v312） */
-.mi-row { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: 14px; }
-.mi-lb { flex: none; width: 104px; color: var(--text); }
+.mi-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 10px 0; font-size: 14px; } /* 1行目=栄養素名＋数字、2行目=全幅バー（v332） */
+.mi-lb { flex: none; color: var(--text); }
+.mi-row .rc-bar { order: 3; flex: 1 1 100%; }
 .mi-bar { flex: 1; height: 10px; border-radius: 99px; background: rgba(255,255,255,.08); overflow: hidden; }
 .mi-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--gold-lo, #8a6d3b), var(--gold)); border-radius: 99px; }
-.mi-num { flex: none; color: var(--text); font-size: 12px; white-space: nowrap; }
+.mi-num { flex: none; margin-left: auto; color: var(--text); font-size: 12px; white-space: nowrap; }
 .mi-rec { margin-top: 10px; font-size: 14px; color: var(--text); line-height: 1.6; }
 .mi-rec-h { color: var(--gold); }
 .mi-rec-item { margin-top: 10px; }
