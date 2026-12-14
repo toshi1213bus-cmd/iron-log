@@ -1576,7 +1576,7 @@ body.at-top { overflow: hidden; }
 #mealSuppTab::before { content: 'サプリ管理'; margin: -4px -16px 4px; }
 #mealSumTab::before { margin: -22px -16px 4px; }
 #tabContentHome::before, #tabContentWorkout::before, #tabContentCardio::before, #tabContentSettings::before, #mealHomeTab::before { margin-top: -4px; margin-bottom: 4px; } /* 全見出しを食事管理と同じ最上段に（v341） */
-.dt-head { margin-top: -12px; margin-bottom: 8px; } /* 分析・プロフィール・設定も最上段に（v342） */
+.dt-head { margin-top: -8px; margin-bottom: 20px; padding-top: 0; } /* 分析・プロフィール・設定も最上段に（v343） */
 #mealSumTab .mh-sec { border-top: none; margin-top: 0; padding-top: 6px; } /* まとめの金線廃止 */
 #mealSumTab .mh-h { color: var(--text); } /* 微量栄養素は白文字 */
 .pg-h { color: var(--gold); font-size: 14px; font-weight: 500; letter-spacing: .12em; }
