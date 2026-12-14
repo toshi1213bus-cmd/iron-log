@@ -1131,7 +1131,7 @@ function achPageHtml() {
   const cats = achievements();
   let total = 0, gotN = 0;
   cats.forEach(c => c.items.forEach(x => { total++; if (x.got) gotN++; }));
-  let h = '<div class="dt-head"><div class="dt-ttl"><span class="pg-h">プロフィール</span><span class="pg-sub">（実績 ' + gotN + '/' + total + '）</span></div>' +
+  let h = '<div class="dt-head"><div class="dt-ttl"><span class="pg-h">PROFILE</span><span class="pg-sub">（実績 ' + gotN + '/' + total + '）</span></div>' +
     '<button type="button" class="dt-x" data-ach="close" aria-label="閉じる">✕</button></div><div class="dt-body">' + profileCardHtml();
   const newNames = achNewSnapshot || new Set();
   cats.forEach(c => {
@@ -1449,7 +1449,7 @@ function aiPageHtml() {
   const cf = aiConfidence();
   const confHtml = cf ? '<div class="ai-conf">データ量<span class="ai-conf-b">' + cf.lv + '</span><span>記録' + cf.days + '日分をもとに判定</span></div>' : '';
   const range = wk ? fmtD(r.ws) + '〜' + fmtD(r.we) : fmtD(r.ms) + '〜' + fmtD(r.me);
-  return '<div class="dt-head"><div class="dt-ttl"><span class="pg-h">分析</span><span class="pg-sub">（' + (wk ? '週間' : '月間') + ' ' + range + '）</span></div>' +
+  return '<div class="dt-head"><div class="dt-ttl"><span class="pg-h">AI</span><span class="pg-sub">（' + (wk ? '週間' : '月間') + ' ' + range + '）</span></div>' +
     '<button type="button" class="dt-x" data-ai="close" aria-label="閉じる">✕</button></div>' +
     '<div class="dt-body">' + viewNoteHtml() + '<div class="ai-per">' +
     ['week', 'month'].map(p => '<button type="button" class="gr-btn' + (anPeriod === p ? ' on' : '') + '" data-ai="per" data-p="' + p + '">' + (p === 'week' ? '週間' : '月間') + '</button>').join('') + '</div>' + confHtml +

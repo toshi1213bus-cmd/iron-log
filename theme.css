@@ -1564,22 +1564,22 @@ body.at-top { overflow: hidden; }
 #bottomNav button svg, #mealNav button svg, #topNav button svg { width: 24px; height: 24px; }
 #tabContentHome::before, #tabContentWorkout::before, #tabContentCardio::before, #tabContentSettings::before,
 #mealHomeTab::before, #mealBody::before, #mealSuppTab::before, #mealSumTab::before {
-  display: block; color: var(--gold); font-size: 14px; font-weight: 500; letter-spacing: .12em; padding: 0 16px 20px; /* 見出しは画面最上段・左は内容と揃える（v340） */
+  display: block; color: #8fce9b; font-size: 20px; font-weight: 500; letter-spacing: .35em; padding: 0 16px 14px; /* 見出しは画面最上段・左は内容と揃える（v340） */
 }
-#tabContentHome::before { content: 'ホーム'; }
-#tabContentWorkout::before { content: 'トレーニング'; }
+#tabContentHome::before { content: 'HOME'; }
+#tabContentWorkout::before { content: 'TRAINING'; }
 #tabContentHome .hm-util { margin-top: -45px; } /* 見出し「ホーム」と同じ行に編集 */
-#tabContentCardio::before { content: '有酸素'; }
-#tabContentSettings::before, #mealSumTab::before { content: 'まとめ'; }
-#mealHomeTab::before { content: 'ホーム'; }
-#mealBody::before { content: '食事管理'; margin: -4px -16px 4px; } /* 他画面の見出しと同じ高さに（v339） */ /* 見出しの高さをホームに合わせる（v336） */ /* タブ開始位置をサプリに揃える */
-#mealSuppTab::before { content: 'サプリ管理'; margin: -4px -16px 4px; }
+#tabContentCardio::before { content: 'CARDIO'; }
+#tabContentSettings::before, #mealSumTab::before { content: 'SUMMARY'; }
+#mealHomeTab::before { content: 'HOME'; }
+#mealBody::before { content: 'MEALS'; margin: -4px -16px 4px; } /* 他画面の見出しと同じ高さに（v339） */ /* 見出しの高さをホームに合わせる（v336） */ /* タブ開始位置をサプリに揃える */
+#mealSuppTab::before { content: 'SUPPLEMENTS'; margin: -4px -16px 4px; }
 #mealSumTab::before { margin: -22px -16px 4px; }
 #tabContentHome::before, #tabContentWorkout::before, #tabContentCardio::before, #tabContentSettings::before, #mealHomeTab::before { margin-top: -4px; margin-bottom: 4px; } /* 全見出しを食事管理と同じ最上段に（v341） */
 .dt-head { margin-top: -8px; margin-bottom: 20px; padding-top: 0; } /* 分析・プロフィール・設定も最上段に（v343） */
 #mealSumTab .mh-sec { border-top: none; margin-top: 0; padding-top: 6px; } /* まとめの金線廃止 */
 #mealSumTab .mh-h { color: var(--text); } /* 微量栄養素は白文字 */
-.pg-h { color: var(--gold); font-size: 14px; font-weight: 500; letter-spacing: .12em; }
+.pg-h { color: #8fce9b; font-size: 20px; font-weight: 500; letter-spacing: .35em; } /* 英語見出し・棒グラフの緑（v344） */
 .pg-sub { color: var(--text); font-size: 14px; font-weight: 500; }
 
 /* 実TDEEの根拠（v315、v316で見出しの右へ）：見出し行の右端に白文字＋金下線。押せる範囲は上下に広げ、行の高さは変えない */
