@@ -2480,9 +2480,9 @@ function renderMeal() {
     '<div id="mealCand"></div>' +
     '<div class="ml-cap">食品名を打つと候補が出ます。手入力の時は、食べた量のPFCをそのまま入れてね。kcalはPFCから自動計算（P×4・F×9・C×4）。グラムを空にすると100gで計算します</div>' +
     '<div class="ml-frow3">' +
-    '<div class="ml-pf"><span>P</span><span class="set-unit pf-unit"><input id="mealP" type="text" readonly inputmode="none"><i>g</i></span></div>' +
-    '<div class="ml-pf"><span>F</span><span class="set-unit pf-unit"><input id="mealF" type="text" readonly inputmode="none"><i>g</i></span></div>' +
-    '<div class="ml-pf"><span>C</span><span class="set-unit pf-unit"><input id="mealC" type="text" readonly inputmode="none"><i>g</i></span></div></div>' +
+    '<div class="ml-pf"><span class="set-unit pf-unit"><i class="lb">P</i><input id="mealP" type="text" readonly inputmode="none"><i>g</i></span></div>' +
+    '<div class="ml-pf"><span class="set-unit pf-unit"><i class="lb">F</i><input id="mealF" type="text" readonly inputmode="none"><i>g</i></span></div>' +
+    '<div class="ml-pf"><span class="set-unit pf-unit"><i class="lb">C</i><input id="mealC" type="text" readonly inputmode="none"><i>g</i></span></div></div>' +
     (fRecipe >= 0 ? '<div class="ml-frow"><input id="recipeEditName" class="ml-namein mr-namein" type="text" maxlength="20" placeholder="料理名" autocomplete="off" value="' + escapeHtml(mealRecipeWork.name) + '" oninput="mealRecipeWorkInput(\'name\',this)">' +
       '<span class="set-unit gin-unit"><input id="recipeEditFinished" class="ml-gin mr-fin" type="text" readonly inputmode="none" placeholder="完成重量" value="' + escapeHtml(mealRecipeWork.finished) + '" oninput="mealRecipeWorkInput(\'finished\',this)"><i>g</i></span></div>' +
       '<div class="ml-cap">完成重量は任意です。空にすると材料合計で計算します</div>' : '') +
