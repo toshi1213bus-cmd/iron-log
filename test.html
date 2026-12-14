@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v349';
+const APP_VER = 'v350';
 const EXPECTED_FILES = [
-  { name: 'index.html', size: 23477, hash: 'c7dea1954c13' },
+  { name: 'index.html', size: 20164, hash: 'a96b100456ee' },
   { name: 'app-core.js', size: 93779, hash: '0f3036808663' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras.js', size: 553813, hash: '39b7591e54d6' },
-  { name: 'theme.css', size: 178787, hash: '16bc35f637a7' },
+  { name: 'extras.js', size: 566115, hash: 'd4b6dfac362e' },
+  { name: 'theme.css', size: 180885, hash: 'db245d00be16' },
   { name: 'bg.css', size: 1896111, hash: '9595c16a2579', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: 'c0ba8f861294' }
+  { name: 'sw.js', size: 7799, hash: 'd2b3e79a1489' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -2124,6 +2124,58 @@ async function main() {
     });
     if (!items) throw new Error('食品が1件もありません');
     if (bad.length) throw new Error(bad.slice(0, 5).join('／') + (bad.length > 5 ? '（他' + (bad.length - 5) + '件）' : ''));
+    return true;
+  });
+
+  /* ページ別ヘルプ（v350）：本文は HELP_PAGES 1か所、設定目次はキー順に生成する */
+  test('ページ別ヘルプの本文と目次（v350）', () => {
+    const keys = Object.keys(T.HELP_PAGES || {});
+    const want = ['top','home','workout','cardio','summary','mealHome','meals','supp','mealSummary','profile','ai','settings'];
+    if (!eq(keys, want)) throw new Error('ヘルプのキーが想定と違います: ' + keys.join(','));
+    keys.forEach(k => {
+      const p = T.HELP_PAGES[k];
+      if (!p.title || !Array.isArray(p.sections) || !p.sections.length) throw new Error(k + ': タイトルか節がありません');
+      p.sections.forEach(sec => { if (!sec[0] || !sec[1]) throw new Error(k + ': 空の節があります'); });
+    });
+    const idx = T.helpIndexHtml();
+    const rows = (idx.match(/help-idx-row/g) || []).length;
+    if (rows !== want.length) throw new Error('目次の行数が合いません: ' + rows);
+    let pos = -1;
+    want.forEach(k => { const i = idx.indexOf(T.HELP_PAGES[k].title); if (i <= pos) throw new Error('目次の順序が違います: ' + k); pos = i; });
+    if (JSON.stringify(T.HELP_PAGES).includes('回転メニュー')) throw new Error('旧ヘルプの文言が残っています');
+    const doc = W.document;
+    if (doc.body.textContent.includes('回転メニュー')) throw new Error('画面に旧ヘルプの文言が残っています');
+    if (doc.querySelectorAll('#helpIndex .help-idx-row').length !== want.length) throw new Error('設定の目次が生成されていません');
+    return true;
+  });
+  test('各ページのヘルプボタンと説明削除（v350）', () => {
+    const doc = W.document;
+    const one = (root, key) => {
+      const els = root.querySelectorAll('.pg-help[data-help="' + key + '"]');
+      if (els.length !== 1) throw new Error(key + ': ヘルプボタンが' + els.length + '個です');
+    };
+    one(doc.getElementById('tabContentWorkout'), 'workout');
+    one(doc.getElementById('tabContentCardio'), 'cardio');
+    one(doc.getElementById('tabContentSettings'), 'summary');
+    one(doc.getElementById('mealHomeTab'), 'mealHome');
+    one(doc.getElementById('setPage'), 'settings');
+    T.renderHome();
+    one(doc.getElementById('tabContentHome'), 'home');
+    const ach = T.achPageHtml(), ai = T.aiPageHtml();
+    if ((ach.match(/data-help="profile"/g) || []).length !== 1) throw new Error('profile: ヘルプボタンが1個ではありません');
+    if ((ai.match(/data-help="ai"/g) || []).length !== 1) throw new Error('ai: ヘルプボタンが1個ではありません');
+    W.enterMealMode('record');
+    one(doc.getElementById('mealBody'), 'meals');
+    const mealTxt = doc.getElementById('mealBody').textContent;
+    if (!mealTxt.includes('グラムを空にすると100gで計算します')) throw new Error('食事のグラム空欄の1行がありません');
+    if (mealTxt.includes('食品名を打つと候補が出ます')) throw new Error('食事の旧説明が残っています');
+    W.mealTab('supp');
+    one(doc.getElementById('mealSuppTab'), 'supp');
+    const suppTxt = doc.getElementById('mealSuppTab').textContent;
+    if (!suppTxt.includes('グラムは空でも記録できます')) throw new Error('サプリのグラム空欄の1行がありません');
+    if (suppTxt.includes('名前なしでも栄養素だけで登録できます')) throw new Error('サプリの旧説明が残っています');
+    W.mealTab('summary');
+    one(doc.getElementById('mealSumTab'), 'mealSummary');
     return true;
   });
 

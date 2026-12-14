@@ -9,7 +9,7 @@
      Numpad                … テンキーの窓口（close / followNewRow / release）
    ■ PR演出：prSnap / prCheck / showPRModal（保存時の判定と、金色の「記録更新！！」モーダル＋ゴリ朱印の押印アニメ＋バイブ。初回記録は出さない）
    ■ ホームの種目行には開閉にかかわらず常に「詳細」ボタンがあり、種目別の詳細ページ（全画面）へ移動できる（openDetail）
-     switchTab / enterFitness / openSetPage / toggleHelp など … HTML の onclick から呼ばれるもの
+     switchTab / enterFitness / openSetPage / showHelp など … HTML の onclick から呼ばれるもの
    ===================================================================== */
 (function () {
 const pad = pad2, dstr = toDateStr, fmtD = formatDate; /* index.html の共通関数 */
@@ -197,15 +197,126 @@ function paintDataUsage() {
 }
 window.paintDataUsage = paintDataUsage; window.cardioKcalPerMin = cardioKcalPerMin; /* index.html の exportData（最終バックアップ日の保存）からも呼ぶ */
 
-/* ===== ヘルプ（アコーディオン。初期は閉じる） ===== */
-window.toggleHelp = function () {
-  const body = document.getElementById('helpBody');
-  const btn = document.getElementById('helpToggle');
-  if (!body || !btn) return;
-  const open = body.classList.toggle('hidden') === false;
-  btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-  const chev = btn.querySelector('.help-chev');
-  if (chev) chev.classList.toggle('is-open', open);
+/* ===== ページ別ヘルプ（v350）：本文はここ1か所だけに持ち、各ページの「ヘルプ」と設定の目次が同じ showHelp を呼ぶ ===== */
+const HELP_PAGES = {
+  top: { title: 'トップ・カレンダー', sections: [
+    ['できること', 'カレンダー、回復量、今日の部位、体重・摂取kcalの推移、今日の栄養を1画面で確認できます。'],
+    ['操作方法', '日付をタップすると、その日の記録の確認・修正・削除・追加ができます。年月をタップすると1週間表示と月表示が切り替わります。現在の分割は「見る分割」で、記録は使う分割で行います。'],
+    ['数字の見方', '回復量は、前回その部位を鍛えた日からの経過時間と、部位ごとの目安時間から出した割合です。睡眠と疲労感は表示だけで、回復量の計算には入っていません。実TDEEは昨日までの25日の食事と体重の記録から逆算した目安で、目標カロリーとはまだ連動していません。'],
+    ['注意', '記録は端末の中だけに保存されます。機種変更やブラウザのデータ削除に備えて、設定からJSONバックアップを残してください。'],
+    ['下のアイコン', '分析／プロフィール／カレンダー（トップ）／設定。']
+  ] },
+  home: { title: '筋トレHOME', sections: [
+    ['できること', '今日のメニューと完了状況、前回の記録、PRの有無を確認できます。'],
+    ['操作方法', '種目名をタップすると過去記録が開きます。「入力」でその種目の記録画面へ、「詳細」で種目ごとの推移へ進みます。メニューの編集は右上の「編集」から行います。部位の切り替えはメニュー上部のボタンです。'],
+    ['数字の見方', '総負荷量は重量×回数の合計です。自重だけの種目は0kgとして数えますが、セット数には数えます。'],
+    ['注意', '使っていない分割を見ている間は、記録の入口（入力・アップ）は出ません。記録の修正・削除は、トップのカレンダーで日付をタップしてください。']
+  ] },
+  workout: { title: 'トレーニング記録', sections: [
+    ['できること', '種目ごとに重量と回数をセット単位で記録できます。インターバルタイマーも使えます。'],
+    ['操作方法', 'ホームで種目を選ぶと、名前と前回のセットが入ります。種目名を直接打つこともできます。「セット追加」で行を増やし、「保存」で記録します。'],
+    ['数字の見方', '総負荷量は重量×回数の合計で、どの画面でも同じ計算です。'],
+    ['注意', '履歴は閲覧専用です。記録の修正・削除は、トップのカレンダーで日付をタップしてください。']
+  ] },
+  cardio: { title: '有酸素', sections: [
+    ['できること', 'ウォーク／ラン／バイク／その他の時間と、HIITタイマーを記録できます。'],
+    ['操作方法', '種類を選んで分数を入れ、「保存」で記録します。HIITは「HIITタイマー」を開いて、プリセットか運動・休憩・ラウンドの設定からスタートします。動きリストに名前を入れると、運動中に大きく表示します（空欄でも使えます）。'],
+    ['数字の見方', '消費kcalは低めの目安です。種類ごとの強さと最新の体重から計算します。HIITはkcalに換算せず、有酸素の合計にも混ぜません。'],
+    ['注意', '記録の修正・削除は、トップのカレンダーで日付をタップしてください。']
+  ] },
+  summary: { title: '筋トレまとめ', sections: [
+    ['できること', '週間／月間のトレ回数・総負荷量・有酸素の合計と、前週・前月との差を確認できます。'],
+    ['操作方法', '上部で週間と月間を切り替えます。推移グラフは指標（トレ回数／有酸素／総負荷量）と期間を切り替えられ、点をタップするとその週・月の数字が出ます。'],
+    ['数字の見方', '週は月曜始まりです。差は「+1日」「-400kg」の形で出します。部位別のセット数の帯は目安の範囲です。'],
+    ['注意', '見ている分割のまとめは、その分割を使い始めた日以降の記録で集計します。']
+  ] },
+  mealHome: { title: '食事HOME・入力ハブ', sections: [
+    ['できること', '体重・睡眠・疲労感の入力と、食事／サプリのセット記録ができます。'],
+    ['操作方法', '体重と睡眠は数字を入れて「記録」を押します。日付は矢印で前後に動かせます。食事セット／サプリセットは「記録」で今日の分として記録できます。'],
+    ['数字の見方', '睡眠と疲労感はトップに表示されますが、回復量の計算にはまだ入っていません。'],
+    ['注意', 'セットの登録・編集は、食事／サプリページ上部の「セット登録」から行います。']
+  ] },
+  meals: { title: '食事記録', sections: [
+    ['できること', '食品名の候補（約440品目）から選ぶか、手入力で食事を記録できます。セット登録とマイレシピもここです。'],
+    ['操作方法', '食品名を打つと候補が出ます。候補を選ぶとPFCが入り、グラムを変えるとその量に合わせて計算し直します。手入力の時は、食べた量のPFCをそのまま入れてください。kcalはPFCから自動計算します（P×4・F×9・C×4）。グラムを空にすると100gで計算します。'],
+    ['マイレシピ', '材料を食事セットに集めて「レシピ」ボタンから登録します。完成重量は任意で、空にすると材料の合計で100gあたりに換算します。記録した栄養値はその時点で固定され、後でレシピを直しても過去の記録は変わりません。'],
+    ['注意', '「目安」と付いた食品は推定値です。手入力の材料を含む料理は、微量栄養素が一部不明として扱われます。記録の修正・削除は、トップのカレンダーで日付をタップしてください。']
+  ] },
+  supp: { title: 'サプリ', sections: [
+    ['できること', 'サプリの記録とセット登録、残量チェッカーが使えます。'],
+    ['操作方法', '名前と栄養素を入れて記録します。グラムはメモ用で、空でも記録できます。名前なしでも、栄養素だけで登録できます。栄養素は食事まとめのゲージに反映されます。'],
+    ['残量チェッカー', '総量と1日分を登録すると、登録した日から1日分ずつ自動で減る目安を表示します。飲んだ記録とは連動しません。'],
+    ['注意', '記録の修正・削除は、トップのカレンダーで日付をタップしてください。']
+  ] },
+  mealSummary: { title: '食事まとめ', sections: [
+    ['できること', '今日の微量栄養素10種の充足率と、不足している栄養素を補える食品を確認できます。'],
+    ['数字の見方', 'バーは1日の目安量に対する割合です。70%未満の栄養素は「不足栄養素」に低い順で出ます。サプリで登録した栄養素も合算します。'],
+    ['注意', '手入力の食品は微量栄養素の計算に含まれません。マイレシピは記録時点の数字で合算します。']
+  ] },
+  profile: { title: 'プロフィール', sections: [
+    ['できること', 'レベル・経験値・実績・得意種目と、身体データへの入口があります。'],
+    ['数字の見方', '経験値は記録から自動で計算します（トレ1日、総負荷、PR更新、有酸素で増えます）。実績は達成した日が残ります。'],
+    ['操作方法', '身体データ（身長・年齢・性別・目標など）は「身体データ」から設定します。目標カロリーと目標PFCの計算に使います。'],
+    ['注意', 'レベルや実績は記録から計算するだけなので、記録を修正すると数字も変わります。']
+  ] },
+  ai: { title: 'AI分析', sections: [
+    ['できること', '端末内の記録だけから、週間／月間の分析文章を自動で作ります。外部AIや通信は使っていません。'],
+    ['操作方法', '上部で週間と月間を切り替えます。'],
+    ['数字の見方', 'データ量の表示は、判定のもとになった記録日数です。記録が少ない間は参考程度に見てください。実TDEEは昨日までの25日の記録から逆算した目安で、目標カロリーとはまだ連動していません。'],
+    ['注意', '分析は目安です。体調や疲労感を優先してください。']
+  ] },
+  settings: { title: '設定', sections: [
+    ['できること', 'バックアップの出力・復元と、各ページヘルプの目次があります。'],
+    ['操作方法', '「出力（JSON）」でバックアップファイルを作ります。復元はファイルを選ぶか、JSONを貼り付けて「復元実行」を押します。'],
+    ['数字の見方', 'スナップショットは毎日自動で作られる端末内の控えで、最大7日分残ります。クラウドは使いません。'],
+    ['注意', '記録はブラウザ内に自動保存されますが、ブラウザのデータ削除や端末変更で消えます。JSONバックアップを端末の外にも残してください。復元すると現在の記録は置き換わります（復元前の控えは自動で残ります）。']
+  ] }
+};
+function helpBtn(key, cls) {
+  const p = HELP_PAGES[key];
+  return '<button type="button" class="pg-help' + (cls ? ' ' + cls : '') + '" data-help="' + key + '" aria-label="' + (p ? p.title : '') + 'のヘルプ" onclick="showHelp(\'' + key + '\')">ヘルプ</button>';
+}
+function paintHelpIndex() {
+  const el = document.getElementById('helpIndex');
+  if (el) el.innerHTML = helpIndexHtml();
+}
+function helpIndexHtml() {
+  return Object.keys(HELP_PAGES).map(k =>
+    '<button type="button" class="help-idx-row" onclick="showHelp(\'' + k + '\')"><span>' + HELP_PAGES[k].title + '</span><span class="help-idx-chev">›</span></button>').join('');
+}
+/* 戻る操作（案A）：ヘルプ表示中だけ履歴に1つ積み、戻るでヘルプだけ閉じる。
+   背後のレイヤーのフラグは state に残すので、popstate でレイヤーは閉じない。
+   閉じるボタン→history.back() の完了前に開き直された場合は、popstate で履歴を積み直して開いたままにする */
+let helpHist = false, helpGen = 0, helpBackGen = 0;
+function closeHelpModal() {
+  const o = document.getElementById('modal');
+  if (o && o.dataset.helpGen) o.remove();
+  if (helpHist) { try { history.back(); } catch (e) { helpHist = false; } }
+}
+window.showHelp = function (key) {
+  const p = HELP_PAGES[key];
+  if (!p || document.getElementById('modal')) return;
+  closePad();
+  helpGen++;
+  const o = document.createElement('div');
+  o.id = 'modal';
+  o.setAttribute('role', 'dialog');
+  o.setAttribute('aria-modal', 'true');
+  o.dataset.helpGen = String(helpGen);
+  o.innerHTML = '<div class="modal-box help-box"><div class="help-title">' + p.title + '</div>' +
+    p.sections.map(s => '<div class="help-sec"><div class="help-t">' + s[0] + '</div><div class="help-d">' + s[1] + '</div></div>').join('') +
+    '<div class="modal-actions"><button type="button" class="modal-danger">閉じる</button></div></div>';
+  o.addEventListener('click', e => {
+    if (e.target === o || e.target.closest('button')) closeHelpModal();
+  });
+  document.body.appendChild(o);
+  if (!helpHist) {
+    try {
+      history.pushState(Object.assign({}, history.state || {}, { help: 1 }), '');
+      helpHist = true;
+      helpBackGen = helpGen;
+    } catch (e) { /* 履歴が使えない環境では従来モーダルと同じ挙動に落ちる */ }
+  }
 };
 
 /* ===== 編集・分析（「編集・分析/設定」タブの上サブタブ「編集・分析」）
@@ -1131,7 +1242,7 @@ function achPageHtml() {
   const cats = achievements();
   let total = 0, gotN = 0;
   cats.forEach(c => c.items.forEach(x => { total++; if (x.got) gotN++; }));
-  let h = '<div class="dt-head"><div class="dt-ttl"><span class="pg-h">PROFILE</span><span class="pg-sub">（実績 ' + gotN + '/' + total + '）</span></div>' +
+  let h = '<div class="dt-head"><div class="dt-ttl"><span class="pg-h">PROFILE</span><span class="pg-sub">（実績 ' + gotN + '/' + total + '）</span>' + helpBtn('profile') + '</div>' +
     '<button type="button" class="dt-x" data-ach="close" aria-label="閉じる">✕</button></div><div class="dt-body">' + profileCardHtml();
   const newNames = achNewSnapshot || new Set();
   cats.forEach(c => {
@@ -1449,7 +1560,7 @@ function aiPageHtml() {
   const cf = aiConfidence();
   const confHtml = cf ? '<div class="ai-conf">データ量<span class="ai-conf-b">' + cf.lv + '</span><span>記録' + cf.days + '日分をもとに判定</span></div>' : '';
   const range = wk ? fmtD(r.ws) + '〜' + fmtD(r.we) : fmtD(r.ms) + '〜' + fmtD(r.me);
-  return '<div class="dt-head"><div class="dt-ttl"><span class="pg-h">AI</span><span class="pg-sub">（' + (wk ? '週間' : '月間') + ' ' + range + '）</span></div>' +
+  return '<div class="dt-head"><div class="dt-ttl"><span class="pg-h">AI</span><span class="pg-sub">（' + (wk ? '週間' : '月間') + ' ' + range + '）</span>' + helpBtn('ai') + '</div>' +
     '<button type="button" class="dt-x" data-ai="close" aria-label="閉じる">✕</button></div>' +
     '<div class="dt-body">' + viewNoteHtml() + '<div class="ai-per">' +
     ['week', 'month'].map(p => '<button type="button" class="gr-btn' + (anPeriod === p ? ' on' : '') + '" data-ai="per" data-p="' + p + '">' + (p === 'week' ? '週間' : '月間') + '</button>').join('') + '</div>' + confHtml +
@@ -1479,6 +1590,7 @@ function leaveAiPage() {
   leaveLayer();
 }
 function onAiClick(e) {
+  if (e.target.closest('.pg-help')) return; /* ヘルプは見出し行の中にあるが、ページは閉じない */
   const b = e.target.closest('[data-ai]');
   if (b && b.dataset.ai === 'close') { leaveAiPage(); return; }
   if (b && b.dataset.ai === 'per') {
@@ -1518,6 +1630,7 @@ function leaveAch() {
   leaveLayer();
 }
 function onAchClick(e) {
+  if (e.target.closest('.pg-help')) return; /* ヘルプは見出し行の中にあるが、ページは閉じない */
   if (e.target.closest('[data-ach="body"]')) { openBodyPage(); return; }
   if (e.target.closest('[data-ach="gcard"]')) { shareGorillaCard(); return; }
   if (e.target.closest('[data-ach="close"]')) { leaveAch(); return; }
@@ -1984,7 +2097,7 @@ function microHtml() {
 function renderMealHome() {
   const el = document.getElementById('mealSumTab');
   if (!el) return;
-  el.innerHTML = microHtml(); /* 体重グラフと回復量はトップへ移設（v319）。まとめには微量栄養素だけ残す */
+  el.innerHTML = helpBtn('mealSummary') + microHtml(); /* 体重グラフと回復量はトップへ移設（v319）。まとめには微量栄養素だけ残す */
 }
 
 /* ===== 入力ハブ（トップの下タブ「入力」から開く全画面：体重・睡眠・疲労感の入力＋食事/サプリのプリセット記録と履歴） ===== */
@@ -2284,7 +2397,6 @@ function mealRecipeRegPanel(pi) {
     '<div class="mr-h">マイレシピに登録</div>' +
     '<div class="ml-frow"><input id="recipeRegName" class="ml-namein mr-namein" type="text" maxlength="20" placeholder="料理名" autocomplete="off" value="' + escapeHtml(mealRecipeRegDraft.name) + '" oninput="mealRecipeRegNameInput(this)">' +
     '<span class="set-unit gin-unit"><input id="recipeRegFinished" class="ml-gin mr-fin" type="text" readonly inputmode="none" placeholder="完成重量" value="' + escapeHtml(mealRecipeRegDraft.finished) + '" oninput="mealRecipeRegInput(' + pi + ')"><i>g</i></span></div>' +
-    '<div class="ml-cap">完成重量は任意です。空にすると材料合計で計算します</div>' +
     '<div class="mr-prev" id="recipeRegPrev">' + escapeHtml(recipePreviewText(recipeRegItems(pi), mealRecipeRegDraft.finished)) + '</div>' +
     '<div class="ml-acts"><button type="button" class="ml-addbtn" onclick="mealRecipeRegCancel()">キャンセル</button>' +
     '<button type="button" class="ml-go" onclick="mealRecipeRegister(' + pi + ')">登録</button></div>' +
@@ -2464,7 +2576,7 @@ function renderMeal() {
   const fNew = (!fEntry && fEdit < 0 && fRecipe < 0 && mealNewPreset) ? mealNewPreset : null;
   const fSetMode = fEdit >= 0 || fRecipe >= 0 || fNew;
   const fItems = fEntry ? fEntry.items : fRecipe >= 0 ? mealRecipeWork.items : fEdit >= 0 ? (mealEditWork ? mealEditWork.items : []) : fNew ? fNew.items : mealDraft.items;
-  h += '<div class="hm-ord"><button type="button" class="' + (fSetMode ? '' : 'cur') + '" onclick="mealTabMode(\'item\')">個別記録</button>' +
+  h += helpBtn('meals') + '<div class="hm-ord"><button type="button" class="' + (fSetMode ? '' : 'cur') + '" onclick="mealTabMode(\'item\')">個別記録</button>' +
     '<button type="button" class="' + (fSetMode ? 'cur' : '') + '" onclick="mealTabMode(\'preset\')">セット登録</button></div>';
   h += '<div class="ml-card ml-draft">' +
     (fEntry ? '<div class="ml-hd"><span class="ml-no gold">編集中' + (showDate ? '　' + dlabel : '') + '</span><button type="button" class="ex-edit" onclick="mealCancelEntryEdit()">キャンセル</button></div>'
@@ -2478,14 +2590,14 @@ function renderMeal() {
     '<div class="ml-frow"><input id="mealName" class="ml-namein" type="text" placeholder="食品名" autocomplete="off">' +
     '<span class="set-unit gin-unit"><input id="mealG" class="ml-gin" type="text" readonly inputmode="none"><i>g</i></span></div>' +
     '<div id="mealCand"></div>' +
-    '<div class="ml-cap">食品名を打つと候補が出ます。手入力の時は、食べた量のPFCをそのまま入れてね。kcalはPFCから自動計算（P×4・F×9・C×4）。グラムを空にすると100gで計算します</div>' +
+    '<div class="ml-cap">グラムを空にすると100gで計算します</div>' +
     '<div class="ml-frow3">' +
     '<div class="ml-pf"><span class="set-unit pf-unit"><i class="lb">P</i><input id="mealP" type="text" readonly inputmode="none"><i>g</i></span></div>' +
     '<div class="ml-pf"><span class="set-unit pf-unit"><i class="lb">F</i><input id="mealF" type="text" readonly inputmode="none"><i>g</i></span></div>' +
     '<div class="ml-pf"><span class="set-unit pf-unit"><i class="lb">C</i><input id="mealC" type="text" readonly inputmode="none"><i>g</i></span></div></div>' +
     (fRecipe >= 0 ? '<div class="ml-frow"><input id="recipeEditName" class="ml-namein mr-namein" type="text" maxlength="20" placeholder="料理名" autocomplete="off" value="' + escapeHtml(mealRecipeWork.name) + '" oninput="mealRecipeWorkInput(\'name\',this)">' +
       '<span class="set-unit gin-unit"><input id="recipeEditFinished" class="ml-gin mr-fin" type="text" readonly inputmode="none" placeholder="完成重量" value="' + escapeHtml(mealRecipeWork.finished) + '" oninput="mealRecipeWorkInput(\'finished\',this)"><i>g</i></span></div>' +
-      '<div class="ml-cap">完成重量は任意です。空にすると材料合計で計算します</div>' : '') +
+      '' : '') +
     mealItemRows(fItems, fEntry ? 'mealDelEntryEditItem' : fRecipe >= 0 ? 'mealDelRecipeWorkItem' : fEdit >= 0 ? 'mealDelEditWorkItem' : fNew ? 'mealDelNewPresetItem' : 'mealDelDraftItem') +
     (fEntry ? '<div class="ml-acts"><button type="button" class="ml-addbtn" onclick="mealAddManual()">食品追加</button>' +
         '<button type="button" class="ml-go" onclick="mealEntryUpdate()">更新</button></div></div></div>'
@@ -2778,7 +2890,7 @@ function renderSupp() {
   const fEdit = suppEditPreset >= 0 && suppStore.presets[suppEditPreset] ? suppEditPreset : -1;
   const fNew = (!fEntry && fEdit < 0 && suppNewPreset) ? suppNewPreset : null;
   const fItems = fEntry ? fEntry.items : fEdit >= 0 ? (suppEditWork ? suppEditWork.items : []) : fNew ? fNew.items : suppDraft.items;
-  h += '<div class="hm-ord"><button type="button" class="' + ((fEdit >= 0 || fNew) ? '' : 'cur') + '" onclick="suppTabMode(\'item\')">個別記録</button>' +
+  h += helpBtn('supp') + '<div class="hm-ord"><button type="button" class="' + ((fEdit >= 0 || fNew) ? '' : 'cur') + '" onclick="suppTabMode(\'item\')">個別記録</button>' +
     '<button type="button" class="' + ((fEdit >= 0 || fNew) ? 'cur' : '') + '" onclick="suppTabMode(\'preset\')">セット登録</button></div>';
   h += '<div class="ml-card ml-draft">' +
     (fEntry ? '<div class="ml-hd"><span class="ml-no gold">編集中' + (showDate ? '　' + dlabel : '') + '</span><button type="button" class="ex-edit" onclick="suppCancelEntryEdit()">キャンセル</button></div>'
@@ -2789,7 +2901,7 @@ function renderSupp() {
     '<div class="ml-bd show">' +
     '<div class="ml-frow"><input id="suppName" class="ml-namein" type="text" placeholder="サプリ名" autocomplete="off">' +
     '<span class="set-unit gin-unit"><input id="suppG" class="ml-gin" type="text" readonly inputmode="none"><i>g</i></span></div>' +
-    '<div class="ml-cap">グラムはメモ用です。空でも記録できます。栄養素は任意で、ゲージに反映されます。名前なしでも栄養素だけで登録できます</div>' +
+    '<div class="ml-cap">グラムは空でも記録できます</div>' +
     '<div id="suppMiArea">' + suppMiAreaHtml() + '</div>' +
     suppItemRows(fItems, fEntry ? 'suppDelEntryEditItem' : fEdit >= 0 ? 'suppDelEditWorkItem' : fNew ? 'suppDelNewPresetItem' : 'suppDelDraftItem') +
     (fEntry ? '<div class="ml-acts"><button type="button" class="ml-addbtn" onclick="suppAddManual()">サプリ追加</button>' +
@@ -2865,7 +2977,6 @@ function stockHtml() {
     '<div class="ml-frow"><input id="stockName" class="ml-namein" type="text" placeholder="名前（10文字まで）" maxlength="10" autocomplete="off" value="' + (ed ? escapeHtml(ed.name) : '') + '"></div>' +
     '<div class="ml-frow"><span class="set-unit stock-unit"><input id="stockTotal" class="ml-namein" type="text" readonly inputmode="none" placeholder="総量" value="' + (ed ? ed.total : '') + '"><i>g/粒</i></span>' +
     '<span class="set-unit stock-unit"><input id="stockDaily" class="ml-namein" type="text" readonly inputmode="none" placeholder="使用" value="' + (ed ? ed.daily : '') + '"><i>g/粒</i></span></div>' +
-    '<div class="ml-cap">登録した日から1日分ずつ自動で減る目安表示です（飲んだ記録とは連動しません）</div>' +
     '<div class="ml-acts stock-acts' + (ed ? ' editing' : '') + '">' + (ed ? '<button type="button" class="ml-addbtn" onclick="stockDelete()">削除</button>' : '') +
     '<button type="button" class="ml-go" onclick="stockSave()">' + (ed ? '登録し直す' : '登録') + '</button></div></div>';
   const rows = stockStore.map((it, i) => {
@@ -4142,7 +4253,7 @@ function renderHome() {
   const doneN = names.filter(n => todays.some(t => t.name.trim() === n)).length;
   /* 完遂朱印はトップの「今日の部位」へ移動した（renderTop）。ホーム最上段には出さない */
   /* 分割変更ボタンは見るモード（使っていない分割を表示中）の時だけ左上に出す。普段は出さず、編集だけを右端に残す */
-  let h = '<div class="hm-util">' + (viewing ? '<button type="button" class="hm-split-btn" onclick="pickUseSplit()">分割法：' + splitDef().name + ' を変更</button>' : '') + '<button type="button" class="hm-util-btn gold" onclick="openEditPage()">編集</button></div><div class="hm-card"><div class="hm-pad hm-pad-flush"><div class="hm-top"><div class="hm-big' + (type === 'SHOULDER' ? ' hm-big-long' : '') + '">' + (viewDef().labels && viewDef().labels[type] || dayLabel(type)) +
+  let h = (viewing ? '' : helpBtn('home')) + '<div class="hm-util">' + (viewing ? '<button type="button" class="hm-split-btn" onclick="pickUseSplit()">分割法：' + splitDef().name + ' を変更</button>' + helpBtn('home', 'pg-help-inline') : '') + '<button type="button" class="hm-util-btn gold" onclick="openEditPage()">編集</button></div><div class="hm-card"><div class="hm-pad hm-pad-flush"><div class="hm-top"><div class="hm-big' + (type === 'SHOULDER' ? ' hm-big-long' : '') + '">' + (viewDef().labels && viewDef().labels[type] || dayLabel(type)) +
     '</div></div><div class="hm-word"><span class="hm-word-lb">ゴリラの一言</span>' + escapeHtml(gorillaWord()) + '</div><div class="hm-ord">' + chips + '</div></div></div>';
   if (!names.length) {
     if (viewing) {
@@ -4355,6 +4466,16 @@ function openLayer(flag, canOpen, build) {
 }
 window.addEventListener('popstate', () => {
   const s = history.state || {};
+  if (!s.help && helpHist) {
+    helpHist = false;
+    const ho = document.getElementById('modal');
+    if (ho && ho.dataset.helpGen) {
+      if (Number(ho.dataset.helpGen) > helpBackGen) {
+        /* 閉じる操作の完了前に開き直された分：履歴を積み直して開いたままにする */
+        try { history.pushState(Object.assign({}, s, { help: 1 }), ''); helpHist = true; helpBackGen = Number(ho.dataset.helpGen); } catch (e) {}
+      } else ho.remove();
+    }
+  }
   if (!s.sheet) removeSheet();
   if (!s.me) closeEditor();
   if (!s.ex) removeDetail();
@@ -5985,7 +6106,7 @@ function hiitFinish() {
 })();
 
 window.PPLTest = {
-  version: 'extras v89',
+  version: 'extras v90',
   dstr: dstr, fmtD: fmtD, trendOf: trendOf, seriesAll: seriesAll, maxWeightOf: maxWeightOf,
   volByDay: volByDay, trainIn: trainIn, cardioIn: cardioIn, cardioKcalPerMin: cardioKcalPerMin,
   achievements: achievements, profileStats: profileStats, shareDayCard: shareDayCard,
@@ -5996,6 +6117,7 @@ window.PPLTest = {
   muscleSuggest: muscleSuggest, muscleAgg: muscleAgg, muscleAggPeriod: muscleAggPeriod,
   muscleVolAgg: muscleVolAgg, muscleVolAggPeriod: muscleVolAggPeriod, muscleVolAggPrev: muscleVolAggPrev,
   muscleBlockHtml: muscleBlockHtml, renderAnalysis: renderAnalysis,
+  HELP_PAGES: HELP_PAGES, helpBtn: helpBtn, helpIndexHtml: helpIndexHtml, achPageHtml: achPageHtml, aiPageHtml: aiPageHtml, /* 診断用：ページ別ヘルプ（v350） */
   muscleSessionVolSeries: muscleSessionVolSeries, musGraphHtml: musGraphHtml, grpGraphHtml: grpGraphHtml, partSessionVolSeries: partSessionVolSeries, monthGraphHtml: monthGraphHtml,
   anWeekSeries: anWeekSeries, anWeekGraphHtml: anWeekGraphHtml, anWeekInfoHtml: anWeekInfoHtml, anSeries: anSeries,
   getAnPeriod: function () { return anPeriod; },
@@ -6051,9 +6173,9 @@ window.PPLTest = {
 /* 起動：1手順ずつ実行し、要素が無いなどで1つ失敗しても後続の初期化を止めない
    （履歴・有酸素・ホームを showTab で1回ずつ描く） */
 function step(fn) { try { fn(); } catch (e) { console.log(e); } }
-step(() => { if (layerFlagged()) history.replaceState(null, ''); }); /* 再読み込みで残った重なり用の履歴状態を消す */
+step(() => { const s = history.state; if (layerFlagged() || (s && s.help)) history.replaceState(null, ''); }); /* 再読み込みで残った重なり用・ヘルプ用の履歴状態を消す */
 step(() => enterTop()); /* 起動はトップページ（カレンダー＋入口）。筋トレ側は入ったときに描く */
-step(() => { ensureDailySnapshot(); requestPersist(); paintSnapshots(); }); /* その日のスナップショット作成と永続化の要求 */
+step(() => { ensureDailySnapshot(); requestPersist(); paintSnapshots(); paintHelpIndex(); }); /* その日のスナップショット作成と永続化の要求 */
 step(() => fitTimer(true));
 step(() => { if (storageWarn) window.alert('保存データの一部を読み込めませんでした。バックアップから復元してください。', 7000); });
 step(() => { if (schemaWarnMsg) window.alert(schemaWarnMsg, 7000); }); /* 保存形式の警告（未来版／壊れた番号／変換失敗） */
