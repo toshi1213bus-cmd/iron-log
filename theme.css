@@ -1566,12 +1566,19 @@ body.at-top { overflow: hidden; }
 #mealHomeTab::before, #mealBody::before, #mealSuppTab::before, #mealSumTab::before {
   display: block; color: var(--gold); font-size: 14px; font-weight: 500; letter-spacing: .12em; padding: 12px 16px 8px;
 }
-#tabContentHome::before, #tabContentWorkout::before { content: 'トレーニング'; }
+#tabContentHome::before { content: 'ホーム'; }
+#tabContentWorkout::before { content: 'トレーニング'; }
+#tabContentHome .hm-util { margin-top: -41px; } /* 見出し「ホーム」と同じ行に編集 */
 #tabContentCardio::before { content: '有酸素'; }
 #tabContentSettings::before, #mealSumTab::before { content: 'まとめ'; }
 #mealHomeTab::before { content: 'ホーム'; }
-#mealBody::before { content: '食事'; margin: -12px -16px 0; }
-#mealSuppTab::before { content: 'サプリ'; }
+#mealBody::before { content: '食事管理'; margin: -12px -16px 0; }
+#mealSuppTab::before { content: 'サプリ管理'; margin: 0 -16px; }
+#mealSumTab::before { margin: -18px -16px 0; }
+#mealSumTab .mh-sec { border-top: none; margin-top: 0; padding-top: 6px; } /* まとめの金線廃止 */
+#mealSumTab .mh-h { color: var(--text); } /* 微量栄養素は白文字 */
+.pg-h { color: var(--gold); font-size: 14px; font-weight: 500; letter-spacing: .12em; }
+.pg-sub { color: var(--text); font-size: 14px; font-weight: 500; }
 
 /* 実TDEEの根拠（v315、v316で見出しの右へ）：見出し行の右端に白文字＋金下線。押せる範囲は上下に広げ、行の高さは変えない */
 .rt-headrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
