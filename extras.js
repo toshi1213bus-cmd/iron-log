@@ -1941,6 +1941,9 @@ function microHtml() {
     eaten[it.name] = 1;
     k.mi.forEach((v, i) => { sums[i] += v * it.g / 100; });
   }));
+  suppEntriesOn(today).forEach(e => e.items.forEach(it => { /* サプリの栄養素（v330）：登録した1回分の量をそのまま合算 */
+    if (Array.isArray(it.mi) && it.mi.length === 10) it.mi.forEach((v, i) => { sums[i] += Number(v) || 0; });
+  }));
   const sex = (typeof bodyData !== 'undefined' && bodyData && bodyData.sex === 'f') ? 'f' : 'm';
   const pcts = [];
   const rows = MICRO_DEFS.map((d, i) => {
@@ -1975,7 +1978,7 @@ function microHtml() {
   const noteParts = [];
   if (unknown) noteParts.push('手入力の' + unknown + '件は含みません');
   if (partial) noteParts.push('マイレシピの' + partial + '件は一部含みません');
-  const note = noteParts.length ? '<div class="mi-note">' + noteParts.join('／') + '（辞書から選んだ食品とマイレシピだけ反映）</div>' : '';
+  const note = noteParts.length ? '<div class="mi-note">' + noteParts.join('／') + '（辞書から選んだ食品・マイレシピ・サプリだけ反映）</div>' : '';
   return '<div class="mh-sec"><div class="mh-h">微量栄養素（今日）</div>' + rows + rec + note + '</div>';
 }
 function renderMealHome() {
@@ -2740,10 +2743,15 @@ let suppEditEntry = null;
 let suppPendingEdit = null;
 let suppSheetEdit = false;      /* 日シートから開いた枠編集は、キャンセル／更新でトップ（カレンダー）へ戻る */
 function suppMut(fn) { const ok = transact(['supps'], fn); if (!ok) window.alert('保存できませんでした'); return ok; }
+function suppMiText(it) {
+  if (!Array.isArray(it.mi) || it.mi.length !== 10) return '';
+  return MICRO_DEFS.map((d, i) => it.mi[i] > 0 ? d.lb + ' ' + (Math.round(it.mi[i] * 100) / 100) + d.unit : '').filter(Boolean).join('・');
+}
 function suppItemRows(items, delFn) {
   if (!items.length) return '';
   return items.map((it, ii) => '<div class="ml-item"><span class="ml-fn">' + escapeHtml(it.name) + '</span>' +
     (it.g > 0 ? '<span class="ml-fa">' + it.g + 'g</span>' : '') +
+    (suppMiText(it) ? '<span class="ml-fa">' + suppMiText(it) + '</span>' : '') +
     (delFn ? '<button type="button" class="ml-del ml-push" onclick="' + delFn + '(' + ii + ')">✕</button>' : '') + '</div>').join('');
 }
 function suppPresetBody(pi) {
@@ -2781,7 +2789,8 @@ function renderSupp() {
     '<div class="ml-bd show">' +
     '<div class="ml-frow"><input id="suppName" class="ml-namein" type="text" placeholder="サプリ名" autocomplete="off">' +
     '<span class="set-unit gin-unit"><input id="suppG" class="ml-gin" type="text" readonly inputmode="none"><i>g</i></span></div>' +
-    '<div class="ml-cap">グラムはメモ用です。空でも記録できます</div>' +
+    '<div class="ml-cap">グラムはメモ用です。空でも記録できます。栄養素は任意で、ゲージに反映されます</div>' +
+    '<div id="suppMiArea">' + suppMiAreaHtml() + '</div>' +
     suppItemRows(fItems, fEntry ? 'suppDelEntryEditItem' : fEdit >= 0 ? 'suppDelEditWorkItem' : fNew ? 'suppDelNewPresetItem' : 'suppDelDraftItem') +
     (fEntry ? '<div class="ml-acts"><button type="button" class="ml-addbtn" onclick="suppAddManual()">サプリ追加</button>' +
         '<button type="button" class="ml-go" onclick="suppEntryUpdate()">更新</button></div></div></div>'
@@ -2987,13 +2996,38 @@ window.suppAddPreset = function () {
   }
 };
 window.suppDelDraftItem = function (ii) { if (suppDraft) { suppDraft.items.splice(ii, 1); renderSupp(); } };
+let suppFormMi = []; /* 入力中のサプリ品目の栄養素 [{i: MICRO_DEFSの番号, v: 量}]（v330） */
+function suppMiSync() {
+  suppFormMi.forEach(r => { const el = document.getElementById('suppMiVal' + r.i); if (el) r.v = el.value; });
+}
+function suppMiAreaHtml() {
+  const chips = MICRO_DEFS.map((d, i) => '<button type="button" class="smi-chip' + (suppFormMi.some(r => r.i === i) ? ' on' : '') + '" onclick="suppMiToggle(' + i + ')">' + d.lb + '</button>').join('');
+  const rows = suppFormMi.map(r => { const d = MICRO_DEFS[r.i];
+    return '<div class="smi-row"><span class="smi-lb">' + d.lb + '</span>' +
+      '<span class="set-unit gin-unit smi-unit"><input id="suppMiVal' + r.i + '" class="ml-gin smi-in" type="text" readonly inputmode="none" value="' + escapeHtml(String(r.v || '')) + '"><i>' + d.unit + '</i></span>' +
+      '<button type="button" class="ml-del" onclick="suppMiToggle(' + r.i + ')" aria-label="栄養素を消す">✕</button></div>'; }).join('');
+  return '<div class="smi-chips">' + chips + '</div>' + rows;
+}
+window.suppMiToggle = function (i) {
+  suppMiSync();
+  const at = suppFormMi.findIndex(r => r.i === i);
+  if (at >= 0) suppFormMi.splice(at, 1);
+  else { suppFormMi.push({ i: i, v: '' }); suppFormMi.sort((a, b) => a.i - b.i); }
+  const area = document.getElementById('suppMiArea');
+  if (area) area.innerHTML = suppMiAreaHtml();
+};
 function suppReadFormItem() {
   const nameEl = document.getElementById('suppName');
   const name = nameEl ? nameEl.value.trim() : '';
   if (!name) return null;
   const gv = parseFloat((document.getElementById('suppG') || {}).value);
   const g = isFinite(gv) && gv > 0 ? Math.min(2000, gv) : 0; /* グラムはメモ専用：空・不正は 0（メモなし） */
-  return { name: name.slice(0, 60), g: g };
+  const item = { name: name.slice(0, 60), g: g };
+  suppMiSync();
+  const mi = MICRO_DEFS.map(() => 0);
+  suppFormMi.forEach(r => { const v = parseFloat(r.v); if (isFinite(v) && v > 0) mi[r.i] = Math.min(99999, v); });
+  if (mi.some(v => v > 0)) item.mi = mi;
+  return item;
 }
 function suppPushFormItem(item) {
   if (suppEditEntry) { suppEditEntry.items.push(item); return true; }
@@ -3006,6 +3040,7 @@ window.suppAddManual = function () {
   const item = suppReadFormItem();
   if (!item) { window.alert('サプリ名を入れて'); return; }
   if (!suppPushFormItem(item)) return;
+  suppFormMi = [];
   renderSupp();
 };
 window.suppFormDone = function () {
@@ -3014,6 +3049,7 @@ window.suppFormDone = function () {
   if (nameEmpty && hasNums) { window.alert('サプリ名を入れて'); return; }
   const item = suppReadFormItem();
   if (item && !suppPushFormItem(item)) return;
+  if (item) suppFormMi = [];
   if (suppNewPreset) {
     const np = suppNewPreset;
     if (!np.items.length) { window.alert('サプリが入ってない'); return; }
@@ -3225,7 +3261,7 @@ timerSync();
    ・入力欄は readonly。タップで金枠ハイライト＋画面下にテンキー
    ・. は kg のときだけ有効（1回だけ／小数点以下は2桁まで）
    ・完了：kg → 同じ行の回へ移動（テンキーは開いたまま）／回・分 → 閉じる ===== */
-const PAD_SEL = '.weight-input, .reps-input, #cardioMinutes, #hiitWork, #hiitRest, #hiitRounds, #mealG, #mealP, #mealF, #mealC, #suppG, #stockTotal, #stockDaily, .mr-gin, .mr-fin';
+const PAD_SEL = '.weight-input, .reps-input, #cardioMinutes, #hiitWork, #hiitRest, #hiitRounds, #mealG, #mealP, #mealF, #mealC, #suppG, #stockTotal, #stockDaily, .mr-gin, .mr-fin, .smi-in';
 const CARDIO_MAX = 1440;
 const padEl = document.createElement('div');
 padEl.id = 'numpad';
@@ -3247,7 +3283,7 @@ padEl.innerHTML =
   '<button type="button" class="np-k np-w2 np-ok" data-k="ok">完了</button>';
 document.body.appendChild(padEl);
 let padInput = null;
-const padKind = el => (el.id === 'stockTotal' || el.id === 'stockDaily') ? 'amt' : el.classList.contains('mr-fin') ? 'fg' : (el.id === 'mealG' || el.id === 'suppG' || el.classList.contains('mr-gin')) ? 'g' : (el.id === 'mealP' || el.id === 'mealF' || el.id === 'mealC') ? 'pfc' : el.id === 'cardioMinutes' ? 'min' : el.id === 'bdKcal' ? 'kcal' : (el.id === 'hiitWork' || el.id === 'hiitRest') ? 'sec' : el.id === 'hiitRounds' ? 'round' : el.classList.contains('weight-input') ? 'kg' : 'rep';
+const padKind = el => (el.id === 'stockTotal' || el.id === 'stockDaily') ? 'amt' : el.classList.contains('mr-fin') ? 'fg' : (el.id === 'mealG' || el.id === 'suppG' || el.classList.contains('mr-gin')) ? 'g' : (el.id === 'mealP' || el.id === 'mealF' || el.id === 'mealC' || el.classList.contains('smi-in')) ? 'pfc' : el.id === 'cardioMinutes' ? 'min' : el.id === 'bdKcal' ? 'kcal' : (el.id === 'hiitWork' || el.id === 'hiitRest') ? 'sec' : el.id === 'hiitRounds' ? 'round' : el.classList.contains('weight-input') ? 'kg' : 'rep';
 function padLimitOk(kind, str) {
   const n = parseFloat(str);
   if (!isFinite(n)) return false;

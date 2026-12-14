@@ -463,7 +463,10 @@ function sanitizeSuppItems(raw, stat) {
     const name = typeof x.name === 'string' ? x.name.trim().slice(0, 60) : '';
     if (!name) { if (stat) stat.skipped++; return; }
     const gv = Math.round(Number(x.g));
-    out.push({ name: name, g: isFinite(gv) && gv >= 1 && gv <= 5000 ? gv : 0 });
+    const it = { name: name, g: isFinite(gv) && gv >= 1 && gv <= 5000 ? gv : 0 };
+    const mi = sanitizeMi(x.mi); /* サプリの栄養素（10種・1回分の量、v330）。壊れていれば栄養素だけ落として品目は残す */
+    if (mi && mi.length === 10 && mi.some(v => v > 0)) it.mi = mi;
+    out.push(it);
   });
   return out;
 }
