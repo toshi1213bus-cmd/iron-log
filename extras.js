@@ -1737,6 +1737,7 @@ function hideMealEl() {
   mealRecipeReg = -1; mealRecipeOpen = -1; mealEditRecipe = -1; mealRecipeWork = null;
 }
 window.mealTab = function (tab, d0) {
+  if (tab !== 'home') { hubAcc = { meal: false, supp: false }; hubPAcc = { m: -1, s: -1 }; } /* ホームを離れたら一覧アコーディオンは閉じる（v328） */
   if (mealCurTab === 'record' && tab !== 'record') mealResetMode();
   if (mealCurTab === 'supp' && tab !== 'supp') { suppResetMode(); stockOpen = false; stockEdit = -1; }
   if (tab !== 'supp' && mealCurTab !== 'supp') { stockOpen = false; stockEdit = -1; } /* サプリ以外へ移ったら残量チェッカーを閉じる */
@@ -2167,6 +2168,7 @@ window.enterMealMode = function (tab, d0) {
 };
 function exitMealMode() {
   mealResetMode(); suppResetMode();
+  hubAcc = { meal: false, supp: false }; hubPAcc = { m: -1, s: -1 }; /* 食事モードを出たらホームの一覧アコーディオンも閉じる（v328） */
   stockOpen = false; stockEdit = -1; /* 食事モードを出たら残量チェッカーを閉じる */
   if (!mealMode) return;
   mealMode = false;
@@ -2301,6 +2303,7 @@ window.mealRecipeRegStart = function (pi) {
   mealAcc = { e: -1, p: pi, pm: 'view' };
   mealNameEdit = -1;
   renderMeal();
+  mlScrollCardBottom(document.querySelectorAll('#mealBody .ml-pcard:not(.ml-rcard)')[pi], document.getElementById('mealBody'));
 };
 window.mealRecipeRegCancel = function () { mealRecipeReg = -1; renderMeal(); };
 window.mealRecipeRegister = async function (pi) {
@@ -2574,6 +2577,15 @@ window.mealShiftDate = function (n) {
   mealDate = nd; mealAcc = { e: -1, p: -1, pm: '' }; mealEditPreset = -1; mealEditEntry = null;
   renderMeal();
 };
+/* 開いたカードの下端（ボタン）が下タブに隠れていたら、見える所まで送る（v328。v326のマイレシピと同じ送り方） */
+function mlScrollCardBottom(card, scroller) {
+  if (!card) return;
+  const acts = card.querySelector('.mr-panel .ml-acts');
+  const target = acts || card;
+  const limit = (scroller ? scroller.getBoundingClientRect().bottom : window.innerHeight) - 104; /* 下タブの分 */
+  const dy = target.getBoundingClientRect().bottom - limit;
+  if (dy > 0) (scroller || window).scrollBy({ top: dy, behavior: 'smooth' });
+}
 function mealKeepPos(card, fn) {
   const body = document.getElementById('mealBody');
   if (!card || !body) { fn(); return; }
@@ -2617,6 +2629,7 @@ window.mealTogglePreset = function (pi, mode) {
       if (o) { const bd = c.querySelector('.ml-bd'); if (bd) bd.innerHTML = mealPresetBody(i) + (mealRecipeReg === i ? mealRecipeRegPanel(i) : ''); }
     });
   });
+  if (mealAcc.p === pi) mlScrollCardBottom(cards[pi], document.getElementById('mealBody'));
 };
 window.mealRegister = function (pi) {
   const pr = mealStore.presets[pi];
@@ -2942,6 +2955,7 @@ window.suppTogglePreset = function (pi, mode) {
       if (o) { const bd = c.querySelector('.ml-bd'); if (bd) bd.innerHTML = suppPresetBody(i); }
     });
   });
+  if (suppAcc.p === pi) mlScrollCardBottom(cards[pi], null);
 };
 window.suppRegister = function (pi) {
   const pr = suppStore.presets[pi];
