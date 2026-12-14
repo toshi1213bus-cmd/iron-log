@@ -220,7 +220,7 @@ const HELP_PAGES = {
   ] },
   cardio: { title: '有酸素', sections: [
     ['できること', 'ウォーク／ラン／バイク／その他の時間と、HIITタイマーを記録できます。'],
-    ['操作方法', '種類を選んで分数を入れ、「保存」で記録します。HIITは「HIITタイマー」を開いて、プリセットか運動・休憩・ラウンドの設定からスタートします。動きリストに名前を入れると、運動中に大きく表示します（空欄でも使えます）。'],
+    ['操作方法', '種類を選んで分数を入れ、「保存」で記録します。HIITは下の「HIITタイマー」で、プリセットか運動・休憩・ラウンドを設定してスタートします。動きリストに名前を入れると、運動中に大きく表示します（空欄でも使えます）。'],
     ['数字の見方', '消費kcalは低めの目安です。種類ごとの強さと最新の体重から計算します。HIITはkcalに換算せず、有酸素の合計にも混ぜません。'],
     ['注意', '記録の修正・削除は、トップのカレンダーで日付をタップしてください。']
   ] },
@@ -5250,7 +5250,6 @@ const TABS = { home: 'tabContentHome', workout: 'tabContentWorkout', cardio: 'ta
 function showTab(name, extra) {
   if (alarmInterval) stopTimer();
   closePad(); /* 下タブが前面にあっても、移動先にテンキーを残さない */
-  if (name !== 'cardio') closeHiit(); /* 有酸素以外へ移動したらHIITアコーディオンも閉じる（実行中でも表示だけ閉じる。中身は止めない） */
   if (name !== 'cardio' && typeof window.resetCardioKindSel === 'function') window.resetCardioKindSel(); /* 有酸素を離れたら種目選択は初期（ウォーク）に戻す */
   if (name !== 'home') homeOpen = null;
   if (name !== 'home') override = null; /* 別ページへ行ったら部位の閲覧切替を今日に戻す */ /* ホームの種目の展開（グラフ）も閉じる。次にホームへ戻ったときは閉じた状態で描く */
@@ -5797,7 +5796,7 @@ async function onBodyClick(e) {
 /* ===== テスト用窓口（test.html 専用。通常の画面からは使われない）
    自己診断ページがアプリ本体の計算・集計をそのまま借りてチェックするための入口。
    swap/restore はテスト用データへの差し替えと原状復帰（実データはテスト側で退避される） ===== */
-/* ===== HIITタイマー（有酸素タブのアコーディオンの中で設定→実行まで完結する）
+/* ===== HIITタイマー（有酸素タブの見出しの下で設定→実行まで完結する）
    保存するのは「実施した日付」だけ（app-core の simple_hiit_days）。分数・kcal・設定内容は記録に残さない。
    設定（前回値）だけは端末内に覚える（iron_hiit_cfg。バックアップには入れない） ===== */
 const HIIT_PRESETS = [
@@ -5956,26 +5955,6 @@ window.hiitPreset = function (i) {
   document.getElementById('hiitRest').value = pp.rest;
   document.getElementById('hiitRounds').value = pp.rounds;
   hiitOnInput();
-};
-function closeHiit() {
-  const body = document.getElementById('hiitBody');
-  if (body && !body.classList.contains('hidden')) {
-    body.classList.add('hidden');
-    const ch = document.getElementById('hiitChev');
-    if (ch) ch.classList.remove('is-open');
-  }
-  if (typeof window.resetCardioKindSel === 'function') window.resetCardioKindSel(); /* 別ページへ行ったら有酸素の種目選択は初期（ウォーク）に戻す */
-  if (document.getElementById('hiitWork')) window.hiitPreset(0); /* アコーディオンを閉じたらHIIT選択は1番左（タバタ）に戻す（実行中のタイマーは止めない） */
-}
-window.toggleHiit = function () {
-  const body = document.getElementById('hiitBody');
-  if (!body) return;
-  const nowHidden = body.classList.toggle('hidden');
-  document.getElementById('hiitChev').classList.toggle('is-open', !nowHidden);
-  if (typeof window.resetCardioKindSel === 'function') window.resetCardioKindSel(); /* HIITの開け閉めで有酸素の種目選択は初期（ウォーク）に戻す */
-  if (nowHidden) window.hiitPreset(0); /* 閉じたらHIIT選択は1番左（タバタ）に戻す */
-  else if (hiitState) hiitRenderRun();
-  else window.hiitPreset(0); /* 開き直したらHIIT選択は1番左（タバタ）に戻す */
 };
 function hiitLockWake() {
   try {

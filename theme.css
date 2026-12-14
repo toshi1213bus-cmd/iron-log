@@ -1036,11 +1036,9 @@ body { font-variant-numeric: tabular-nums; }
 /* 自動ビネット：タブ画面のアートの上に薄い暗幕を敷き、文字の読みやすさを面で守る */
 body::after { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(rgba(0,0,0,.16), rgba(0,0,0,.16)), linear-gradient(180deg, rgba(0,0,0,.10), rgba(0,0,0,0) 26%, rgba(0,0,0,.16) 62%, rgba(0,0,0,.34)), radial-gradient(115% 88% at 50% 42%, rgba(0,0,0,0) 56%, rgba(0,0,0,.30)); }
 
-/* ================= HIITタイマー（有酸素タブのアコーディオン） =================
-   ボタンは「＋セット」と同じ寸法・色（高さ48px／黒地／金の細枠／金文字）。シェブロンは .ex-toggle-icon を流用 */
-.hiit-btn { width: 100%; height: 48px; background: var(--bg); border: 1px solid var(--gold-line); color: var(--gold); font-size: 14px; font-weight: 700; letter-spacing: .25em; text-indent: .25em; border-radius: 3px; display: flex; align-items: center; justify-content: center; }
-.hiit-btn .ex-toggle-icon { margin: 0 0 3px 8px; }
-#hiitBody { padding-top: 8px; }
+/* ================= HIITタイマー（有酸素タブの見出しの下に常時表示） =================
+   見出しは .dt-sec（金14px）流用。左右は本文と同じ14px（親の p-3.5 が持つ）ので見出し側の左右余白は0 */
+#tabContentCardio .cd-sec { padding: 0 0 8px; }
 .hiit-presets { display: flex; gap: 6px; margin-bottom: 4px; }
 .hiit-chip { flex: 1; background: transparent; border: 1px solid var(--line); color: var(--muted); border-radius: 10px; padding: 5px 2px; font-size: 11px; line-height: 1.5; }
 .hiit-chip b { display: block; font-size: 14px; color: var(--text); }

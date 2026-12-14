@@ -109,6 +109,7 @@
 <div id="tabContentCardio" class="hidden"><button type="button" class="pg-help" data-help="cardio" aria-label="有酸素のヘルプ" onclick="showHelp('cardio')">ヘルプ</button>
   <div class="bg-gray-800 border border-gray-700 rounded-2xl">
     <div class="p-3.5 cd-formwrap">
+      <div class="dt-sec cd-sec">有酸素記録</div>
       <div id="cardioDateBanner"></div>
       <div class="hiit-presets" id="cardioKindRow">
         <button type="button" class="hiit-chip on" data-ck="walk" onclick="setCardioKind('walk')"><b>ウォーク</b></button>
@@ -123,8 +124,8 @@
     </div>
     <div class="card-sep">
       <div class="p-3.5">
-        <button type="button" class="hiit-btn" onclick="toggleHiit()">HIITタイマー<span class="ex-toggle-icon" id="hiitChev"></span></button>
-        <div id="hiitBody" class="hidden">
+        <div class="dt-sec cd-sec">HIITタイマー</div>
+        <div id="hiitBody">
           <div id="hiitSetup">
             <div class="hiit-presets">
               <button type="button" class="hiit-chip" data-hp="0" onclick="hiitPreset(0)"><b>タバタ</b><span>20秒/10秒×8</span></button>
