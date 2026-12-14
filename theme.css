@@ -800,7 +800,7 @@ body.np-open { padding-bottom: calc(var(--np-h, 226px) + 16px); }
 /* ================= 追加: タブ切替のふわっとしたフェード（0.15s・わずかに下から浮き上がる）
    非表示→表示になるたびに自動で再生される。transform は使わない（position: fixed の子の基準がずれるため。top で動かす） ================= */
 @keyframes tabFadeIn { from { opacity: 0; top: 6px; } to { opacity: 1; top: 0; } }
-#tabContentHome, #tabContentWorkout, #tabContentCardio, #tabContentSettings { position: relative; animation: tabFadeIn .15s ease-out; }
+#tabContentHome, #tabContentWorkout, #tabContentCardio, #tabContentSettings { position: relative; } /* タブ切り替えは即時（v345） */
 @media (prefers-reduced-motion: reduce) {
   #tabContentHome, #tabContentWorkout, #tabContentCardio, #tabContentSettings { animation: none; }
   .set-row.row-in, .hiit-mv-row.row-in, .hm-chev.hm-chev-open, .hm-chev.hm-chev-close { animation: none; }
