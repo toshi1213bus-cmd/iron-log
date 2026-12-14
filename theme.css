@@ -1572,7 +1572,7 @@ body.at-top { overflow: hidden; }
 #tabContentCardio::before { content: '有酸素'; }
 #tabContentSettings::before, #mealSumTab::before { content: 'まとめ'; }
 #mealHomeTab::before { content: 'ホーム'; }
-#mealBody::before { content: '食事管理'; margin: 3px -16px -3px; } /* 見出しの高さをホームに合わせる（v336） */ /* タブ開始位置をサプリに揃える */
+#mealBody::before { content: '食事管理'; margin: -4px -16px 4px; } /* 他画面の見出しと同じ高さに（v339） */ /* 見出しの高さをホームに合わせる（v336） */ /* タブ開始位置をサプリに揃える */
 #mealSuppTab::before { content: 'サプリ管理'; margin: 0 -16px; }
 #mealSumTab::before { margin: -18px -16px 0; }
 #mealSumTab .mh-sec { border-top: none; margin-top: 0; padding-top: 6px; } /* まとめの金線廃止 */
