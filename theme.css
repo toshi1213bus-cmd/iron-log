@@ -1056,8 +1056,7 @@ body::after { content: ''; position: fixed; inset: 0; z-index: -1; pointer-event
 .hiit-total-main { color: var(--text); font-size: 14px; font-weight: 700; }
 .hiit-total b { color: var(--text); font-size: 14px; font-weight: 700; }
 /* 動きリスト：欄はトレーニングのセット行と同寸（番号28px／欄48px／✕28px、行間4px）。色は専用クラスだけで決める */
-.hiit-mv-sec { font-size: 14px; letter-spacing: .14em; font-weight: 700; color: var(--gold); margin-top: 10px; }
-.hiit-mv-note { font-size: 11px; color: var(--muted); margin: 4px 0 6px; }
+.hiit-mv-note { font-size: 11px; color: var(--muted); margin: 6px 0 0; }
 .hiit-mv-row { display: grid; grid-template-columns: 28px 1fr 28px; align-items: center; gap: 8px; }
 .hiit-mv-row + .hiit-mv-row { margin-top: 4px; }
 .hiit-mv-num { font-size: 11px; font-weight: 700; color: var(--muted); text-align: center; }
@@ -1065,7 +1064,7 @@ body::after { content: ''; position: fixed; inset: 0; z-index: -1; pointer-event
 .hiit-mv-row > button { width: 28px; padding: 0; font-size: 14px; text-align: center; background: none; border: none; cursor: pointer; }
 .hiit-mv-row.row-in { animation: rowIn .28s cubic-bezier(.2,.7,.2,1); }
 /* ボタン行：トレーニングの .act-row と同寸（1fr 1fr／gap 8px／高さ48px／14px太字／字間.25em／角丸3px） */
-.hiit-actrow { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.hiit-actrow { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
 .hiit-actrow > button { height: 48px; padding: 0; font-size: 14px; font-weight: 700; letter-spacing: .25em; text-indent: .25em; border-radius: 3px; }
 .hiit-mvadd { background: var(--bg); border: 1px solid var(--gold-line); color: var(--gold); }
 .hiit-mvadd:disabled { color: var(--muted); border-color: var(--line); }
