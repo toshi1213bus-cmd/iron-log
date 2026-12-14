@@ -1572,7 +1572,7 @@ body.at-top { overflow: hidden; }
 #tabContentCardio::before { content: '有酸素'; }
 #tabContentSettings::before, #mealSumTab::before { content: 'まとめ'; }
 #mealHomeTab::before { content: 'ホーム'; }
-#mealBody::before { content: '食事管理'; margin: -12px -16px 0; }
+#mealBody::before { content: '食事管理'; margin: -12px -16px 12px; } /* タブ開始位置をサプリに揃える */
 #mealSuppTab::before { content: 'サプリ管理'; margin: 0 -16px; }
 #mealSumTab::before { margin: -18px -16px 0; }
 #mealSumTab .mh-sec { border-top: none; margin-top: 0; padding-top: 6px; } /* まとめの金線廃止 */
@@ -1617,13 +1617,13 @@ body.at-top { overflow: visible; padding-bottom: calc(84px + env(safe-area-inset
    v321：◯はグリッド列任せにせずバー基準の絶対配置で真ん中に固定（実機で中心差-2.8px出たため）。
    バー自体も left:0/right:0＋自動マージンで中央寄せし、translateX(-50%) の丸めに頼らない。
    中央の56px列は場所取りとして残し、隣のタップ範囲は従来通り。 */
-#topNav { left: 0; right: 0; margin-left: auto; margin-right: auto; transform: none; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 56px minmax(0, .8fr) minmax(0, 1.2fr); }
+#topNav { left: 0; right: 0; margin-left: auto; margin-right: auto; transform: none; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 56px minmax(0, 1fr) minmax(0, 1fr); /* 中央円の左右アイコンを等間隔に（v335） */ }
 #topNav button.nav-c { position: absolute; left: 50%; top: calc(50% - 10px); margin: 0; transform: translate(-50%, -50%); z-index: 1; }
 #topNav button.nav-c:active { transform: translate(-50%, -50%) scale(.95); } /* 共通の button:active scale(.95) に translate が消されないよう合成する */
 #topNav > :nth-child(4) { grid-column: 4; } /* ◯が絶対配置で流れから外れる分、設定・保存済みの列を明示してずらさない */
 #topNav > :nth-child(5) { grid-column: 5; }
 #topNav .ach-new-badge { right: calc(50% - 25px); }
-#navSave { display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: 1px; padding-right: 14px; font-size: 10px; line-height: 1.3; letter-spacing: .04em; color: var(--text); white-space: nowrap; pointer-events: none; }
+#navSave { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding-right: 0; font-size: 10px; line-height: 1.3; letter-spacing: .04em; color: var(--text); white-space: nowrap; pointer-events: none; }
 #navSave .ns-ok { color: #8fce9b; font-size: 11px; }
 #navSave .ns-warn { color: #e58984; font-weight: 700; }
 
