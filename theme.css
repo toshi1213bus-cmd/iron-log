@@ -881,6 +881,7 @@ button:active { transform: scale(.95); }
 #anLower .mus-grid { padding-left: 16px !important; padding-right: 16px !important; } /* インライン指定（0 10px）に勝たせる */ /* 部位別グリッドも同じ14pxに合わせる。同上 */
 #analysisBody .an-modes, #analysisBody .an-pers { padding-left: 16px; padding-right: 16px; }
 #analysisBody .hm-pad, #analysisBody .an-hd, #analysisBody .an-part, #analysisBody .dt-cell, #analysisBody .dt-graph { padding-left: 16px; padding-right: 16px; } /* v347: まとめ内だけ文字左端16pxに統一（共用部品の他画面は不変） */ /* 月間推移のボタン行も14pxに */
+#analysisBody .hm-pad { padding-top: 0; } /* v348: 期間タブの文字上端をMEALSの個別記録タブと同位置に（器の上余白14pxだけ消す。下・左右は不変） */
 .pt-hit { cursor: pointer; }
 
 /* ===== 実績（分析タブの入り口行＋専用ページ） ===== */
