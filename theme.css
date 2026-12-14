@@ -1564,7 +1564,7 @@ body.at-top { overflow: hidden; }
 #bottomNav button svg, #mealNav button svg, #topNav button svg { width: 24px; height: 24px; }
 #tabContentHome::before, #tabContentWorkout::before, #tabContentCardio::before, #tabContentSettings::before,
 #mealHomeTab::before, #mealBody::before, #mealSuppTab::before, #mealSumTab::before {
-  display: block; color: var(--gold); font-size: 14px; font-weight: 500; letter-spacing: .12em; padding: 4px 16px 16px; /* 見出しは画面上端基準・左は内容と揃える（v338） */
+  display: block; color: var(--gold); font-size: 14px; font-weight: 500; letter-spacing: .12em; padding: 0 16px 20px; /* 見出しは画面最上段・左は内容と揃える（v340） */
 }
 #tabContentHome::before { content: 'ホーム'; }
 #tabContentWorkout::before { content: 'トレーニング'; }
