@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v348';
+const APP_VER = 'v349';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 23477, hash: 'c7dea1954c13' },
-  { name: 'app-core.js', size: 89299, hash: 'd309b6937fdf' },
+  { name: 'app-core.js', size: 93779, hash: '0f3036808663' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras.js', size: 553361, hash: '3e3d77406baf' },
+  { name: 'extras.js', size: 553813, hash: '39b7591e54d6' },
   { name: 'theme.css', size: 178787, hash: '16bc35f637a7' },
   { name: 'bg.css', size: 1896111, hash: '9595c16a2579', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: '1e4e1842ee4c' }
+  { name: 'sw.js', size: 7799, hash: 'c0ba8f861294' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -251,6 +251,62 @@ async function main() {
     if (!(s.length === 1 && s[0].date === iso(0) && s[0].data.workouts.length === 6)) return false;
     T.ensureDailySnapshot();
     return T.loadSnaps().length === 1;
+  });
+  test('保存形式の番号付け（キー無し→1、既存キーは不変）', () => {
+    localStorage.removeItem('simple_schema_version');
+    localStorage.removeItem('simple_schema_version_broken');
+    const before = dumpStorage();
+    T.migrateStorage();
+    if (localStorage.getItem('simple_schema_version') !== '1') return false;
+    if (T.schemaState().future) return false;
+    const after = dumpStorage();
+    return Object.keys(before).every(k => after[k] === before[k]) &&
+      Object.keys(after).every(k => k === 'simple_schema_version' || k in before);
+  });
+  test('保存形式の番号付け（2回目は何も変わらない）', () => {
+    const before = JSON.stringify(dumpStorage());
+    T.migrateStorage();
+    return JSON.stringify(dumpStorage()) === before && T.schemaState().warn === '';
+  });
+  test('保存形式の未来版（保存・スナップショット停止、既存キーは不変）', () => {
+    localStorage.setItem('simple_schema_version', '99');
+    T.migrateStorage();
+    const before = JSON.stringify(dumpStorage());
+    const origAlert = W.alert;
+    let alerted = 0, called = false, ok = null;
+    W.alert = function () { alerted++; };
+    try { ok = W.transact(['workouts'], () => { called = true; }); }
+    finally { W.alert = origAlert; }
+    T.ensureDailySnapshot();
+    const stopped = T.schemaState().future === true && ok === false && !called && alerted === 1 &&
+      JSON.stringify(dumpStorage()) === before;
+    localStorage.setItem('simple_schema_version', '1');
+    T.migrateStorage(); /* 後続の診断のために通常状態へ戻す */
+    return stopped && T.schemaState().future === false;
+  });
+  test('保存形式の壊れた番号（退避して付け直し）', () => {
+    localStorage.removeItem('simple_schema_version_broken');
+    localStorage.setItem('simple_schema_version', 'abc{');
+    T.migrateStorage();
+    const ok = localStorage.getItem('simple_schema_version') === '1' &&
+      localStorage.getItem('simple_schema_version_broken') === 'abc{' &&
+      T.schemaState().warn !== '' && T.schemaState().future === false;
+    T.migrateStorage();
+    return ok && T.schemaState().warn === '';
+  });
+  test('旧バックアップ復元後に保存形式の番号が1になる', async () => {
+    localStorage.removeItem('simple_schema_version');
+    const origAsk = W.askConfirm;
+    W.askConfirm = () => Promise.resolve(true);
+    const el = W.document.getElementById('importText');
+    try {
+      el.value = JSON.stringify([{ id: 'q9', name: 'スクワット', dateStr: iso(0), setList: [{ weight: 60, reps: 5 }] }]); /* 版番号なしの旧形式（配列のみ） */
+      await W.importFromJsonText();
+      const ok = localStorage.getItem('simple_schema_version') === '1' &&
+        T.data().workouts.length === 1 && T.data().workouts[0].name === 'スクワット';
+      T.swap(fx);
+      return ok;
+    } finally { W.askConfirm = origAsk; if (el) el.value = ''; }
   });
   test('PR判定（更新あり）', () => {
     const snap = W.prSnap('スクワット', iso(0));

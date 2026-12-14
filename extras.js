@@ -3889,7 +3889,7 @@ function ensureMenu() {
   if (tplData) return;
   tplData = loadTpl();
   syncMenuFromTpl();
-  persistParts(['menu']); /* 失敗しても動作は続ける（保存領域は元のまま） */
+  if (!schemaFuture) persistParts(['menu']); /* 失敗しても動作は続ける（保存領域は元のまま）。未来版では書き戻さない */
 }
 /* メニュー（テンプレート simple_menu_tpl ＋ simple_menu）を、index.html の保存の窓口（transact）へ登録。
    2つの保存はセット：片方でも失敗したら persistParts が保存領域の2つとも元の中身に戻す */
@@ -5162,6 +5162,7 @@ function loadSnaps() {
   return Array.isArray(s) ? s.filter(x => x && typeof x.date === 'string' && x.data && typeof x.data === 'object') : [];
 }
 function ensureDailySnapshot() {
+  if (schemaFuture) return; /* 未来版では、未知項目が落ちた状態を世代に残さない */
   try {
     if (!workouts.length && !cardios.length) return; /* 空データの日は世代を作らない */
     const today = dstr(new Date());
@@ -5984,11 +5985,12 @@ function hiitFinish() {
 })();
 
 window.PPLTest = {
-  version: 'extras v88',
+  version: 'extras v89',
   dstr: dstr, fmtD: fmtD, trendOf: trendOf, seriesAll: seriesAll, maxWeightOf: maxWeightOf,
   volByDay: volByDay, trainIn: trainIn, cardioIn: cardioIn, cardioKcalPerMin: cardioKcalPerMin,
   achievements: achievements, profileStats: profileStats, shareDayCard: shareDayCard,
   loadSnaps: loadSnaps, ensureDailySnapshot: ensureDailySnapshot,
+  migrateStorage: migrateStorage, schemaState: function () { return { version: SCHEMA_VERSION, future: schemaFuture, warn: schemaWarnMsg }; },
   sanitizeGoals: (typeof sanitizeGoals === 'function') ? sanitizeGoals : null,
   sanitizeMuscle: (typeof sanitizeMuscle === 'function') ? sanitizeMuscle : null,
   muscleSuggest: muscleSuggest, muscleAgg: muscleAgg, muscleAggPeriod: muscleAggPeriod,
@@ -6054,6 +6056,7 @@ step(() => enterTop()); /* 起動はトップページ（カレンダー＋入�
 step(() => { ensureDailySnapshot(); requestPersist(); paintSnapshots(); }); /* その日のスナップショット作成と永続化の要求 */
 step(() => fitTimer(true));
 step(() => { if (storageWarn) window.alert('保存データの一部を読み込めませんでした。バックアップから復元してください。', 7000); });
+step(() => { if (schemaWarnMsg) window.alert(schemaWarnMsg, 7000); }); /* 保存形式の警告（未来版／壊れた番号／変換失敗） */
 })();
 
 /* ================= 食品候補（food試作の検索を食事フォームへ、2026-12-07） =================

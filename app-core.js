@@ -154,6 +154,69 @@ function restoreRaw(key, raw) {
   } catch (e) {}
 }
 
+/* ===================== 保存形式のバージョン（土台） =====================
+   記録の中身の形に番号を付ける仕組み。番号は専用キー simple_schema_version の整数1個で、
+   既存キーの中身・形は変えない（追加のみ）。バックアップJSONの version（BACKUP_VERSION）とは別物。
+   ・番号が無いデータ＝番号導入前の現行形式（版1相当）として読む。変換はせず番号だけ付ける
+   ・将来、形を変えるときは SCHEMA_VERSION を上げ、SCHEMA_STEPS に「旧番号→新番号」の段を足す。
+     段は keys（触る保存キー）と run（変換そのもの）の組。段は冪等に作ること
+     （途中で止まって次回もう一度通っても、結果が同じになる形にする）
+   ・変換は状態の読み込み前にここ1箇所で行い、各段が成功した後にだけ番号を進める。
+     段の途中で失敗したら、触ったキーの生値を控えから戻し、番号は進めず次回再試行する
+   ・自分より新しい番号（未来版）のときは、知らない項目を落として上書き破壊しないよう
+     記録の保存を止める（読み取り専用。バックアップ書き出しは可） */
+const SCHEMA_KEY = 'simple_schema_version';
+const SCHEMA_VERSION = 1;
+const SCHEMA_STEPS = {}; /* 例：2: { keys: ['simple_workouts'], run: () => { ... } } は版2→3の段 */
+let schemaFuture = false; /* 未来版の記録を読んでいる（保存停止中） */
+let schemaWarnMsg = ''; /* 起動後に extras.js が表示する警告文（未来版／壊れた番号／変換失敗） */
+function migrateStorage() {
+  schemaFuture = false;
+  schemaWarnMsg = '';
+  const raw = readRaw(SCHEMA_KEY);
+  if (raw === undefined) return; /* 保存領域が使えない環境では何もしない（従来どおり起動する） */
+  let v = 1; /* 番号が無い＝版1相当 */
+  let broken = false;
+  if (raw !== null) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (typeof parsed === 'number' && Number.isInteger(parsed) && parsed >= 1) v = parsed;
+      else broken = true;
+    } catch (e) { broken = true; }
+  }
+  if (broken) {
+    /* 壊れた番号は元の生値を退避してから版1として付け直す（警告が毎回出続けるのを防ぐ） */
+    try { localStorage.setItem(SCHEMA_KEY + '_broken', raw); } catch (e) {}
+    v = 1;
+  }
+  if (v > SCHEMA_VERSION) {
+    schemaFuture = true;
+    schemaWarnMsg = 'この記録は新しい版のアプリで保存されたため、記録を守るために保存を止めています。新しい版のアプリで開いてください。';
+    return;
+  }
+  while (v < SCHEMA_VERSION) {
+    const stepDef = SCHEMA_STEPS[v];
+    if (!stepDef) { schemaWarnMsg = '保存形式の変換手順が見つかりませんでした。記録は変更していません。'; return; }
+    const raws = stepDef.keys.map(k => [k, readRaw(k)]);
+    try {
+      stepDef.run();
+      if (!writeJson(SCHEMA_KEY, v + 1)) throw new Error('schema version write failed');
+    } catch (e) {
+      raws.forEach(r => restoreRaw(r[0], r[1])); /* 触ったキーを変換前の生値へ戻す（番号は進めない） */
+      schemaWarnMsg = '保存形式の変換に失敗しました。記録は元のままです。次回起動時に再試行します。';
+      return;
+    }
+    v++;
+  }
+  if (raw === null || broken) {
+    const wrote = writeJson(SCHEMA_KEY, SCHEMA_VERSION); /* 失敗しても起動は止めない（次回再試行） */
+    if (broken) schemaWarnMsg = wrote
+      ? '保存形式の番号が壊れていたため、付け直しました。記録はそのままです。'
+      : '保存形式の番号が壊れていて、付け直せませんでした。記録はそのままです。';
+  }
+}
+migrateStorage(); /* 状態の読み込み前に1回だけ */
+
 /* ===================== 値の検証 ===================== */
 /* IDは英数字のみ、日付は実在するYYYY-MM-DD、数値は上限内 */
 function cleanId(v) {
@@ -589,6 +652,7 @@ function persistParts(parts) {
    opts.force … 変わっていなくても全部保存する（復元用） ／ opts.failMsg … 失敗時の通知 */
 function transact(parts, mutate, opts) {
   opts = opts || {};
+  if (schemaFuture) { alert('新しい版の記録のため、保存できません。記録は変更していません。', 4000, 'err'); return false; } /* 未来版：mutate 前に止める */
   const before = parts.map(p => JSON.stringify(PARTS[p].get()));
   let ok = false;
   try {
@@ -1463,6 +1527,7 @@ function paintLastBackup() {
 async function importFromJsonText() {
   const importEl = byId('importText');
   if (!importEl) return;
+  if (schemaFuture) { alert('新しい版の記録のため、復元できません。記録は変更していません。', 4000, 'err'); return; } /* 未来版の記録を旧バックアップで潰さない */
   const text = importEl.value.trim();
   if (!text) {
     alert('JSONテキストが入力されていません。');
@@ -1576,6 +1641,7 @@ async function importFromJsonText() {
     requestRender('all');
     return;
   }
+  writeJson(SCHEMA_KEY, SCHEMA_VERSION); /* 復元成功時だけ番号を現行に合わせる（失敗・巻き戻し時は変えない） */
   try {
     resetForm();
     requestRender('all');
