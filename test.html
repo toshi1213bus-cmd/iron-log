@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v330';
+const APP_VER = 'v331';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 23507, hash: '625ff96957f0' },
   { name: 'app-core.js', size: 89299, hash: 'd309b6937fdf' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras.js', size: 552795, hash: 'c94d31edaba6' },
+  { name: 'extras.js', size: 553259, hash: 'd38b102d4199' },
   { name: 'theme.css', size: 174360, hash: 'de7b7bd3338c' },
   { name: 'bg.css', size: 1896111, hash: '9595c16a2579', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: '20041e09dd9c' }
+  { name: 'sw.js', size: 7799, hash: '336031ed6edb' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {

@@ -2789,7 +2789,7 @@ function renderSupp() {
     '<div class="ml-bd show">' +
     '<div class="ml-frow"><input id="suppName" class="ml-namein" type="text" placeholder="サプリ名" autocomplete="off">' +
     '<span class="set-unit gin-unit"><input id="suppG" class="ml-gin" type="text" readonly inputmode="none"><i>g</i></span></div>' +
-    '<div class="ml-cap">グラムはメモ用です。空でも記録できます。栄養素は任意で、ゲージに反映されます</div>' +
+    '<div class="ml-cap">グラムはメモ用です。空でも記録できます。栄養素は任意で、ゲージに反映されます。名前なしでも栄養素だけで登録できます</div>' +
     '<div id="suppMiArea">' + suppMiAreaHtml() + '</div>' +
     suppItemRows(fItems, fEntry ? 'suppDelEntryEditItem' : fEdit >= 0 ? 'suppDelEditWorkItem' : fNew ? 'suppDelNewPresetItem' : 'suppDelDraftItem') +
     (fEntry ? '<div class="ml-acts"><button type="button" class="ml-addbtn" onclick="suppAddManual()">サプリ追加</button>' +
@@ -3016,17 +3016,23 @@ window.suppMiToggle = function (i) {
   const area = document.getElementById('suppMiArea');
   if (area) area.innerHTML = suppMiAreaHtml();
 };
+function suppFormMiValues() {
+  suppMiSync();
+  const mi = MICRO_DEFS.map(() => 0);
+  suppFormMi.forEach(r => { const v = parseFloat(r.v); if (isFinite(v) && v > 0) mi[r.i] = Math.min(99999, v); });
+  return mi;
+}
 function suppReadFormItem() {
   const nameEl = document.getElementById('suppName');
-  const name = nameEl ? nameEl.value.trim() : '';
+  let name = nameEl ? nameEl.value.trim() : '';
+  const mi = suppFormMiValues();
+  const hasMi = mi.some(v => v > 0);
+  if (!name && hasMi) name = MICRO_DEFS.filter((d, i) => mi[i] > 0).map(d => d.lb).join('・'); /* 名前なしは栄養素名を品目名にする（単体サプリ用、v331） */
   if (!name) return null;
   const gv = parseFloat((document.getElementById('suppG') || {}).value);
   const g = isFinite(gv) && gv > 0 ? Math.min(2000, gv) : 0; /* グラムはメモ専用：空・不正は 0（メモなし） */
   const item = { name: name.slice(0, 60), g: g };
-  suppMiSync();
-  const mi = MICRO_DEFS.map(() => 0);
-  suppFormMi.forEach(r => { const v = parseFloat(r.v); if (isFinite(v) && v > 0) mi[r.i] = Math.min(99999, v); });
-  if (mi.some(v => v > 0)) item.mi = mi;
+  if (hasMi) item.mi = mi;
   return item;
 }
 function suppPushFormItem(item) {
@@ -3046,7 +3052,7 @@ window.suppAddManual = function () {
 window.suppFormDone = function () {
   const nameEmpty = !(((document.getElementById('suppName') || {}).value || '').trim());
   const hasNums = ((document.getElementById('suppG') || {}).value || '') !== '';
-  if (nameEmpty && hasNums) { window.alert('サプリ名を入れて'); return; }
+  if (nameEmpty && hasNums && !suppFormMiValues().some(v => v > 0)) { window.alert('サプリ名を入れて'); return; }
   const item = suppReadFormItem();
   if (item && !suppPushFormItem(item)) return;
   if (item) suppFormMi = [];
@@ -3283,15 +3289,15 @@ padEl.innerHTML =
   '<button type="button" class="np-k np-w2 np-ok" data-k="ok">完了</button>';
 document.body.appendChild(padEl);
 let padInput = null;
-const padKind = el => (el.id === 'stockTotal' || el.id === 'stockDaily') ? 'amt' : el.classList.contains('mr-fin') ? 'fg' : (el.id === 'mealG' || el.id === 'suppG' || el.classList.contains('mr-gin')) ? 'g' : (el.id === 'mealP' || el.id === 'mealF' || el.id === 'mealC' || el.classList.contains('smi-in')) ? 'pfc' : el.id === 'cardioMinutes' ? 'min' : el.id === 'bdKcal' ? 'kcal' : (el.id === 'hiitWork' || el.id === 'hiitRest') ? 'sec' : el.id === 'hiitRounds' ? 'round' : el.classList.contains('weight-input') ? 'kg' : 'rep';
+const padKind = el => (el.id === 'stockTotal' || el.id === 'stockDaily') ? 'amt' : el.classList.contains('mr-fin') ? 'fg' : (el.id === 'mealG' || el.id === 'suppG' || el.classList.contains('mr-gin')) ? 'g' : (el.id === 'mealP' || el.id === 'mealF' || el.id === 'mealC') ? 'pfc' : el.classList.contains('smi-in') ? 'smi' : el.id === 'cardioMinutes' ? 'min' : el.id === 'bdKcal' ? 'kcal' : (el.id === 'hiitWork' || el.id === 'hiitRest') ? 'sec' : el.id === 'hiitRounds' ? 'round' : el.classList.contains('weight-input') ? 'kg' : 'rep';
 function padLimitOk(kind, str) {
   const n = parseFloat(str);
   if (!isFinite(n)) return false;
-  return kind === 'kg' ? n <= LIMITS.weight : kind === 'rep' ? n <= LIMITS.reps : kind === 'kcal' ? n <= 6000 : kind === 'sec' ? n <= 3600 : kind === 'round' ? n <= 99 : kind === 'g' ? n <= 2000 : kind === 'fg' ? n <= 10000 : kind === 'pfc' ? n <= 999 : kind === 'amt' ? n <= 999999 : n <= CARDIO_MAX;
+  return kind === 'kg' ? n <= LIMITS.weight : kind === 'rep' ? n <= LIMITS.reps : kind === 'kcal' ? n <= 6000 : kind === 'sec' ? n <= 3600 : kind === 'round' ? n <= 99 : kind === 'g' ? n <= 2000 : kind === 'fg' ? n <= 10000 : kind === 'pfc' ? n <= 999 : kind === 'smi' ? n <= 99999 : kind === 'amt' ? n <= 999999 : n <= CARDIO_MAX;
 }
 function syncPad() {
   const dot = padEl.querySelector('[data-k="dot"]');
-  dot.disabled = !padInput || (padKind(padInput) !== 'kg' && padKind(padInput) !== 'pfc');
+  dot.disabled = !padInput || (padKind(padInput) !== 'kg' && padKind(padInput) !== 'pfc' && padKind(padInput) !== 'smi');
 }
 /* 下タブ(#bottomNav)は出したまま、その上にテンキーを載せる。高さを測って CSS 変数に渡す（本文の下余白に使う） */
 const navEl = document.getElementById('bottomNav');
@@ -3343,7 +3349,7 @@ function padPress(k) {
     if (!padLimitOk(kind, nx)) return;
     v = nx;
   } else if (k === 'dot') {
-    if (kind !== 'kg' && kind !== 'pfc') return;
+    if (kind !== 'kg' && kind !== 'pfc' && kind !== 'smi') return;
     if (v.indexOf('.') >= 0) return; /* . は1回だけ */
     const nx = (v === '' ? '0' : v) + '.';
     if (!padLimitOk(kind, nx)) return;
