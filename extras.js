@@ -4496,7 +4496,7 @@ function renderCalendar() {
   el.innerHTML = '<div class="cal-head"><button type="button" onclick="calShift(-1)" aria-label="' + (calOpen ? '前の月' : '前の週') + '">‹</button>' +
     '<button type="button" class="cal-title" onclick="calToggle()" aria-expanded="' + calOpen + '">' + title + '<span class="cal-chev">' + (calOpen ? '▲' : '▼') + '</span></button>' +
     '<button type="button" onclick="calShift(1)"' + (atCur ? ' disabled' : '') + ' aria-label="' + (calOpen ? '次の月' : '次の週') + '">›</button></div><div class="cal-grid">' + g +
-    '</div><div class="cal-legend"><span><i class="cal-dot"></i>修行</span><span><i class="cal-ring"></i>有酸素</span><span>🔥 HIIT</span><span>🍚 食事</span><span>💊 サプリ</span></div>';
+    '</div><div class="cal-legend"><span><i class="cal-dot"></i>トレーニング</span><span><i class="cal-ring"></i>有酸素</span><span>🔥 HIIT</span><span>🍚 食事</span><span>💊 サプリ</span></div>';
 }
 
 /* ===== 日付タップ：ボトムシート
@@ -4512,7 +4512,7 @@ function sheetHtml(d) {
     '<button type="button" class="ppl-btn" aria-haspopup="dialog" onclick="pickPpl(\'' + d + '\')">' + dayLabel(cur) + '</button>' +
     (items.length ? '<button type="button" class="sh-share" data-sh="share">共有</button>' : '') +
     '<button type="button" class="sh-x" data-sh="close" aria-label="閉じる">✕</button></div><div class="sh-body">';
-  h += '<div class="sh-sec">修行</div>';
+  h += '<div class="sh-sec">トレーニング</div>';
   if (items.length) {
     h += '<div class="space-y-2">' + items.map(item => {
       const sets = item.setList.map((s, i) => '<div class="text-xs text-gray-300 font-semibold flex items-center gap-2"><span class="text-gray-500 w-4">' + (i + 1) +
@@ -4584,7 +4584,7 @@ function sheetHtml(d) {
   }
   h += '</div>';
   if (d <= today) {
-    h += '<div class="sh-foot five"><button type="button" data-sh="addw">修行追加</button><button type="button" data-sh="addc">有酸素追加</button>' +
+    h += '<div class="sh-foot five"><button type="button" data-sh="addw">トレーニング追加</button><button type="button" data-sh="addc">有酸素追加</button>' +
       '<button type="button" data-sh="addh">HIIT追加</button><button type="button" data-sh="addm">食事追加</button><button type="button" data-sh="adds">サプリ追加</button></div>';
   }
   return h;

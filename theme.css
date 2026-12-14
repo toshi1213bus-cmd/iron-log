@@ -1559,6 +1559,19 @@ body.at-top { overflow: hidden; }
 .mi-rec-item { margin-top: 10px; }
 .mi-rec-h + .mi-rec-item { margin-top: 2px; }
 .mi-note { margin-top: 6px; font-size: 11px; color: var(--muted); }
+/* 下タブはアイコンだけ＋画面見出し（v333） */
+#bottomNav button, #mealNav button, #topNav button { padding: 12px 0 13px; }
+#bottomNav button svg, #mealNav button svg, #topNav button svg { width: 24px; height: 24px; }
+#tabContentHome::before, #tabContentWorkout::before, #tabContentCardio::before, #tabContentSettings::before,
+#mealHomeTab::before, #mealBody::before, #mealSuppTab::before, #mealSumTab::before {
+  display: block; color: var(--gold); font-size: 14px; font-weight: 500; letter-spacing: .12em; padding: 12px 16px 8px;
+}
+#tabContentHome::before, #tabContentWorkout::before { content: 'トレーニング'; }
+#tabContentCardio::before { content: '有酸素'; }
+#tabContentSettings::before, #mealSumTab::before { content: 'まとめ'; }
+#mealHomeTab::before { content: 'ホーム'; }
+#mealBody::before { content: '食事'; margin: -12px -16px 0; }
+#mealSuppTab::before { content: 'サプリ'; }
 
 /* 実TDEEの根拠（v315、v316で見出しの右へ）：見出し行の右端に白文字＋金下線。押せる範囲は上下に広げ、行の高さは変えない */
 .rt-headrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
