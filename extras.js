@@ -1913,7 +1913,8 @@ const MICRO_DEFS = [
   { lb: '亜鉛', unit: 'mg', m: 11, f: 8, dec: 1 },
   { lb: 'マグネシウム', unit: 'mg', m: 370, f: 290, dec: 0 },
   { lb: 'カリウム', unit: 'mg', m: 3000, f: 2600, dec: 0 },
-  { lb: 'カルシウム', unit: 'mg', m: 750, f: 650, dec: 0 }
+  { lb: 'カルシウム', unit: 'mg', m: 750, f: 650, dec: 0 },
+  { lb: '食物繊維', unit: 'g', m: 25, f: 25, dec: 1 } /* 目標は厳しめに男女とも25g（v329、ひでぴ決定） */
 ];
 function microHtml() {
   const D = window.PPLFoodData;
@@ -1930,9 +1931,9 @@ function microHtml() {
   const eaten = {};
   let unknown = 0, partial = 0;
   mealEntriesOn(today).forEach(e => e.items.forEach(it => {
-    if (Array.isArray(it.mi) && it.mi.length === 9) { /* マイレシピ記録：その時点の数字をそのまま合算 */
+    if (Array.isArray(it.mi) && (it.mi.length === 9 || it.mi.length === 10)) { /* マイレシピ記録：その時点の数字をそのまま合算（旧9種は食物繊維なし） */
       it.mi.forEach((v, i) => { sums[i] += Number(v) || 0; });
-      if (it.miPartial) partial++;
+      if (it.miPartial || it.mi.length === 9) partial++; /* 旧9種記録は食物繊維が不明 */
       return;
     }
     const k = byName[it.name];
@@ -1973,7 +1974,7 @@ function microHtml() {
   }
   const noteParts = [];
   if (unknown) noteParts.push('手入力の' + unknown + '件は含みません');
-  if (partial) noteParts.push('マイレシピの' + partial + '件は手入力の材料分を含みません');
+  if (partial) noteParts.push('マイレシピの' + partial + '件は一部含みません');
   const note = noteParts.length ? '<div class="mi-note">' + noteParts.join('／') + '（辞書から選んだ食品とマイレシピだけ反映）</div>' : '';
   return '<div class="mh-sec"><div class="mh-h">微量栄養素（今日）</div>' + rows + rec + note + '</div>';
 }
@@ -2305,7 +2306,7 @@ window.mealRecipeRegStart = function (pi) {
   renderMeal();
   mlScrollCardBottom(document.querySelectorAll('#mealBody .ml-pcard:not(.ml-rcard)')[pi], document.getElementById('mealBody'));
 };
-window.mealRecipeRegCancel = function () { mealRecipeReg = -1; renderMeal(); };
+window.mealRecipeRegCancel = function () { mealRecipeReg = -1; mealAcc = { e: -1, p: -1, pm: '' }; renderMeal(); }; /* キャンセルしたらセットのアコーディオンも閉じる（v329） */
 window.mealRecipeRegister = async function (pi) {
   const pr = mealStore.presets[pi];
   if (!pr || !recipeRegItems(pi).length) { window.alert('食品が入ってない'); return; }

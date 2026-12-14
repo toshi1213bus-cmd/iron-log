@@ -382,7 +382,7 @@ function sanitizeHiitDays(raw, stat) {
    プリセットは空でも残す（作りかけの置き場）。その日の登録は食品が1つ以上あるものだけ残す。
    旧データ（recipes・mi 無し）は空配列・無しとしてそのまま読める */
 function sanitizeMi(raw) {
-  if (!Array.isArray(raw) || raw.length !== 9) return null;
+  if (!Array.isArray(raw) || (raw.length !== 9 && raw.length !== 10)) return null; /* 旧9種（食物繊維なし）も読む（v329） */
   const out = [];
   for (const v of raw) {
     const n = Number(v);
