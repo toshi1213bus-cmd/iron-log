@@ -1020,8 +1020,8 @@ button:active { transform: scale(.95); }
 .bd-leg .lg-g::before { background: var(--gold); }
 .bd-leg .lg-r { color: #c0605a; }
 .bd-leg .lg-r::before { background: #d96b66; }
-.bd-leg .lg-grn { color: #a8d8ae; }
-.bd-leg .lg-grn::before { background: #8fce9b; width: 8px; height: 8px; }
+.bd-leg .lg-w { color: #ece8dd; }
+.bd-leg .lg-w::before { background: linear-gradient(180deg, #ffffff, #9aa0a6); width: 8px; height: 8px; }
 .combo-stats { margin-bottom: 10px; }
 .combo-stat { font-size: 11px; color: var(--muted); }
 
@@ -1621,8 +1621,9 @@ body.at-top { overflow: visible; padding-bottom: calc(84px + env(safe-area-inset
 .rc-circs { display: flex; justify-content: space-between; margin: 4px -9px 0; }
 .rc-cell { flex: none; width: 64px; text-align: center; }
 .rc-circ { display: block; }
-.rc-under { font-size: 11px; color: #8fce9b; line-height: 1.3; white-space: nowrap; }
+.rc-under { font-size: 11px; color: #ece8dd; line-height: 1.3; white-space: nowrap; }
 .rc-under.rest { color: #c0605a; }
+.rc-under.done { color: #dcc28a; }
 /* グラフ：平均kcalと凡例を同じ行に。薄灰は白文字 */
 #topGraph .combo-stats { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 4px 0 0; }
 #topGraph .combo-stat { font-size: 11px; color: var(--text); white-space: nowrap; }
@@ -1656,7 +1657,7 @@ body.at-top { overflow: visible; padding-bottom: calc(84px + env(safe-area-inset
 #navSave { position: absolute; right: 0; top: 0; height: 100%; width: 20%; }
 #topNav .ach-new-badge { right: calc(50% - 25px); }
 #navSave { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding-right: 0; font-size: 10px; line-height: 1.3; letter-spacing: .04em; color: var(--text); white-space: nowrap; pointer-events: none; }
-#navSave .ns-ok { color: #8fce9b; font-size: 11px; }
+#navSave .ns-ok { color: #ece8dd; font-size: 11px; }
 #navSave .ns-warn { color: #c0605a; font-weight: 700; }
 
 /* ===== マイレシピ（v324） ===== */

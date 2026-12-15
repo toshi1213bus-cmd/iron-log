@@ -1914,26 +1914,26 @@ function recoveryHtml() {
       remain = Math.max(0, Math.ceil(vd.recH[t] - elapsed));
     }
     const stTxt = pct >= 100 ? '回復済' : 'あと' + remain + '時間';
-    const stFill = pct < 70 ? '#c0605a' : '#8fce9b'; /* 回復70%未満の残り時間だけ赤 */
+    const stFill = pct >= 90 ? '#dcc28a' : (pct < 70 ? '#c0605a' : '#ece8dd'); /* 回復90%以上は金・70〜89%は白・70%未満は赤 */
     const gid = 'rcg' + i;
     let inner;
     if (t === 'SHOULDER') {
-      inner = '<text x="32" y="25" text-anchor="middle" font-size="9.5" font-weight="700" textLength="42" lengthAdjust="spacingAndGlyphs" fill="#8fce9b">Shoulder</text>' +
-        '<text x="32" y="37" text-anchor="middle" font-size="9.5" font-weight="700" fill="#8fce9b">&amp; Arms</text>' +
-        '<text x="32" y="52" text-anchor="middle" font-size="13" fill="#8fce9b">' + pct + '%</text>';
+      inner = '<text x="32" y="25" text-anchor="middle" font-size="9.5" font-weight="700" textLength="42" lengthAdjust="spacingAndGlyphs" fill="#dcc28a">Shoulder</text>' +
+        '<text x="32" y="37" text-anchor="middle" font-size="9.5" font-weight="700" fill="#dcc28a">&amp; Arms</text>' +
+        '<text x="32" y="52" text-anchor="middle" font-size="13" fill="#dcc28a">' + pct + '%</text>';
     } else if (bro) {
-      inner = '<text x="32" y="29" text-anchor="middle" font-size="11" font-weight="700" fill="#8fce9b">' + (LB[t] || t) + '</text>' +
-        '<text x="32" y="46" text-anchor="middle" font-size="14" fill="#8fce9b">' + pct + '%</text>';
+      inner = '<text x="32" y="29" text-anchor="middle" font-size="11" font-weight="700" fill="#dcc28a">' + (LB[t] || t) + '</text>' +
+        '<text x="32" y="46" text-anchor="middle" font-size="14" fill="#dcc28a">' + pct + '%</text>';
     } else {
-      inner = '<text x="32" y="24" text-anchor="middle" font-size="11" font-weight="700" fill="#8fce9b">' + (LB[t] || t) + '</text>' +
-        '<text x="32" y="39" text-anchor="middle" font-size="14" fill="#8fce9b">' + pct + '%</text>' +
+      inner = '<text x="32" y="24" text-anchor="middle" font-size="11" font-weight="700" fill="#dcc28a">' + (LB[t] || t) + '</text>' +
+        '<text x="32" y="39" text-anchor="middle" font-size="14" fill="#dcc28a">' + pct + '%</text>' +
         '<text x="32" y="51" text-anchor="middle" font-size="9.5" textLength="40" lengthAdjust="spacingAndGlyphs" fill="' + stFill + '">' + stTxt + '</text>';
     }
     return '<div class="rc-cell"><svg class="rc-circ" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="' + (LB[t] || t) + ' ' + pct + '% ' + stTxt + '">' +
       '<defs><linearGradient id="' + gid + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#8f8a7d"/></linearGradient></defs>' +
       '<circle cx="32" cy="32" r="26" fill="none" stroke="#2a2a2c" stroke-width="6"/>' +
       '<circle cx="32" cy="32" r="26" fill="none" stroke="url(#' + gid + ')" stroke-width="6" stroke-linecap="round" stroke-dasharray="' + (C * pct / 100).toFixed(1) + ' ' + C.toFixed(1) + '" transform="rotate(-90 32 32)"/>' +
-      inner + '</svg>' + (bro ? '<div class="rc-under' + (pct < 70 ? ' rest' : '') + '">' + stTxt + '</div>' : '') + '</div>';
+      inner + '</svg>' + (bro ? '<div class="rc-under' + (pct >= 90 ? ' done' : (pct < 70 ? ' rest' : '')) + '">' + stTxt + '</div>' : '') + '</div>';
   }).join('');
   return '<div class="rc-circs">' + cells + '</div>';
 }
@@ -5600,14 +5600,14 @@ function stashBodyForm() {
   bodyState.form.height = g('#bdHeight'); bodyState.form.age = g('#bdAge');
   bodyState.form.target = g('#bdTarget'); bodyState.form.kcal = g('#bdKcal');
 }
-/* 体重・摂取kcalの重ねグラフ（薄緑の棒＝摂取kcal、金の線＝体重、赤の線＝週平均。
+/* 体重・摂取kcalの重ねグラフ（白グラデーションの棒＝摂取kcal、金の線＝体重、赤の線＝週平均。
    目標kcal・目標体重の破線と数字、体重目盛りは従来の2グラフのまま。記録なしの日は棒なし） */
 function comboLegendHtml() {
   const days = mhDays();
   const hasW = weightData.filter(x => x.d >= days[0] && x.d <= days[days.length - 1]).length >= 2;
   const hasK = days.some(d => mealEntriesOn(d).length);
   return '<div class="bd-leg">' + (hasW ? '<span class="lg-g">体重</span><span class="lg-r">週平均</span>' : '') +
-    (hasK ? '<span class="lg-grn">摂取kcal</span>' : '') + '</div>';
+    (hasK ? '<span class="lg-w">摂取kcal</span>' : '') + '</div>';
 }
 /* 体重・摂取kcal推移（v319で圧縮）：体重目盛りは記録範囲の周辺だけに絞り、摂取kcal棒は下部の短い帯にし、
    目標体重の破線は棒の下部付近に置く（目標までの距離は実寸ではなく圧縮した見え方になる） */
@@ -5624,14 +5624,14 @@ function comboGraphHtml() {
   const cx = i => i * bw + bw / 2;
   const halo = ' paint-order="stroke" stroke="#101012" stroke-width="3" stroke-linejoin="round"';
   let g = '';
-  /* 摂取kcalの棒（薄緑・下部の短い帯。目標に届いているかの確認が役割） */
+  /* 摂取kcalの棒（白グラデーション・下部の短い帯。目標に届いているかの確認が役割） */
   if (rec.length) {
     const mxK = Math.max.apply(null, rec.concat(goalK > 0 ? [goalK] : [])) * 1.1;
-    const bandH = 46; /* v321：緑棒をさらに伸ばす（v320で30→38） */
+    const bandH = 46; /* v321：摂取kcal棒をさらに伸ばす（v320で30→38） */
     vals.forEach((v, i) => {
       if (v === null) return;
       const bh = Math.max(1, v / mxK * bandH);
-      g += '<rect x="' + f1(i * bw + 2) + '" y="' + f1(base - bh) + '" width="' + f1(bw - 4) + '" height="' + f1(bh) + '" rx="1" fill="#8fce9b" opacity=".55"/>';
+      g += '<rect x="' + f1(i * bw + 2) + '" y="' + f1(base - bh) + '" width="' + f1(bw - 4) + '" height="' + f1(bh) + '" rx="1" fill="url(#kcalBarGrad)"/>';
     });
     if (goalK > 0) {
       const gy = f1(base - goalK / mxK * bandH);
@@ -5673,7 +5673,7 @@ function comboGraphHtml() {
   days.forEach((d, i) => {
     g += '<text x="' + f1(cx(i)) + '" y="' + (H - 5) + '" text-anchor="middle" font-size="11" fill="#ece8dd" font-family="Barlow Condensed,sans-serif">' + fmtD(d) + '</text>';
   });
-  return '<div class="bd-graph"><svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img">' + g + '</svg></div>';
+  return '<div class="bd-graph"><svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img"><defs><linearGradient id="kcalBarGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".9"/><stop offset="1" stop-color="#9aa0a6" stop-opacity=".35"/></linearGradient></defs>' + g + '</svg></div>';
 }
 function bodyPageHtml() {
   const b = bodyData, f = bodyState.form, c = bodyCalc(), lw = latestWeight();
