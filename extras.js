@@ -91,20 +91,55 @@ window.showUndoToast = function (msg, onUndo) {
   undoShown = null; /* 新しく積んだ末尾を必ず表示し直す */
   paintUndo();
 };
+/* ===== ダイアログのフォーカスとEscape（v372）=====
+   開いたら安全側のボタンへフォーカスし、閉じたら開いた要素へ戻す（再描画で消えていたら戻さない）。
+   重なって開く場合（日シート→選択モーダル等）に備えて戻し先は積み重ねる */
+const modalFocusStack = [];
+function focusModal(o, sel) {
+  modalFocusStack.push(document.activeElement);
+  const t = (sel && o.querySelector(sel)) || o.querySelector('button');
+  if (t) t.focus();
+}
+function restoreModalFocus() {
+  const t = modalFocusStack.pop();
+  if (t && document.contains(t) && typeof t.focus === 'function') t.focus();
+}
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  const modal = document.getElementById('modal');
+  if (modal) {
+    e.preventDefault();
+    if (modal.dataset.helpGen) closeHelpModal();
+    else if (typeof modal._close === 'function') modal._close(false);
+    else { modal.remove(); restoreModalFocus(); }
+    return;
+  }
+  const picker = document.getElementById('pplPicker') || document.getElementById('hiitPicker') ||
+    document.getElementById('splitPicker') || document.getElementById('useSplitPicker');
+  if (picker) { e.preventDefault(); picker.remove(); restoreModalFocus(); return; }
+  if (sheetEl) { e.preventDefault(); closeSheet(); }
+});
+
 /* ask のルール：msg はHTMLとしてそのまま出す。呼び出し側は、ユーザー由来の文字列を必ず escapeHtml してから渡すこと。
    <br> など意図的なHTMLは呼び出し側が書いたリテラルだけにする（生のユーザー入力をそのまま渡さない） */
 function ask(msg, ok) {
   return new Promise(resolve => {
     const o = document.createElement('div');
     o.id = 'modal';
+    o.setAttribute('role', 'dialog');
+    o.setAttribute('aria-modal', 'true');
+    o.setAttribute('aria-label', '確認');
     o.innerHTML = '<div class="modal-box"><p>' + msg + '</p><div class="modal-actions">' +
       '<button type="button" data-v="0">キャンセル</button>' +
       '<button type="button" data-v="1" class="modal-danger">' + (ok || '削除') + '</button></div></div>';
+    let done = false;
+    o._close = v => { if (done) return; done = true; o.remove(); restoreModalFocus(); resolve(!!v); };
     o.addEventListener('click', e => {
       const b = e.target.closest('button');
-      if (b || e.target === o) { o.remove(); resolve(!!b && b.dataset.v === '1'); }
+      if (b || e.target === o) o._close(!!b && b.dataset.v === '1');
     });
     document.body.appendChild(o);
+    focusModal(o, '[data-v="0"]'); /* 危険側に初期フォーカスを置かない（Enter誤爆防止） */
   });
 }
 window.askConfirm = ask;
@@ -135,10 +170,11 @@ window.pickPpl = function (d) {
     const b = e.target.closest('button');
     if (!b && e.target !== o) return;
     const v = b ? b.dataset.v : '';
-    o.remove();
+    o.remove(); restoreModalFocus();
     if (v && v !== cur) updateDayPpl(d, v); /* 変えたときだけ保存して再描画 */
   });
   document.body.appendChild(o);
+  focusModal(o, '.pk-opt.cur');
 };
 
 /* ===== HIITの種類の選択モーダル（日付シートの「HIIT追加」用。部位選択と同じ黒×金。タップで即追加して閉じる） ===== */
@@ -155,7 +191,7 @@ window.pickHiit = function (d) {
     const b = e.target.closest('button');
     if (!b && e.target !== o) return;
     const v = b ? b.dataset.v : '';
-    o.remove();
+    o.remove(); restoreModalFocus();
     if (v) {
       const pr = HIIT_PRESETS.find(p => p.name === v);
       markHiitDay(d, v, pr ? { w: pr.work, r: pr.rest, n: pr.rounds } : null);
@@ -164,6 +200,7 @@ window.pickHiit = function (d) {
     }
   });
   document.body.appendChild(o);
+  focusModal(o, '.pk-opt');
 };
 
 /* ===== データ使用量（「設定」タブ：約◯KB／目安5MB）
@@ -290,7 +327,7 @@ function helpIndexHtml() {
 let helpHist = false, helpGen = 0, helpBackGen = 0;
 function closeHelpModal() {
   const o = document.getElementById('modal');
-  if (o && o.dataset.helpGen) o.remove();
+  if (o && o.dataset.helpGen) { o.remove(); restoreModalFocus(); }
   if (helpHist) { try { history.back(); } catch (e) { helpHist = false; } }
 }
 window.showHelp = function (key) {
@@ -310,6 +347,7 @@ window.showHelp = function (key) {
     if (e.target === o || e.target.closest('button')) closeHelpModal();
   });
   document.body.appendChild(o);
+  focusModal(o, '.modal-actions button');
   if (!helpHist) {
     try {
       history.pushState(Object.assign({}, history.state || {}, { help: 1 }), '');
@@ -1954,12 +1992,12 @@ function weightFormHtml() {
   const d = bodyState.date || dstr(new Date());
   const cur = weightOn(d), today = dstr(new Date());
   return '<div class="mh-wform">' +
-    '<button type="button" class="snap-btn" onclick="mhWPrev()">◀</button>' +
+    '<button type="button" class="snap-btn" aria-label="前の日の体重" onclick="mhWPrev()">◀</button>' +
     '<span class="bd-date">' + fmtD(d) + (d === today ? '（今日）' : '') + '</span>' +
-    '<button type="button" class="snap-btn" onclick="mhWNext()"' + (d >= today ? ' disabled' : '') + '>▶</button>' +
-    '<span class="set-unit mh-unit"><input id="bdWeight" class="bd-input weight-input" type="text" readonly inputmode="none" value="' + (cur !== null ? cur : '') + '"><i>kg</i></span>' +
+    '<button type="button" class="snap-btn" aria-label="次の日の体重" onclick="mhWNext()"' + (d >= today ? ' disabled' : '') + '>▶</button>' +
+    '<span class="set-unit mh-unit"><input id="bdWeight" aria-label="体重（kg）" class="bd-input weight-input" type="text" readonly inputmode="none" value="' + (cur !== null ? cur : '') + '"><i>kg</i></span>' +
     '<button type="button" class="goal-btn" onclick="mhWSave()">記録</button>' +
-    (cur !== null ? '<button type="button" class="goal-btn danger" onclick="mhWDel()">✕</button>' : '') + '</div>';
+    (cur !== null ? '<button type="button" class="goal-btn danger" aria-label="体重の記録を削除" onclick="mhWDel()">✕</button>' : '') + '</div>';
 }
 let mhWeekOff = 0; /* 食事ホームのグラフ表示週：0＝今週、-1＝先週…。表示は常に1週間固定で、週単位でページ送りする */
 function mhDays() { const end = shiftDate(dstr(new Date()), 7 * mhWeekOff), out = []; for (let i = 6; i >= 0; i--) out.push(shiftDate(end, -i)); return out; }
@@ -2111,12 +2149,12 @@ function sleepFormHtml() {
   const d = sleepDate || dstr(new Date());
   const cur = sleepOn(d), today = dstr(new Date());
   return '<div class="mh-wform">' +
-    '<button type="button" class="snap-btn" onclick="hubSlPrev()">◀</button>' +
+    '<button type="button" class="snap-btn" aria-label="前の日の睡眠" onclick="hubSlPrev()">◀</button>' +
     '<span class="bd-date">' + fmtD(d) + (d === today ? '（今日）' : '') + '</span>' +
-    '<button type="button" class="snap-btn" onclick="hubSlNext()"' + (d >= today ? ' disabled' : '') + '>▶</button>' +
-    '<span class="set-unit mh-unit"><input id="hubSleepIn" class="bd-input weight-input" type="text" readonly inputmode="none" value="' + (cur !== null ? cur : '') + '"><i>時間</i></span>' +
+    '<button type="button" class="snap-btn" aria-label="次の日の睡眠" onclick="hubSlNext()"' + (d >= today ? ' disabled' : '') + '>▶</button>' +
+    '<span class="set-unit mh-unit"><input id="hubSleepIn" aria-label="睡眠時間（時間）" class="bd-input weight-input" type="text" readonly inputmode="none" value="' + (cur !== null ? cur : '') + '"><i>時間</i></span>' +
     '<button type="button" class="goal-btn" onclick="hubSlSave()">記録</button>' +
-    (cur !== null ? '<button type="button" class="goal-btn danger" onclick="hubSlDel()">✕</button>' : '') + '</div>';
+    (cur !== null ? '<button type="button" class="goal-btn danger" aria-label="睡眠の記録を削除" onclick="hubSlDel()">✕</button>' : '') + '</div>';
 }
 const FAT_LB = ['なし', '少し', '強い'];
 function fatigueHtml() {
@@ -2330,7 +2368,7 @@ function mealItemRows(items, delFn) {
   if (!items.length) return '';
   return items.map((it, ii) => '<div class="ml-item"><span class="ml-fn">' + escapeHtml(it.name) + '</span><span class="ml-fa">' + escapeHtml(it.label) + '</span>' +
     '<div class="ml-fk">' + mlFmt(mealItemKcal(it)) + ' <small>kcal</small></div>' +
-    (delFn ? '<button type="button" class="ml-del" onclick="' + delFn + '(' + ii + ')">✕</button>' : '') + '</div>').join('');
+    (delFn ? '<button type="button" class="ml-del" aria-label="この品目を削除" onclick="' + delFn + '(' + ii + ')">✕</button>' : '') + '</div>').join('');
 }
 
 /* ===== マイレシピ（v324。材料セットから登録し、グラムで小分けして1品として記録） ===== */
@@ -2391,8 +2429,8 @@ function mealRecipeRegPanel(pi) {
   if (!pr) return '';
   return '<div class="mr-panel">' +
     '<div class="mr-h">マイレシピに登録</div>' +
-    '<div class="ml-frow"><input id="recipeRegName" class="ml-namein mr-namein" type="text" maxlength="20" placeholder="料理名" autocomplete="off" value="' + escapeHtml(mealRecipeRegDraft.name) + '" oninput="mealRecipeRegNameInput(this)">' +
-    '<span class="set-unit gin-unit"><input id="recipeRegFinished" class="ml-gin mr-fin" type="text" readonly inputmode="none" placeholder="完成重量" value="' + escapeHtml(mealRecipeRegDraft.finished) + '" oninput="mealRecipeRegInput(' + pi + ')"><i>g</i></span></div>' +
+    '<div class="ml-frow"><input id="recipeRegName" aria-label="料理名" class="ml-namein mr-namein" type="text" maxlength="20" placeholder="料理名" autocomplete="off" value="' + escapeHtml(mealRecipeRegDraft.name) + '" oninput="mealRecipeRegNameInput(this)">' +
+    '<span class="set-unit gin-unit"><input id="recipeRegFinished" aria-label="完成重量（g）" class="ml-gin mr-fin" type="text" readonly inputmode="none" placeholder="完成重量" value="' + escapeHtml(mealRecipeRegDraft.finished) + '" oninput="mealRecipeRegInput(' + pi + ')"><i>g</i></span></div>' +
     '<div class="mr-prev" id="recipeRegPrev">' + escapeHtml(recipePreviewText(recipeRegItems(pi), mealRecipeRegDraft.finished)) + '</div>' +
     '<div class="ml-acts"><button type="button" class="ml-addbtn" onclick="mealRecipeRegCancel()">キャンセル</button>' +
     '<button type="button" class="ml-go" onclick="mealRecipeRegister(' + pi + ')">登録</button></div>' +
@@ -2456,7 +2494,7 @@ function mealRecipeBody(ri) {
     : 'グラムを入れると換算します';
   return mealItemRows(r.items, null) +
     (r.per100.miPartial ? '<div class="ml-note">微量栄養素は一部不明（手入力の材料を含む）</div>' : '') +
-    '<div class="mr-gramrow"><span class="set-unit gin-unit mr-gunit"><input id="recipeGram" class="ml-gin mr-gin" type="text" readonly inputmode="none" placeholder="食べた量" value="' + escapeHtml(mealRecipeGram) + '" oninput="mealRecipeGramInput(' + ri + ')"><i>g</i></span>' +
+    '<div class="mr-gramrow"><span class="set-unit gin-unit mr-gunit"><input id="recipeGram" aria-label="食べた量（g）" class="ml-gin mr-gin" type="text" readonly inputmode="none" placeholder="食べた量" value="' + escapeHtml(mealRecipeGram) + '" oninput="mealRecipeGramInput(' + ri + ')"><i>g</i></span>' +
     '<span class="mr-prev" id="recipeGramPrev">' + escapeHtml(prev) + '</span></div>' +
     '<div class="ml-acts"><button type="button" class="ml-addbtn mr-delbtn" onclick="mealRecipeDelete(' + ri + ')">削除</button>' +
     '<button type="button" class="ml-go" onclick="mealRecipeRecord(' + ri + ')">記録</button></div>' +
@@ -2583,16 +2621,16 @@ function renderMeal() {
     '<button type="button" class="ex-edit" onclick="mealCancelPresetEdit()">キャンセル</button></div>'
       : fNew ? '<div class="ml-hd"><span class="ml-no gold">新規セット</span></div>' : '') +
     '<div class="ml-bd show">' +
-    '<div class="ml-frow"><input id="mealName" class="ml-namein" type="text" placeholder="食品名" autocomplete="off">' +
-    '<span class="set-unit gin-unit"><input id="mealG" class="ml-gin" type="text" readonly inputmode="none"><i>g</i></span></div>' +
+    '<div class="ml-frow"><input id="mealName" aria-label="食品名" class="ml-namein" type="text" placeholder="食品名" autocomplete="off">' +
+    '<span class="set-unit gin-unit"><input id="mealG" aria-label="グラム（g）" class="ml-gin" type="text" readonly inputmode="none"><i>g</i></span></div>' +
     '<div id="mealCand"></div>' +
     '<div class="ml-cap">グラムを空にすると100gで計算します</div>' +
     '<div class="ml-frow3">' +
-    '<div class="ml-pf"><span class="set-unit pf-unit"><i class="lb">P</i><input id="mealP" type="text" readonly inputmode="none"><i>g</i></span></div>' +
-    '<div class="ml-pf"><span class="set-unit pf-unit"><i class="lb">F</i><input id="mealF" type="text" readonly inputmode="none"><i>g</i></span></div>' +
-    '<div class="ml-pf"><span class="set-unit pf-unit"><i class="lb">C</i><input id="mealC" type="text" readonly inputmode="none"><i>g</i></span></div></div>' +
-    (fRecipe >= 0 ? '<div class="ml-frow"><input id="recipeEditName" class="ml-namein mr-namein" type="text" maxlength="20" placeholder="料理名" autocomplete="off" value="' + escapeHtml(mealRecipeWork.name) + '" oninput="mealRecipeWorkInput(\'name\',this)">' +
-      '<span class="set-unit gin-unit"><input id="recipeEditFinished" class="ml-gin mr-fin" type="text" readonly inputmode="none" placeholder="完成重量" value="' + escapeHtml(mealRecipeWork.finished) + '" oninput="mealRecipeWorkInput(\'finished\',this)"><i>g</i></span></div>' +
+    '<div class="ml-pf"><span class="set-unit pf-unit"><i class="lb">P</i><input id="mealP" aria-label="タンパク質（g）" type="text" readonly inputmode="none"><i>g</i></span></div>' +
+    '<div class="ml-pf"><span class="set-unit pf-unit"><i class="lb">F</i><input id="mealF" aria-label="脂質（g）" type="text" readonly inputmode="none"><i>g</i></span></div>' +
+    '<div class="ml-pf"><span class="set-unit pf-unit"><i class="lb">C</i><input id="mealC" aria-label="炭水化物（g）" type="text" readonly inputmode="none"><i>g</i></span></div></div>' +
+    (fRecipe >= 0 ? '<div class="ml-frow"><input id="recipeEditName" aria-label="料理名" class="ml-namein mr-namein" type="text" maxlength="20" placeholder="料理名" autocomplete="off" value="' + escapeHtml(mealRecipeWork.name) + '" oninput="mealRecipeWorkInput(\'name\',this)">' +
+      '<span class="set-unit gin-unit"><input id="recipeEditFinished" aria-label="完成重量（g）" class="ml-gin mr-fin" type="text" readonly inputmode="none" placeholder="完成重量" value="' + escapeHtml(mealRecipeWork.finished) + '" oninput="mealRecipeWorkInput(\'finished\',this)"><i>g</i></span></div>' +
       '' : '') +
     mealItemRows(fItems, fEntry ? 'mealDelEntryEditItem' : fRecipe >= 0 ? 'mealDelRecipeWorkItem' : fEdit >= 0 ? 'mealDelEditWorkItem' : fNew ? 'mealDelNewPresetItem' : 'mealDelDraftItem') +
     (fEntry ? '<div class="ml-acts"><button type="button" class="ml-addbtn" onclick="mealAddManual()">食品追加</button>' +
@@ -2603,7 +2641,7 @@ function renderMeal() {
   if (fSetMode) h += (mealStore.presets.length ? '<div class="hub-h ml-pset-h">セット一覧</div>' : '') + mealStore.presets.map((pr, pi) => { /* セット一覧はセット登録の時だけ出す（個別記録では二重になるため） */
     const open = mealAcc.p === pi;
     if (mealNameEdit === pi) return '<div class="ml-card ml-pcard"><div class="ml-hd"><span class="ml-no">' + (pi + 1) + '</span>' +
-      '<input id="mealNameEditIn" class="ml-nameedit" type="text" maxlength="4" value="' + escapeHtml(pr.name || '') + '" onblur="mealNameSave(' + pi + ')" onkeydown="if(event.key===\'Enter\'){this.blur();}">' +
+      '<input id="mealNameEditIn" aria-label="セット名" class="ml-nameedit" type="text" maxlength="4" value="' + escapeHtml(pr.name || '') + '" onblur="mealNameSave(' + pi + ')" onkeydown="if(event.key===\'Enter\'){this.blur();}">' +
       '</div><div class="ml-bd"></div></div>';
     return '<div class="ml-card ml-pcard' + (open ? ' open' : '') + '"><div class="ml-hd">' +
       '<button type="button" class="ml-grow" onclick="mealTogglePreset(' + pi + ',\'view\')"><span class="ml-no">' + (pi + 1) + '</span>' + (pr.name ? '<span class="ml-pname ml-nametap" onclick="event.stopPropagation();mealNameEditStart(' + pi + ')">' + escapeHtml(pr.name) + '</span>' : '<span class="ml-nametap empty" onclick="event.stopPropagation();mealNameEditStart(' + pi + ')">名前をつける</span>') +
@@ -2860,7 +2898,7 @@ function suppItemRows(items, delFn) {
   return items.map((it, ii) => '<div class="ml-item"><span class="ml-fn">' + escapeHtml(it.name) + '</span>' +
     (it.g > 0 ? '<span class="ml-fa">' + it.g + 'g</span>' : '') +
     (suppMiText(it) ? '<span class="ml-fa">' + suppMiText(it) + '</span>' : '') +
-    (delFn ? '<button type="button" class="ml-del ml-push" onclick="' + delFn + '(' + ii + ')">✕</button>' : '') + '</div>').join('');
+    (delFn ? '<button type="button" class="ml-del ml-push" aria-label="この品目を削除" onclick="' + delFn + '(' + ii + ')">✕</button>' : '') + '</div>').join('');
 }
 function suppPresetBody(pi) {
   const pr = suppStore.presets[pi];
@@ -2895,8 +2933,8 @@ function renderSupp() {
     '<button type="button" class="ex-edit" onclick="suppCancelPresetEdit()">キャンセル</button></div>'
       : fNew ? '<div class="ml-hd"><span class="ml-no gold">新規セット</span></div>' : '') +
     '<div class="ml-bd show">' +
-    '<div class="ml-frow"><input id="suppName" class="ml-namein" type="text" placeholder="サプリ名" autocomplete="off">' +
-    '<span class="set-unit gin-unit"><input id="suppG" class="ml-gin" type="text" readonly inputmode="none"><i>g</i></span></div>' +
+    '<div class="ml-frow"><input id="suppName" aria-label="サプリ名" class="ml-namein" type="text" placeholder="サプリ名" autocomplete="off">' +
+    '<span class="set-unit gin-unit"><input id="suppG" aria-label="グラム（g）" class="ml-gin" type="text" readonly inputmode="none"><i>g</i></span></div>' +
     '<div class="ml-cap">グラムは空でも記録できます</div>' +
     '<div id="suppMiArea">' + suppMiAreaHtml() + '</div>' +
     suppItemRows(fItems, fEntry ? 'suppDelEntryEditItem' : fEdit >= 0 ? 'suppDelEditWorkItem' : fNew ? 'suppDelNewPresetItem' : 'suppDelDraftItem') +
@@ -2907,7 +2945,7 @@ function renderSupp() {
   if (fEdit >= 0 || fNew) h += (suppStore.presets.length ? '<div class="hub-h ml-pset-h">セット一覧</div>' : '') + suppStore.presets.map((pr, pi) => { /* セット一覧はセット登録の時だけ出す */
     const open = suppAcc.p === pi;
     if (suppNameEdit === pi) return '<div class="ml-card ml-pcard"><div class="ml-hd"><span class="ml-no">' + (pi + 1) + '</span>' +
-      '<input id="suppNameEditIn" class="ml-nameedit" type="text" maxlength="4" value="' + escapeHtml(pr.name || '') + '" onblur="suppNameSave(' + pi + ')" onkeydown="if(event.key===\'Enter\'){this.blur();}">' +
+      '<input id="suppNameEditIn" aria-label="セット名" class="ml-nameedit" type="text" maxlength="4" value="' + escapeHtml(pr.name || '') + '" onblur="suppNameSave(' + pi + ')" onkeydown="if(event.key===\'Enter\'){this.blur();}">' +
       '</div><div class="ml-bd"></div></div>';
     return '<div class="ml-card ml-pcard' + (open ? ' open' : '') + '"><div class="ml-hd">' +
       '<button type="button" class="ml-grow" onclick="suppTogglePreset(' + pi + ',\'view\')"><span class="ml-no">' + (pi + 1) + '</span>' + (pr.name ? '<span class="ml-pname ml-nametap" onclick="event.stopPropagation();suppNameEditStart(' + pi + ')">' + escapeHtml(pr.name) + '</span>' : '<span class="ml-nametap empty" onclick="event.stopPropagation();suppNameEditStart(' + pi + ')">名前をつける</span>') +
@@ -2970,9 +3008,9 @@ function stockCalc(it) {
 function stockHtml() {
   const ed = stockEdit >= 0 && stockStore[stockEdit] ? stockStore[stockEdit] : null;
   const form = '<div class="ml-bd' + (stockOpen ? ' show' : '') + '">' +
-    '<div class="ml-frow"><input id="stockName" class="ml-namein" type="text" placeholder="名前（10文字まで）" maxlength="10" autocomplete="off" value="' + (ed ? escapeHtml(ed.name) : '') + '"></div>' +
-    '<div class="ml-frow"><span class="set-unit stock-unit"><input id="stockTotal" class="ml-namein" type="text" readonly inputmode="none" placeholder="総量" value="' + (ed ? ed.total : '') + '"><i>g/粒</i></span>' +
-    '<span class="set-unit stock-unit"><input id="stockDaily" class="ml-namein" type="text" readonly inputmode="none" placeholder="使用" value="' + (ed ? ed.daily : '') + '"><i>g/粒</i></span></div>' +
+    '<div class="ml-frow"><input id="stockName" aria-label="残量チェックの名前" class="ml-namein" type="text" placeholder="名前（10文字まで）" maxlength="10" autocomplete="off" value="' + (ed ? escapeHtml(ed.name) : '') + '"></div>' +
+    '<div class="ml-frow"><span class="set-unit stock-unit"><input id="stockTotal" aria-label="総量（g/粒）" class="ml-namein" type="text" readonly inputmode="none" placeholder="総量" value="' + (ed ? ed.total : '') + '"><i>g/粒</i></span>' +
+    '<span class="set-unit stock-unit"><input id="stockDaily" aria-label="1日の使用量（g/粒）" class="ml-namein" type="text" readonly inputmode="none" placeholder="使用" value="' + (ed ? ed.daily : '') + '"><i>g/粒</i></span></div>' +
     '<div class="ml-acts stock-acts' + (ed ? ' editing' : '') + '">' + (ed ? '<button type="button" class="ml-addbtn" onclick="stockDelete()">削除</button>' : '') +
     '<button type="button" class="ml-go" onclick="stockSave()">' + (ed ? '登録し直す' : '登録') + '</button></div></div>';
   const rows = stockStore.map((it, i) => {
@@ -3111,7 +3149,7 @@ function suppMiAreaHtml() {
   const chips = MICRO_DEFS.map((d, i) => '<button type="button" class="smi-chip' + (suppFormMi.some(r => r.i === i) ? ' on' : '') + '" onclick="suppMiToggle(' + i + ')">' + d.lb + '</button>').join('');
   const rows = suppFormMi.map(r => { const d = MICRO_DEFS[r.i];
     return '<div class="smi-row"><span class="smi-lb">' + d.lb + '</span>' +
-      '<span class="set-unit gin-unit smi-unit"><input id="suppMiVal' + r.i + '" class="ml-gin smi-in" type="text" readonly inputmode="none" value="' + escapeHtml(String(r.v || '')) + '"><i>' + d.unit + '</i></span>' +
+      '<span class="set-unit gin-unit smi-unit"><input id="suppMiVal' + r.i + '" aria-label="' + d.lb + 'の量（' + d.unit + '）" class="ml-gin smi-in" type="text" readonly inputmode="none" value="' + escapeHtml(String(r.v || '')) + '"><i>' + d.unit + '</i></span>' +
       '<button type="button" class="ml-del" onclick="suppMiToggle(' + r.i + ')" aria-label="栄養素を消す">✕</button></div>'; }).join('');
   return '<div class="smi-chips">' + chips + '</div>' + rows;
 }
@@ -3791,10 +3829,11 @@ window.pickViewSplit = function () {
     const b = e.target.closest('button');
     if (!b && e.target !== o) return;
     const v = b ? b.dataset.v : '';
-    o.remove();
+    o.remove(); restoreModalFocus();
     if (v && v !== cur) setViewSplit(v); /* 変えたときだけ見る分割を切り替える（保存は一切しない） */
   });
   document.body.appendChild(o);
+  focusModal(o, '.pk-opt.cur');
 };
 /* 見る分割の切替（分割選択モーダルから）。保存は一切しない。開いている見る面があれば描き直す */
 window.setViewSplit = function (id) {
@@ -3828,10 +3867,11 @@ window.pickUseSplit = function () {
     const b = e.target.closest('button');
     if (!b && e.target !== o) return;
     const v = b ? b.dataset.v : '';
-    o.remove();
+    o.remove(); restoreModalFocus();
     if (v && v !== cur) confirmUseSplit(v); /* 別の分割のときだけ確認へ。同じ分割・キャンセルは閉じるだけ */
   });
   document.body.appendChild(o);
+  focusModal(o, '.pk-opt.cur');
 };
 /* 変更の確認ダイアログ（askConfirm の色ルール：変更する＝金グラデーション＋濃い文字、キャンセル＝黒＋金枠＋金文字） */
 async function confirmUseSplit(id) {
@@ -4368,10 +4408,10 @@ function renderEditor() {
   const offs = m.off.map((n, i) => '<div class="me-row"><div class="me-name dn">' + escapeHtml(n) + '</div><div class="me-ops"><button type="button" data-act="restore" data-i="' + i + '">戻す</button></div></div>').join('');
   const past = meSugHtml();
   o.innerHTML = '<div class="me-head"><div class="me-tabs">' + tabs + '</div></div><div class="me-body">' +
-    '<div class="me-sec me-gold">テンプレート名<div class="me-sub">全角5文字まで</div></div><div class="me-add"><input type="text" id="meName" placeholder="テンプレート名" autocomplete="off" value="' +
+    '<div class="me-sec me-gold">テンプレート名<div class="me-sub">全角5文字まで</div></div><div class="me-add"><input type="text" id="meName" aria-label="テンプレート名" placeholder="テンプレート名" autocomplete="off" value="' +
     escapeHtml(m.name) + '"></div>' +
     '<div class="me-sec me-gold">メニュー<div class="me-sub">上から順に表示</div></div>' + rows +
-    '<div class="me-sec me-gold">種目を追加</div><div class="me-add"><input type="text" id="meInput" placeholder="種目名を入力" autocomplete="off" value="' + escapeHtml(keep) +
+    '<div class="me-sec me-gold">種目を追加</div><div class="me-add"><input type="text" id="meInput" aria-label="種目名" placeholder="種目名を入力" autocomplete="off" value="' + escapeHtml(keep) +
     '"><button type="button" data-act="add">追加</button></div>' +
     '<div class="me-chips" id="meSug"' + (past ? '' : ' style="display:none"') + '>' + past + '</div>' +
     (offs ? '<div class="me-sec">非表示の種目</div>' + offs : '') +
@@ -4469,7 +4509,7 @@ window.addEventListener('popstate', () => {
       if (Number(ho.dataset.helpGen) > helpBackGen) {
         /* 閉じる操作の完了前に開き直された分：履歴を積み直して開いたままにする */
         try { history.pushState(Object.assign({}, s, { help: 1 }), ''); helpHist = true; helpBackGen = Number(ho.dataset.helpGen); } catch (e) {}
-      } else ho.remove();
+      } else { ho.remove(); restoreModalFocus(); }
     }
   }
   if (!s.sheet) removeSheet();
@@ -4640,7 +4680,7 @@ function sheetHtml(d) {
         '<div class="flex items-center gap-2"><span class="text-sm font-bold text-white">' + escapeHtml(item.name) + '</span><span class="text-xs text-white">(' + item.setList.length + 'セット)</span></div>' +
         '<div class="flex items-center gap-2">' +
         '<button type="button" onclick="event.stopPropagation(); sheetEdit(\'' + item.id + '\')" class="ex-edit">編集</button>' +
-        '<button type="button" onclick="event.stopPropagation(); deleteWorkout(\'' + item.id + '\')" class="del-x p-1">✕</button><span class="text-xs text-gray-400 ex-toggle-icon">▼</span></div></div>' +
+        '<button type="button" onclick="event.stopPropagation(); deleteWorkout(\'' + item.id + '\')" class="del-x p-1" aria-label="このトレーニング記録を削除">✕</button><span class="text-xs text-gray-400 ex-toggle-icon">▼</span></div></div>' +
         '<div class="ex-content hidden mt-2 pt-2 border-t border-gray-800 space-y-1">' + sets + '</div></div>';
     }).join('') + '</div>';
   } else {
@@ -4649,7 +4689,7 @@ function sheetHtml(d) {
   h += '<div class="sh-sec">有酸素</div>';
   if (cs.length) {
     h += '<div class="space-y-2">' + cs.map(c => '<div class="flex justify-between items-center bg-gray-900 border border-gray-700 rounded-xl p-3"><span class="text-xs text-white">' +
-      cardioKindLabelOf(c) + ' ' + c.minutes + '分 / 約' + Math.round(c.minutes * cardioKcalPerMin(cardioKindIdOf(c))) + 'kcal</span><button type="button" onclick="deleteCardio(\'' + c.id + '\')" class="del-x p-1">✕</button></div>').join('') + '</div>';
+      cardioKindLabelOf(c) + ' ' + c.minutes + '分 / 約' + Math.round(c.minutes * cardioKcalPerMin(cardioKindIdOf(c))) + 'kcal</span><button type="button" onclick="deleteCardio(\'' + c.id + '\')" class="del-x p-1" aria-label="この有酸素記録を削除">✕</button></div>').join('') + '</div>';
   } else {
     h += '<div class="hm-sub">記録なし</div>';
   }
@@ -4657,7 +4697,7 @@ function sheetHtml(d) {
   const hes = hiitEntriesOn(d);
   if (hes.length) {
     h += '<div class="space-y-2">' + hes.map(x => '<div class="flex justify-between items-center bg-gray-900 border border-gray-700 rounded-xl p-3"><span class="text-xs text-white">🔥 ' +
-      escapeHtml(x.name || 'HIIT') + (typeof x.w === 'number' ? '（' + x.w + '秒/' + x.r + '秒×' + x.n + '）' : '') + '</span><button type="button" data-sh="hdel:' + escapeHtml(x.name) + '" class="del-x p-1">✕</button></div>').join('') + '</div>';
+      escapeHtml(x.name || 'HIIT') + (typeof x.w === 'number' ? '（' + x.w + '秒/' + x.r + '秒×' + x.n + '）' : '') + '</span><button type="button" data-sh="hdel:' + escapeHtml(x.name) + '" class="del-x p-1" aria-label="このHIIT記録を削除">✕</button></div>').join('') + '</div>';
   } else {
     h += '<div class="hm-sub">記録なし</div>';
   }
@@ -4674,7 +4714,7 @@ function sheetHtml(d) {
         '<div class="flex items-center gap-2"><span class="text-sm font-bold text-white">' + (ei + 1) + '</span><span class="text-xs text-white">' + mlFmt(mealItemsKcal(e.items)) + ' kcal</span><span class="text-xs text-white">（P' + mlFmt1(eP) + 'g/F' + mlFmt1(eF) + 'g/C' + mlFmt1(eC) + 'g）</span></div>' +
         '<div class="flex items-center gap-2">' +
         '<button type="button" onclick="event.stopPropagation(); sheetMealEdit(' + ei + ')" class="ex-edit">編集</button>' +
-        '<button type="button" onclick="event.stopPropagation(); sheetDelMealEntry(\'' + d + '\', ' + ei + ')" class="del-x p-1">✕</button><span class="text-xs text-gray-400 ex-toggle-icon">▼</span></div></div>' +
+        '<button type="button" onclick="event.stopPropagation(); sheetDelMealEntry(\'' + d + '\', ' + ei + ')" class="del-x p-1" aria-label="この食事記録を削除">✕</button><span class="text-xs text-gray-400 ex-toggle-icon">▼</span></div></div>' +
         '<div class="ex-content hidden mt-2 pt-2 border-t border-gray-800 space-y-1">' +
         e.items.map(it => '<div class="flex justify-between items-start gap-2"><span class="text-xs text-gray-300 flex-1 min-w-0">' + escapeHtml(it.name) + '（' + escapeHtml(it.label || '') + '） <span class="text-gray-500 whitespace-nowrap">P' + mlFmt1(it.p) + 'g/F' + mlFmt1(it.f) + 'g/C' + mlFmt1(it.c) + 'g</span></span><span class="text-xs text-gray-500 shrink-0">' + mlFmt(mealItemKcal(it)) + '</span></div>').join('') +
         '</div></div>';
@@ -4692,7 +4732,7 @@ function sheetHtml(d) {
         '<div class="flex items-center gap-2"><span class="text-sm font-bold text-white">' + (ei + 1) + '</span><span class="text-xs text-white">' + e.items.length + ' 品</span></div>' +
         '<div class="flex items-center gap-2">' +
         '<button type="button" onclick="event.stopPropagation(); sheetSuppEdit(' + ei + ')" class="ex-edit">編集</button>' +
-        '<button type="button" onclick="event.stopPropagation(); sheetDelSuppEntry(\'' + d + '\', ' + ei + ')" class="del-x p-1">✕</button><span class="text-xs text-gray-400 ex-toggle-icon">▼</span></div></div>' +
+        '<button type="button" onclick="event.stopPropagation(); sheetDelSuppEntry(\'' + d + '\', ' + ei + ')" class="del-x p-1" aria-label="このサプリ記録を削除">✕</button><span class="text-xs text-gray-400 ex-toggle-icon">▼</span></div></div>' +
         '<div class="ex-content hidden mt-2 pt-2 border-t border-gray-800 space-y-1">' +
         e.items.map(it => '<div class="flex justify-between items-start gap-2"><span class="text-xs text-gray-300 flex-1 min-w-0">' + escapeHtml(it.name) + (it.g > 0 ? '（' + it.g + 'g）' : '') + '</span></div>').join('') +
         '</div></div>';
@@ -4741,10 +4781,10 @@ function renderSheet() {
 }
 function removeSheet() {
   const pk = document.getElementById('pplPicker'); /* 部位選択モーダルが開いたままシートが閉じても残さない */
-  if (pk) pk.remove();
+  if (pk) { pk.remove(); restoreModalFocus(); }
   const hp = document.getElementById('hiitPicker'); /* HIIT選択モーダルも同様 */
-  if (hp) hp.remove();
-  if (sheetEl) sheetEl.remove();
+  if (hp) { hp.remove(); restoreModalFocus(); }
+  if (sheetEl) { sheetEl.remove(); restoreModalFocus(); }
   sheetEl = null;
   sheetDate = null;
 }
@@ -4759,6 +4799,9 @@ function openSheet(d) {
     sheetDate = d;
     sheetEl = document.createElement('div');
     sheetEl.id = 'daySheet';
+    sheetEl.setAttribute('role', 'dialog');
+    sheetEl.setAttribute('aria-modal', 'true');
+    sheetEl.setAttribute('aria-label', '日付の記録');
     sheetEl.innerHTML = '<div class="sheet-box"></div>';
     sheetEl.addEventListener('click', e => {
       if (e.target === sheetEl) { closeSheet(); return; }
@@ -4775,7 +4818,7 @@ function openSheet(d) {
       else if (a.indexOf('hdel:') === 0) { sheetDelHiit(day, a.slice(5)); }
     });
     document.body.appendChild(sheetEl);
-    return renderSheet;
+    return () => { renderSheet(); focusModal(sheetEl, '[data-sh="close"]'); };
   });
 }
 /* 編集：シートを閉じてトレーニングタブの編集状態へ */
@@ -4983,7 +5026,7 @@ function renameCandidates() {
 function renameEditorHtml() {
   const others = renameCandidates();
   return '<div class="dt-sec">種目名の変更</div><div class="ren-box">' +
-    '<input id="renInput" class="ren-input" type="text" placeholder="新しい種目名">' +
+    '<input id="renInput" class="ren-input" type="text" aria-label="新しい種目名" placeholder="新しい種目名">' +
     '<div class="ren-note">既存の種目名に変更すると、その種目と統合されます（統合は元に戻せません）。</div>' +
     (others.length ? '<div class="ren-chips">' + others.map((n, i) => '<button type="button" class="ren-chip" data-dt="rename-pick" data-i="' + i + '">' + escapeHtml(n) + '</button>').join('') + '</div>' : '') +
     '<div class="ren-btns"><button type="button" class="goal-btn" data-dt="rename-save">変更する</button><button type="button" class="goal-btn" data-dt="rename-cancel">キャンセル</button></div></div>';
@@ -5049,7 +5092,7 @@ function goalRowHtml(st) {
   const bestW = st.pw ? st.pw.v : 0;
   if (detailState.goalEdit) {
     return '<div class="dt-row"><div class="hm-lb">目標</div><div class="goal-edit">' +
-      '<input id="goalInput" class="goal-input weight-input" type="text" readonly inputmode="none" placeholder="目標kg" value="' + (g ? fmtKg(g) : '') + '">' +
+      '<input id="goalInput" aria-label="目標重量（kg）" class="goal-input weight-input" type="text" readonly inputmode="none" placeholder="目標kg" value="' + (g ? fmtKg(g) : '') + '">' +
       '<button type="button" class="goal-btn" data-dt="goal-save">保存</button>' +
       '<button type="button" class="goal-btn" data-dt="goal-cancel">取消</button>' +
       (g ? '<button type="button" class="goal-btn danger" data-dt="goal-del">削除</button>' : '') +
@@ -5580,6 +5623,9 @@ window.showRealTdeeBasis = function () {
   lines.push('水分でもぶれます。食事の付け忘れがあると低く出ます。活動量が変わると実TDEEはずれます。');
   const o = document.createElement('div');
   o.id = 'modal';
+  o.setAttribute('role', 'dialog');
+  o.setAttribute('aria-modal', 'true');
+  o.setAttribute('aria-label', '実TDEEの根拠');
   o.innerHTML = '<div class="modal-box rt-basis-box"><div class="rt-basis-h">実TDEEの根拠</div>' +
     lines.map(l => '<div class="rt-basis-line">' + l + '</div>').join('') +
     '<div class="modal-actions">' +
@@ -5587,9 +5633,10 @@ window.showRealTdeeBasis = function () {
       nf(p.applyKcal) + 'kcalを目標にする</button>' : '') +
     '<button type="button"' + (p && !p.same ? '' : ' class="modal-danger"') + '>閉じる</button></div></div>';
   o.addEventListener('click', e => {
-    if (e.target === o || e.target.closest('button')) o.remove();
+    if (e.target === o || e.target.closest('button')) { o.remove(); restoreModalFocus(); }
   });
   document.body.appendChild(o);
+  focusModal(o, '.modal-actions button:last-child'); /* 安全側＝閉じる */
 };
 
 /* ===== 自動補正（第2弾）：体重の週平均の動きが目標の想定とずれたら、目標カロリーを少しずつ寄せる。
@@ -5815,13 +5862,13 @@ function bodyPageHtml() {
     '<button type="button" class="gr-btn' + (val === o[0] ? ' on' : '') + '" data-bd="' + key + '" data-v="' + o[0] + '">' + o[1] + '</button>').join('') + '</span>';
   const frow = (k, inner) => '<div class="dt-row"><div class="hm-lb">' + k + '</div><div>' + inner + '</div></div>';
   h += '<div class="dt-sec">設定</div>' +
-    frow('身長', '<span class="set-unit"><input id="bdHeight" class="bd-input reps-input" type="text" readonly inputmode="none" value="' + f.height + '"><i>cm</i></span>') +
-    frow('年齢', '<span class="set-unit"><input id="bdAge" class="bd-input reps-input" type="text" readonly inputmode="none" value="' + f.age + '"><i>歳</i></span>') +
+    frow('身長', '<span class="set-unit"><input id="bdHeight" aria-label="身長（cm）" class="bd-input reps-input" type="text" readonly inputmode="none" value="' + f.height + '"><i>cm</i></span>') +
+    frow('年齢', '<span class="set-unit"><input id="bdAge" aria-label="年齢（歳）" class="bd-input reps-input" type="text" readonly inputmode="none" value="' + f.age + '"><i>歳</i></span>') +
     frow('性別', chips('sex', [['m', '男'], ['f', '女']], f.sex)) +
     frow('目標', chips('goal', [['cut', '減量'], ['bulk', '増量'], ['recomp', 'リコンプ']], f.goal)) +
     frow('日常の動き', chips('life', [['low', '座り中心'], ['mid', '普通'], ['high', 'よく動く']], f.life)) +
-    frow('目標体重', '<span class="set-unit"><input id="bdTarget" class="bd-input weight-input" type="text" readonly inputmode="none" value="' + f.target + '"><i>kg</i></span>') +
-    frow('目標カロリー', '<span class="set-unit"><input id="bdKcal" class="bd-input reps-input" type="text" readonly inputmode="none" placeholder="自動" value="' + f.kcal + '"><i>kcal</i></span>') +
+    frow('目標体重', '<span class="set-unit"><input id="bdTarget" aria-label="目標体重（kg）" class="bd-input weight-input" type="text" readonly inputmode="none" value="' + f.target + '"><i>kg</i></span>') +
+    frow('目標カロリー', '<span class="set-unit"><input id="bdKcal" aria-label="目標カロリー（kcal）" class="bd-input reps-input" type="text" readonly inputmode="none" placeholder="自動" value="' + f.kcal + '"><i>kcal</i></span>') +
     '<div class="bd-saverow"><button type="button" class="goal-btn" data-bd="save">設定を保存</button></div>' +
     '<div class="ai-note">目標カロリーを空にすると自動計算になります。手入力した間は自動補正（第2弾）も止まります。</div>';
   /* 推奨 */
@@ -5937,7 +5984,7 @@ function hiitCleanMoves(raw) {
 function hiitMoveRowHtml(v) {
   return '<div class="hiit-mv-row">' +
     '<span class="hiit-mv-num"></span>' +
-    '<input type="text" class="border hiit-mv-input" maxlength="16" placeholder="動きの名前" value="' + escapeHtml(v || '') + '">' +
+    '<input type="text" class="border hiit-mv-input" maxlength="16" aria-label="動きの名前" placeholder="動きの名前" value="' + escapeHtml(v || '') + '">' +
     '<button type="button" class="del-x" onclick="hiitMoveDel(this)" aria-label="この動きを削除">✕</button>' +
     '</div>';
 }

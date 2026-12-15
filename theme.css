@@ -751,7 +751,12 @@ body.np-open { padding-bottom: calc(var(--np-h, 226px) + 16px); }
   transition: border-color .15s ease, color .15s ease;
 }
 /* 見た目はコンパクトのまま、タップできる範囲だけ少し広げる */
-.hm-in::after, .hm-dt::after, .gr-btn::after, .ppl-btn::after, .ex-edit::after, .sh-share::after { content: ''; position: absolute; inset: -8px -2px; }
+.hm-in::after, .hm-dt::after, .gr-btn::after, .ppl-btn::after, .ex-edit::after, .sh-share::after { content: ''; position: absolute; inset: -10px -5px; }
+/* 削除✕・開閉シェブロンも見た目はそのまま、タップ範囲だけ44px四方目安に広げる（v372）。隣と重なる側は控えめに */
+.del-x, .ml-del, .ml-icobtn, .ml-chevbtn, .mh-wform .goal-btn.danger { position: relative; }
+.del-x::after, .ml-del::after, .ml-icobtn::after { content: ''; position: absolute; inset: -11px -8px; }
+.ml-chevbtn::after { content: ''; position: absolute; inset: -4px -14px -4px -8px; }
+.mh-wform .goal-btn.danger::after { content: ''; position: absolute; inset: -9px -12px -9px -2px; }
 .hm-in:active, .hm-dt:active, .gr-btn:active, .ppl-btn:active, .ex-edit:active, .sh-share:active,
 .gr-btn.on, .hm-in:focus-visible, .hm-dt:focus-visible, .gr-btn:focus-visible, .ppl-btn:focus-visible, .ex-edit:focus-visible, .sh-share:focus-visible { border-bottom-color: var(--gold); outline: none; }
 .gr-btn.on { background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); -webkit-background-clip: text; background-clip: text; color: transparent; }

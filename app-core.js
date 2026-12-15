@@ -777,10 +777,10 @@ const SET_INPUT_ATTR = 'type="text" readonly inputmode="none" autocapitalize="of
 function setRowHtml(num, w, r, hideX) {
   return '<div class="set-row">' +
     '<span class="set-label text-xs font-bold text-gray-400">' + num + '.</span>' +
-    '<span class="set-unit"><input ' + SET_INPUT_ATTR + ' value="' + w + '" class="weight-input w-full border px-3 text-center focus:outline-none"><i>kg</i></span>' +
+    '<span class="set-unit"><input ' + SET_INPUT_ATTR + ' aria-label="重量（kg）" value="' + w + '" class="weight-input w-full border px-3 text-center focus:outline-none"><i>kg</i></span>' +
     '<span class="text-gray-500 font-bold">×</span>' +
-    '<span class="set-unit"><input ' + SET_INPUT_ATTR + ' value="' + r + '" class="reps-input w-full border px-3 text-center focus:outline-none"><i>回</i></span>' +
-    '<button type="button" onclick="removeSetRow(this)"' + (hideX ? ' style="visibility: hidden;"' : '') + ' class="del-x p-2">✕</button>' +
+    '<span class="set-unit"><input ' + SET_INPUT_ATTR + ' aria-label="回数" value="' + r + '" class="reps-input w-full border px-3 text-center focus:outline-none"><i>回</i></span>' +
+    '<button type="button" onclick="removeSetRow(this)"' + (hideX ? ' style="visibility: hidden;"' : '') + ' class="del-x p-2" aria-label="このセットを削除">✕</button>' +
     '</div>';
 }
 /* 「アップ」入力（ホームの「アップ」ボタン）：種目名の固定文字 */

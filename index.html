@@ -36,9 +36,9 @@
 <!-- トップ用下固定バー（筋トレ側の下タブと同じ形） -->
 <nav id="topNav">
   <button type="button" aria-label="分析ページを開く" onclick="gateGo(this, openAiAnalysis)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20v-6"/><path d="M9.5 20V5"/><path d="M15 20v-9"/><path d="M20 20V8"/><path d="M2.5 20h19"/></svg></button>
-  <button type="button" onclick="gateGo(this, openAchievements)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c1.2-3.6 3.8-5.2 7-5.2s5.8 1.6 7 5.2"/></svg><span class="ach-new-badge" id="topProfBadge" style="display:none"></span></button>
+  <button type="button" aria-label="プロフィールを開く" onclick="gateGo(this, openAchievements)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c1.2-3.6 3.8-5.2 7-5.2s5.8 1.6 7 5.2"/></svg><span class="ach-new-badge" id="topProfBadge" style="display:none"></span></button>
   <button type="button" class="nav-c" aria-label="カレンダーへ戻る" onclick="gateGo(this, goCalendar)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5.5" width="16" height="15" rx="2"/><path d="M4 10.2h16"/><path d="M8.5 3.5v4M15.5 3.5v4"/></svg></button>
-  <button type="button" onclick="gateGo(this, openSetPage)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/></svg></button>
+  <button type="button" aria-label="設定を開く" onclick="gateGo(this, openSetPage)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/></svg></button>
   <span id="navSave" aria-hidden="true"></span> <!-- 保存済み・データ永続化（v319で下バー右端へ） -->
 </nav>
 
@@ -70,7 +70,7 @@
     <div class="p-3.5 card-sep">
       <div id="formHeaderContainer"></div>
       <div class="relative">
-        <input type="text" id="exerciseName" placeholder="種目名" maxlength="60" oninput="checkExerciseSuggestion()" class="w-full border px-4 text-center focus:outline-none">
+        <input type="text" id="exerciseName" aria-label="種目名" placeholder="種目名" maxlength="60" oninput="checkExerciseSuggestion()" class="w-full border px-4 text-center focus:outline-none">
         <div id="suggestionBox" class="hidden absolute left-0 right-0 mt-1 bg-gray-900 border border-gray-700 rounded-xl shadow-xl z-20 overflow-hidden"></div>
       </div>
       <div class="ml-cap">ホームで種目を選ぶと、名前と前回のセットが入ります</div>
@@ -118,7 +118,7 @@
         <button type="button" class="hiit-chip" data-ck="other" onclick="setCardioKind('other')"><b>その他</b></button>
       </div>
       <div class="cd-row">
-        <span class="set-unit cd-unit"><input type="text" readonly id="cardioMinutes" inputmode="none" class="px-4 text-center focus:outline-none"><i>分</i></span>
+        <span class="set-unit cd-unit"><input type="text" readonly id="cardioMinutes" aria-label="有酸素の時間（分）" inputmode="none" class="px-4 text-center focus:outline-none"><i>分</i></span>
         <button type="button" id="saveCardioBtn" onclick="saveCardio()" class="bg-orange-500 hover:bg-orange-600 text-white font-bold transition active:scale-[0.98]">保存</button>
       </div>
     </div>
@@ -132,9 +132,9 @@
               <button type="button" class="hiit-chip" data-hp="1" onclick="hiitPreset(1)"><b>ハード</b><span>30秒/15秒×10</span></button>
               <button type="button" class="hiit-chip" data-hp="2" onclick="hiitPreset(2)"><b>イージー</b><span>30秒/30秒×6</span></button>
             </div>
-            <div class="hiit-srow"><span class="hiit-k">運動</span><span class="hiit-v"><span class="set-unit hiit-unit"><input type="text" readonly inputmode="none" id="hiitWork" class="hiit-in border" maxlength="3" value="20"><i>秒</i></span></span></div>
-            <div class="hiit-srow"><span class="hiit-k">休憩</span><span class="hiit-v"><span class="set-unit hiit-unit"><input type="text" readonly inputmode="none" id="hiitRest" class="hiit-in border" maxlength="3" value="10"><i>秒</i></span></span></div>
-            <div class="hiit-srow"><span class="hiit-k">ラウンド</span><span class="hiit-v"><span class="set-unit hiit-unit"><input type="text" readonly inputmode="none" id="hiitRounds" class="hiit-in border" maxlength="2" value="8"><i>周</i></span></span></div>
+            <div class="hiit-srow"><span class="hiit-k">運動</span><span class="hiit-v"><span class="set-unit hiit-unit"><input type="text" readonly inputmode="none" id="hiitWork" aria-label="運動の秒数" class="hiit-in border" maxlength="3" value="20"><i>秒</i></span></span></div>
+            <div class="hiit-srow"><span class="hiit-k">休憩</span><span class="hiit-v"><span class="set-unit hiit-unit"><input type="text" readonly inputmode="none" id="hiitRest" aria-label="休憩の秒数" class="hiit-in border" maxlength="3" value="10"><i>秒</i></span></span></div>
+            <div class="hiit-srow"><span class="hiit-k">ラウンド</span><span class="hiit-v"><span class="set-unit hiit-unit"><input type="text" readonly inputmode="none" id="hiitRounds" aria-label="ラウンド数（周）" class="hiit-in border" maxlength="2" value="8"><i>周</i></span></span></div>
             <div class="hiit-total" id="hiitTotal"></div>
             <div id="hiitMoves"></div>
             <p class="hiit-mv-note">動きを入れると、運動中に大きく表示します。空欄のままでも使えます。</p>
@@ -186,7 +186,7 @@
         <div class="text-xs text-gray-500">毎日、起動時と保存時にその日のデータを自動で保存します（最大7日分）。端末内だけに保存され、クラウドは使いません。</div>
       </div>
       <div class="space-y-2 pt-3 border-t border-gray-700">
-        <textarea id="importText" rows="4" placeholder="JSON貼り付け" class="w-full border p-3 text-xs focus:outline-none"></textarea>
+        <textarea id="importText" rows="4" aria-label="JSON貼り付け" placeholder="JSON貼り付け" class="w-full border p-3 text-xs focus:outline-none"></textarea>
         <input type="file" id="importFile" accept=".json,application/json" class="hidden" onchange="importFromFile(this)">
         <button type="button" onclick="document.getElementById('importFile').click()" class="set-blk w-full bg-gray-900 hover:bg-gray-700 text-gray-200 py-3 rounded-xl border border-gray-700 text-xs font-bold transition">
           ファイルから復元
@@ -249,19 +249,19 @@
 
 <!-- ================= 下タブ（画面下に固定） ================= -->
 <nav id="bottomNav">
-  <button type="button" data-t="home" onclick="switchTab('home')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 9.8V20h11V9.8"/><path d="M10 20v-5h4v5"/></svg></button>
-  <button type="button" data-t="workout" onclick="switchTab('workout')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6.8 6.8v10.4M3.8 9.2v5.6M17.2 6.8v10.4M20.2 9.2v5.6M6.8 12h10.4"/></svg></button>
+  <button type="button" data-t="home" aria-label="筋トレHOME" onclick="switchTab('home')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 9.8V20h11V9.8"/><path d="M10 20v-5h4v5"/></svg></button>
+  <button type="button" data-t="workout" aria-label="トレーニング記録" onclick="switchTab('workout')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6.8 6.8v10.4M3.8 9.2v5.6M17.2 6.8v10.4M20.2 9.2v5.6M6.8 12h10.4"/></svg></button>
   <button type="button" class="nav-c" aria-label="カレンダーへ戻る" onclick="navHome()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5.5" width="16" height="15" rx="2"/><path d="M4 10.2h16"/><path d="M8.5 3.5v4M15.5 3.5v4"/></svg></button>
   <button type="button" data-t="cardio" aria-label="有酸素" onclick="switchTab('cardio')"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.49 5.48c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm-3.6 13.9l1-4.4 2.1 2v6h2v-7.5l-2.1-2 .6-3c1.3 1.5 3.3 2.5 5.5 2.5v-2c-1.9 0-3.5-1-4.3-2.4l-1-1.6c-.4-.6-1-1-1.7-1-.3 0-.5.1-.8.1l-5.2 2.2v4.7h2v-3.4l1.8-.7-1.6 8.1-1.9-2.7-1.7 1.2 3.3 4.9z"/></svg></button>
-  <button type="button" data-t="settings" onclick="switchTab('settings')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><path d="M7 20v-6M12 20V6M17 20v-9"/></svg></button>
+  <button type="button" data-t="settings" aria-label="筋トレまとめ" onclick="switchTab('settings')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><path d="M7 20v-6M12 20V6M17 20v-9"/></svg></button>
 </nav>
 
 <nav id="mealNav">
-  <button type="button" data-m="home" onclick="mealTab('home')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 9.8V20h11V9.8"/><path d="M10 20v-5h4v5"/></svg></button>
-  <button type="button" data-m="record" onclick="mealTab('record')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16a8 8 0 0 1-16 0z"/><path d="M9 8c1-1.5 5-1.5 6 0"/><path d="M8.5 21h7"/></svg></button>
+  <button type="button" data-m="home" aria-label="食事HOME" onclick="mealTab('home')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 9.8V20h11V9.8"/><path d="M10 20v-5h4v5"/></svg></button>
+  <button type="button" data-m="record" aria-label="食事記録" onclick="mealTab('record')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16a8 8 0 0 1-16 0z"/><path d="M9 8c1-1.5 5-1.5 6 0"/><path d="M8.5 21h7"/></svg></button>
   <button type="button" class="nav-c" aria-label="カレンダーへ戻る" onclick="navHome()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5.5" width="16" height="15" rx="2"/><path d="M4 10.2h16"/><path d="M8.5 3.5v4M15.5 3.5v4"/></svg></button>
-  <button type="button" data-m="supp" onclick="mealTab('supp')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(-45 12 12)"><rect x="4" y="8.5" width="16" height="7" rx="3.5"/><path d="M12 8.5v7"/></g></svg></button>
-  <button type="button" data-m="summary" onclick="mealTab('summary')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><path d="M7 20v-6M12 20V6M17 20v-9"/></svg></button>
+  <button type="button" data-m="supp" aria-label="サプリ" onclick="mealTab('supp')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(-45 12 12)"><rect x="4" y="8.5" width="16" height="7" rx="3.5"/><path d="M12 8.5v7"/></g></svg></button>
+  <button type="button" data-m="summary" aria-label="食事まとめ" onclick="mealTab('summary')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><path d="M7 20v-6M12 20V6M17 20v-9"/></svg></button>
 </nav>
 
 <script src="app-core.js"></script>
