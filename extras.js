@@ -1913,7 +1913,7 @@ function recoveryHtml() {
       pct = Math.min(100, Math.floor(elapsed / vd.recH[t] * 100));
       remain = Math.max(0, Math.ceil(vd.recH[t] - elapsed));
     }
-    const stTxt = pct >= 100 ? '回復済' : 'あと' + remain + '時間';
+    const stTxt = pct >= 100 ? '回復済' : remain + '時間';
     const stFill = pct >= 90 ? '#dcc28a' : (pct < 70 ? '#c0605a' : '#ece8dd'); /* 回復90%以上は金・70〜89%は白・70%未満は赤 */
     const gid = 'rcg' + i;
     let inner;
@@ -1927,7 +1927,7 @@ function recoveryHtml() {
     } else {
       inner = '<text x="32" y="24" text-anchor="middle" font-size="11" font-weight="700" fill="#dcc28a">' + (LB[t] || t) + '</text>' +
         '<text x="32" y="39" text-anchor="middle" font-size="14" fill="#dcc28a">' + pct + '%</text>' +
-        '<text x="32" y="51" text-anchor="middle" font-size="9.5" textLength="40" lengthAdjust="spacingAndGlyphs" fill="' + stFill + '">' + stTxt + '</text>';
+        '<text x="32" y="52" text-anchor="middle" font-size="12" textLength="36" lengthAdjust="spacingAndGlyphs" fill="' + stFill + '">' + stTxt + '</text>';
     }
     return '<div class="rc-cell"><svg class="rc-circ" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="' + (LB[t] || t) + ' ' + pct + '% ' + stTxt + '">' +
       '<defs><linearGradient id="' + gid + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#8f8a7d"/></linearGradient></defs>' +
