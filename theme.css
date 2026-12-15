@@ -1040,9 +1040,9 @@ body::after { content: ''; position: fixed; inset: 0; z-index: -1; pointer-event
    見出しは .dt-sec（金14px）流用。左右は本文と同じ14px（親の p-3.5 が持つ）ので見出し側の左右余白は0 */
 #tabContentCardio .cd-sec { padding: 0 0 8px; }
 .hiit-presets { display: flex; gap: 6px; margin-bottom: 4px; }
-.hiit-chip { flex: 1; background: transparent; border: 1px solid var(--line); color: var(--muted); border-radius: 10px; padding: 5px 2px; font-size: 11px; line-height: 1.5; }
+.hiit-chip { flex: 1; background: transparent; border: 1px solid var(--line); color: var(--muted); border-radius: 10px; padding: 5px 2px; font-size: 11px; line-height: 1.5; transition: transform .16s ease, border-color .28s ease, box-shadow .28s ease; }
 .hiit-chip b { display: block; font-size: 14px; color: var(--text); }
-.hiit-chip.on { border-color: var(--gold); color: var(--gold); }
+.hiit-chip.on { border-color: transparent; color: var(--gold); box-shadow: 0 0 0 2px rgba(236,232,221, .9), 0 0 14px rgba(236,232,221, .25); } /* 選択中は金文字＋入力欄フォーカスと同じ白い輪2pxと光（影で描くので寸法不変） */
 .hiit-chip.on b { color: var(--gold); }
 .hiit-srow { display: flex; align-items: center; justify-content: space-between; padding: 4px 2px; border-bottom: 1px solid var(--line); }
 .hiit-k { font-size: 14px; font-weight: 700; letter-spacing: .12em; }
@@ -1348,9 +1348,7 @@ body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 .mh-spans { display: flex; gap: 10px; flex: none; margin-bottom: 10px; }
 .mh-spans .gr-btn:disabled { color: var(--disabled); border-bottom-color: var(--line); } /* 週送り：端では押せないボタンを沈める */
 .hub-fatlb { font-size: 11px; color: var(--muted); margin-top: 12px; }
-.hub-fat { display: flex; gap: 8px; margin-top: 6px; }
-.hub-fat button { flex: 1; height: 40px; background: var(--bg); border: 1px solid var(--line); color: var(--muted); border-radius: 3px; font-size: 13px; font-family: inherit; cursor: pointer; }
-.hub-fat button.on { border-color: var(--gold-line); color: var(--gold); background: rgba(var(--gold-rgb), .12); }
+.hub-fat { display: flex; gap: 6px; margin-top: 6px; } /* チップ自体は .hiit-chip 共通（疲労感・有酸素種目・HIITプリセットで統一） */
 #hubBody .ml-pname { flex: 1; min-width: 0; }
 
 /* 入力ハブの履歴アコーディオン：今日のみ・番号つき登録一覧・シェブロン回転 */
@@ -1410,7 +1408,7 @@ body input::placeholder, body textarea::placeholder { font-weight: 500 !importan
 .pf-title, .pf-sv, .pf-ex, .stock-nm, .me-chip, .me-add input,
 .ml-namein, .ml-gin, .ml-pf input, .ml-go, .empty-btn, .pf-share, .modal-actions button,
 .ml-del, .ml-icobtn, .del-x, .ach-entry-ar, .ml-chev { font-size: 14px; }
-.me-add button, .ml-addbtn, .hub-fat button, .mh-wform .goal-btn.danger { font-size: 12px; }
+.me-add button, .ml-addbtn, .mh-wform .goal-btn.danger { font-size: 12px; }
 #topToday .tt-sub, #topViewSplit .vs-line, .gr-info .gr-d, .mus-cur,
 #saveMark, #persistMark, .ml-foot, .ai-dot { font-size: 11px; }
 

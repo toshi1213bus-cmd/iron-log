@@ -2127,7 +2127,7 @@ function fatigueHtml() {
   const d = sleepDate || dstr(new Date());
   const cur = fatigueOn(d);
   return '<div class="hub-fatlb">疲労感・筋肉痛</div><div class="hub-fat">' +
-    FAT_LB.map((lb, v) => '<button type="button" class="' + (cur === v ? 'on' : '') + '" onclick="hubFatSet(' + v + ')">' + lb + '</button>').join('') + '</div>';
+    FAT_LB.map((lb, v) => '<button type="button" class="hiit-chip' + (cur === v ? ' on' : '') + '" onclick="hubFatSet(' + v + ')"><b>' + lb + '</b></button>').join('') + '</div>';
 }
 window.hubSlPrev = function () { const base = sleepDate || dstr(new Date()); const nd = shiftDate(base, -1); if (nd <= dstr(new Date())) { sleepDate = nd; renderHub(); } };
 window.hubSlNext = function () { const base = sleepDate || dstr(new Date()); const nd = shiftDate(base, 1); if (nd <= dstr(new Date())) { sleepDate = nd; renderHub(); } };
