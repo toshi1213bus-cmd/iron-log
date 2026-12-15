@@ -5833,7 +5833,7 @@ function comboGraphHtml() {
 function bodyPageHtml() {
   const b = bodyData, f = bodyState.form, c = bodyCalc(), lw = latestWeight();
   const row = (k, v) => '<div class="dt-row"><div class="hm-lb">' + k + '</div><div><span class="dt-v">' + v + '</span></div></div>';
-  let h = '<div class="dt-head"><div class="dt-ttl"></div>' +
+  let h = '<div class="dt-head"><div class="dt-ttl"><span class="pg-h">BODYDATA</span></div>' +
     '<button type="button" class="dt-x" data-bd="close" aria-label="閉じる">✕</button></div><div class="dt-body">';
   /* 現在 */
   h += '<div class="dt-sec">現在</div>';
