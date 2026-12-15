@@ -5961,6 +5961,9 @@ function hiitLockWake() {
   } catch (e) {}
 }
 const HF_RING_C = 2 * Math.PI * 151; /* 全画面リング（r=151・太さ14）の円周 */
+function hiitSecFontRatio(sec) { /* 秒だけ表示：桁が増えたら数字を縮める（リング径に対する比） */
+  return sec >= 1000 ? .235 : sec >= 100 ? .30 : .37;
+}
 function hiitMoveFontSize(txt) { /* 主役の動き名は長さで縮める（16字まで・2行以内） */
   const n = txt.length;
   return n <= 5 ? 46 : n <= 8 ? 40 : n <= 11 ? 34 : 28;
@@ -6022,15 +6025,24 @@ function hiitRenderRun() {
     mvEl.style.fontSize = hiitMoveFontSize(mvTxt) + 'px';
   }
   const disp = document.getElementById('hfDisplay');
-  const dispTxt = fmtTimer(remainSec);
+  const dispTxt = String(remainSec); /* 分は出さず秒だけ */
   if (disp.textContent !== dispTxt) {
     disp.textContent = dispTxt;
-    if (!st.paused && remainSec <= 3 && remainSec > 0) { /* 残り3秒は1秒ごとに小さく脈打つ */
+    disp.style.fontSize = 'calc(var(--hf-ring) * ' + hiitSecFontRatio(remainSec) + ')';
+  }
+  /* 残り3・2・1：脈打ち＋短いバイブ＋画面の端の赤い膜。0で音と長めのバイブ（切替側） */
+  if (!st.paused && remainSec !== st.lastSec) {
+    if (remainSec <= 3 && remainSec > 0 && remainSec < st.lastSec) {
       disp.classList.remove('hf-pulse');
       void disp.offsetWidth;
       disp.classList.add('hf-pulse');
+      buzz(90);
     }
+    st.lastSec = remainSec;
   }
+  page.classList.toggle('hf-cd1', !st.paused && remainSec === 3);
+  page.classList.toggle('hf-cd2', !st.paused && remainSec === 2);
+  page.classList.toggle('hf-cd3', !st.paused && remainSec === 1);
   document.getElementById('hfSub').textContent = st.paused ? '一時停止中' : '残り';
   const ring = document.getElementById('hfRingFg');
   const frac = ph.sec > 0 ? Math.min(1, Math.max(0, remainMs / (ph.sec * 1000))) : 0;
@@ -6046,10 +6058,13 @@ function hiitPhaseFx(k) { /* 切替の合図：動き名の入れ替わり＋画
   if (k === 'prep') return;
   const page = document.getElementById('hiitPage');
   const mvEl = document.getElementById('hfMove');
+  const ringWrap = document.querySelector('.hf-ringwrap');
   mvEl.classList.remove('hf-move-in');
+  ringWrap.classList.remove('hf-impact');
   page.classList.remove('hf-flash-work', 'hf-flash-rest');
   void page.offsetWidth;
   mvEl.classList.add('hf-move-in');
+  ringWrap.classList.add('hf-impact');
   page.classList.add(k === 'work' ? 'hf-flash-work' : 'hf-flash-rest');
 }
 function hiitBeginPhase(i) {
@@ -6057,6 +6072,7 @@ function hiitBeginPhase(i) {
   if (!st) return;
   st.i = i;
   st.paused = false;
+  st.lastSec = st.phases[i].sec;
   st.endAt = Date.now() + st.phases[i].sec * 1000;
   document.getElementById('hfPauseBtn').textContent = '一時停止';
   const ring = document.getElementById('hfRingFg');
@@ -6095,6 +6111,11 @@ window.hiitStart = function () {
   try { document.getElementById('hfPauseBtn').focus({ preventScroll: true }); } catch (e) {} /* 読み上げ・キーボードの焦点を全画面側へ */
   hiitLockWake();
   hiitBeginPhase(0);
+  const ringEl = document.getElementById('hfRingFg');
+  ringEl.classList.remove('hf-draw');
+  void ringEl.getBoundingClientRect().width;
+  ringEl.classList.add('hf-draw'); /* 開始時だけリングが描かれるように満ちる */
+  setTimeout(() => ringEl.classList.remove('hf-draw'), 750);
 };
 window.hiitPause = function () {
   const st = hiitState;
@@ -6119,7 +6140,7 @@ function hiitCleanup() {
 function hiitShowSetup() {
   const page = document.getElementById('hiitPage');
   page.hidden = true;
-  page.classList.remove('hf-flash-work', 'hf-flash-rest');
+  page.classList.remove('hf-flash-work', 'hf-flash-rest', 'hf-cd1', 'hf-cd2', 'hf-cd3');
   hiitSyncSetup();
 }
 function hiitFocusStart() { try { document.getElementById('hiitStartBtn').focus({ preventScroll: true }); } catch (e) {} }
@@ -6181,7 +6202,7 @@ window.PPLTest = {
   recipePer100: recipePer100, recipePortionItem: recipePortionItem, recipeParseFinished: recipeParseFinished, microHtml: microHtml,
   mealDayKcal: (typeof mealDayKcal === 'function') ? mealDayKcal : null,
   hiitSeconds: (typeof hiitSeconds === 'function') ? hiitSeconds : null,
-  hiitNextInfo: hiitNextInfo, hiitMoveFontSize: hiitMoveFontSize, /* 診断用：HIIT全画面の次表示と動き名サイズ（v362） */
+  hiitNextInfo: hiitNextInfo, hiitMoveFontSize: hiitMoveFontSize, hiitSecFontRatio: hiitSecFontRatio, /* 診断用：HIIT全画面の次表示と動き名サイズ（v362） */
   sanitizeDayPpl: (typeof sanitizeDayPpl === 'function') ? sanitizeDayPpl : null,
   sanitizeSplitId: (typeof sanitizeSplitId === 'function') ? sanitizeSplitId : null,
   sanitizeSplitAnchor: (typeof sanitizeSplitAnchor === 'function') ? sanitizeSplitAnchor : null,

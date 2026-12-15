@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v362';
+const APP_VER = 'v363';
 const EXPECTED_FILES = [
-  { name: 'index.html', size: 20704, hash: 'be9bf43b5eea' },
+  { name: 'index.html', size: 20760, hash: '5b6aabc59b16' },
   { name: 'app-core.js', size: 93779, hash: '0f3036808663' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras.js', size: 568693, hash: 'fec37606939f' },
-  { name: 'theme.css', size: 185931, hash: '2722a2a0b695' },
+  { name: 'extras.js', size: 569911, hash: '264a22ba6798' },
+  { name: 'theme.css', size: 186904, hash: '2e1417c66fba' },
   { name: 'bg.css', size: 1896111, hash: '9595c16a2579', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: '6a3970043ee5' }
+  { name: 'sw.js', size: 7799, hash: '9a724cb6e70c' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -2236,6 +2236,8 @@ async function main() {
       { lb: 'その次', nm: '終了', sec: '' },
       { lb: '次は', nm: '終了', sec: '' },
       { lb: '次は', nm: '運動 20秒', sec: '' }])) throw new Error('次表示の組み立てが違います: ' + JSON.stringify([work, rest, last, none]));
+    if (doc.getElementById('hfDisplay').textContent !== '10') throw new Error('秒だけ表示になっていません');
+    if (!eq([T.hiitSecFontRatio(20), T.hiitSecFontRatio(90), T.hiitSecFontRatio(120), T.hiitSecFontRatio(3600)], [.37, .37, .30, .235])) throw new Error('秒の数字サイズが違います');
     return eq([T.hiitMoveFontSize('バーピー'), T.hiitMoveFontSize('あ'.repeat(16))], [46, 28]);
   });
 
