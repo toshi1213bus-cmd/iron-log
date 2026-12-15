@@ -5426,7 +5426,7 @@ function realTdeeCalc(endDs, mealDays, weights) {
     else { mealN++; mealSum += kcal; }
   }
   /* 全件の傾き（Huber回帰）：外れ値の日の重みを下げて、暴飲暴食翌日などの1日に引っ張られないようにする */
-  let slope = null, errKcal = null;
+  let slope = null, weightErrKcal = null;
   if (ws.length >= 3 && span > 0) {
     const xs = ws.map(x => dayNo(x.d) - dayNo(start)), ys = ws.map(x => x.kg);
     const med = a => { const s = a.slice().sort((p, q) => p - q), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
@@ -5447,8 +5447,8 @@ function realTdeeCalc(endDs, mealDays, weights) {
       w = resid.map(r => Math.abs(r) <= c ? 1 : c / Math.abs(r));
     }
     if (slope !== null && sxx > 0) {
-      /* 誤差目安：体重のブレ幅（下限0.1kg）から傾きの標準誤差をkcal換算する */
-      errKcal = Math.round(7700 * Math.max(sigma, 0.1) / Math.sqrt(sxx) / 10) * 10;
+      /* 体重ブレ分の誤差：ブレ幅（下限0.1kg）から傾きの標準誤差をkcal換算する（全体誤差は下で合算） */
+      weightErrKcal = 7700 * Math.max(sigma, 0.1) / Math.sqrt(sxx);
     }
   }
   const base = { ok: false, start: start, end: end, mealN: mealN, lowN: lowN,
@@ -5460,10 +5460,16 @@ function realTdeeCalc(endDs, mealDays, weights) {
   const intake = mealSum / mealN;
   const tdee = Math.round((intake - slope * 7700) / 10) * 10;
   if (!(tdee >= 800 && tdee <= 6000)) { base.outOfRange = true; return base; }
+  /* 全体誤差（v368）：体重ブレ×1.5（水分が数日定着する分）・食事記録のずれ（平均摂取の4%）・
+     1kg=7700kcal仮定のずれ（体重変化分の10%）を二乗和で合算する。体重ブレだけだと小さく出過ぎるため */
+  const errKcal = Math.round(Math.sqrt(
+    Math.pow(1.5 * (weightErrKcal || 0), 2) +
+    Math.pow(0.04 * intake, 2) +
+    Math.pow(0.10 * Math.abs(slope * 7700), 2)) / 10) * 10;
   const mealCover = mealN / periodDays;
   const stale = dayNo(endLimit) - dayNo(end); /* 最新の体重記録が昨日から何日前か */
-  const conf = (mealCover >= 0.8 && ws.length >= 20 && periodDays >= 21 && errKcal <= 120 && stale <= 3) ? '高'
-    : (mealCover >= 0.6 && ws.length >= 14 && periodDays >= 14 && errKcal <= 200) ? '中' : '低';
+  const conf = (mealCover >= 0.8 && ws.length >= 20 && periodDays >= 21 && errKcal <= 150 && stale <= 3) ? '高'
+    : (mealCover >= 0.6 && ws.length >= 14 && periodDays >= 14 && errKcal <= 250) ? '中' : '低';
   return Object.assign(base, { ok: true, tdee: tdee, conf: conf,
     intake: Math.round(intake), slopeWeek: slope * 7, errKcal: errKcal });
 }
@@ -5493,7 +5499,7 @@ window.showRealTdeeBasis = function () {
   const lines = [
     fmtD(r.start) + '〜' + fmtD(r.end) + '（' + r.periodDays + '日）、食事' + r.mealN + '日平均 ' + nf(r.intake) + 'kcal',
     '体重' + r.weightN + '件全部から、週' + (wk > 0 ? '+' : '') + fmtKg(wk) + 'kgペース',
-    'ブレの目安は±' + nf(r.errKcal) + 'kcalほどです'
+    '全体のブレ目安は±' + nf(r.errKcal) + 'kcalほどです'
   ];
   if (r.lowN) lines.push('800kcal未満の' + r.lowN + '日は除きました');
   if (bc && !bc.manual) lines.push('仮定の維持' + nf(bc.maint) + 'kcalとの差は' +
