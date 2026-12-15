@@ -395,7 +395,7 @@ function anSection(note, cur, prev, cc, cp) {
   let h = '<div class="bg-gray-800 border border-gray-700 rounded-2xl an-sum"><div class="hm-sub dt-pad an-note">' + note + '</div>' +
     '<div class="dt-grid">' + anCell('全部位 トレ回数', cur.days, '日', bdg(cur.days, prev.days, '日'), true) +
     anCell('全部位 総負荷量', nf(cur.vol), 'kg', bdg(cur.vol, prev.vol, 'kg'), true) + '</div>' +
-    '<div class="an-hd"><span class="hm-lb an-gold">部位別</span><span class="hm-lb an-r">回数</span><span class="hm-lb an-r">総負荷量</span></div>';
+    '<div class="an-hd"><span class="hm-lb">部位別</span><span class="hm-lb an-r">回数</span><span class="hm-lb an-r">総負荷量</span></div>';
   viewDef().days.forEach(t => {
     const a = cur.by[t], b = prev.by[t];
     h += '<div class="an-part"><span class="an-t' + (t === 'SHOULDER' ? ' an-t-long' : '') + '">' + dayLabelBr(t) + '</span>' +
@@ -1914,7 +1914,7 @@ function recoveryHtml() {
       remain = Math.max(0, Math.ceil(vd.recH[t] - elapsed));
     }
     const stTxt = pct >= 100 ? '回復済' : 'あと' + remain + '時間';
-    const stFill = pct < 70 ? '#e58984' : '#8fce9b'; /* 回復70%未満の残り時間だけ赤 */
+    const stFill = pct < 70 ? '#c0605a' : '#8fce9b'; /* 回復70%未満の残り時間だけ赤 */
     const gid = 'rcg' + i;
     let inner;
     if (t === 'SHOULDER') {
@@ -3557,7 +3557,7 @@ function line(v, w, h, dates, rm, lab, ax, tap, goal) {
     const d2 = curvePath(P2), L2 = P2[n - 1];
     s += '<path class="ln-rm" pathLength="1" d="' + d2 + '" fill="none" stroke="#d96b66" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>' +
       '<circle cx="' + f(L2[0]) + '" cy="' + f(L2[1]) + '" r="8" fill="#d96b66" opacity=".18"/>' +
-      '<circle cx="' + f(L2[0]) + '" cy="' + f(L2[1]) + '" r="3.2" fill="#e58984"/>';
+      '<circle cx="' + f(L2[0]) + '" cy="' + f(L2[1]) + '" r="3.2" fill="#c0605a"/>';
   }
   s += '<circle cx="' + f(L[0]) + '" cy="' + f(L[1]) + '" r="' + (big ? 9 : 7) + '" fill="' + AG + '" opacity=".18"/>' +
     '<circle cx="' + f(L[0]) + '" cy="' + f(L[1]) + '" r="' + (big ? 3.5 : 2.5) + '" fill="' + AH + '"/>';
@@ -5636,7 +5636,7 @@ function comboGraphHtml() {
     if (goalK > 0) {
       const gy = f1(base - goalK / mxK * bandH);
       g += '<line x1="0" x2="' + W + '" y1="' + gy + '" y2="' + gy + '" stroke="#d96b66" stroke-width="1" stroke-dasharray="4 3"/>' +
-        '<text x="' + (W - 2) + '" y="' + f1(gy + 12) + '" text-anchor="end" font-size="10.5" fill="#e58984" font-family="Barlow Condensed,sans-serif"' + halo + '>目標 ' + nf(goalK) + 'kcal</text>';
+        '<text x="' + (W - 2) + '" y="' + f1(gy + 12) + '" text-anchor="end" font-size="10.5" fill="#c0605a" font-family="Barlow Condensed,sans-serif"' + halo + '>目標 ' + nf(goalK) + 'kcal</text>';
     }
   }
   /* 体重の線・週平均・目標体重 */
