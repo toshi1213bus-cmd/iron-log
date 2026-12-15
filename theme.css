@@ -1748,3 +1748,6 @@ body.at-top { overflow: visible; padding-bottom: calc(84px + env(safe-area-inset
 /* マイレシピのグラム入力用：テンキーを削除・記録ボタンの下に差し込む（v325） */
 #numpad.np-inline { position: static; transform: none; width: 100%; max-width: none; margin-top: 8px; border-top: none; }
 .mr-padslot:has(#numpad) { padding-bottom: 104px; } /* 下タブに最後の行が隠れないよう、差し込み中だけ下に余白 */
+/* ダイアログ・シートを開いた時のフォーカス白枠を出さない（v374、ひでぴ指定） */
+#daySheet button:focus, #modal button:focus, #pplPicker button:focus, #hiitPicker button:focus,
+#splitPicker button:focus, #useSplitPicker button:focus, .sh-x:focus, .dt-x:focus { outline: none; }
