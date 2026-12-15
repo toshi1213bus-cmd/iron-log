@@ -5494,10 +5494,17 @@ function tdeeProposal(rt, bc) {
     weeks = { lo: Math.max(1, Math.round(Math.abs(diffKg) / magHi)),
               hi: magLo > 0 ? Math.max(1, Math.round(Math.abs(diffKg) / magLo)) : null };
   }
+  /* 今の実績ペースのままなら、の到達目安（提案のペースとは別。リコンプでも出せる） */
+  let nowWeeks = null;
+  if (Math.abs(rt.slopeWeek) >= 0.05 && Math.abs(diffKg) >= 0.1 && (diffKg > 0) === (rt.slopeWeek > 0)) {
+    const mag = Math.abs(rt.slopeWeek);
+    nowWeeks = { lo: Math.max(1, Math.round(Math.abs(diffKg) / (mag + paceHalf))),
+                 hi: mag - paceHalf > 0 ? Math.max(1, Math.round(Math.abs(diffKg) / (mag - paceHalf))) : null };
+  }
   const plateau = goal !== 'recomp' && rt.periodDays >= 14 && Math.abs(rt.slopeWeek) < 0.1;
   return { goal: goal, adj: adj, proposal: proposal, floored: floored, diff: diff, same: same,
     applyKcal: applyKcal, capped: Math.abs(diff) > 300,
-    paceLo: pace - paceHalf, paceHi: pace + paceHalf, weeks: weeks, plateau: plateau };
+    paceLo: pace - paceHalf, paceHi: pace + paceHalf, weeks: weeks, nowWeeks: nowWeeks, plateau: plateau };
 }
 window.applyTdeeProposal = function () {
   const p = tdeeProposal(realTdeeCalc(), bodyCalc());
@@ -5562,6 +5569,9 @@ window.showRealTdeeBasis = function () {
     lines.push('提案通りに食べると週' + fmtPace(p.paceLo) + '〜' + fmtPace(p.paceHi) + 'kgペースの見込みです');
     if (p.weeks) lines.push('目標' + fmtKg(bc.targetKg) + 'kgまで約' + p.weeks.lo +
       (p.weeks.hi && p.weeks.hi !== p.weeks.lo ? '〜' + p.weeks.hi : '') + '週間の見込みです');
+    if (p.nowWeeks) lines.push('今のペース（週' + fmtPace(r.slopeWeek) + 'kg）のままなら、目標' +
+      fmtKg(bc.targetKg) + 'kgまで約' + p.nowWeeks.lo +
+      (p.nowWeeks.hi && p.nowWeeks.hi !== p.nowWeeks.lo ? '〜' + p.nowWeeks.hi : '') + '週間の見込みです');
     if (p.plateau) lines.push('体重が横ばいぎみです。水分で数日〜1週間ほど横ばいに見えることがあります。' +
       '食事の付け忘れや活動量の変化でも止まって見えます。体重が減ると消費も少しずつ下がります');
   } else if (r.conf === '低') {

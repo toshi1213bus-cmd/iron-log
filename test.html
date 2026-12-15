@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v369';
+const APP_VER = 'v370';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 20760, hash: '5b6aabc59b16' },
   { name: 'app-core.js', size: 93779, hash: '0f3036808663' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras.js', size: 576809, hash: '4dcbe5355c17' },
-  { name: 'theme.css', size: 187610, hash: 'a10e295f7b5d' },
+  { name: 'extras.js', size: 577614, hash: 'c8ee4b0333f2' },
+  { name: 'theme.css', size: 187627, hash: '4b2e94ca8e5f' },
   { name: 'bg.css', size: 1896111, hash: '9595c16a2579', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: 'e3b21b798d2a' }
+  { name: 'sw.js', size: 7799, hash: 'c52a9fb51311' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -1870,7 +1870,9 @@ async function main() {
     const plat = T.tdeeProposal(Object.assign({}, rt, { slopeWeek: 0 }), bc);
     if (!plat || !plat.plateau) return false;
     const rev = T.tdeeProposal(rt, Object.assign({}, bc, { targetKg: 60 }));
-    return !!rev && rev.weeks === null; /* 方向が逆なら到達目安は出さない */
+    if (!rev || rev.weeks !== null) return false; /* 提案ペースと方向が逆なら到達目安は出さない */
+    /* 今の実績ペース（週-0.6kg）のままなら、目標60kgまで約4〜6週間（v370） */
+    return !!rev.nowWeeks && rev.nowWeeks.lo === 4 && rev.nowWeeks.hi === 6;
   });
   test('AI分析の身体セクション', () => {
     T.swap({ workouts: fx.workouts, cardios: fx.cardios, dayPplMap: fx.dayPplMap, goalsData: fx.goalsData,

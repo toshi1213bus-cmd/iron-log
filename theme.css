@@ -1669,7 +1669,7 @@ body.at-top { overflow: hidden; }
 .rt-basis-line { font-size: 14px; font-weight: 500; color: var(--text); line-height: 1.7; }
 .rt-basis-box .modal-actions { margin-top: 18px; }
 .rt-subrow { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.rt-prop { flex: none; color: var(--text); white-space: nowrap; }
+.rt-prop { flex: none; font-size: 14px; color: var(--text); white-space: nowrap; }
 .rt-prop b { color: var(--gold); font-weight: 500; }
 .rt-basis-box .rt-apply { flex: 1.6; letter-spacing: 0.05em; }
 
