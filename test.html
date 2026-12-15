@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v366';
+const APP_VER = 'v367';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 20760, hash: '5b6aabc59b16' },
   { name: 'app-core.js', size: 93779, hash: '0f3036808663' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras.js', size: 569911, hash: '264a22ba6798' },
+  { name: 'extras.js', size: 571437, hash: '6eeecc6447ee' },
   { name: 'theme.css', size: 187332, hash: 'f9739ea117ac' },
   { name: 'bg.css', size: 1896111, hash: '9595c16a2579', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: '3ab290df1bfa' }
+  { name: 'sw.js', size: 7799, hash: '3107850c5d87' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -1818,23 +1818,38 @@ async function main() {
     return !!r2 && r2.step === 0;
   });
   test('実TDEE逆算', () => {
-    const mk = (mealN, kcal, firstKg, lastKg, lowN) => {
+    /* 昨日までの28日（iso(-28)〜iso(-1)）を土台に、全件の傾きで逆算する（v367） */
+    const mk = (o) => {
       const days = {}, ws = [];
-      for (let i = 0; i < mealN; i++) days[iso(-25 + i)] = [{ items: [{ kcal: kcal }] }];
-      for (let i = 0; i < (lowN || 0); i++) days[iso(-25 + mealN + i)] = [{ items: [{ kcal: 300 }] }];
-      for (let i = 0; i < 7; i++) { ws.push({ d: iso(-25 + i), kg: firstKg }); ws.push({ d: iso(-7 + i), kg: lastKg }); }
+      const mealDays = o.mealDays === undefined ? 28 : o.mealDays;
+      for (let i = 0; i < mealDays; i++) days[iso(-28 + i)] = [{ items: [{ kcal: o.kcal || 2400 }] }];
+      for (let i = 0; i < (o.lowN || 0); i++) days[iso(-28 + mealDays + i)] = [{ items: [{ kcal: 300 }] }];
+      const wIdx = o.wIdx || Array.from({ length: 28 }, (_, i) => i);
+      wIdx.forEach(i => ws.push({ d: iso(-28 + i), kg: 80 + (o.slope || 0) * i + (o.outlierLast && i === 27 ? 1 : 0) }));
+      if (o.preMealKcal) for (let i = 0; i < 7; i++) days[iso(-28 + i)] = [{ items: [{ kcal: o.preMealKcal }] }];
       return T.realTdeeCalc(iso(-1), days, ws);
     };
-    const loss = mk(25, 2400, 80, 79.3);
-    if (!loss.ok || loss.tdee !== 2700 || loss.conf !== '高') return false;
-    const gain = mk(25, 2800, 80, 80.5);
-    if (!gain.ok || gain.tdee !== 2590) return false;
-    const few = mk(6, 2400, 80, 79);
-    if (few.ok || few.missing.length !== 1) return false;
-    const low = mk(20, 2400, 80, 80, 3);
-    if (!low.ok || low.mealN !== 20 || low.lowN !== 3 || low.tdee !== 2400 || low.conf !== '中') return false;
-    const ref = mk(14, 2400, 80, 80);
-    return ref.ok && ref.conf === '低' && ref.start === iso(-25) && ref.end === iso(-1);
+    const loss = mk({ slope: -0.1 }); /* 2400 + 0.1×7700 = 3170 */
+    if (!loss.ok || loss.tdee !== 3170 || loss.conf !== '高' || loss.weightN !== 28 || loss.mealN !== 28) return false;
+    if (loss.start !== iso(-28) || loss.end !== iso(-1)) return false;
+    const gain = mk({ slope: 0.1, kcal: 2800 }); /* 2800 − 770 = 2030 */
+    if (!gain.ok || gain.tdee !== 2030) return false;
+    const fewMeal = mk({ slope: -0.1, mealDays: 9 });
+    if (fewMeal.ok || !fewMeal.missing.some(m => m.indexOf('食事記録') === 0)) return false;
+    const fewWeight = mk({ slope: -0.1, wIdx: Array.from({ length: 9 }, (_, i) => i * 3) });
+    if (fewWeight.ok || !fewWeight.missing.some(m => m.indexOf('体重記録') === 0)) return false;
+    const shortSpan = mk({ slope: -0.1, wIdx: Array.from({ length: 10 }, (_, i) => i) });
+    if (shortSpan.ok || !shortSpan.missing.some(m => m.indexOf('記録期間') === 0)) return false;
+    const low = mk({ slope: 0, mealDays: 25, lowN: 3 });
+    if (!low.ok || low.mealN !== 25 || low.lowN !== 3 || low.tdee !== 2400) return false;
+    const outlier = mk({ slope: -0.1, outlierLast: true }); /* 最終日+1kgでも大きく振れない */
+    if (!outlier.ok || Math.abs(outlier.tdee - 3170) > 70) return false;
+    const endsOnly = mk({ slope: -0.1, wIdx: [0, 1, 2, 3, 4, 5, 6, 21, 22, 23, 24, 25, 26, 27] });
+    if (!endsOnly.ok || endsOnly.weightN !== 14 || endsOnly.conf === '高') return false; /* 両端14件では高にならない */
+    const aligned = mk({ slope: -0.1, wIdx: Array.from({ length: 21 }, (_, i) => 7 + i), preMealKcal: 5000 });
+    if (!aligned.ok || aligned.start !== iso(-21) || aligned.mealN !== 21 || aligned.intake !== 2400) return false; /* 期間前の食事は混ぜない */
+    const stale = mk({ slope: -0.1, wIdx: Array.from({ length: 21 }, (_, i) => i) }); /* 最新の体重が7日前 */
+    return stale.ok && stale.conf === '中';
   });
   test('AI分析の身体セクション', () => {
     T.swap({ workouts: fx.workouts, cardios: fx.cardios, dayPplMap: fx.dayPplMap, goalsData: fx.goalsData,
