@@ -5397,7 +5397,7 @@ function bodyCalc() {
   const cG = Math.max(0, Math.round((kcal - pG * 4 - fG * 9) / 4));
   return { kg: kg, date: lw.d, avg: weeklyAvgWeight(), bmi: Math.round(kg / Math.pow(b.heightCm / 100, 2) * 10) / 10,
     bmr: Math.round(bmrOf(b, kg)), factor: act.f, maint: maint, goal: goal, kcal: kcal, manual: b.kcalManual > 0, adj: b.adjKcal || 0,
-    pG: pG, fG: fG, cG: cG, trainWk: act.trainWk, cardioWk: act.cardioWk };
+    pG: pG, fG: fG, cG: cG, trainWk: act.trainWk, cardioWk: act.cardioWk, targetKg: b.targetKg || 0 };
 }
 
 /* ===== 実TDEE逆算（v304、v367で全件方式へ）：昨日までの最大28日の記録から、実際の消費カロリーを逆算して表示だけする。
@@ -5473,12 +5473,55 @@ function realTdeeCalc(endDs, mealDays, weights) {
   return Object.assign(base, { ok: true, tdee: tdee, conf: conf,
     intake: Math.round(intake), slopeWeek: slope * 7, errKcal: errKcal });
 }
+
+/* ===== 目標提案・ペース予測・停滞の説明（v369、ロードマップ3）：
+   提案kcal＝実TDEE＋目標調整（身体データの設定の減量/増量/リコンプ）。
+   自動では目標を書き換えず、ボタンで手入力kcalとして保存した時だけ反映する ===== */
+function tdeeProposal(rt, bc) {
+  if (!rt || !rt.ok || rt.conf === '低' || !bc) return null; /* 信頼度が中以上の時だけ提案する */
+  const goal = BODY_GOALS[bc.goal] ? bc.goal : 'recomp';
+  const adj = BODY_GOALS[goal].adj;
+  let proposal = rt.tdee + adj, floored = false;
+  if (goal === 'cut' && proposal < bc.bmr) { proposal = Math.ceil(bc.bmr / 10) * 10; floored = true; /* 切り上げて基礎代謝を下回らない */ } /* 基礎代謝を下回らない */
+  const diff = proposal - bc.kcal;
+  const same = Math.abs(diff) < 50;
+  const applyKcal = Math.round((bc.kcal + Math.max(-300, Math.min(300, diff))) / 10) * 10; /* 一度に±300まで */
+  const pace = adj * 7 / 7700, paceHalf = (rt.errKcal || 0) * 7 / 7700;
+  let weeks = null;
+  const diffKg = (bc.targetKg > 0) ? bc.targetKg - bc.kg : 0;
+  if (pace !== 0 && Math.abs(diffKg) >= 0.1 && (diffKg > 0) === (pace > 0)) {
+    const magHi = Math.abs(pace) + paceHalf, magLo = Math.abs(pace) - paceHalf;
+    weeks = { lo: Math.max(1, Math.round(Math.abs(diffKg) / magHi)),
+              hi: magLo > 0 ? Math.max(1, Math.round(Math.abs(diffKg) / magLo)) : null };
+  }
+  const plateau = goal !== 'recomp' && rt.periodDays >= 14 && Math.abs(rt.slopeWeek) < 0.1;
+  return { goal: goal, adj: adj, proposal: proposal, floored: floored, diff: diff, same: same,
+    applyKcal: applyKcal, capped: Math.abs(diff) > 300,
+    paceLo: pace - paceHalf, paceHi: pace + paceHalf, weeks: weeks, plateau: plateau };
+}
+window.applyTdeeProposal = function () {
+  const p = tdeeProposal(realTdeeCalc(), bodyCalc());
+  if (!p || p.same) return;
+  const today = dstr(new Date());
+  /* 手入力kcalとして保存。自動補正の累積は0に戻して二重補正を防ぎ、基準日を今日にする */
+  const ok = transact(['body'], () => {
+    bodyData = Object.assign({}, bodyData, { kcalManual: p.applyKcal, adjKcal: 0, adjDate: today });
+  });
+  if (!ok) return;
+  const m = document.getElementById('modal'); if (m) m.remove();
+  renderTop();
+  alert('目標を' + nf(p.applyKcal) + 'kcalにしました');
+};
 function realTdeeHtml() {
   const r = realTdeeCalc();
+  const prop = r.ok ? tdeeProposal(r, bodyCalc()) : null;
+  const propHtml = !prop ? '' : prop.same
+    ? '<span class="rt-prop">今の目標のままでOK</span>'
+    : '<span class="rt-prop">提案 <b>' + nf(prop.proposal) + 'kcal</b></span>';
   const main = r.ok
     ? '<div class="rt-num"><span class="rt-approx">約</span> <b>' + nf(r.tdee) + '</b> <span>kcal</span></div>' +
-      '<div class="rt-sub">信頼度 ' + r.conf + (r.conf === '低' ? '（参考値）' : '') +
-      '・食事' + r.mealN + '日／体重' + r.weightN + '件</div>'
+      '<div class="rt-sub rt-subrow"><span>信頼度 ' + r.conf + (r.conf === '低' ? '（参考値）' : '') +
+      '・食事' + r.mealN + '日／体重' + r.weightN + '件</span>' + propHtml + '</div>'
     : '<div class="rt-num rt-none">まだ出せません</div>' +
       '<div class="rt-sub">' + (r.outOfRange ? '記録の確認が必要です' : r.missing.join('・')) + '</div>';
   const note = r.ok ? ''
@@ -5504,12 +5547,35 @@ window.showRealTdeeBasis = function () {
   if (r.lowN) lines.push('800kcal未満の' + r.lowN + '日は除きました');
   if (bc && !bc.manual) lines.push('仮定の維持' + nf(bc.maint) + 'kcalとの差は' +
     (r.tdee - bc.maint >= 0 ? '+' : '−') + nf(Math.abs(r.tdee - bc.maint)) + 'kcal');
-  lines.push('水分でもぶれます。食事の付け忘れがあると低く出ます。目標とはまだ連動していません。');
+  const p = tdeeProposal(r, bc);
+  const fmtPace = v => (v > 0 ? '+' : v < 0 ? '−' : '±') + fmtKg(Math.abs(Math.round(v * 10) / 10));
+  if (p) {
+    const adjTxt = p.adj === 0 ? '実TDEEそのまま'
+      : '実TDEE' + (p.adj > 0 ? '＋' : '−') + BODY_GOALS[p.goal].label + nf(Math.abs(p.adj)) + 'kcal';
+    lines.push('提案は' + nf(p.proposal) + 'kcalです（' + adjTxt + '）');
+    if (p.floored) lines.push('基礎代謝を下回らないよう、ここで止めています');
+    if (p.same) lines.push('今の目標' + nf(bc.kcal) + 'kcalとほぼ同じです。今の目標のままでOKです');
+    else {
+      lines.push('今の目標' + nf(bc.kcal) + 'kcalから' + (p.diff > 0 ? '+' : '−') + nf(Math.abs(p.diff)) + 'kcalです');
+      if (p.capped) lines.push('一度に変えず、まず' + nf(p.applyKcal) + 'kcalまで寄せるのがおすすめです');
+    }
+    lines.push('提案通りに食べると週' + fmtPace(p.paceLo) + '〜' + fmtPace(p.paceHi) + 'kgペースの見込みです');
+    if (p.weeks) lines.push('目標' + fmtKg(bc.targetKg) + 'kgまで約' + p.weeks.lo +
+      (p.weeks.hi && p.weeks.hi !== p.weeks.lo ? '〜' + p.weeks.hi : '') + '週間の見込みです');
+    if (p.plateau) lines.push('体重が横ばいぎみです。水分で数日〜1週間ほど横ばいに見えることがあります。' +
+      '食事の付け忘れや活動量の変化でも止まって見えます。体重が減ると消費も少しずつ下がります');
+  } else if (r.conf === '低') {
+    lines.push('目標の提案は、信頼度が中以上になってから出します');
+  }
+  lines.push('水分でもぶれます。食事の付け忘れがあると低く出ます。活動量が変わると実TDEEはずれます。');
   const o = document.createElement('div');
   o.id = 'modal';
   o.innerHTML = '<div class="modal-box rt-basis-box"><div class="rt-basis-h">実TDEEの根拠</div>' +
     lines.map(l => '<div class="rt-basis-line">' + l + '</div>').join('') +
-    '<div class="modal-actions"><button type="button" class="modal-danger">閉じる</button></div></div>';
+    '<div class="modal-actions">' +
+    (p && !p.same ? '<button type="button" class="modal-danger rt-apply" onclick="applyTdeeProposal()">' +
+      nf(p.applyKcal) + 'kcalを目標にする</button>' : '') +
+    '<button type="button"' + (p && !p.same ? '' : ' class="modal-danger"') + '>閉じる</button></div></div>';
   o.addEventListener('click', e => {
     if (e.target === o || e.target.closest('button')) o.remove();
   });
@@ -5581,9 +5647,15 @@ function aiBody() {
       else if (c.adj) lines.push('体重の動きに合わせて、目標カロリーを' + (c.adj > 0 ? '+' : '') + c.adj + 'kcal補正中です。');
     }
     const rt = realTdeeCalc();
-    lines.push(rt.ok
-      ? '実TDEEは約' + nf(rt.tdee) + 'kcalです（信頼度' + rt.conf + '、昨日までの28日の記録から逆算。目標カロリーとはまだ連動していません）。'
-      : '実TDEEはまだ出せません（' + (rt.outOfRange ? '記録の確認が必要です' : rt.missing.join('・')) + '）。');
+    if (rt.ok) {
+      const p = tdeeProposal(rt, c);
+      lines.push('実TDEEは約' + nf(rt.tdee) + 'kcalです（信頼度' + rt.conf + '、昨日までの28日の記録から逆算）。' +
+        (!p ? '目標の提案は信頼度が中以上になってから出します。'
+          : p.same ? '提案は今の目標とほぼ同じです。'
+          : '提案は' + nf(p.proposal) + 'kcal（' + BODY_GOALS[p.goal].label + '）で、目標への反映は手動です。'));
+    } else {
+      lines.push('実TDEEはまだ出せません（' + (rt.outOfRange ? '記録の確認が必要です' : rt.missing.join('・')) + '）。');
+    }
   } catch (e) { return []; }
   return lines;
 }
@@ -6248,7 +6320,7 @@ window.PPLTest = {
   setViewSplit: function (id) { viewSplitId = SPLITS[id] ? id : 'PPL'; viewTypeSel = null; }, /* 診断用：メモリだけ差し替える（保存はしない） */
   anSummaryHtml: anSummaryHtml, partSetsHtml: partSetsHtml, recoveryHtml: recoveryHtml, renderTop: renderTop, renderCalendar: renderCalendar, renderHome: renderHome, renderMenuSummary: renderMenuSummary,
   applyRename: applyRename,
-  bodyCalc: bodyCalc, realTdeeCalc: realTdeeCalc, realTdeeHtml: realTdeeHtml, weeklyAvgWeight: weeklyAvgWeight, bodyAdjustCalc: bodyAdjustCalc, aiReport: aiReport, aiBody: aiBody, aiConfidence: aiConfidence, gorillaWord: gorillaWord, plateauEx: plateauEx, gorillaHeads: gorillaHeads, trendWord: trendWord, snapData: snapData, buildBackupData: (typeof buildBackupData === 'function') ? buildBackupData : null, usageWarn: usageWarn, KCAL_PER_MIN: typeof KCAL_PER_MIN !== 'undefined' ? KCAL_PER_MIN : null,
+  bodyCalc: bodyCalc, realTdeeCalc: realTdeeCalc, realTdeeHtml: realTdeeHtml, tdeeProposal: tdeeProposal, weeklyAvgWeight: weeklyAvgWeight, bodyAdjustCalc: bodyAdjustCalc, aiReport: aiReport, aiBody: aiBody, aiConfidence: aiConfidence, gorillaWord: gorillaWord, plateauEx: plateauEx, gorillaHeads: gorillaHeads, trendWord: trendWord, snapData: snapData, buildBackupData: (typeof buildBackupData === 'function') ? buildBackupData : null, usageWarn: usageWarn, KCAL_PER_MIN: typeof KCAL_PER_MIN !== 'undefined' ? KCAL_PER_MIN : null,
   sanitizeBody: (typeof sanitizeBody === 'function') ? sanitizeBody : null,
   sanitizeWeightLog: (typeof sanitizeWeightLog === 'function') ? sanitizeWeightLog : null,
   data: function () { return { workouts: workouts, cardios: cardios, dayPplMap: dayPplMap, goalsData: goalsData, muscleData: muscleData, bodyData: bodyData, weightData: weightData }; },

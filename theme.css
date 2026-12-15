@@ -1668,6 +1668,10 @@ body.at-top { overflow: hidden; }
 .rt-basis-h { font-size: 14px; font-weight: 500; color: var(--fuji); letter-spacing: .08em; margin-bottom: 12px; }
 .rt-basis-line { font-size: 14px; font-weight: 500; color: var(--text); line-height: 1.7; }
 .rt-basis-box .modal-actions { margin-top: 18px; }
+.rt-subrow { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.rt-prop { flex: none; color: var(--text); white-space: nowrap; }
+.rt-prop b { color: var(--gold); font-weight: 500; }
+.rt-basis-box .rt-apply { flex: 1.6; letter-spacing: 0.05em; }
 
 /* ===== トップ再配置（v319）：1週間カレンダー＋回復円＋圧縮グラフ＋下バー保存済み ===== */
 body.at-top { overflow: visible; padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); } /* 普段は1画面。小さい画面・月表示では自然にスクロール */

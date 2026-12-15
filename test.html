@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v368';
+const APP_VER = 'v369';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 20760, hash: '5b6aabc59b16' },
   { name: 'app-core.js', size: 93779, hash: '0f3036808663' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras.js', size: 571926, hash: 'fec565446955' },
-  { name: 'theme.css', size: 187332, hash: 'f9739ea117ac' },
+  { name: 'extras.js', size: 576809, hash: '4dcbe5355c17' },
+  { name: 'theme.css', size: 187610, hash: 'a10e295f7b5d' },
   { name: 'bg.css', size: 1896111, hash: '9595c16a2579', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: '61df07df92b9' }
+  { name: 'sw.js', size: 7799, hash: 'e3b21b798d2a' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -1851,6 +1851,26 @@ async function main() {
     if (!aligned.ok || aligned.start !== iso(-21) || aligned.mealN !== 21 || aligned.intake !== 2400) return false; /* 期間前の食事は混ぜない */
     const stale = mk({ slope: -0.1, wIdx: Array.from({ length: 21 }, (_, i) => i) }); /* 最新の体重が7日前 */
     return stale.ok && stale.conf === '中';
+  });
+  test('実TDEE提案', () => {
+    /* ロードマップ3（v369）：提案＝実TDEE＋目標調整。信頼度が中以上の時だけ */
+    const rt = { ok: true, conf: '高', tdee: 2370, errKcal: 130, periodDays: 21, slopeWeek: -0.6 };
+    const bc = { goal: 'bulk', kcal: 2370, bmr: 1500, kg: 63, targetKg: 65 };
+    const p = T.tdeeProposal(rt, bc);
+    if (!p || p.proposal !== 2620 || p.diff !== 250 || p.applyKcal !== 2620 || p.same || p.capped) return false;
+    if (!p.weeks || p.weeks.lo !== 6 || p.weeks.hi !== 18) return false; /* 2kg÷週+0.11〜+0.35kg */
+    if (T.tdeeProposal(Object.assign({}, rt, { conf: '低' }), bc) !== null) return false;
+    const same = T.tdeeProposal(rt, Object.assign({}, bc, { goal: 'recomp' }));
+    if (!same || !same.same || same.proposal !== 2370) return false;
+    const capped = T.tdeeProposal(rt, Object.assign({}, bc, { kcal: 2000 }));
+    if (!capped || !capped.capped || capped.applyKcal !== 2300) return false; /* 一度に+300まで */
+    const floored = T.tdeeProposal(Object.assign({}, rt, { tdee: 1800 }),
+      Object.assign({}, bc, { goal: 'cut', kcal: 1900 }));
+    if (!floored || !floored.floored || floored.proposal !== 1500) return false; /* 基礎代謝が下限 */
+    const plat = T.tdeeProposal(Object.assign({}, rt, { slopeWeek: 0 }), bc);
+    if (!plat || !plat.plateau) return false;
+    const rev = T.tdeeProposal(rt, Object.assign({}, bc, { targetKg: 60 }));
+    return !!rev && rev.weeks === null; /* 方向が逆なら到達目安は出さない */
   });
   test('AI分析の身体セクション', () => {
     T.swap({ workouts: fx.workouts, cardios: fx.cardios, dayPplMap: fx.dayPplMap, goalsData: fx.goalsData,
