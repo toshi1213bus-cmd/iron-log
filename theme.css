@@ -1114,7 +1114,7 @@ body::after { content: ''; position: fixed; inset: 0; z-index: -1; pointer-event
 .hf-ctrls button { height: 56px; border-radius: 3px; font-size: 14px; letter-spacing: .25em; text-indent: .25em; cursor: pointer; transition: transform .12s ease, box-shadow .18s ease; }
 .hf-ctrls button:active { transform: scale(.98); }
 .hf-pause { background: var(--bg); border: 1px solid var(--gold-line); color: var(--gold); }
-.hf-stop { background: transparent; border: 1px solid var(--line); color: var(--muted); }
+.hf-stop { background: rgba(0,0,0,.45); border: 1px solid rgba(255,138,128,.55); color: #ff8a80; } /* 終了は明るい赤文字＋赤枠（残り3秒の赤い膜の上でも読める） */
 .hf-ctrls button:focus-visible, #hiitStartBtn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 @media (max-height: 500px) {
   .hf-phase { margin-top: 8px; font-size: 22px; }
