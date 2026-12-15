@@ -1,4 +1,4 @@
-/* iron-log theme: 高級感ある硬派（黒 × ゴールド × 桜色の見出し、固定）
+/* iron-log theme: 高級感ある硬派（黒 × ゴールド × 藤紫の見出し、固定）
    色はすべてCSS変数（グラフの色と、ホームの勲章の色だけは固定）
 
    ■ 構成と書き方のルール
@@ -28,7 +28,7 @@
   --gold-hi-h: #e6cd95;
   --gold-lo-h: #bd9a5e;
   --gold-rgb: 201,169,106;
-  --sakura: #e8a7b8;   /* 見出し専用色（大見出し・小見出し。金は選択・数字・ボタン用） */
+  --fuji: #a59aca;   /* 見出し専用色（大見出し・小見出し。金は選択・数字・ボタン用） */
   --band: #757575;   /* セット数バーの目安帯（ベタ色）＝中グレー（中身の金と区別するため、金には寄せない） */
   --gold-line: rgba(var(--gold-rgb), .6);   /* ボタンなどの金枠 */
   --field-line: rgba(var(--gold-rgb), .4);  /* 入力欄の細い金枠（標準状態）。フォーカス時は --gold */
@@ -85,7 +85,7 @@ body .text-orange-400 { color: var(--gold); }
 body h2.uppercase {
   font-size: 11px;
   letter-spacing: 0.22em;
-  color: var(--sakura) !important; /* 見出しは桜色。再塗装ブロックの .text-orange-400 !important（金）に勝つため !important */
+  color: var(--fuji) !important; /* 見出しは藤紫。再塗装ブロックの .text-orange-400 !important（金）に勝つため !important */
   font-weight: 600;
 }
 /* 履歴の日付（修行・有酸素・食事・サプリ共通で14px。本文も14pxに統一） */
@@ -325,7 +325,7 @@ body .ex-toggle-icon.is-open {
 @keyframes prDust { 0% { transform: translate(0, 0) scale(1); opacity: 0; } 15% { opacity: 1; } 100% { transform: translate(var(--x, 0px), -130px) scale(.35); opacity: 0; } }
 @keyframes prIn { 0% { opacity: 0; transform: scale(.8); } 60% { opacity: 1; transform: scale(1.05); } 100% { opacity: 1; transform: scale(1); } }
 @keyframes prGlow { 0%, 100% { box-shadow: 0 16px 40px rgba(0,0,0,.7), 0 0 28px rgba(var(--gold-rgb), .45); } 50% { box-shadow: 0 16px 40px rgba(0,0,0,.7), 0 0 54px rgba(var(--gold-rgb), .85); } }
-.modal-box p { text-align: center; font-size: 14px; letter-spacing: 0.1em; color: var(--sakura); margin-bottom: 20px; } /* モーダルの題は見出しとして桜色 */
+.modal-box p { text-align: center; font-size: 14px; letter-spacing: 0.1em; color: var(--fuji); margin-bottom: 20px; } /* モーダルの題は見出しとして藤紫 */
 .modal-actions { display: flex; gap: 10px; }
 .modal-actions button {
   flex: 1;
@@ -476,7 +476,7 @@ button:not(:disabled):active { transform: scale(.98); }
 #editPage .me-tabs { margin-top: 0; }
 #editPage .ms-t { font-size: 14px; letter-spacing: 0.08em; }
 #editPage .ms-slot { height: 32px; font-size: 11px; }
-#editPage .me-sec.me-gold { color: var(--sakura); }
+#editPage .me-sec.me-gold { color: var(--fuji); }
 #editPage .me-sub { font-size: 11px; color: var(--muted); font-weight: 400; letter-spacing: 0.05em; margin-top: 2px; }
 #aiPage { background: var(--bgimg-settings, var(--bgimg)); background-size: cover; background-position: center; } /* AI分析はゴリラなしの飛沫 */
 .me-head { padding: 14px 16px 0; border-bottom: 1px solid var(--line); }
@@ -697,7 +697,7 @@ body.np-open { padding-bottom: calc(var(--np-h, 226px) + 16px); }
 .sh-share { margin-left: auto; } /* 「共有」がある時は右寄せ役を共有ボタンが担い、✕はそのすぐ右に付く */
 .sh-head.has-share .sh-x { margin-left: 0; }
 .sh-body { flex: 1; overflow-y: auto; padding: 4px 14px 14px; }
-.sh-sec { padding: 14px 0 8px; font-size: 14px; font-weight: 700; letter-spacing: 0.14em; color: var(--sakura); }
+.sh-sec { padding: 14px 0 8px; font-size: 14px; font-weight: 700; letter-spacing: 0.14em; color: var(--fuji); }
 /* 日付シートの中身：白文字14px／薄灰の補助文字11px（履歴と同基準。編集ボタン・✕・追加ボタンは対象外） */
 #daySheet .text-xs.text-white,
 #daySheet .ex-content .text-white,
@@ -759,7 +759,7 @@ body.np-open { padding-bottom: calc(var(--np-h, 226px) + 16px); }
 .hm-up:disabled, .hm-up:disabled:active { color: var(--disabled); border-bottom-color: var(--line); transform: none; }
 
 /* ================= 追加: 履歴表示件数（− 5件 / ＋ 5件） ================= */
-.dt-sec { color: var(--sakura); } /* 詳細ページの見出しは桜色 */
+.dt-sec { color: var(--fuji); } /* 詳細ページの見出しは藤紫 */
 .pager-btn:disabled { opacity: .35; pointer-events: none; }
 
 /* ================= 追加: ボタンを押した瞬間のわずかな沈み込み＋枠の発光（テンキー・タイマーは上で個別に指定済み） ================= */
@@ -778,7 +778,7 @@ body.np-open { padding-bottom: calc(var(--np-h, 226px) + 16px); }
 .an-tabs { margin-top: 0; } /* .hm-pad の中に置くので、.hm-ord の上の余白は不要 */
 .an-hd, .an-part { display: grid; grid-template-columns: 52px 1fr 1fr; align-items: center; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--line); }
 .an-hd { padding: 8px 14px; }
-.an-t { font-size: 11px; letter-spacing: 0.2em; font-weight: 500; color: var(--sakura); }
+.an-t { font-size: 11px; letter-spacing: 0.2em; font-weight: 500; color: var(--fuji); }
 .an-c { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; }
 .an-part .dt-v { font-size: 17px; }
 .dt-cell .an-bd { margin-top: 4px; }
@@ -953,7 +953,7 @@ button:active { transform: scale(.95); }
 .pf-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 8px; margin-top: 14px; }
 .pf-sv { font-size: 15px; font-weight: 600; color: var(--text); font-family: var(--num); }
 .pf-line { margin-top: 12px; font-size: 12px; color: var(--text); }
-.pf-sec { margin-top: 14px; font-size: 14px; letter-spacing: .14em; font-weight: 700; color: var(--sakura); }
+.pf-sec { margin-top: 14px; font-size: 14px; letter-spacing: .14em; font-weight: 700; color: var(--fuji); }
 .pf-ex { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding-top: 7px; padding-left: 8px; font-size: 13px; color: var(--text); } /* 種目行は見出し（16px）より少し内側の24pxに */
 .pf-exd { font-size: 11px; color: var(--muted); white-space: nowrap; }
 
@@ -1117,7 +1117,7 @@ body:has(#mealPage:not([hidden])) #topNav, body:has(#setPage:not([hidden])) #top
 .top-act { font-size: 12px; font-weight: 500; letter-spacing: .1em; color: var(--text); border-bottom: 1px solid var(--gold-line); padding-bottom: 2px; white-space: nowrap; } /* 右上の動作表示（白文字＋金下線） */
 #topToday { display: block; width: calc(100% - 8px); text-align: left; padding: 8px 9px; color: var(--gold); font: inherit; }
 #topToday .tt-part { font-size: 32px; font-weight: 700; letter-spacing: 0.14em; line-height: 1.15; color: var(--text); white-space: nowrap; } /* 部位名は白＋栄養の合計数字と同じ32px */
-#topToday .tt-h { display: block; font-size: 14px; line-height: 1.5; letter-spacing: .14em; font-weight: 700; color: var(--sakura); margin-bottom: 10px; }
+#topToday .tt-h { display: block; font-size: 14px; line-height: 1.5; letter-spacing: .14em; font-weight: 700; color: var(--fuji); margin-bottom: 10px; }
 #topToday .tt-grid { display: grid; grid-template-columns: 30px minmax(0, auto) auto 1fr 30px; grid-template-rows: auto auto; row-gap: 8px; column-gap: 2px; } /* 1行目「今日の部位」＋右端に「開く ›」、2行目＝左矢印＋部位＋右矢印。進捗と完遂朱印は部位の説明文の右の同じ場所に出し分け（朱印は2段にまたがる）。矢印の列は出さない時も空きとして残し、部位名の位置を跳ねさせない */
 #topToday .tt-grid .tt-h { grid-column: 2; grid-row: 1; margin-bottom: 0; }
 #topToday .tt-act { grid-column: 4 / span 2; grid-row: 1; justify-self: end; align-self: center; } /* 見出しの左端は部位名の左端に揃える。段の間隔は row-gap が持つので下余白は消す */
@@ -1263,11 +1263,11 @@ body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 .ml-pf1 b{font-size:12px; white-space:nowrap;}
 .ml-pf1 .ml-bar{flex:1; margin:0; min-width:14px;}
 .ml-note{font-size:11px; color:var(--muted); margin-top:10px; margin-bottom:6px; line-height:1.6;} /* v347: 注記の上下余白 */
-/* 実TDEE（v304）：トップ栄養カード内の2箱横並び＋内訳。見出し桜色14px・白14px・補助11px、太さ500 */
+/* 実TDEE（v304）：トップ栄養カード内の2箱横並び＋内訳。見出し藤紫14px・白14px・補助11px、太さ500 */
 .rt-wrap{margin-top:8px; padding-top:8px; border-top:1px solid var(--line);}
 .rt-boxes{display:grid; grid-template-columns:1fr 1fr; gap:8px;}
 .rt-box{border:1px solid var(--line); border-radius:6px; padding:8px 10px; min-width:0;}
-.rt-h{font-size:14px; font-weight:500; color:var(--sakura); letter-spacing:.08em;}
+.rt-h{font-size:14px; font-weight:500; color:var(--fuji); letter-spacing:.08em;}
 .rt-num{font-size:14px; font-weight:500; color:var(--text); margin-top:2px; white-space:nowrap;}
 .rt-num span{font-size:11px; color:var(--muted);}
 .rt-none{color:var(--text);}
@@ -1336,10 +1336,10 @@ body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 #hubBody::-webkit-scrollbar { width: 0; height: 0; } /* スクロールバーの溝が右端を食うのを防ぐ＝食事ページと同方式。アコーディオン開閉で右端が縮む不具合の修正 */
 .hub-sec { margin-top: 4px; }
 .hub-sec + .hub-sec { border-top: 1px solid var(--gold-line); margin: 16px -16px 0; padding: 14px 16px 0; }
-.hub-h, .mh-h { font-size: 14px; letter-spacing: .14em; font-weight: 700; color: var(--sakura); margin-bottom: 10px; }
-/* 設定：バックアップ見出し・スナップショット見出しとも14px桜色文字 */
-#setPage h2 { font-size: 14px; letter-spacing: .14em; font-weight: 700; color: var(--sakura) !important; } /* 再塗装 .text-orange-400 !important に対抗 */
-#setPage div.text-xs.font-bold { font-size: 14px; color: var(--sakura) !important; } /* 再塗装 .text-gray-300 !important に対抗 */
+.hub-h, .mh-h { font-size: 14px; letter-spacing: .14em; font-weight: 700; color: var(--fuji); margin-bottom: 10px; }
+/* 設定：バックアップ見出し・スナップショット見出しとも14px藤紫文字 */
+#setPage h2 { font-size: 14px; letter-spacing: .14em; font-weight: 700; color: var(--fuji) !important; } /* 再塗装 .text-orange-400 !important に対抗 */
+#setPage div.text-xs.font-bold { font-size: 14px; color: var(--fuji) !important; } /* 再塗装 .text-gray-300 !important に対抗 */
 /* まとめ：部位名14px白、補助文字11px */
 #mealSumTab .rc-pt { font-size: 14px; }
 #mealSumTab .mh-stat, #mealSumTab .hm-sub, #mealSumTab .rc-st { font-size: 11px; }
@@ -1360,7 +1360,7 @@ body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 .hub-ent { display: flex; gap: 10px; align-items: baseline; padding: 6px 2px; border-bottom: 1px solid var(--line-soft); }
 .hub-ent .ml-no { font-size: 14px; } /* ハブ履歴の番号も本文14pxに統一（セット一覧の番号は従来どおり） */
 
-/* ================= 修行・有酸素の文字サイズ統一（v292。見出し桜色14／白14／補助11／金下線ボタン12。入力数字22と表示用大文字は例外のまま） ================= */
+/* ================= 修行・有酸素の文字サイズ統一（v292。見出し藤紫14／白14／補助11／金下線ボタン12。入力数字22と表示用大文字は例外のまま） ================= */
 #tabContentWorkout h2.uppercase,
 #tabContentCardio h2.uppercase { font-size: 14px; font-weight: 700; letter-spacing: 0.14em; }
 #formHeaderContainer button,
@@ -1401,7 +1401,7 @@ body input::placeholder, body textarea::placeholder { font-weight: 500 !importan
 .hm-medal-lb { font-weight: 600 !important; }
 
 /* ================= 文字サイズ全画面統一（v295） ================= */
-/* 読む文字は見出し桜色14px／白14px／補助11px／ボタン12pxにそろえる。
+/* 読む文字は見出し藤紫14px／白14px／補助11px／ボタン12pxにそろえる。
    例外は大きい表示と飾りだけ：トップの部位名・分割名・食事合計kcal、カレンダー日付と年月、
    入力数字、種目名・動き名の入力、タイマー、HIIT実行中、朱印・メダル・レベル表示。 */
 .dt-ttl > span.hm-en, .dt-name, .sh-x, .dt-x, .dt-dd, .dt-sum, .dt-set,
@@ -1439,12 +1439,12 @@ body input::placeholder, body textarea::placeholder { font-weight: 500 !importan
 
 /* ================= トレーニングまとめの見せ方（v301） =================
    数字と増減チップを同じ行に並べ、部位別は回数・総負荷量を右そろえの列にする。
-   桜色文字は「全部位 トレ回数」「全部位 総負荷量」「有酸素」と部位名ラベルだけ。見出し行「部位別」「回数」「総負荷量」は白文字。
+   藤紫文字は「全部位 トレ回数」「全部位 総負荷量」「有酸素」と部位名ラベルだけ。見出し行「部位別」「回数」「総負荷量」は白文字。
    増減チップの色分け（増＝金／減＝赤／±0＝白）と文字サイズは現行のまま */
-.an-sum .an-gold { color: var(--sakura); }
+.an-sum .an-gold { color: var(--fuji); }
 .an-sum .an-hd .hm-lb { color: var(--text); } /* 見出し行「部位別」「回数」「総負荷量」は白（v357） */
-.an-sum .an-hd .hm-lb.an-gold { color: var(--sakura); } /* 「有酸素」は桜色のまま */
-.an-sum .an-note, .an-sum .dt-v, .an-sum .dt-u { color: var(--text); } /* .an-t 部位名ラベルは見出しとして桜色のまま */
+.an-sum .an-hd .hm-lb.an-gold { color: var(--fuji); } /* 「有酸素」は藤紫のまま */
+.an-sum .an-note, .an-sum .dt-v, .an-sum .dt-u { color: var(--text); } /* .an-t 部位名ラベルは見出しとして藤紫のまま */
 .an-vr { display: flex; align-items: center; gap: 6px; margin-top: 3px; white-space: nowrap; }
 .an-sum .dt-cell .an-bd { margin-top: 0; }
 .an-sum .an-hd, .an-sum .an-part { grid-template-columns: 52px 0.8fr 1.35fr; }
@@ -1547,7 +1547,7 @@ body.at-top { overflow: hidden; }
 .mi-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--gold-lo, #8a6d3b), var(--gold)); border-radius: 99px; }
 .mi-num { flex: none; margin-left: auto; color: var(--text); font-size: 12px; white-space: nowrap; }
 .mi-rec { margin-top: 10px; font-size: 14px; color: var(--text); line-height: 1.6; }
-.mi-rec-h { color: var(--sakura); }
+.mi-rec-h { color: var(--fuji); }
 .mi-rec-item { margin-top: 10px; }
 .mi-rec-h + .mi-rec-item { margin-top: 2px; }
 .mi-note { margin-top: 6px; font-size: 11px; color: var(--muted); }
@@ -1556,7 +1556,7 @@ body.at-top { overflow: hidden; }
 #bottomNav button svg, #mealNav button svg, #topNav button svg { width: 24px; height: 24px; }
 #tabContentHome::before, #tabContentWorkout::before, #tabContentCardio::before, #tabContentSettings::before,
 #mealHomeTab::before, #mealBody::before, #mealSuppTab::before, #mealSumTab::before {
-  display: block; color: var(--sakura); font-size: 20px; font-weight: 500; letter-spacing: .35em; padding: 0 16px 14px; /* 見出しは画面最上段・左は内容と揃える（v340） */
+  display: block; color: var(--fuji); font-size: 20px; font-weight: 500; letter-spacing: .35em; padding: 0 16px 14px; /* 見出しは画面最上段・左は内容と揃える（v340） */
 }
 #tabContentHome::before { content: 'HOME'; }
 #tabContentWorkout::before { content: 'TRAINING'; }
@@ -1570,7 +1570,7 @@ body.at-top { overflow: hidden; }
 #tabContentHome::before, #tabContentWorkout::before, #tabContentCardio::before, #tabContentSettings::before, #mealHomeTab::before { margin-top: -4px; margin-bottom: 4px; } /* 全見出しを食事管理と同じ最上段に（v341） */
 #aiPage .dt-head, #achPage .dt-head, #setPage .dt-head { margin-top: -5px; margin-bottom: 4px; padding-top: 0; } /* 分析・プロフィール・設定の大見出しを最上段に（v343／v347）。種目詳細・身体データ・種目編集には効かせない（v351: 共通指定の漏れで上端が切れていた） */
 #mealSumTab .mh-sec { border-top: none; margin-top: 0; padding-top: 6px; } /* まとめの金線廃止 */
-.pg-h { color: var(--sakura); font-size: 20px; font-weight: 500; letter-spacing: .35em; } /* 英語大見出しは桜色（v344の緑からv356で変更。棒グラフの緑は別） */
+.pg-h { color: var(--fuji); font-size: 20px; font-weight: 500; letter-spacing: .35em; } /* 英語大見出しは藤紫（v344の緑→v356で桜色→v361で藤紫） */
 .pg-sub { color: var(--text); font-size: 14px; font-weight: 500; }
 
 /* ページ別ヘルプ（v350、位置はv352で実フォント実測に修正）：大見出しのすぐ右に白文字12px＋金下線。見出し・本文の位置は動かさない。
@@ -1593,12 +1593,12 @@ body.at-top { overflow: hidden; }
 .dt-ttl .pg-help { position: relative; top: auto; left: auto; flex: none; }
 .pg-help-inline { position: relative; top: auto; left: auto; flex: none; margin-left: 12px; margin-right: auto; } /* 筋トレHOME見るモード：分割変更ボタンの右に並べる */
 .help-box { max-width: 360px; max-height: calc(100dvh - 48px); overflow-y: auto; padding: 20px 20px 16px; }
-.help-title { font-size: 14px; font-weight: 500; letter-spacing: .08em; color: var(--sakura); margin-bottom: 12px; }
+.help-title { font-size: 14px; font-weight: 500; letter-spacing: .08em; color: var(--fuji); margin-bottom: 12px; }
 .help-sec { margin-bottom: 12px; }
-.help-t { font-size: 14px; font-weight: 500; letter-spacing: .08em; color: var(--sakura); margin-bottom: 2px; }
+.help-t { font-size: 14px; font-weight: 500; letter-spacing: .08em; color: var(--fuji); margin-bottom: 2px; }
 .help-d { font-size: 14px; font-weight: 500; line-height: 1.7; color: var(--text); }
 .help-box .modal-actions { margin-top: 16px; }
-.help-idx-h { font-size: 14px; font-weight: 500; letter-spacing: .08em; color: var(--sakura); margin-bottom: 4px; }
+.help-idx-h { font-size: 14px; font-weight: 500; letter-spacing: .08em; color: var(--fuji); margin-bottom: 4px; }
 .help-idx-row { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 11px 2px; background: none; border: none; border-top: 1px solid var(--line); font-size: 14px; font-weight: 500; color: var(--text); text-align: left; cursor: pointer; }
 .help-idx-row:first-child { border-top: none; }
 .help-idx-chev { color: var(--gold); font-size: 14px; }
@@ -1606,7 +1606,7 @@ body.at-top { overflow: hidden; }
 /* 実TDEEの根拠（v315、v316で見出しの右へ）：見出し行の右端に白文字＋金下線。押せる範囲は上下に広げ、行の高さは変えない */
 .rt-headrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .rt-basis { flex: none; margin: -12px 0 -2px; padding: 12px 0 2px; background: none; border: none; border-bottom: 1px solid var(--gold-line); font-size: 12px; font-weight: 500; letter-spacing: .1em; color: var(--text); white-space: nowrap; cursor: pointer; }
-.rt-basis-h { font-size: 14px; font-weight: 500; color: var(--sakura); letter-spacing: .08em; margin-bottom: 12px; }
+.rt-basis-h { font-size: 14px; font-weight: 500; color: var(--fuji); letter-spacing: .08em; margin-bottom: 12px; }
 .rt-basis-line { font-size: 14px; font-weight: 500; color: var(--text); line-height: 1.7; }
 .rt-basis-box .modal-actions { margin-top: 18px; }
 
@@ -1664,7 +1664,7 @@ body.at-top { overflow: visible; padding-bottom: calc(84px + env(safe-area-inset
 
 /* ===== マイレシピ（v324） ===== */
 .mr-panel { margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,.06); }
-.mr-h { font-size: 14px; font-weight: 700; letter-spacing: .14em; color: var(--sakura); }
+.mr-h { font-size: 14px; font-weight: 700; letter-spacing: .14em; color: var(--fuji); }
 .mr-namein { text-align: left; }
 .mr-prev { font-size: 14px; color: var(--text); margin-top: 6px; }
 .mr-name { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
