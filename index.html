@@ -140,19 +140,7 @@
             <p class="hiit-mv-note">動きを入れると、運動中に大きく表示します。空欄のままでも使えます。</p>
             <div class="hiit-actrow">
               <button type="button" class="hiit-mvadd" id="hiitMoveAdd" onclick="hiitMoveAdd()">メニュー追加</button>
-              <button type="button" class="hiit-start" onclick="hiitStart()">スタート</button>
-            </div>
-          </div>
-          <div id="hiitRun" class="hidden">
-            <div class="hiit-phase" id="hiitPhase">準備</div>
-            <div id="hiitMove"></div>
-            <div id="hiitDisplay">00:10</div>
-            <div class="hiit-round" id="hiitRound"></div>
-            <div class="hiit-bar"><i id="hiitBarFill"></i></div>
-            <div class="hiit-next" id="hiitNext"></div>
-            <div class="hiit-ctrls">
-              <button type="button" class="hiit-cbtn hiit-pause" id="hiitPauseBtn" onclick="hiitPause()">一時停止</button>
-              <button type="button" class="hiit-cbtn hiit-stop" onclick="hiitStop()">終了</button>
+              <button type="button" class="hiit-start" id="hiitStartBtn" onclick="hiitStart()">スタート</button>
             </div>
           </div>
         </div>
@@ -234,6 +222,25 @@
       <div id="menuSummary"></div>
     </div>
     <div id="menuEditor"></div>
+  </div>
+</div>
+
+<!-- ================= HIIT実行ページ（スタートで開く全画面。v362） ================= -->
+<div id="hiitPage" class="full-page" hidden role="dialog" aria-label="HIITタイマー">
+  <div class="hf-inner">
+    <div class="hf-top"><span class="hf-ttl" id="hfTitle">HIIT</span><span class="hf-round" id="hfRound"></span></div>
+    <div class="hf-segs" id="hfSegs" aria-hidden="true"></div>
+    <div class="hf-phase" id="hfPhase" aria-live="polite">準備</div>
+    <div class="hf-move" id="hfMove"></div>
+    <div class="hf-ringwrap">
+      <svg viewBox="0 0 320 320" aria-hidden="true"><circle class="hf-ring-bg" cx="160" cy="160" r="151"></circle><circle class="hf-ring-fg" id="hfRingFg" cx="160" cy="160" r="151"></circle></svg>
+      <div class="hf-time"><div class="hf-display" id="hfDisplay">00:10</div><div class="hf-sub" id="hfSub">残り</div></div>
+    </div>
+    <div class="hf-next"><span class="hf-next-lb" id="hfNextLb">次は</span><span class="hf-next-nm" id="hfNext"></span><span class="hf-next-sec" id="hfNextSec"></span></div>
+    <div class="hf-ctrls">
+      <button type="button" class="hf-pause" id="hfPauseBtn" onclick="hiitPause()">一時停止</button>
+      <button type="button" class="hf-stop" onclick="hiitStop()">終了</button>
+    </div>
   </div>
 </div>
 

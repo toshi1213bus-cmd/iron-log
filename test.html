@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v361';
+const APP_VER = 'v362';
 const EXPECTED_FILES = [
-  { name: 'index.html', size: 20057, hash: '1d5b527ea80a' },
+  { name: 'index.html', size: 20704, hash: 'be9bf43b5eea' },
   { name: 'app-core.js', size: 93779, hash: '0f3036808663' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras.js', size: 564504, hash: 'b7515be9de5e' },
-  { name: 'theme.css', size: 181752, hash: 'e07cbfee4321' },
+  { name: 'extras.js', size: 568693, hash: 'fec37606939f' },
+  { name: 'theme.css', size: 185931, hash: '2722a2a0b695' },
   { name: 'bg.css', size: 1896111, hash: '9595c16a2579', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: 'df4cc8ba6491' }
+  { name: 'sw.js', size: 7799, hash: '6a3970043ee5' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -944,7 +944,7 @@ async function main() {
     const okDlg = !!doc.getElementById('splitPicker');
     if (okDlg) doc.querySelector('#splitPicker .modal-actions button').click();
     const probe = doc.createElement('div');
-    probe.innerHTML = '<div class="ml-bar"><i></i></div><div class="pf-bar"><i></i></div><div class="rc-bar"><i></i></div><div class="goal-bar"><i></i></div><div class="hiit-bar"><i></i></div><div class="hm-prog"><div></div></div>';
+    probe.innerHTML = '<div class="ml-bar"><i></i></div><div class="pf-bar"><i></i></div><div class="rc-bar"><i></i></div><div class="goal-bar"><i></i></div><div class="hm-prog"><div></div></div>';
     doc.body.appendChild(probe);
     const gaugeBgs = Array.from(probe.querySelectorAll('i, .hm-prog div')).map(e => W.getComputedStyle(e).backgroundImage);
     const okGauge = gaugeBgs.every(bg => bg.includes('linear-gradient(90deg'));
@@ -2215,6 +2215,28 @@ async function main() {
     const help = doc.querySelector('#tabContentWorkout .pg-help');
     if (!help || W.getComputedStyle(help).top !== '11px') throw new Error('ヘルプの高さが想定と違います');
     return true;
+  });
+
+  /* HIIT全画面（v362）：実行ページの器とリング太さ、次表示の組み立て、動き名の自動縮小 */
+  test('HIIT実行の全画面ページ（v362）', () => {
+    const doc = W.document;
+    const page = doc.getElementById('hiitPage');
+    if (!page || !page.hidden) throw new Error('hiitPage が無いか、最初から開いています');
+    if (doc.getElementById('hiitRun')) throw new Error('旧カード内実行表示 hiitRun が残っています');
+    const ring = doc.getElementById('hfRingFg');
+    if (!ring || W.getComputedStyle(ring).strokeWidth !== '14px') throw new Error('リングの太さが14pxではありません');
+    const st = { cfg: { work: 20, rest: 10, rounds: 2 }, moves: ['A', 'B'], i: 1,
+      phases: [{ k: 'prep', sec: 10, round: 0 }, { k: 'work', sec: 20, round: 1 }, { k: 'rest', sec: 10, round: 1 }, { k: 'work', sec: 20, round: 2 }] };
+    const work = T.hiitNextInfo(st, st.phases[1]);
+    st.i = 2; const rest = T.hiitNextInfo(st, st.phases[2]);
+    st.i = 3; const last = T.hiitNextInfo(st, st.phases[3]);
+    const none = T.hiitNextInfo({ cfg: st.cfg, moves: [], i: 0, phases: st.phases }, st.phases[0]);
+    if (!eq([work, rest, last, none], [
+      { lb: '次は', nm: 'B', sec: '休憩10秒のあと' },
+      { lb: 'その次', nm: '終了', sec: '' },
+      { lb: '次は', nm: '終了', sec: '' },
+      { lb: '次は', nm: '運動 20秒', sec: '' }])) throw new Error('次表示の組み立てが違います: ' + JSON.stringify([work, rest, last, none]));
+    return eq([T.hiitMoveFontSize('バーピー'), T.hiitMoveFontSize('あ'.repeat(16))], [46, 28]);
   });
 
   document.getElementById('ver').textContent = '対象: アプリ ' + APP_VER + '／' + T.version + '（診断' + (tests.length + 1) + '項目）';

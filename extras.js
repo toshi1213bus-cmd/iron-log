@@ -220,7 +220,7 @@ const HELP_PAGES = {
   ] },
   cardio: { title: '有酸素', sections: [
     ['できること', 'ウォーク／ラン／バイク／その他の時間と、HIITタイマーを記録できます。'],
-    ['操作方法', '種類を選んで分数を入れ、「保存」で記録します。HIITは下の「HIITタイマー」で、プリセットか運動・休憩・ラウンドを設定してスタートします。動きの名前を入れると、運動中に大きく表示します（空欄でも使えます）。'],
+    ['操作方法', '種類を選んで分数を入れ、「保存」で記録します。HIITは下の「HIITタイマー」で、プリセットか運動・休憩・ラウンドを設定してスタートします。スタートすると全画面のタイマーが開きます。動きの名前を入れると、運動中に大きく表示します（空欄でも使えます）。'],
     ['数字の見方', '消費kcalは低めの目安です。種類ごとの強さと最新の体重から計算します。HIITはkcalに換算せず、有酸素の合計にも混ぜません。'],
     ['注意', '記録の修正・削除は、トップのカレンダーで日付をタップしてください。']
   ] },
@@ -4417,7 +4417,7 @@ function navDone() {
   navQueue = [];
   q.forEach(f => { try { f(); } catch (e) { console.log(e); } });
 }
-function layerFlagged() { const s = history.state; return !!(s && (s.sheet || s.me || s.ex || s.ach || s.ai || s.body || s.set || s.meal || s.edit || s.hub)); }
+function layerFlagged() { const s = history.state; return !!(s && (s.sheet || s.me || s.ex || s.ach || s.ai || s.body || s.set || s.meal || s.edit || s.hub || s.hiit)); }
 let topOpenPage = ''; /* 最後に開いたトップ側ページ（下バーの光はこれだけで決める） */
 function syncTopNav() {
   const tn = document.getElementById('topNav');
@@ -4482,6 +4482,7 @@ window.addEventListener('popstate', () => {
   if (!s.hub) removeHubPage();
   if (!s.meal) removeMealPage();
   if (!s.edit) removeEditPage();
+  if (!s.hiit && hiitState) hiitBackStop(); /* HIIT全画面で戻る操作＝終了（記録しない） */
   if (!layerFlagged()) { topOpenPage = ''; document.body.classList.remove('gate-switch'); syncTopNav(); } /* ページを閉じてトップに戻ったら、カレンダーの光にする */
   navDone();
 });
@@ -5792,7 +5793,7 @@ async function onBodyClick(e) {
 /* ===== テスト用窓口（test.html 専用。通常の画面からは使われない）
    自己診断ページがアプリ本体の計算・集計をそのまま借りてチェックするための入口。
    swap/restore はテスト用データへの差し替えと原状復帰（実データはテスト側で退避される） ===== */
-/* ===== HIITタイマー（有酸素タブの見出しの下で設定→実行まで完結する）
+/* ===== HIITタイマー（有酸素タブで設定し、スタートで全画面ページを開いて実行する。v362）
    保存するのは「実施した日付」だけ（app-core の simple_hiit_days）。分数・kcal・設定内容は記録に残さない。
    設定（前回値）だけは端末内に覚える（iron_hiit_cfg。バックアップには入れない） ===== */
 const HIIT_PRESETS = [
@@ -5959,40 +5960,97 @@ function hiitLockWake() {
     }
   } catch (e) {}
 }
+const HF_RING_C = 2 * Math.PI * 151; /* 全画面リング（r=151・太さ14）の円周 */
+function hiitMoveFontSize(txt) { /* 主役の動き名は長さで縮める（16字まで・2行以内） */
+  const n = txt.length;
+  return n <= 5 ? 46 : n <= 8 ? 40 : n <= 11 ? 34 : 28;
+}
+function hiitNextInfo(st, ph) { /* 下部カード：{ lb, nm, sec } */
+  const mv = st.moves || [], cfg = st.cfg, nx = st.phases[st.i + 1];
+  if (!mv.length) {
+    if (!nx) return { lb: '次は', nm: '終了', sec: '' };
+    return { lb: '次は', nm: (nx.k === 'work' ? '運動' : '休憩') + ' ' + nx.sec + '秒', sec: '' };
+  }
+  if (ph.k === 'work') {
+    if (ph.round >= cfg.rounds) return { lb: '次は', nm: '終了', sec: '' };
+    return { lb: '次は', nm: mv[ph.round % mv.length], sec: cfg.rest > 0 ? '休憩' + cfg.rest + '秒のあと' : '' };
+  }
+  /* 準備・休憩中は主役が次の動きなので、下部はその次 */
+  const afterRound = ph.k === 'prep' ? 2 : ph.round + 2;
+  if (afterRound > cfg.rounds) return { lb: 'その次', nm: '終了', sec: '' };
+  return { lb: 'その次', nm: mv[(afterRound - 1) % mv.length], sec: '' };
+}
 function hiitRenderRun() {
   const st = hiitState;
   if (!st) return;
   const ph = st.phases[st.i];
   const remainMs = st.paused ? st.remainMs : Math.max(0, st.endAt - Date.now());
   const remainSec = Math.ceil(remainMs / 1000);
-  const phaseEl = document.getElementById('hiitPhase');
+  const page = document.getElementById('hiitPage');
+  const mv = st.moves || [];
+  page.classList.toggle('hf-nomove', !mv.length);
+  document.getElementById('hfTitle').textContent = 'HIIT ' + st.cfg.name;
+  document.getElementById('hfRound').innerHTML = ph.k === 'prep'
+    ? 'まもなく開始'
+    : 'ラウンド <b>' + ph.round + '</b> / ' + st.cfg.rounds;
+  /* ラウンド進捗：24周までは帯を並べ、それ以上は1本のバー */
+  const segs = document.getElementById('hfSegs');
+  const doneRounds = ph.k === 'prep' ? 0 : ph.k === 'work' ? ph.round - 1 : ph.round;
+  if (st.cfg.rounds <= 24) {
+    let h = '';
+    for (let r = 1; r <= st.cfg.rounds; r++) {
+      h += '<i class="' + (r <= doneRounds ? 'done' : (ph.k === 'work' && r === ph.round) ? 'now' : '') + '"></i>';
+    }
+    if (segs.dataset.h !== h) { segs.innerHTML = h; segs.dataset.h = h; }
+  } else {
+    const pct = Math.round(doneRounds / st.cfg.rounds * 100);
+    const h = '<span class="hf-segbar"><i style="width:' + pct + '%"></i></span>';
+    if (segs.dataset.h !== h) { segs.innerHTML = h; segs.dataset.h = h; }
+  }
+  const phaseEl = document.getElementById('hfPhase');
   phaseEl.textContent = ph.k === 'prep' ? '準備' : ph.k === 'work' ? '運動' : '休憩';
   phaseEl.style.color = ph.k === 'work' ? 'var(--np-red)' : ph.k === 'rest' ? 'var(--gold)' : '';
-  const mvEl = document.getElementById('hiitMove');
-  if (mvEl) {
-    const mv = st.moves || [];
-    let mvTxt = '', mvColor = 'var(--text)';
-    if (mv.length) {
-      if (ph.k === 'prep') { mvTxt = '次は ' + mv[0]; }
-      else if (ph.k === 'work') { mvTxt = mv[(ph.round - 1) % mv.length]; mvColor = 'var(--np-red)'; }
-      else if (ph.k === 'rest') { mvTxt = '次は ' + mv[ph.round % mv.length]; mvColor = 'var(--gold)'; }
-    }
-    mvEl.textContent = mvTxt;
-    mvEl.style.color = mvColor;
+  const mvEl = document.getElementById('hfMove');
+  let mvTxt = '';
+  if (mv.length) {
+    if (ph.k === 'prep') mvTxt = '次は ' + mv[0];
+    else if (ph.k === 'work') mvTxt = mv[(ph.round - 1) % mv.length];
+    else mvTxt = '次は ' + mv[ph.round % mv.length];
   }
-  document.getElementById('hiitDisplay').textContent = fmtTimer(remainSec);
-  document.getElementById('hiitRound').innerHTML = ph.k === 'prep'
-    ? 'まもなく開始 ・ ' + escapeHtml(st.cfg.name)
-    : 'ラウンド <b>' + ph.round + '</b> / ' + st.cfg.rounds + ' ・ ' + escapeHtml(st.cfg.name);
-  let el = 0;
-  for (let j = 0; j < st.i; j++) el += st.phases[j].sec;
-  el += ph.sec - remainSec;
-  document.getElementById('hiitBarFill').style.width = Math.min(100, Math.round(el / st.totalSec * 100)) + '%';
-  const nx = st.phases[st.i + 1];
-  const hasMv = !!(st.moves && st.moves.length);
-  document.getElementById('hiitNext').textContent = !nx ? '次で終了'
-    : (hasMv && ph.k !== 'work') ? (nx.k === 'work' ? '運動' : '休憩') + ' ' + nx.sec + '秒'
-    : '次は ' + (nx.k === 'work' ? '運動' : '休憩') + ' ' + nx.sec + '秒';
+  if (mvEl.textContent !== mvTxt) {
+    mvEl.textContent = mvTxt;
+    mvEl.style.fontSize = hiitMoveFontSize(mvTxt) + 'px';
+  }
+  const disp = document.getElementById('hfDisplay');
+  const dispTxt = fmtTimer(remainSec);
+  if (disp.textContent !== dispTxt) {
+    disp.textContent = dispTxt;
+    if (!st.paused && remainSec <= 3 && remainSec > 0) { /* 残り3秒は1秒ごとに小さく脈打つ */
+      disp.classList.remove('hf-pulse');
+      void disp.offsetWidth;
+      disp.classList.add('hf-pulse');
+    }
+  }
+  document.getElementById('hfSub').textContent = st.paused ? '一時停止中' : '残り';
+  const ring = document.getElementById('hfRingFg');
+  const frac = ph.sec > 0 ? Math.min(1, Math.max(0, remainMs / (ph.sec * 1000))) : 0;
+  ring.style.strokeDasharray = HF_RING_C;
+  ring.style.strokeDashoffset = HF_RING_C * (1 - frac);
+  ring.style.stroke = ph.k === 'work' ? 'var(--np-red)' : 'var(--gold)';
+  const ni = hiitNextInfo(st, ph);
+  document.getElementById('hfNextLb').textContent = ni.lb;
+  document.getElementById('hfNext').textContent = ni.nm;
+  document.getElementById('hfNextSec').textContent = ni.sec;
+}
+function hiitPhaseFx(k) { /* 切替の合図：動き名の入れ替わり＋画面の縁の光（準備では出さない） */
+  if (k === 'prep') return;
+  const page = document.getElementById('hiitPage');
+  const mvEl = document.getElementById('hfMove');
+  mvEl.classList.remove('hf-move-in');
+  page.classList.remove('hf-flash-work', 'hf-flash-rest');
+  void page.offsetWidth;
+  mvEl.classList.add('hf-move-in');
+  page.classList.add(k === 'work' ? 'hf-flash-work' : 'hf-flash-rest');
 }
 function hiitBeginPhase(i) {
   const st = hiitState;
@@ -6000,8 +6058,13 @@ function hiitBeginPhase(i) {
   st.i = i;
   st.paused = false;
   st.endAt = Date.now() + st.phases[i].sec * 1000;
-  document.getElementById('hiitPauseBtn').textContent = '一時停止';
+  document.getElementById('hfPauseBtn').textContent = '一時停止';
+  const ring = document.getElementById('hfRingFg');
+  ring.classList.add('hf-noanim'); /* リングの巻き戻しアニメを出さず満タンから始める */
   hiitRenderRun();
+  void ring.getBoundingClientRect().width;
+  ring.classList.remove('hf-noanim');
+  hiitPhaseFx(st.phases[i].k);
   if (st.timer) clearInterval(st.timer);
   st.timer = setInterval(hiitTick, 200);
 }
@@ -6015,6 +6078,7 @@ function hiitTick() {
   hiitBeginPhase(st.i + 1);
 }
 window.hiitStart = function () {
+  if (hiitState) return; /* 連打で二重に開かない */
   const cfg = hiitCfgFromInputs();
   if (!cfg) { alert('運動は5秒以上・ラウンドは1以上で入力してください'); return; }
   try { getAudioContext(); } catch (e) {} /* iOS対策：タップ直後の処理の中で音の仕組みを用意しておく（後から作ると無音になることがある） */
@@ -6025,8 +6089,10 @@ window.hiitStart = function () {
     totalSec: hiitTotalSec(cfg), dateStr: cardioDate || dstr(new Date()), wake: null,
     moves: hiitCleanMoves(cfg.moves)
   };
-  document.getElementById('hiitSetup').classList.add('hidden');
-  document.getElementById('hiitRun').classList.remove('hidden');
+  closePad(); /* 設定のテンキーが開いていたら閉じてから全画面へ */
+  document.getElementById('hiitPage').hidden = false;
+  enterLayer('hiit'); /* 戻る操作で閉じられるよう履歴に積む */
+  try { document.getElementById('hfPauseBtn').focus({ preventScroll: true }); } catch (e) {} /* 読み上げ・キーボードの焦点を全画面側へ */
   hiitLockWake();
   hiitBeginPhase(0);
 };
@@ -6036,11 +6102,12 @@ window.hiitPause = function () {
   if (st.paused) {
     st.paused = false;
     st.endAt = Date.now() + st.remainMs;
-    document.getElementById('hiitPauseBtn').textContent = '一時停止';
+    document.getElementById('hfPauseBtn').textContent = '一時停止';
+    hiitRenderRun();
   } else {
     st.paused = true;
     st.remainMs = Math.max(0, st.endAt - Date.now());
-    document.getElementById('hiitPauseBtn').textContent = '再開';
+    document.getElementById('hfPauseBtn').textContent = '再開';
     hiitRenderRun();
   }
 };
@@ -6050,14 +6117,24 @@ function hiitCleanup() {
   hiitState = null;
 }
 function hiitShowSetup() {
-  document.getElementById('hiitRun').classList.add('hidden');
-  document.getElementById('hiitSetup').classList.remove('hidden');
+  const page = document.getElementById('hiitPage');
+  page.hidden = true;
+  page.classList.remove('hf-flash-work', 'hf-flash-rest');
   hiitSyncSetup();
 }
+function hiitFocusStart() { try { document.getElementById('hiitStartBtn').focus({ preventScroll: true }); } catch (e) {} }
 window.hiitStop = function () {
+  if (!hiitState) return;
   hiitCleanup();
   hiitShowSetup();
+  leaveLayer(); /* 履歴を1つ戻す（popstate側は hiitState が無いので何もしない） */
+  hiitFocusStart();
 };
+function hiitBackStop() { /* 戻る操作で閉じた時。履歴はすでに1つ戻っている */
+  hiitCleanup();
+  hiitShowSetup();
+  hiitFocusStart();
+}
 function hiitFinish() {
   const st = hiitState;
   if (!st) return;
@@ -6068,6 +6145,7 @@ function hiitFinish() {
   buzz([160, 90, 160, 90, 320]);
   hiitCleanup();
   hiitShowSetup();
+  leaveLayer();
   markHiitDay(d, st.cfg.name, { w: st.cfg.work, r: st.cfg.rest, n: st.cfg.rounds });
   requestRender('all');
   /* HIIT完了のご褒美：トーストの代わりにPRと同じハンコ演出。文字は「HIIT完了！○ラウンド！」だけ */
@@ -6103,6 +6181,7 @@ window.PPLTest = {
   recipePer100: recipePer100, recipePortionItem: recipePortionItem, recipeParseFinished: recipeParseFinished, microHtml: microHtml,
   mealDayKcal: (typeof mealDayKcal === 'function') ? mealDayKcal : null,
   hiitSeconds: (typeof hiitSeconds === 'function') ? hiitSeconds : null,
+  hiitNextInfo: hiitNextInfo, hiitMoveFontSize: hiitMoveFontSize, /* 診断用：HIIT全画面の次表示と動き名サイズ（v362） */
   sanitizeDayPpl: (typeof sanitizeDayPpl === 'function') ? sanitizeDayPpl : null,
   sanitizeSplitId: (typeof sanitizeSplitId === 'function') ? sanitizeSplitId : null,
   sanitizeSplitAnchor: (typeof sanitizeSplitAnchor === 'function') ? sanitizeSplitAnchor : null,
