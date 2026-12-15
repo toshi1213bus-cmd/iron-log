@@ -63,7 +63,7 @@ body .bg-gray-800.border.rounded-2xl {
 /* 面・線・角丸 */
 body .bg-gray-800 { background: transparent; }
 body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: var(--bgimg); }
-body:has(#topPage:not(.hidden))::before { background: var(--bgimg-top, var(--bgimg)); background-size: cover; background-position: center; }
+body:has(#topPage:not(.hidden))::before { background: var(--bg); } /* トップだけ背景画像なし・真っ黒（v371） */
 body:has(#tabContentHome:not(.hidden))::before { background: var(--bgimg-cardio, var(--bgimg)); background-size: cover; background-position: center; }
 body:has(#tabContentWorkout:not(.hidden))::before { background: var(--bgimg-cardio, var(--bgimg)); }
 body:has(#tabContentCardio:not(.hidden))::before { background: var(--bgimg-cardio, var(--bgimg)); }
@@ -1286,7 +1286,7 @@ body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 .hm-empty-note { font-size: 12px; color: var(--muted); margin-top: 10px; text-align: center; }
 
 /* ===== 食事管理ページ（ml-）：サンプルv5の形を色変数で ===== */
-#topMeal{padding:8px 9px 2px;} /* 栄養カード（枠・余白は3カード共通ルール） */
+#topMeal{padding:8px 9px 0;} /* 栄養カード（枠・余白は3カード共通ルール） */
 .ml-sum{padding:14px 16px 12px; border-bottom:1px solid var(--line);}
 #topMeal .ml-sum{padding:4px 0 6px; border-bottom:none;} /* カード内では下線を外し、左右はカード余白に任せる（バーの左右端は従来位置） */
 #topMeal .mh-water{padding:0 0 0 32px; font-size:12px; line-height:1.3; justify-content:flex-start; gap:10px;} /* 水分量は左詰め */
@@ -1550,7 +1550,7 @@ body input::placeholder, body textarea::placeholder { font-weight: 500 !importan
 .top-duo #topToday .tt-medal .hm-medal-lb { display: none; }
 
 /* ===== トップ詰め（v306）：カレンダー際まで・実TDEE一箱・矢印縦伸ばし・保存表示1行 ===== */
-#calendarCard { padding-top: 4px !important; padding-bottom: 4px !important; }
+#calendarCard { padding-top: 4px !important; padding-bottom: 2px !important; }
 .cal-head { margin-bottom: 2px; }
 .cal-head button { height: 28px; }
 .cal-legend { margin-top: 6px; }
@@ -1675,8 +1675,8 @@ body.at-top { overflow: hidden; }
 
 /* ===== トップ再配置（v319）：1週間カレンダー＋回復円＋圧縮グラフ＋下バー保存済み ===== */
 body.at-top { overflow: visible; padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); } /* 普段は1画面。小さい画面・月表示では自然にスクロール */
-#topRecovery, #topGraph { margin: 8px 4px 0; padding: 0 9px; }
-.top-duo, #topMeal { margin-top: 8px; }
+#topRecovery, #topGraph { margin: 6px 4px 0; padding: 0 9px; }
+.top-duo, #topMeal { margin-top: 6px; }
 .top-sec-hrow .mh-h { margin-bottom: 0; }
 .top-sec-sub { font-size: 11px; color: var(--text); white-space: nowrap; }
 .tc-warn { margin-bottom: 4px; }
