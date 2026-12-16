@@ -1604,6 +1604,7 @@ body.at-top { padding-bottom: 0; }
 body.at-top { overflow: hidden; }
 
 /* 微量栄養素ゲージ（v312） */
+.mi-modes { margin: -6px 0 4px; } /* 微量栄養素の今日／7日平均切り替え（週間推移のモード切り替えと同じ部品・v378） */
 .mi-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 10px 0; font-size: 14px; } /* 1行目=栄養素名＋数字、2行目=全幅バー（v332） */
 .mi-lb { flex: none; color: var(--text); }
 .mi-row .rc-bar { order: 3; flex: 1 1 100%; }

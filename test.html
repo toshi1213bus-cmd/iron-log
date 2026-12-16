@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v377';
+const APP_VER = 'v378';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 21249, hash: 'a77d6d9a7696' },
   { name: 'app-core.js', size: 97959, hash: '8df33589469f' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras.js', size: 592607, hash: '4e288884ac98' },
-  { name: 'theme.css', size: 193384, hash: '9f51c5c217c4' },
+  { name: 'extras.js', size: 594484, hash: 'f8906fcaf0ce' },
+  { name: 'theme.css', size: 193538, hash: 'aca9ca9e73a1' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: 'fb411141b987' }
+  { name: 'sw.js', size: 7799, hash: '2d804e1ba4bb' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -2329,7 +2329,7 @@ async function main() {
              bodyData: { heightCm: 170, age: 35, sex: 'm' }, weightData: [{ d: iso(0), kg: 70 }] });
     const r = T.restCompareCalc(iso(0), 140);
     const h = T.restCompareHtml();
-    const ok = !r.enough && r.diff === null && h.includes('休息日の記録があと1日分たまると比較が出ます') && !h.includes('平均') && h.includes('トレ日の運動消費') && !h.includes('運動消費差') && !h.includes('rc-ex-bar');
+    const ok = !r.enough && r.diff === null && h.includes('休息日の記録があと1日分たまると比較が出ます') && h.includes('トレ日平均 2,400kcal') && !h.includes('休息日平均') && h.includes('トレ日の運動消費') && !h.includes('運動消費差') && !h.includes('rc-ex-bar');
     T.swap(fx);
     return ok;
   });
@@ -2406,10 +2406,11 @@ async function main() {
     const h = T.restCompareHtml();
     const ok = !r.enough && r.unknown === 1 && r.train.n === 3 && r.rest.n === 0
       && h.includes('トレ日の運動消費 約350kcal') && h.includes('（筋トレ約280＋有酸素約70）')
+      && h.includes('トレ日平均 2,400kcal・P150g・F70g・C300g')
       && h.includes('休息日の記録があと3日分たまると比較が出ます')
       && h.includes('運動消費は目安です（HIITは含みません）')
       && h.includes('不明1日は比較に入れていません')
-      && !h.includes('rc-ex-bar') && !h.includes('運動消費差') && !h.includes('平均');
+      && !h.includes('rc-ex-bar') && !h.includes('運動消費差');
     T.swap({ ...fx, weightData: keepW });
     return ok;
   });
@@ -2425,7 +2426,43 @@ async function main() {
     const h = T.restCompareHtml();
     const ok = !r.enough && r.unknown === 0
       && h.includes('休息日の運動消費 約100kcal') && h.includes('（有酸素約100）')
+      && h.includes('休息日平均 2,000kcal・P150g・F70g・C300g')
       && !h.includes('不明') && !h.includes('rc-ex-bar');
+    T.swap({ ...fx, weightData: keepW });
+    return ok;
+  });
+  test('微量栄養素の今日／7日平均切り替え（v378）', () => {
+    const keepW = T.data().weightData;
+    const meals = { days: {} };
+    const meal = (ds, g) => { meals.days[ds] = [{ id: 'm' + ds, slot: '昼', items: [{ name: 'マグロ・赤身 生', g: g, kcal: 1000, p: 100, f: 30, c: 100 }] }]; };
+    [-1, -2, -3].forEach(n => meal(iso(n), 200));
+    [-4, -5, -6, -7].forEach(n => meal(iso(n), 100));
+    meal(iso(0), 150); /* 今日は7日平均に入れない */
+    T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {}, hiitDays: [], restDays: {}, mealStore: meals,
+             bodyData: { heightCm: 170, age: 35, sex: 'm' }, weightData: keepW });
+    T.setMicroMode('today');
+    const hToday = T.microHtml();
+    T.setMicroMode('avg');
+    const hAvg = T.microHtml();
+    /* B1：今日150gで0.15mg（11%）。7日平均は(200×3+100×4)÷7≒143gで0.14mg（10%） */
+    const ok = hToday.includes('微量栄養素</div>') && !hToday.includes('微量栄養素（今日）')
+      && hToday.includes('data-mi="today"') && hToday.includes('0.15 / 1.4mg（11%）')
+      && hAvg.includes('data-mi="avg"') && hAvg.includes('0.14 / 1.4mg（10%）')
+      && hAvg.includes('不足栄養素') && hAvg.includes('ビタミンB1（10%）');
+    T.setMicroMode('today');
+    T.swap({ ...fx, weightData: keepW });
+    return ok;
+  });
+  test('微量栄養素の7日平均は食事記録3日未満では出さない（v378）', () => {
+    const keepW = T.data().weightData;
+    const meals = { days: {} };
+    [-1, -2].forEach(n => { meals.days[iso(n)] = [{ id: 'm' + n, slot: '昼', items: [{ name: 'マグロ・赤身 生', g: 100, kcal: 1000, p: 100, f: 30, c: 100 }] }]; });
+    T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {}, hiitDays: [], restDays: {}, mealStore: meals,
+             bodyData: { heightCm: 170, age: 35, sex: 'm' }, weightData: keepW });
+    T.setMicroMode('avg');
+    const h = T.microHtml();
+    const ok = h.includes('食事記録があと1日分たまると7日平均が出ます') && !h.includes('mi-row');
+    T.setMicroMode('today');
     T.swap({ ...fx, weightData: keepW });
     return ok;
   });

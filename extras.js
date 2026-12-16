@@ -286,8 +286,8 @@ const HELP_PAGES = {
     ['注意', '記録の修正・削除は、トップのカレンダーで日付をタップしてください。']
   ] },
   mealSummary: { title: '食事まとめ', sections: [
-    ['できること', '今日の微量栄養素10種の充足率と、不足している栄養素を補える食品、直近28日のトレ日と休息日の平均kcal・PFCの差を確認できます。'],
-    ['数字の見方', 'バーは1日の目安量に対する割合です。70%未満の栄養素は「不足栄養素」に低い順で出ます。サプリで登録した栄養素も合算します。直近28日のトレ日と休息日で、平均kcalとPFCの差を確認できます。食事を記録した日だけの平均です。休息日は、休息日として記録した日だけを数えます。記録していない日は、どちらにも入れません。運動消費は、筋トレの記録セット数に休憩込み3分を掛け、MET3.5と最新の体重で換算した推定に、有酸素の消費を足したものです。HIITは含みません。種目や休憩の長さ、強さによって実際の消費は変わるため、あくまで目安で正確な値ではありません。目標カロリーや実TDEEの計算には使っていません。'],
+    ['できること', '微量栄養素10種の充足率（今日と直近7日平均の切り替え）と、不足している栄養素を補える食品、直近28日のトレ日と休息日の平均kcal・PFCの差を確認できます。'],
+    ['数字の見方', 'バーは1日の目安量に対する割合です。7日平均は昨日までの7日のうち食事を記録した日だけの平均です。70%未満の栄養素は「不足栄養素」に低い順で出ます。サプリで登録した栄養素も合算します。直近28日のトレ日と休息日で、平均kcalとPFCの差を確認できます。食事を記録した日だけの平均です。休息日は、休息日として記録した日だけを数えます。記録していない日は、どちらにも入れません。運動消費は、筋トレの記録セット数に休憩込み3分を掛け、MET3.5と最新の体重で換算した推定に、有酸素の消費を足したものです。HIITは含みません。種目や休憩の長さ、強さによって実際の消費は変わるため、あくまで目安で正確な値ではありません。目標カロリーや実TDEEの計算には使っていません。'],
     ['注意', '手入力の食品は微量栄養素の計算に含まれません。マイレシピは記録時点の数字で合算します。']
   ] },
   profile: { title: 'プロフィール', sections: [
@@ -2085,6 +2085,12 @@ const MICRO_DEFS = [
   { lb: 'カルシウム', unit: 'mg', m: 750, f: 650, dec: 0 },
   { lb: '食物繊維', unit: 'g', m: 25, f: 25, dec: 1 } /* 目標は厳しめに男女とも25g（v329、ひでぴ決定） */
 ];
+let miMode = 'today'; /* 微量栄養素の表示切り替え：'today'＝今日 ／ 'avg'＝直近7日平均（昨日まで・v378） */
+window.miSetMode = function (m) {
+  miMode = (m === 'avg') ? 'avg' : 'today';
+  const el = document.getElementById('microSec');
+  if (el) el.outerHTML = microHtml(); /* 微量栄養素のセクションだけ描き直す（スクロール位置を触らない） */
+};
 function microHtml() {
   const D = window.PPLFoodData;
   if (!D) return '';
@@ -2096,10 +2102,21 @@ function microHtml() {
     g.ks.forEach(k => { if (k.mi) { byName[k.fn] = k; all.push(k); unitOf[k.fn] = unit; } });
   });
   const today = dstr(new Date());
+  const avg = miMode === 'avg';
+  /* 7日平均は昨日までの7日（今日は食事の途中なので入れない）。分母は食事記録のある日数 */
+  const days = avg ? [-7, -6, -5, -4, -3, -2, -1].map(n => shiftDate(today, n)).filter(d => mealEntriesOn(d).length) : [today];
+  const head = '<div class="mh-sec" id="microSec"><div class="mh-h">微量栄養素</div>' +
+    '<div class="dt-n mi-modes">' +
+    [['today', '今日'], ['avg', '7日平均']].map(x =>
+      '<button type="button" class="gr-btn' + (miMode === x[0] ? ' on' : '') + '" data-mi="' + x[0] +
+      '" aria-pressed="' + (miMode === x[0] ? 'true' : 'false') + '" onclick="miSetMode(\'' + x[0] + '\')">' + x[1] + '</button>').join('') + '</div>';
+  if (avg && days.length < 3) {
+    return head + '<div class="mi-note">食事記録があと' + (3 - days.length) + '日分たまると7日平均が出ます</div></div>';
+  }
   const sums = MICRO_DEFS.map(() => 0);
   const eaten = {};
   let unknown = 0, partial = 0;
-  mealEntriesOn(today).forEach(e => e.items.forEach(it => {
+  days.forEach(day => mealEntriesOn(day).forEach(e => e.items.forEach(it => {
     if (Array.isArray(it.mi) && (it.mi.length === 9 || it.mi.length === 10)) { /* マイレシピ記録：その時点の数字をそのまま合算（旧9種は食物繊維なし） */
       it.mi.forEach((v, i) => { sums[i] += Number(v) || 0; });
       if (it.miPartial || it.mi.length === 9) partial++; /* 旧9種記録は食物繊維が不明 */
@@ -2109,10 +2126,11 @@ function microHtml() {
     if (!k) { unknown++; return; }
     eaten[it.name] = 1;
     k.mi.forEach((v, i) => { sums[i] += v * it.g / 100; });
-  }));
-  suppEntriesOn(today).forEach(e => e.items.forEach(it => { /* サプリの栄養素（v330）：登録した1回分の量をそのまま合算 */
+  })));
+  days.forEach(day => suppEntriesOn(day).forEach(e => e.items.forEach(it => { /* サプリの栄養素（v330）：登録した1回分の量をそのまま合算 */
     if (Array.isArray(it.mi) && it.mi.length === 10) it.mi.forEach((v, i) => { sums[i] += Number(v) || 0; });
-  }));
+  })));
+  if (avg) for (let i = 0; i < sums.length; i++) sums[i] /= days.length; /* 1日平均に直す（不足・提案もこの数字に追随） */
   const sex = (typeof bodyData !== 'undefined' && bodyData && bodyData.sex === 'f') ? 'f' : 'm';
   const pcts = [];
   const rows = MICRO_DEFS.map((d, i) => {
@@ -2148,7 +2166,7 @@ function microHtml() {
   if (unknown) noteParts.push('手入力の' + unknown + '件は含みません');
   if (partial) noteParts.push('マイレシピの' + partial + '件は一部含みません');
   const note = noteParts.length ? '<div class="mi-note">' + noteParts.join('／') + '（辞書から選んだ食品・マイレシピ・サプリだけ反映）</div>' : '';
-  return '<div class="mh-sec"><div class="mh-h">微量栄養素（今日）</div>' + rows + rec + note + '</div>';
+  return head + rows + rec + note + '</div>';
 }
 /* トレ日と休息日の食事比較（v375）：直近28日（今日を含む28日）のうち、食事記録のある日だけを
    dayKind で分けて平均する。不明の日（記録漏れ・マーク開始前）はどちらにも入れず、日数だけ出す。
@@ -2208,8 +2226,9 @@ function restCompareHtml() {
     if (r.train.n < 3) lack.push('トレ日の食事記録があと' + (3 - r.train.n) + '日分');
     if (r.rest.n < 3) lack.push('休息日の記録があと' + (3 - r.rest.n) + '日分');
     /* 比較が出ない間も、3日以上たまっている側の運動消費だけは出す（摂取の平均と差は出さない） */
-    const solo = (r.train.n >= 3 ? exLine(r.train, null, 'トレ日の') : '') +
-      (r.rest.n >= 3 ? exLine(r.rest, null, '休息日の') : '');
+    const avgLine = (lb, a) => '<div class="rc-line">' + lb + '平均 ' + nf(a.kcal) + 'kcal・P' + Math.round(a.p) + 'g・F' + Math.round(a.f) + 'g・C' + Math.round(a.c) + 'g</div>';
+    const solo = (r.train.n >= 3 ? exLine(r.train, null, 'トレ日の') + avgLine('トレ日', r.train) : '') +
+      (r.rest.n >= 3 ? exLine(r.rest, null, '休息日の') + avgLine('休息日', r.rest) : '');
     body = '<div class="rc-line">トレ日の食事記録 ' + r.train.n + '日／休息日の食事記録 ' + r.rest.n + '日</div>' + solo +
       '<div class="rc-note">' + lack.join('、') + 'たまると比較が出ます</div>' +
       (solo ? '<div class="rc-note">運動消費は目安です（HIITは含みません）</div>' : '');
@@ -6439,7 +6458,7 @@ function hiitFinish() {
 })();
 
 window.PPLTest = {
-  version: 'extras v93',
+  version: 'extras v94',
   dstr: dstr, fmtD: fmtD, trendOf: trendOf, seriesAll: seriesAll, maxWeightOf: maxWeightOf,
   volByDay: volByDay, trainIn: trainIn, cardioIn: cardioIn, cardioKcalPerMin: cardioKcalPerMin,
   achievements: achievements, profileStats: profileStats, shareDayCard: shareDayCard,
@@ -6458,7 +6477,7 @@ window.PPLTest = {
   sanitizeCardios: (typeof sanitizeCardios === 'function') ? sanitizeCardios : null,
   sanitizeHiitDays: (typeof sanitizeHiitDays === 'function') ? sanitizeHiitDays : null,
   sanitizeMeals: (typeof sanitizeMeals === 'function') ? sanitizeMeals : null,
-  recipePer100: recipePer100, recipePortionItem: recipePortionItem, recipeParseFinished: recipeParseFinished, microHtml: microHtml,
+  recipePer100: recipePer100, recipePortionItem: recipePortionItem, recipeParseFinished: recipeParseFinished, microHtml: microHtml, setMicroMode: function (m) { miMode = (m === 'avg') ? 'avg' : 'today'; },
   mealDayKcal: (typeof mealDayKcal === 'function') ? mealDayKcal : null,
   hiitSeconds: (typeof hiitSeconds === 'function') ? hiitSeconds : null,
   hiitNextInfo: hiitNextInfo, hiitMoveFontSize: hiitMoveFontSize, hiitSecFontRatio: hiitSecFontRatio, /* 診断用：HIIT全画面の次表示と動き名サイズ（v362） */
