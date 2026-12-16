@@ -144,6 +144,30 @@ function ask(msg, ok) {
 }
 window.askConfirm = ask;
 
+/* 3択の確認（v381）：okLabel＝変更する側（金）、altLabel＝そのまま側（黒＋金枠）。
+   背景タップ・Escape は取りやめ（null）として、alt と区別する。初期フォーカスは alt 側 */
+function askChoice(msg, okLabel, altLabel) {
+  return new Promise(resolve => {
+    const o = document.createElement('div');
+    o.id = 'modal';
+    o.setAttribute('role', 'dialog');
+    o.setAttribute('aria-modal', 'true');
+    o.setAttribute('aria-label', '確認');
+    o.innerHTML = '<div class="modal-box"><p>' + msg + '</p><div class="modal-actions">' +
+      '<button type="button" data-v="alt">' + altLabel + '</button>' +
+      '<button type="button" data-v="ok" class="modal-danger">' + okLabel + '</button></div></div>';
+    let done = false;
+    o._close = v => { if (done) return; done = true; o.remove(); restoreModalFocus(); resolve(v); };
+    o.addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (b) o._close(b.dataset.v);
+      else if (e.target === o) o._close(null);
+    });
+    document.body.appendChild(o);
+    focusModal(o, '[data-v="alt"]');
+  });
+}
+
 /* 日タイプの表示名：内部キー SHOULDER は保存・集計の名前なので変えず、画面表示だけ Shoulder & Arms にする。
    横幅が足りない場所（大見出し・チップ・タブ・52px列・セット数の列）は & Arms を2行目に落とす */
 const dayLabel = t => t === 'SHOULDER' ? 'Shoulder & Arms' : t;
@@ -374,9 +398,9 @@ const HELP_PAGES = {
   ] },
   meals: { title: '食事記録', sections: [
     ['できること', '食品名の候補（約440品目）から選ぶか、手入力で食事を記録できます。セット登録とマイレシピもここです。'],
-    ['操作方法', '食品名を打つと候補が出ます。候補を選ぶとPFCが入り、グラムを変えるとその量に合わせて計算し直します。手入力の時は、食べた量のPFCをそのまま入れてください。kcalはPFCから自動計算します（P×4・F×9・C×4）。グラムを空にすると100gで計算します。'],
-    ['マイレシピ', '材料を食事セットに集めて「レシピ」ボタンから登録します。完成重量は任意で、空にすると材料の合計で100gあたりに換算します。記録した栄養値はその時点で固定され、後でレシピを直しても過去の記録は変わりません。'],
-    ['注意', '「目安」と付いた食品は推定値です。手入力の材料を含む料理は、微量栄養素が一部不明として扱われます。記録の修正・削除は、トップのカレンダーで日付をタップしてください。']
+    ['操作方法', '食品名を打つと候補が出ます。候補を選ぶとkcalとPFCが入り、グラムを変えるとその量に合わせて計算し直します。手入力では、kcalだけでも記録できます。PFCは分かる分だけ入れてください（空欄は未入力として扱い、0にはしません）。PFCが全部入っていてkcalが空なら自動計算します（P×4・F×9・C×4）。kcalを手で入れた場合はその値を優先し、PFCから計算したkcalが入力したkcalを超えた時だけ、上書きするか確認します。グラムは空でも記録できます。'],
+    ['マイレシピ', '材料を食事セットに集めて「レシピ」ボタンから登録します。完成重量は任意で、空にすると材料の合計で100gあたりに換算します。材料のPFCとグラムが全部そろっていないと登録できません。記録した栄養値はその時点で固定され、後でレシピを直しても過去の記録は変わりません。'],
+    ['注意', '「目安」と付いた食品は推定値です。手入力の材料を含む料理は、微量栄養素が一部不明として扱われます。PFC未入力のある日は、PFCの平均やトレ日・休息日の比較には入れません（kcalの平均と実TDEEには入ります）。記録の修正・削除は、トップのカレンダーで日付をタップしてください。']
   ] },
   supp: { title: 'サプリ', sections: [
     ['できること', 'サプリの記録とセット登録、残量チェッカーが使えます。'],
@@ -386,7 +410,7 @@ const HELP_PAGES = {
   ] },
   mealSummary: { title: '食事まとめ', sections: [
     ['できること', '直近28日の記録一覧（食事・休息日・体重・睡眠の日数）と、微量栄養素10種の充足率（今日と直近7日平均の切り替え）、不足している栄養素を補える食品、直近28日のトレ日と休息日の平均kcal・PFCの差を確認できます。'],
-    ['数字の見方', '記録一覧は今日を含む28日の記録日数です。食事・体重・睡眠は28日中の日数で、休息日は休息日として記録した日数です。バーは1日の目安量に対する割合です。7日平均は昨日までの7日のうち食事を記録した日だけの平均です。70%未満の栄養素は「不足栄養素」に低い順で出ます。サプリで登録した栄養素も合算します。直近28日のトレ日と休息日で、平均kcalとPFCの差を確認できます。食事を記録した日だけの平均です。比較の休息日は、休息日として記録して食事も記録した日だけを数えるため、記録一覧の休息日と日数が違うことがあります。記録していない日は、どちらにも入れません。運動消費は、筋トレの記録セット数に休憩込み3分を掛け、MET3.5と最新の体重で換算した推定に、有酸素の消費を足したものです。HIITは含みません。種目や休憩の長さ、強さによって実際の消費は変わるため、あくまで目安で正確な値ではありません。目標カロリーや実TDEEの計算には使っていません。'],
+    ['数字の見方', '記録一覧は今日を含む28日の記録日数です。食事・体重・睡眠は28日中の日数で、休息日は休息日として記録した日数です。バーは1日の目安量に対する割合です。7日平均は昨日までの7日のうち食事を記録した日だけの平均です。70%未満の栄養素は「不足栄養素」に低い順で出ます。サプリで登録した栄養素も合算します。直近28日のトレ日と休息日で、平均kcalとPFCの差を確認できます。食事を記録した日だけの平均です。比較の休息日は、休息日として記録して食事も記録した日だけを数えるため、記録一覧の休息日と日数が違うことがあります。記録していない日は、どちらにも入れません。PFC未入力のある日も比較に入れず、除いた日数を表示します。運動消費は、筋トレの記録セット数に休憩込み3分を掛け、MET3.5と最新の体重で換算した推定に、有酸素の消費を足したものです。HIITは含みません。種目や休憩の長さ、強さによって実際の消費は変わるため、あくまで目安で正確な値ではありません。目標カロリーや実TDEEの計算には使っていません。'],
     ['チートデイ', 'たくさん食べた日は、日付をタップした画面の『チートデイ』から、目標カロリーの何倍くらい食べたかを選ぶだけで記録できます。足りない分は「チートミール（推定）」として食事に入ります（P10%・F45%・C45%の配分で、4倍以上は4倍として計算します）。自分で全部記録した日は「印だけ」を選んでください。チートデイはトレ日と休息日の比較と、AI分析のトレ日・休息日の平均からだけ除きます。実TDEEや記録一覧、摂取kcalの推移にはそのまま入ります。もう一度『チートデイ』を押すと、印と推定が一緒に消えます。'],
     ['注意', '手入力の食品は微量栄養素の計算に含まれません。マイレシピは記録時点の数字で合算します。']
   ] },
@@ -1592,15 +1616,18 @@ function aiHiit(inCur, inPrev, P, PP) {
 function aiMeal(inCur, inPrev, P, PP) {
   try {
     const daysOf = f => Object.keys(mealStore.days).filter(d => f(d) && mealEntriesOn(d).length);
+    /* kcal平均は記録した全日、PFC平均・達成率はP/F/C全部そろった日だけ（v381） */
     const stat = ds => {
       if (!ds.length) return null;
-      let k = 0, p = 0, f = 0, c = 0;
+      let k = 0, p = 0, f = 0, c = 0, pfcN = 0;
       ds.forEach(d => {
         k += mealDayKcal(d);
-        mealEntriesOn(d).forEach(e => e.items.forEach(it => { p += it.p; f += it.f; c += it.c; }));
+        const s = mealDayPfc(d);
+        if (s.complete) { pfcN++; p += s.p; f += s.f; c += s.c; }
       });
       const n = ds.length;
-      return { n: n, kcal: k / n, p: p / n, f: f / n, c: c / n };
+      return { n: n, kcal: k / n, pfcN: pfcN, pfcMiss: n - pfcN,
+        p: pfcN ? p / pfcN : 0, f: pfcN ? f / pfcN : 0, c: pfcN ? c / pfcN : 0 };
     };
     const curD = daysOf(inCur), prevD = daysOf(inPrev);
     const cur = stat(curD), prev = stat(prevD);
@@ -1611,26 +1638,35 @@ function aiMeal(inCur, inPrev, P, PP) {
     if (prev) { const df = Math.round(cur.kcal - prev.kcal); s1 += PP + '比 ' + (df >= 0 ? '+' : '') + nf(df) + 'kcal。'; }
     else s1 += PP + 'の記録はないため、比較は次回から。';
     lines.push(s1);
-    let s2 = 'PFCの平均はP' + mlFmt1(cur.p) + 'g・F' + mlFmt1(cur.f) + 'g・C' + mlFmt1(cur.c) + 'g。';
-    const bc = bodyCalc();
-    if (bc) {
-      const rates = [];
-      if (bc.pG > 0) rates.push('P' + Math.round(cur.p / bc.pG * 100) + '%');
-      if (bc.fG > 0) rates.push('F' + Math.round(cur.f / bc.fG * 100) + '%');
-      if (bc.cG > 0) rates.push('C' + Math.round(cur.c / bc.cG * 100) + '%');
-      if (rates.length) s2 += '目標達成率は' + rates.join('・') + '。';
+    if (cur.pfcN > 0) {
+      let s2 = 'PFCの平均はP' + mlFmt1(cur.p) + 'g・F' + mlFmt1(cur.f) + 'g・C' + mlFmt1(cur.c) + 'g。';
+      const bc = bodyCalc();
+      if (bc) {
+        const rates = [];
+        if (bc.pG > 0) rates.push('P' + Math.round(cur.p / bc.pG * 100) + '%');
+        if (bc.fG > 0) rates.push('F' + Math.round(cur.f / bc.fG * 100) + '%');
+        if (bc.cG > 0) rates.push('C' + Math.round(cur.c / bc.cG * 100) + '%');
+        if (rates.length) s2 += '目標達成率は' + rates.join('・') + '。';
+      }
+      if (cur.pfcMiss) s2 += 'PFC未入力のある' + cur.pfcMiss + '日は除いています。';
+      lines.push(s2);
+    } else {
+      lines.push('PFCは未入力のある日だけのため、平均は出していません。');
     }
-    lines.push(s2);
     /* トレ日／休息日は dayKind の分類だけを使う（休息日はマーク済みの日だけ。不明の日はどちらにも入れない。v375）。
        チートデイは普段の食べ方ではないので平均から外し、除いた日数を添える（v380）。週/月の平均そのものは実績として含める */
     const cheatN = curD.filter(d => cheatDays[d]).length;
-    const td = curD.filter(d => !cheatDays[d] && dayKind(d) === 'train'), rd = curD.filter(d => !cheatDays[d] && dayKind(d) === 'rest');
+    /* トレ日／休息日の平均も完全日だけで統一する（v381。食事まとめの比較と揃える） */
+    const pfcMissN = curD.filter(d => !cheatDays[d] && (dayKind(d) === 'train' || dayKind(d) === 'rest') && !mealDayPfc(d).complete).length;
+    const td = curD.filter(d => !cheatDays[d] && dayKind(d) === 'train' && mealDayPfc(d).complete),
+          rd = curD.filter(d => !cheatDays[d] && dayKind(d) === 'rest' && mealDayPfc(d).complete);
     if (td.length && rd.length) {
       const tk = td.reduce((a, d) => a + mealDayKcal(d), 0) / td.length;
       const rk = rd.reduce((a, d) => a + mealDayKcal(d), 0) / rd.length;
       const df = Math.round(tk - rk);
       lines.push('トレ日（' + td.length + '日）の平均は' + nf(Math.round(tk)) + 'kcal、休息日（' + rd.length + '日）は' + nf(Math.round(rk)) + 'kcalで、差は' + (df >= 0 ? '+' : '') + nf(df) + 'kcal。' +
-        (cheatN ? 'チート' + cheatN + '日は除いています。' : ''));
+        (cheatN ? 'チート' + cheatN + '日は除いています。' : '') +
+        (pfcMissN ? 'PFC未入力' + pfcMissN + '日は除いています。' : ''));
     }
     return lines;
   } catch (e) { return []; }
@@ -1795,17 +1831,14 @@ function onAchClick(e) {
    トップへは下タブの「トップ」で戻る。共通ページは他の全画面ページと同じ履歴レイヤー（戻るで閉じる） */
 let setEl = null, mealEl = null, editEl = null, fitEntered = false;
 function mealSumHtml(d) {
-  const ents = mealEntriesOn(d);
-  let tk = 0, tp = 0, tf = 0, tc = 0;
-  ents.forEach(e => e.items.forEach(it => { tk += mealItemKcal(it); tp += it.p; tf += it.f; tc += it.c; })); /* PFCは入力された量（食べた分）をそのまま合計 */
+  const tk = mealDayKcal(d);
+  const s = mealDayPfc(d); /* PFCは入力済み分だけ合計し、未入力は赤注記で示す（v381） */
   const bc = bodyCalc();
   const bar = (v, t) => '<div class="ml-bar"><i style="width:' + (t > 0 ? Math.min(100, v / t * 100) : 0) + '%"></i></div>';
+  const pf1 = (lb, has, v, t) => '<div class="ml-pf1"><span>' + lb + '</span>' + bar(v, t) + '<b>' + (has ? mlFmt1(v) : '—') + '/' + t + 'g</b></div>';
   return '<div class="ml-sum"><div class="ml-top"><div class="ml-slb">合計</div><div class="ml-kcal"><b>' + mlFmt(tk) + '</b> kcal' +
-    (bc ? ' <span>/ 目標 ' + mlFmt(bc.kcal) + ' kcal</span>' : '') + '</div><span class="ml-chev">›</span></div>' + (bc ? bar(tk, bc.kcal) : '') +
-    (bc ? '<div class="ml-pfc1">' +
-      '<div class="ml-pf1"><span>P</span>' + bar(tp, bc.pG) + '<b>' + mlFmt1(tp) + '/' + bc.pG + 'g</b></div>' +
-      '<div class="ml-pf1"><span>F</span>' + bar(tf, bc.fG) + '<b>' + mlFmt1(tf) + '/' + bc.fG + 'g</b></div>' +
-      '<div class="ml-pf1"><span>C</span>' + bar(tc, bc.cG) + '<b>' + mlFmt1(tc) + '/' + bc.cG + 'g</b></div></div>'
+    (bc ? ' <span>/ 目標 ' + mlFmt(bc.kcal) + ' kcal</span>' : '') + pfcNoteHtml(s) + '</div><span class="ml-chev">›</span></div>' + (bc ? bar(tk, bc.kcal) : '') +
+    (bc ? '<div class="ml-pfc1">' + pf1('P', s.hasP, s.p, bc.pG) + pf1('F', s.hasF, s.f, bc.fG) + pf1('C', s.hasC, s.c, bc.cG) + '</div>'
       : '<div class="ml-note">身体データ（プロフィール内）で体重を入れると、目標と比べて表示します</div>') + '</div>';
 }
 /* 完遂朱印（トップの「今日の部位」へ移動。部位の右に置き、1行目・2行目にまたがる大きさにする。出す条件は今までと同じ「今日のメニューを全完了したときだけ」） */
@@ -2226,7 +2259,8 @@ function microHtml() {
       return;
     }
     const k = byName[it.name];
-    if (!k) { unknown++; return; }
+    /* PFC・グラム未入力の品目は、辞書名と一致しても量が分からないので「含みません」側へ（v381） */
+    if (!k || !mealItemPfcComplete(it) || !(it.g > 0)) { unknown++; return; }
     eaten[it.name] = 1;
     k.mi.forEach((v, i) => { sums[i] += v * it.g / 100; });
   })));
@@ -2300,18 +2334,20 @@ function recordListHtml() {
    目標kcal・PFCは休息日で切り替えない。P達成率は休息日の平均P÷目標P（目標が計算できなければ出さない） */
 function restCompareCalc(endDs, pTarget) {
   const end = endDs || dstr(new Date());
-  const acc = { train: { n: 0, kcal: 0, p: 0, f: 0, c: 0, exS: 0, exC: 0 }, rest: { n: 0, kcal: 0, p: 0, f: 0, c: 0, exS: 0, exC: 0 }, unknown: 0, cheat: 0 };
+  const acc = { train: { n: 0, kcal: 0, p: 0, f: 0, c: 0, exS: 0, exC: 0 }, rest: { n: 0, kcal: 0, p: 0, f: 0, c: 0, exS: 0, exC: 0 }, unknown: 0, cheat: 0, pfcMiss: 0 };
   for (let i = 27; i >= 0; i--) {
     const d = shiftDate(end, -i);
     if (!mealEntriesOn(d).length) continue; /* 食事記録のある日だけ */
     if (cheatDays[d]) { acc.cheat++; continue; } /* チートデイは普段の食べ方ではないので比較から外す（運動消費の分母からも外れる。v380） */
+    const s = mealDayPfc(d);
+    if (!s.complete) { acc.pfcMiss++; continue; } /* PFC未入力の日は比較そのものから外す（完全日で統一。v381） */
     const kind = dayKind(d);
     if (kind === 'unknown') { if (d !== end) acc.unknown++; continue; } /* 今日（end）はトレするか未定なので不明に数えない（v377） */
     const a = acc[kind];
     a.n++;
     a.kcal += mealDayKcal(d);
     const ex = exerciseKcalOn(d); a.exS += ex.strength; a.exC += ex.cardio; /* 運動消費も食事記録のある同じ日だけ（分母は摂取と完全一致） */
-    mealEntriesOn(d).forEach(e => e.items.forEach(it => { a.p += it.p; a.f += it.f; a.c += it.c; }));
+    a.p += s.p; a.f += s.f; a.c += s.c;
   }
   const r10 = v => Math.round(v / 10) * 10; /* 運動消費は推定なので10kcal単位。内訳を丸めてから足し、合計と内訳を必ず一致させる */
   const avg = a => {
@@ -2322,7 +2358,7 @@ function restCompareCalc(endDs, pTarget) {
   const train = avg(acc.train), rest = avg(acc.rest);
   const enough = train.n >= 3 && rest.n >= 3; /* どちらか3日未満は平均が極端になるので比較を出さない */
   return {
-    train: train, rest: rest, unknown: acc.unknown, cheat: acc.cheat, enough: enough,
+    train: train, rest: rest, unknown: acc.unknown, cheat: acc.cheat, pfcMiss: acc.pfcMiss, enough: enough,
     diff: enough ? { kcal: rest.kcal - train.kcal, p: rest.p - train.p, f: rest.f - train.f, c: rest.c - train.c, ex: rest.ex.total - train.ex.total } : null, /* 運動消費差は表示値（丸めた合計）同士の差 */
     pRate: (enough && pTarget > 0) ? rest.p / pTarget * 100 : null
   };
@@ -2363,6 +2399,7 @@ function restCompareHtml() {
   }
   return '<div class="mh-sec rc-sec"><div class="mh-h">トレ日と休息日（直近28日）</div>' + body +
     (r.cheat > 0 ? '<div class="rc-note">チート' + r.cheat + '日は除いています</div>' : '') +
+    (r.pfcMiss > 0 ? '<div class="rc-note">PFC未入力' + r.pfcMiss + '日は除いています</div>' : '') +
     (r.unknown > 0 ? '<div class="rc-note">不明' + r.unknown + '日は比較に入れていません</div>' : '') + '</div>';
 }
 function renderMealHome() {
@@ -2495,19 +2532,19 @@ function hubMealHistoryHtml() {
   const t = dstr(new Date());
   const entries = mealEntriesOn(t);
   if (!entries.length) return '<div class="ml-empty">今日はまだ記録がない</div>';
-  let K = 0, P = 0, F = 0, C = 0;
-  entries.forEach(e => e.items.forEach(it => { K += it.kcal || 0; P += it.p || 0; F += it.f || 0; C += it.c || 0; }));
+  const dayItems = [];
+  entries.forEach(e => e.items.forEach(it => dayItems.push(it)));
+  const K = mealItemsKcal(dayItems), dayS = mealPfcSum(dayItems);
   const body = entries.map((e, i) => {
-    let k = 0, p = 0, f = 0, c = 0;
-    e.items.forEach(it => { k += it.kcal || 0; p += it.p || 0; f += it.f || 0; c += it.c || 0; });
+    const s = mealPfcSum(e.items);
     return '<div class="hub-ent"><span class="ml-no">' + (i + 1) + '</span>' +
-      '<span class="hist-vol">総kcal: ' + mlFmt(k) + ' kcal</span>' +
-      '<span class="hist-vol">総PFC: P' + Math.round(p) + ' F' + Math.round(f) + ' C' + Math.round(c) + '</span></div>';
+      '<span class="hist-vol">総kcal: ' + mlFmt(mealItemsKcal(e.items)) + ' kcal</span>' +
+      '<span class="hist-vol">総PFC: ' + pfcTripleText(s, ' ', Math.round, '') + pfcNoteHtml(s) + '</span></div>';
   }).join('');
   return '<div class="hub-hist"><button type="button" class="hist-row hub-histhd" onclick="hubHistToggle(\'meal\')">' +
     '<span class="hist-date">' + formatDate(t) + '</span>' +
     '<span class="hist-vol">総kcal: ' + mlFmt(K) + ' kcal</span>' +
-    '<span class="hist-vol">総PFC: P' + Math.round(P) + ' F' + Math.round(F) + ' C' + Math.round(C) + '</span>' +
+    '<span class="hist-vol">総PFC: ' + pfcTripleText(dayS, ' ', Math.round, '') + pfcNoteHtml(dayS) + '</span>' +
     '<span class="ex-toggle-icon hub-chev' + (hubAcc.meal ? ' is-open' : '') + '" id="hubMealHistIc"></span></button>' +
     '<div class="hub-histbd' + (hubAcc.meal ? ' show' : '') + '" id="hubMealHistBd">' + body + '</div></div>';
 }
@@ -2593,6 +2630,41 @@ let mealEditRecipe = -1;        /* フォームで編集中のマイレシピ番
 let mealRecipeWork = null;      /* レシピ編集の作業コピー {name, finished, items} */
 const mlFmt = n => Math.round(n).toLocaleString('ja-JP');
 const mlFmt1 = n => (Math.round(n * 10) / 10).toString();
+/* PFC未入力（v381）：品目の p/f/c が null＝不明。合計は入力済み分だけを出し、未入力の有無を一緒に持つ。
+   全画面でこの部品を使い、同じ数字を画面ごとに別計算しない */
+function mealItemPfcComplete(it) { return it.p !== null && it.f !== null && it.c !== null; }
+function mealPfcSum(items) {
+  const s = { p: 0, f: 0, c: 0, hasP: false, hasF: false, hasC: false, missP: false, missF: false, missC: false };
+  (items || []).forEach(it => {
+    if (it.p === null) s.missP = true; else { s.p += it.p; s.hasP = true; }
+    if (it.f === null) s.missF = true; else { s.f += it.f; s.hasF = true; }
+    if (it.c === null) s.missC = true; else { s.c += it.c; s.hasC = true; }
+  });
+  s.complete = !s.missP && !s.missF && !s.missC;
+  return s;
+}
+function mealDayPfc(d) {
+  const items = [];
+  mealEntriesOn(d).forEach(e => e.items.forEach(it => items.push(it)));
+  return mealPfcSum(items);
+}
+function pfcNoteText(s) {
+  const miss = [];
+  if (s.missP) miss.push('P');
+  if (s.missF) miss.push('F');
+  if (s.missC) miss.push('C');
+  if (!miss.length) return '';
+  return miss.length === 3 ? 'PFC未入力あり' : miss.join('・') + '未入力あり';
+}
+function pfcNoteHtml(s, sep) {
+  const t = pfcNoteText(s);
+  return t ? (sep === undefined ? ' ' : sep) + '<span class="pfc-miss">' + t + '</span>' : '';
+}
+/* 合計PFCの文字列。入力済みが1つもない栄養素は 0g でなく「—」にする */
+function pfcTripleText(s, sep, fmt, unit) {
+  const v = (has, n) => has ? fmt(n) + unit : '—';
+  return 'P' + v(s.hasP, s.p) + sep + 'F' + v(s.hasF, s.f) + sep + 'C' + v(s.hasC, s.c);
+}
 function mealMut(fn) { const ok = transact(['meals'], fn); if (!ok) window.alert('保存できませんでした'); return ok; }
 function mealPresetBody(pi) {
   const pr = mealStore.presets[pi];
@@ -2603,7 +2675,10 @@ function mealPresetBody(pi) {
 }
 function mealItemRows(items, delFn) {
   if (!items.length) return '';
-  return items.map((it, ii) => '<div class="ml-item"><span class="ml-fn">' + escapeHtml(it.name) + '</span><span class="ml-fa">' + escapeHtml(it.label) + '</span>' +
+  /* グラム不明（label空）は量表示なし。PFC未入力の品目だけ赤い小印を付ける（v381） */
+  return items.map((it, ii) => '<div class="ml-item"><span class="ml-fn">' + escapeHtml(it.name) + '</span>' +
+    (it.label ? '<span class="ml-fa">' + escapeHtml(it.label) + '</span>' : '') +
+    (mealItemPfcComplete(it) ? '' : '<span class="pfc-miss ml-miss">未入力あり</span>') +
     '<div class="ml-fk">' + mlFmt(mealItemKcal(it)) + ' <small>kcal</small></div>' +
     (delFn ? '<button type="button" class="ml-del" aria-label="この品目を削除" onclick="' + delFn + '(' + ii + ')">✕</button>' : '') + '</div>').join('');
 }
@@ -2618,14 +2693,20 @@ function recipeDictByName() {
 const mrRound = (v, d) => { const m = Math.pow(10, d); return Math.round(v * m) / m; };
 /* 材料合計から100gあたりの確定値を作る。完成重量が無ければ材料合計で割る。
    微量栄養素は辞書名と一致する材料だけ合算し、一致しない材料があれば一部不明にする */
+const RECIPE_INCOMPLETE_MSG = 'PFCやグラムが未入力の材料があるため、マイレシピに登録できません。材料をそろえてください';
+function recipeItemsComplete(items) {
+  return (items || []).length > 0 && items.every(it => mealItemPfcComplete(it) && it.g > 0);
+}
 function recipePer100(items, finishedG) {
+  /* 未入力材料が混ざると100gあたりの値が嘘になるため、ここでも弾く（v381） */
+  if (!recipeItemsComplete(items)) return null;
   const byName = recipeDictByName();
   let kcal = 0, pp = 0, ff = 0, cc = 0, totalG = 0, partial = false;
   const mi = MICRO_DEFS.map(() => 0);
   (items || []).forEach(it => {
-    kcal += Number(it.kcal) || 0; pp += Number(it.p) || 0; ff += Number(it.f) || 0; cc += Number(it.c) || 0; totalG += Number(it.g) || 0;
+    kcal += Number(it.kcal) || 0; pp += it.p; ff += it.f; cc += it.c; totalG += it.g;
     const k = byName[it.name];
-    if (k) k.mi.forEach((v, i) => { mi[i] += v * (Number(it.g) || 0) / 100; });
+    if (k) k.mi.forEach((v, i) => { mi[i] += v * it.g / 100; });
     else partial = true;
   });
   const denom = finishedG || totalG;
@@ -2648,6 +2729,7 @@ function recipeParseFinished(str) {
   return { ok: true, value: n };
 }
 function recipePreviewText(items, finishedStr) {
+  if (!recipeItemsComplete(items)) return RECIPE_INCOMPLETE_MSG;
   const fin = recipeParseFinished(finishedStr);
   if (!fin.ok) return '完成重量は1〜10000gで入れてください';
   const per = recipePer100(items, fin.value);
@@ -2701,13 +2783,14 @@ window.mealRecipeRegister = async function (pi) {
   if (!name) { window.alert('料理名を入れて'); return; }
   const fin = recipeParseFinished(mealRecipeRegDraft.finished);
   if (!fin.ok) { window.alert('完成重量は1〜10000gで入れてください'); return; }
+  if (!recipeItemsComplete(recipeRegItems(pi))) { window.alert(RECIPE_INCOMPLETE_MSG); return; }
   const recipes = mealRecipes();
   const dup = recipes.findIndex(r => r.name === name);
   if (dup < 0 && recipes.length >= 50) { window.alert('マイレシピは50件までです'); return; }
   if (dup >= 0 && !(await askConfirm('同じ名前のマイレシピがあります。上書きしますか？', '上書き'))) return;
   const items = JSON.parse(JSON.stringify(recipeRegItems(pi)));
   const per = recipePer100(items, fin.value);
-  if (!per) { window.alert('材料のグラムを入れてください'); return; }
+  if (!per) { window.alert(RECIPE_INCOMPLETE_MSG); return; }
   const recipe = { name: name, items: items, finishedG: fin.value,
     per100: { kcal: per.kcal, p: per.p, f: per.f, c: per.c, mi: per.mi, miPartial: per.miPartial } };
   const ok = mealMut(() => {
@@ -2861,8 +2944,10 @@ function renderMeal() {
     '<div class="ml-frow"><input id="mealName" aria-label="食品名" class="ml-namein" type="text" placeholder="食品名" autocomplete="off">' +
     '<span class="set-unit gin-unit"><input id="mealG" aria-label="グラム（g）" class="ml-gin" type="text" readonly inputmode="none"><i>g</i></span></div>' +
     '<div id="mealCand"></div>' +
-    '<div class="ml-cap">グラムを空にすると100gで計算します</div>' +
+    '<div class="ml-cap ml-cap-row"><span>kcalだけでも記録できます</span>' +
+    '<button type="button" class="ml-cap-help" onclick="showHelp(\'meals\')">入力方法はヘルプ ›</button></div>' +
     '<div class="ml-frow3">' +
+    '<div class="ml-pf"><span class="set-unit pf-unit kcal-unit"><i class="lb">kcal</i><input id="mealKcal" aria-label="カロリー（kcal）" type="text" readonly inputmode="none"></span></div>' +
     '<div class="ml-pf"><span class="set-unit pf-unit"><i class="lb">P</i><input id="mealP" aria-label="タンパク質（g）" type="text" readonly inputmode="none"><i>g</i></span></div>' +
     '<div class="ml-pf"><span class="set-unit pf-unit"><i class="lb">F</i><input id="mealF" aria-label="脂質（g）" type="text" readonly inputmode="none"><i>g</i></span></div>' +
     '<div class="ml-pf"><span class="set-unit pf-unit"><i class="lb">C</i><input id="mealC" aria-label="炭水化物（g）" type="text" readonly inputmode="none"><i>g</i></span></div></div>' +
@@ -2911,12 +2996,11 @@ function mealHistoryHtml() {
     '<button type="button" class="hist-pbtn"' + (mealHistDays >= dates.length ? ' disabled' : '') + ' onclick="mealHistStep(5)">＋ 5日</button></div>';
   h += '<div class="ml-note">記録の修正・削除は、トップのカレンダーで日付をタップ</div>';
   h += dates.slice(0, mealHistDays).map(d => {
-    let K = 0, P = 0, F = 0, C = 0;
-    mealStore.days[d].forEach(e => e.items.forEach(it => { K += it.kcal || 0; P += it.p || 0; F += it.f || 0; C += it.c || 0; }));
+    const s = mealDayPfc(d);
     return '<div class="hist-row">' +
       '<span class="hist-date">' + formatDate(d) + '</span>' +
-      '<span class="hist-vol">総kcal: ' + mlFmt(K) + ' kcal</span>' +
-      '<span class="hist-vol">総PFC: P' + Math.round(P) + ' F' + Math.round(F) + ' C' + Math.round(C) + '</span></div>';
+      '<span class="hist-vol">総kcal: ' + mlFmt(mealDayKcal(d)) + ' kcal</span>' +
+      '<span class="hist-vol">総PFC: ' + pfcTripleText(s, ' ', Math.round, '') + pfcNoteHtml(s) + '</span></div>';
   }).join('');
   return h;
 }
@@ -3047,15 +3131,51 @@ window.mealAddPreset = function () {
   }
 };
 window.mealDelDraftItem = function (ii) { if (mealDraft) { mealDraft.items.splice(ii, 1); renderMeal(); } };
+/* フォームの読み取り（v381）。空欄は文字列で判定し、PFC空欄は null（不明）、'0' は入力済み0。
+   戻り値：{empty:true}＝何も入っていない／{error:'name'|'kcal'}／{item}／
+   {confirm:{calc, manual, item, itemCalc}}＝手入力kcalをPFC計算が超えたので上書き確認が要る */
 function mealReadFormItem() {
-  const nameEl = document.getElementById('mealName');
-  const name = nameEl ? nameEl.value.trim() : '';
-  if (!name) return null;
-  const gv = parseFloat((document.getElementById('mealG') || {}).value);
-  const g = isFinite(gv) && gv > 0 ? Math.min(2000, gv) : 100;
-  const num = id => { const v = parseFloat((document.getElementById(id) || {}).value); return isFinite(v) && v > 0 ? v : 0; };
-  const pv = num('mealP'), fv = num('mealF'), cv = num('mealC');
-  return { name: name.slice(0, 60), kcal: Math.round((pv * 4 + fv * 9 + cv * 4) * 10) / 10, p: pv, f: fv, c: cv, g: g, label: g + 'g' };
+  const val = id => { const e = document.getElementById(id); return e ? e.value : ''; };
+  const name = val('mealName').trim();
+  const gStr = val('mealG'), kStr = val('mealKcal'), pStr = val('mealP'), fStr = val('mealF'), cStr = val('mealC');
+  const hasNums = [gStr, kStr, pStr, fStr, cStr].some(v => v !== '');
+  if (!name) return hasNums ? { error: 'name' } : { empty: true };
+  const numOrNull = s => { if (s === '') return null; const v = parseFloat(s); return isFinite(v) && v >= 0 ? v : null; };
+  const pv = numOrNull(pStr), fv = numOrNull(fStr), cv = numOrNull(cStr);
+  const pfcAll = pv !== null && fv !== null && cv !== null;
+  const gv = parseFloat(gStr);
+  const g = isFinite(gv) && gv > 0 ? Math.min(2000, gv) : 0; /* グラム空欄は不明（100g扱いは廃止） */
+  const base = { name: name.slice(0, 60), p: pv, f: fv, c: cv, g: g, label: g > 0 ? g + 'g' : '' };
+  if (kStr === '') {
+    if (!pfcAll) return { error: 'kcal' };
+    return { item: Object.assign({ kcal: Math.round((pv * 4 + fv * 9 + cv * 4) * 10) / 10 }, base) };
+  }
+  const manual = parseFloat(kStr);
+  const kcal = isFinite(manual) && manual >= 0 ? manual : 0;
+  const item = Object.assign({ kcal: kcal }, base);
+  /* 上書き確認は手入力kcalの時だけ（候補の自動kcalは辞書値とのずれで出さない） */
+  const kEl = document.getElementById('mealKcal');
+  const isManual = !!(kEl && kEl.dataset && kEl.dataset.manual === '1');
+  if (isManual && pfcAll) {
+    const calc = Math.round(pv * 4 + fv * 9 + cv * 4);
+    if (calc > kcal) return { confirm: { calc: calc, manual: kcal, item: item, itemCalc: Object.assign({}, item, { kcal: calc }) } };
+  }
+  return { item: item };
+}
+let mealFormBusy = false; /* 上書き確認中の二重タップ防止 */
+async function mealFormItemResolve() {
+  const r = mealReadFormItem();
+  if (r.empty) return { status: 'empty' };
+  if (r.error === 'name') { window.alert('食品名を入れて'); return { status: 'abort' }; }
+  if (r.error === 'kcal') { window.alert('kcalを入れてください（PFCが全部入っていれば自動計算します）'); return { status: 'abort' }; }
+  if (r.confirm) {
+    const v = await askChoice('PFCから計算すると' + mlFmt(r.confirm.calc) + 'kcalです。入力した' + mlFmt(r.confirm.manual) + 'kcalを上書きしますか？',
+      '上書きする', '入力したkcalのまま');
+    if (v === 'ok') return { status: 'item', item: r.confirm.itemCalc };
+    if (v === 'alt') return { status: 'item', item: r.confirm.item };
+    return { status: 'abort' }; /* 取りやめ：品目追加自体をやめてフォームに戻る */
+  }
+  return { status: 'item', item: r.item };
 }
 function mealPushFormItem(item) {
   if (mealEditEntry) { mealEditEntry.items.push(item); return true; }
@@ -3065,18 +3185,28 @@ function mealPushFormItem(item) {
   mealDraft.items.push(item);
   return true;
 }
-window.mealAddManual = function () {
-  const item = mealReadFormItem();
-  if (!item) { window.alert('食品名を入れて'); return; }
-  if (!mealPushFormItem(item)) return;
-  renderMeal();
+window.mealAddManual = async function () {
+  if (mealFormBusy) return;
+  mealFormBusy = true;
+  try {
+    const r = await mealFormItemResolve();
+    if (r.status === 'empty') { window.alert('食品名を入れて'); return; }
+    if (r.status !== 'item') return;
+    if (!mealPushFormItem(r.item)) return;
+    renderMeal();
+  } finally { mealFormBusy = false; }
 };
-window.mealFormDone = function () {
-  const nameEmpty = !(((document.getElementById('mealName') || {}).value || '').trim());
-  const hasNums = ['mealG', 'mealP', 'mealF', 'mealC'].some(id => ((document.getElementById(id) || {}).value || '') !== '');
-  if (nameEmpty && hasNums) { window.alert('食品名を入れて'); return; }
-  const item = mealReadFormItem();
-  if (item && !mealPushFormItem(item)) return;
+window.mealFormDone = async function () {
+  if (mealFormBusy) return;
+  mealFormBusy = true;
+  try {
+    await mealFormDoneInner();
+  } finally { mealFormBusy = false; }
+};
+async function mealFormDoneInner() {
+  const r = await mealFormItemResolve();
+  if (r.status === 'abort') return;
+  if (r.status === 'item' && !mealPushFormItem(r.item)) return;
   if (mealEditRecipe >= 0) {
     const ri = mealEditRecipe, wk = mealRecipeWork;
     if (!wk || !wk.items.length) { window.alert('食品が入ってない'); return; }
@@ -3086,7 +3216,7 @@ window.mealFormDone = function () {
     if (!fin.ok) { window.alert('完成重量は1〜10000gで入れてください'); return; }
     if (mealRecipes().some((r, i) => i !== ri && r.name === name)) { window.alert('同じ名前のマイレシピがあります'); return; }
     const per = recipePer100(wk.items, fin.value);
-    if (!per) { window.alert('材料のグラムを入れてください'); return; }
+    if (!per) { window.alert(RECIPE_INCOMPLETE_MSG); return; }
     const recipe = { name: name, items: wk.items, finishedG: fin.value,
       per100: { kcal: per.kcal, p: per.p, f: per.f, c: per.c, mi: per.mi, miPartial: per.miPartial } };
     if (!mealMut(() => { mealStore.recipes[ri] = recipe; })) { renderMeal(); return; }
@@ -3106,7 +3236,7 @@ window.mealFormDone = function () {
   }
   if (mealEditPreset >= 0) { const pi = mealEditPreset; const wk = mealEditWork; if (wk && !wk.items.length) { window.alert('食品が入ってない'); return; } if (wk && !mealMut(() => { mealStore.presets[pi].items = wk.items; })) { renderMeal(); return; } mealEditPreset = -1; mealEditWork = null; mealAcc = { e: -1, p: -1, pm: '' }; mealNewPreset = { name: '', items: [] }; renderMeal(); return; } /* 完了でもセット登録に残る（空の新規セットへ） */
   mealCommitDraft();
-};
+}
 window.mealDelNewPresetItem = function (ii) { if (mealNewPreset) { mealNewPreset.items.splice(ii, 1); renderMeal(); } };
 window.mealCommitDraft = function () {
   if (!mealDraft || !mealDraft.items.length) { window.alert('食品が入ってない'); return; }
@@ -3649,7 +3779,7 @@ timerSync();
    ・入力欄は readonly。タップで金枠ハイライト＋画面下にテンキー
    ・. は kg のときだけ有効（1回だけ／小数点以下は2桁まで）
    ・完了：kg → 同じ行の回へ移動（テンキーは開いたまま）／回・分 → 閉じる ===== */
-const PAD_SEL = '.weight-input, .reps-input, #cardioMinutes, #hiitWork, #hiitRest, #hiitRounds, #mealG, #mealP, #mealF, #mealC, #suppG, #stockTotal, #stockDaily, .mr-gin, .mr-fin, .smi-in';
+const PAD_SEL = '.weight-input, .reps-input, #cardioMinutes, #hiitWork, #hiitRest, #hiitRounds, #mealG, #mealKcal, #mealP, #mealF, #mealC, #suppG, #stockTotal, #stockDaily, .mr-gin, .mr-fin, .smi-in';
 const CARDIO_MAX = 1440;
 const padEl = document.createElement('div');
 padEl.id = 'numpad';
@@ -3671,11 +3801,11 @@ padEl.innerHTML =
   '<button type="button" class="np-k np-w2 np-ok" data-k="ok">完了</button>';
 document.body.appendChild(padEl);
 let padInput = null;
-const padKind = el => (el.id === 'stockTotal' || el.id === 'stockDaily') ? 'amt' : el.classList.contains('mr-fin') ? 'fg' : (el.id === 'mealG' || el.id === 'suppG' || el.classList.contains('mr-gin')) ? 'g' : (el.id === 'mealP' || el.id === 'mealF' || el.id === 'mealC') ? 'pfc' : el.classList.contains('smi-in') ? 'smi' : el.id === 'cardioMinutes' ? 'min' : el.id === 'bdKcal' ? 'kcal' : (el.id === 'hiitWork' || el.id === 'hiitRest') ? 'sec' : el.id === 'hiitRounds' ? 'round' : el.classList.contains('weight-input') ? 'kg' : 'rep';
+const padKind = el => (el.id === 'stockTotal' || el.id === 'stockDaily') ? 'amt' : el.classList.contains('mr-fin') ? 'fg' : (el.id === 'mealG' || el.id === 'suppG' || el.classList.contains('mr-gin')) ? 'g' : el.id === 'mealKcal' ? 'mealkcal' : (el.id === 'mealP' || el.id === 'mealF' || el.id === 'mealC') ? 'pfc' : el.classList.contains('smi-in') ? 'smi' : el.id === 'cardioMinutes' ? 'min' : el.id === 'bdKcal' ? 'kcal' : (el.id === 'hiitWork' || el.id === 'hiitRest') ? 'sec' : el.id === 'hiitRounds' ? 'round' : el.classList.contains('weight-input') ? 'kg' : 'rep';
 function padLimitOk(kind, str) {
   const n = parseFloat(str);
   if (!isFinite(n)) return false;
-  return kind === 'kg' ? n <= LIMITS.weight : kind === 'rep' ? n <= LIMITS.reps : kind === 'kcal' ? n <= 6000 : kind === 'sec' ? n <= 3600 : kind === 'round' ? n <= 99 : kind === 'g' ? n <= 2000 : kind === 'fg' ? n <= 10000 : kind === 'pfc' ? n <= 999 : kind === 'smi' ? n <= 99999 : kind === 'amt' ? n <= 999999 : n <= CARDIO_MAX;
+  return kind === 'kg' ? n <= LIMITS.weight : kind === 'rep' ? n <= LIMITS.reps : kind === 'mealkcal' ? n <= 20000 : kind === 'kcal' ? n <= 6000 : kind === 'sec' ? n <= 3600 : kind === 'round' ? n <= 99 : kind === 'g' ? n <= 2000 : kind === 'fg' ? n <= 10000 : kind === 'pfc' ? n <= 999 : kind === 'smi' ? n <= 99999 : kind === 'amt' ? n <= 999999 : n <= CARDIO_MAX;
 }
 function syncPad() {
   const dot = padEl.querySelector('[data-k="dot"]');
@@ -3745,6 +3875,10 @@ function padPress(k) {
       const row = padInput.closest('.set-row');
       const next = row && row.querySelector('.reps-input');
       if (next) { openPad(next); return; }
+    }
+    if (kind === 'mealkcal') {
+      const nx = document.getElementById('mealP');
+      if (nx) { openPad(nx); return; }
     }
     if (kind === 'pfc') {
       const nx = padInput.id === 'mealP' ? document.getElementById('mealF') : padInput.id === 'mealF' ? document.getElementById('mealC') : null;
@@ -4954,23 +5088,21 @@ function sheetHtml(d) {
   }
   h += '<div class="sh-sec">食事</div>';
   const ments = mealEntriesOn(d);
-  let mP = 0, mF = 0, mC = 0;
-  ments.forEach(e => e.items.forEach(it => { mP += it.p; mF += it.f; mC += it.c; }));
+  const dayS = mealDayPfc(d);
   if (ments.length) {
     h += '<div class="space-y-2">' + ments.map((e, ei) => {
-      let eP = 0, eF = 0, eC = 0;
-      e.items.forEach(it => { eP += it.p; eF += it.f; eC += it.c; });
+      const s = mealPfcSum(e.items);
       return '<div class="bg-gray-900 border border-gray-700 rounded-xl p-3" data-mid="' + ei + '">' +
         '<div class="flex justify-between items-center cursor-pointer select-none" onclick="toggleMealAccordion(this)">' +
-        '<div class="flex items-center gap-2"><span class="text-sm font-bold text-white">' + (ei + 1) + '</span><span class="text-xs text-white">' + mlFmt(mealItemsKcal(e.items)) + ' kcal</span><span class="text-xs text-white">（P' + mlFmt1(eP) + 'g/F' + mlFmt1(eF) + 'g/C' + mlFmt1(eC) + 'g）</span></div>' +
+        '<div class="flex items-center gap-2"><span class="text-sm font-bold text-white">' + (ei + 1) + '</span><span class="text-xs text-white">' + mlFmt(mealItemsKcal(e.items)) + ' kcal</span><span class="text-xs text-white">（' + pfcTripleText(s, '/', mlFmt1, 'g') + pfcNoteHtml(s, '・') + '）</span></div>' +
         '<div class="flex items-center gap-2">' +
         '<button type="button" onclick="event.stopPropagation(); sheetMealEdit(' + ei + ')" class="ex-edit">編集</button>' +
         '<button type="button" onclick="event.stopPropagation(); sheetDelMealEntry(\'' + d + '\', ' + ei + ')" class="del-x p-1" aria-label="この食事記録を削除">✕</button><span class="text-xs text-gray-400 ex-toggle-icon">▼</span></div></div>' +
         '<div class="ex-content hidden mt-2 pt-2 border-t border-gray-800 space-y-1">' +
-        e.items.map(it => '<div class="flex justify-between items-start gap-2"><span class="text-xs text-gray-300 flex-1 min-w-0">' + escapeHtml(it.name) + '（' + escapeHtml(it.label || '') + '） <span class="text-gray-500 whitespace-nowrap">P' + mlFmt1(it.p) + 'g/F' + mlFmt1(it.f) + 'g/C' + mlFmt1(it.c) + 'g</span></span><span class="text-xs text-gray-500 shrink-0">' + mlFmt(mealItemKcal(it)) + '</span></div>').join('') +
+        e.items.map(it => '<div class="flex justify-between items-start gap-2"><span class="text-xs text-gray-300 flex-1 min-w-0">' + escapeHtml(it.name) + (it.label ? '（' + escapeHtml(it.label) + '）' : '') + ' <span class="text-gray-500 whitespace-nowrap">' + pfcTripleText(mealPfcSum([it]), '/', mlFmt1, 'g') + '</span></span><span class="text-xs text-gray-500 shrink-0">' + mlFmt(mealItemKcal(it)) + '</span></div>').join('') +
         '</div></div>';
     }).join('') + '</div>' +
-      '<div class="sh-meal-total">合計 ' + mlFmt(mealDayKcal(d)) + ' kcal（P' + mlFmt1(mP) + 'g/F' + mlFmt1(mF) + 'g/C' + mlFmt1(mC) + 'g）</div>';
+      '<div class="sh-meal-total">合計 ' + mlFmt(mealDayKcal(d)) + ' kcal（' + pfcTripleText(dayS, '/', mlFmt1, 'g') + pfcNoteHtml(dayS, '・') + '）</div>';
   } else {
     h += '<div class="hm-sub">記録なし</div>';
   }
@@ -6612,7 +6744,9 @@ window.PPLTest = {
   sanitizeCardios: (typeof sanitizeCardios === 'function') ? sanitizeCardios : null,
   sanitizeHiitDays: (typeof sanitizeHiitDays === 'function') ? sanitizeHiitDays : null,
   sanitizeMeals: (typeof sanitizeMeals === 'function') ? sanitizeMeals : null,
-  recipePer100: recipePer100, recipePortionItem: recipePortionItem, recipeParseFinished: recipeParseFinished, microHtml: microHtml, setMicroMode: function (m) { miMode = (m === 'avg') ? 'avg' : 'today'; },
+  recipePer100: recipePer100, recipePortionItem: recipePortionItem, recipeParseFinished: recipeParseFinished, recipePreviewText: recipePreviewText, recipeItemsComplete: recipeItemsComplete, microHtml: microHtml, setMicroMode: function (m) { miMode = (m === 'avg') ? 'avg' : 'today'; },
+  mealPfcSum: mealPfcSum, mealDayPfc: mealDayPfc, pfcNoteText: pfcNoteText, mealSumHtml: mealSumHtml, mealItemRows: mealItemRows,
+  mealHistoryHtml: mealHistoryHtml, hubMealHistoryHtml: hubMealHistoryHtml, mealReadFormItem: mealReadFormItem, /* 診断用：PFC未入力（v381） */
   mealDayKcal: (typeof mealDayKcal === 'function') ? mealDayKcal : null,
   hiitSeconds: (typeof hiitSeconds === 'function') ? hiitSeconds : null,
   hiitNextInfo: hiitNextInfo, hiitMoveFontSize: hiitMoveFontSize, hiitSecFontRatio: hiitSecFontRatio, /* 診断用：HIIT全画面の次表示と動き名サイズ（v362） */
@@ -6779,6 +6913,9 @@ function mcFill(){
   const r1 = v => (Math.round(v * gram / 10) / 10).toString();
   const set = (id, v) => { const e = document.getElementById(id); if (e) e.value = v; };
   set('mealP', r1(mcSel.p)); set('mealF', r1(mcSel.f)); set('mealC', r1(mcSel.c));
+  /* kcal欄にも辞書kcalのグラム換算値を自動値として入れる（手入力の印は消す。v381） */
+  const kEl = document.getElementById('mealKcal');
+  if (kEl) { kEl.value = String(Math.round(mcSel.kcal * gram / 100)); kEl.dataset.manual = ''; }
 }
 function mcSelect(k){
   const nameEl = document.getElementById('mealName');
@@ -6800,7 +6937,13 @@ document.addEventListener('input', e => {
     if (!q){ const el = document.getElementById('mealCand'); if (el) el.innerHTML = ''; return; }
     mcRenderCand(mcSearch(q).slice(0, 40));
   } else if (t.id === 'mealG'){
-    if (mcLinked) mcFill();
+    if (mcLinked) {
+      if (t.value === '') mcLinked = false; /* グラムを空にしたら連動解除。表示中のkcal・PFCをそのまま品目の値とする（v381） */
+      else mcFill();
+    }
+  } else if (t.id === 'mealKcal'){
+    t.dataset.manual = '1'; /* 手入力kcalの印（上書き確認はこの時だけ出す） */
+    if (mcLinked) mcLinked = false; /* kcalを手直ししたら連動を切る */
   } else if (t.id === 'mealP' || t.id === 'mealF' || t.id === 'mealC'){
     if (mcLinked) mcLinked = false; /* PFCを手直ししたら連動を切る（手で入れた値を守る） */
   }

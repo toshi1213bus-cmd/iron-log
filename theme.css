@@ -1372,6 +1372,11 @@ body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 .ml-namein{flex:1; min-width:0; height:44px; border: 1px solid transparent; border-radius: 6px; background: linear-gradient(var(--bg), var(--bg)) padding-box, linear-gradient(180deg, var(--gold-hi), var(--gold-lo)) border-box; color:var(--text); font-size:15px; padding:0 10px; outline:none; text-align:center; transition:border-color .28s ease, box-shadow .28s ease;}
 .ml-gin{width:100%; height:44px; border: 1px solid transparent; border-radius: 6px; background: linear-gradient(var(--bg), var(--bg)) padding-box, linear-gradient(180deg, var(--gold-hi), var(--gold-lo)) border-box; color:var(--text); font-size:15px; padding:0 20px 0 8px; text-align:center; outline:none; font-variant-numeric:tabular-nums; transition:border-color .28s ease, box-shadow .28s ease;}
 .ml-cap{font-size:11px; color:var(--muted); margin:10px 0 12px;} /* v347: 説明文の上下余白 */
+.ml-cap-row{display:flex; align-items:center; justify-content:space-between; gap:8px;} /* v381: 補助文字1行（左＝案内、右＝ヘルプ） */
+.ml-cap-help{flex:none; background:none; border:none; color:var(--muted); font-size:11px; white-space:nowrap; cursor:pointer; padding:8px 0 8px 8px; margin:-8px 0;} /* 当たり判定だけ広げ、行の高さは変えない */
+.pfc-miss{color:var(--np-red); font-size:11px; white-space:nowrap;} /* v381: PFC未入力の赤注記（11px） */
+.ml-kcal .pfc-miss{font-size:11px;} /* トップ合計行の span 12px より優先して11pxに保つ */
+.ml-miss{flex:none;} /* 品目行の未入力小印 */
 .smi-chips{display:grid; grid-template-columns:repeat(5,1fr); gap:6px; margin:2px 0 4px;} /* v347: 412px前後で5個×2行に固定（最終行に食物繊維だけ残らない） */
 .smi-chip{background:transparent; border:1px solid var(--line); border-radius:999px; color:var(--muted); font-size:11px; padding:6px 0; text-align:center; white-space:nowrap; cursor:pointer;}
 @media (max-width:395px){ .smi-chips{display:flex; flex-wrap:wrap;} .smi-chip{font-size:12px; padding:6px 10px;} } /* v347: 狭い画面（360px等）は従来の折り返しに戻す */
@@ -1379,10 +1384,14 @@ body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 .smi-row{display:flex; align-items:center; gap:8px; margin-top:6px;}
 .smi-lb{flex:1; font-size:14px;}
 .smi-unit{width:128px; flex:none;}
-.ml-frow3{display:flex; gap:8px; margin-bottom:2px;}
+.ml-frow3{display:flex; gap:8px; margin-bottom:2px;} /* v381: kcal・P・F・Cの4欄 */
 .ml-pf{flex:1; display:flex; align-items:center; gap:6px; min-width:0;}
 .set-unit i.lb{left:10px; right:auto;} /* v347: P・F・Cラベルを入力欄の中の左へ（gと左右対称） */
-.ml-pf input{width:100%; height:48px; border: 1px solid transparent; border-radius: 6px; background: linear-gradient(var(--bg), var(--bg)) padding-box, linear-gradient(180deg, var(--gold-hi), var(--gold-lo)) border-box; color:var(--text); font-size:15px; padding:0 22px 0 24px; text-align:right; outline:none; font-variant-numeric:tabular-nums; transition:border-color .28s ease, box-shadow .28s ease;}
+.ml-frow3 .set-unit i{right:7px;} /* v381: 4欄化で内側余白を詰める（360px実測） */
+.ml-frow3 .set-unit i.lb{left:7px;}
+.ml-pf input{width:100%; height:48px; border: 1px solid transparent; border-radius: 6px; background: linear-gradient(var(--bg), var(--bg)) padding-box, linear-gradient(180deg, var(--gold-hi), var(--gold-lo)) border-box; color:var(--text); font-size:15px; padding:0 18px 0 20px; text-align:right; outline:none; font-variant-numeric:tabular-nums; transition:border-color .28s ease, box-shadow .28s ease;}
+.ml-pf input#mealKcal{padding:0 7px 0 35px;} /* kcalラベル分の左余白 */
+.kcal-unit i.lb{font-size:11px;}
 #mealSuppTab .ml-draft .ml-bd{padding-left:0; padding-right:0;} /* サプリ：フォームの行を＋プリセットと同幅に */
 #mealSuppTab .ml-draft .ml-hd{padding-left:0; padding-right:0;} /* サプリ：日付も入力欄の左端に揃える */
 .ml-foot{margin-top:24px; font-size:10px; color:var(--muted); line-height:1.7;}

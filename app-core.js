@@ -92,7 +92,7 @@ const LOCK_MS = 700;
    ・項目の追加は「任意項目（無いデータでも読み込める形）」で行い、版番号は上げない
    ・版番号を上げるのは、既存項目の意味や型を変える／必須項目を増やすなど、古い版では正しく読めなくなる変更の時だけ
    ・読み込み側は知らない項目を無視し、自分より新しい版のデータは受け付けない（現在の実装のまま） */
-const BACKUP_VERSION = 1;
+const BACKUP_VERSION = 2; /* v381：PFC未入力（null）・グラム不明（g:0）の品目を含むため版上げ。旧版アプリでは復元を拒否して品目落ちを防ぐ */
 let storageWarn = false;
 
 /* ===================== 共通ユーティリティ ===================== */
@@ -166,8 +166,10 @@ function restoreRaw(key, raw) {
    ・自分より新しい番号（未来版）のときは、知らない項目を落として上書き破壊しないよう
      記録の保存を止める（読み取り専用。バックアップ書き出しは可） */
 const SCHEMA_KEY = 'simple_schema_version';
-const SCHEMA_VERSION = 1;
-const SCHEMA_STEPS = {}; /* 例：2: { keys: ['simple_workouts'], run: () => { ... } } は版2→3の段 */
+const SCHEMA_VERSION = 2; /* v381：食事品目のPFC不明=null・グラム不明=g:0 を許容する形へ（旧形式は新形式の部分集合） */
+const SCHEMA_STEPS = {
+  1: { keys: [], run: () => {} } /* 版1→2：変換なし（旧データはそのまま読める）。番号だけ進め、旧版アプリでは読み取り専用で守る */
+};
 let schemaFuture = false; /* 未来版の記録を読んでいる（保存停止中） */
 let schemaWarnMsg = ''; /* 起動後に extras.js が表示する警告文（未来版／壊れた番号／変換失敗） */
 function migrateStorage() {
@@ -467,7 +469,7 @@ function sanitizeHiitDays(raw, stat) {
   return out.sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0);
 }
 /* 食事（simple_meals：{ presets: [{items:[...]}], recipes: [{name, items, finishedG, per100}], days: { 'YYYY-MM-DD': [{items:[...]}] } }）の検証。
-   食品1件 = { name, kcal, p, f, c（食べた量分）, g（グラム）, label（表示用の量） }。
+   食品1件 = { name, kcal, p, f, c（食べた量分。未入力は null＝不明、0とは区別する v381）, g（グラム。不明は0）, label（表示用の量。不明は''） }。
    マイレシピから記録した1件は任意で mi（微量栄養素9種・食べた量分）と miPartial（一部不明）を持つ。
    プリセットは空でも残す（作りかけの置き場）。その日の登録は食品が1つ以上あるものだけ残す。
    旧データ（recipes・mi 無し）は空配列・無しとしてそのまま読める */
@@ -487,11 +489,15 @@ function sanitizeMealItems(raw, stat) {
   raw.slice(0, 60).forEach(x => {
     if (!x || typeof x !== 'object') { if (stat) stat.skipped++; return; }
     const name = typeof x.name === 'string' ? x.name.trim().slice(0, 60) : '';
-    const kcal = Number(x.kcal), pp = Number(x.p), ff = Number(x.f), cc = Number(x.c), g = Math.round(Number(x.g));
+    const kcal = Number(x.kcal);
     if (!name || !isFinite(kcal) || kcal < 0 || kcal > 20000) { if (stat) stat.skipped++; return; } /* 入力上限（PFC各999→最大16983kcal）と揃える */
-    if (!isFinite(g) || g < 1 || g > 5000) { if (stat) stat.skipped++; return; }
-    const nn = v => isFinite(v) ? Math.min(999, Math.max(0, v)) : 0; /* PFCは食べた量分をそのまま入れるので上限は緩め */
-    const item = { name: name, kcal: kcal, p: nn(pp), f: nn(ff), c: nn(cc), g: g, label: typeof x.label === 'string' && x.label ? x.label.slice(0, 24) : g + 'g' };
+    /* PFC不明は null（v381）。数値だけ入力済みとして残し、不正値は嘘の0にせず null（不明）に寄せる */
+    const nn = v => (typeof v === 'number' && isFinite(v)) ? Math.min(999, Math.max(0, v)) : null;
+    /* グラム不明は g:0・label:''（v381）。不正なグラムでも品目（kcal記録）は落とさない */
+    const gv = Math.round(Number(x.g));
+    const g = (isFinite(gv) && gv >= 1 && gv <= 5000) ? gv : 0;
+    const item = { name: name, kcal: kcal, p: nn(x.p), f: nn(x.f), c: nn(x.c), g: g,
+      label: g > 0 ? (typeof x.label === 'string' && x.label ? x.label.slice(0, 24) : g + 'g') : '' };
     const mi = sanitizeMi(x.mi);
     if (mi) { item.mi = mi; if (x.miPartial === true) item.miPartial = true; }
     out.push(item);
@@ -510,7 +516,9 @@ function sanitizeRecipes(raw, stat) {
     const mi = per ? sanitizeMi(per.mi) : null;
     const num = v => { const n = Number(v); return isFinite(n) && n >= 0 && n <= 20000 ? n : null; };
     const kcal = per ? num(per.kcal) : null, pp = per ? num(per.p) : null, ff = per ? num(per.f) : null, cc = per ? num(per.c) : null;
-    if (!name || !items.length || !mi || kcal === null || pp === null || ff === null || cc === null || pp > 999 || ff > 999 || cc > 999 || seen[name]) { if (stat) stat.skipped++; return; }
+    /* 材料にPFC・グラム未入力が混ざるレシピは、100gあたりの値が嘘になるため残さない（v381） */
+    const itemsComplete = items.every(it => it.p !== null && it.f !== null && it.c !== null && it.g > 0);
+    if (!name || !items.length || !itemsComplete || !mi || kcal === null || pp === null || ff === null || cc === null || pp > 999 || ff > 999 || cc > 999 || seen[name]) { if (stat) stat.skipped++; return; }
     seen[name] = 1;
     const fg = Math.round(Number(m.finishedG));
     out.push({ name: name, items: items, finishedG: (m.finishedG !== null && m.finishedG !== undefined && isFinite(fg) && fg >= 1 && fg <= 10000) ? fg : null,

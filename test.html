@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v380';
+const APP_VER = 'v381';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 21249, hash: 'a77d6d9a7696' },
-  { name: 'app-core.js', size: 100025, hash: '45102167854b' },
+  { name: 'app-core.js', size: 100933, hash: 'dec8d4dc9872' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras.js', size: 604722, hash: 'a65485985947' },
-  { name: 'theme.css', size: 195665, hash: '2e84ce536687' },
+  { name: 'extras.js', size: 613736, hash: '2e6179db03f3' },
+  { name: 'theme.css', size: 196605, hash: 'ff00be9bd9c9' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: '75ab553dc579' }
+  { name: 'sw.js', size: 7799, hash: '775acd921238' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -252,12 +252,12 @@ async function main() {
     T.ensureDailySnapshot();
     return T.loadSnaps().length === 1;
   });
-  test('保存形式の番号付け（キー無し→1、既存キーは不変）', () => {
+  test('保存形式の番号付け（キー無し→2、既存キーは不変）', () => {
     localStorage.removeItem('simple_schema_version');
     localStorage.removeItem('simple_schema_version_broken');
     const before = dumpStorage();
     T.migrateStorage();
-    if (localStorage.getItem('simple_schema_version') !== '1') return false;
+    if (localStorage.getItem('simple_schema_version') !== '2') return false;
     if (T.schemaState().future) return false;
     const after = dumpStorage();
     return Object.keys(before).every(k => after[k] === before[k]) &&
@@ -280,7 +280,7 @@ async function main() {
     T.ensureDailySnapshot();
     const stopped = T.schemaState().future === true && ok === false && !called && alerted === 1 &&
       JSON.stringify(dumpStorage()) === before;
-    localStorage.setItem('simple_schema_version', '1');
+    localStorage.setItem('simple_schema_version', '2');
     T.migrateStorage(); /* 後続の診断のために通常状態へ戻す */
     return stopped && T.schemaState().future === false;
   });
@@ -288,13 +288,13 @@ async function main() {
     localStorage.removeItem('simple_schema_version_broken');
     localStorage.setItem('simple_schema_version', 'abc{');
     T.migrateStorage();
-    const ok = localStorage.getItem('simple_schema_version') === '1' &&
+    const ok = localStorage.getItem('simple_schema_version') === '2' &&
       localStorage.getItem('simple_schema_version_broken') === 'abc{' &&
       T.schemaState().warn !== '' && T.schemaState().future === false;
     T.migrateStorage();
     return ok && T.schemaState().warn === '';
   });
-  test('旧バックアップ復元後に保存形式の番号が1になる', async () => {
+  test('旧バックアップ復元後に保存形式の番号が2になる', async () => {
     localStorage.removeItem('simple_schema_version');
     const origAsk = W.askConfirm;
     W.askConfirm = () => Promise.resolve(true);
@@ -302,7 +302,7 @@ async function main() {
     try {
       el.value = JSON.stringify([{ id: 'q9', name: 'スクワット', dateStr: iso(0), setList: [{ weight: 60, reps: 5 }] }]); /* 版番号なしの旧形式（配列のみ） */
       await W.importFromJsonText();
-      const ok = localStorage.getItem('simple_schema_version') === '1' &&
+      const ok = localStorage.getItem('simple_schema_version') === '2' &&
         T.data().workouts.length === 1 && T.data().workouts[0].name === 'スクワット';
       T.swap(fx);
       return ok;
@@ -1336,7 +1336,7 @@ async function main() {
   test('バックアップに部位対応が含まれる', () => {
     T.swap({ ...fx, muscleData: { 'ベンチプレス': { chest: 1, triceps: 0.5 } } });
     const d = T.buildBackupData();
-    const ok = d.version === 1 && eq(d.muscle, { 'ベンチプレス': { chest: 1, triceps: 0.5 } });
+    const ok = d.version === 2 && eq(d.muscle, { 'ベンチプレス': { chest: 1, triceps: 0.5 } });
     T.swap({ ...fx, muscleData: {} });
     return ok;
   });
@@ -2205,7 +2205,9 @@ async function main() {
     W.enterMealMode('record');
     one(doc.getElementById('mealBody'), 'meals');
     const mealTxt = doc.getElementById('mealBody').textContent;
-    if (!mealTxt.includes('グラムを空にすると100gで計算します')) throw new Error('食事のグラム空欄の1行がありません');
+    if (!mealTxt.includes('kcalだけでも記録できます') || !mealTxt.includes('入力方法はヘルプ')) throw new Error('食事の補助文字1行がありません');
+    if (mealTxt.includes('グラムを空にすると100gで計算します')) throw new Error('食事の旧グラム説明が残っています');
+    if (!doc.getElementById('mealKcal')) throw new Error('kcal欄がありません');
     if (mealTxt.includes('食品名を打つと候補が出ます')) throw new Error('食事の旧説明が残っています');
     W.mealTab('supp');
     one(doc.getElementById('mealSuppTab'), 'supp');
@@ -2545,7 +2547,7 @@ async function main() {
     T.swap({ workouts: [{ id: 'q1', name: 'ベンチプレス', dateStr: iso(0), setList: [{ weight: 40, reps: 10 }] }],
              cardios: [], dayPplMap: {}, goalsData: {}, hiitDays: [], restDays: rd });
     const b = T.buildBackupData();
-    let ok = b.version === 1 && eq(b.restDays, rd);
+    let ok = b.version === 2 && eq(b.restDays, rd);
     const origAsk = W.askConfirm;
     W.askConfirm = () => Promise.resolve(true);
     const el = W.document.getElementById('importText');
@@ -2639,7 +2641,7 @@ async function main() {
     T.swap({ workouts: [{ id: 'q1', name: 'ベンチプレス', dateStr: iso(0), setList: [{ weight: 40, reps: 10 }] }],
              cardios: [], dayPplMap: {}, goalsData: {}, hiitDays: [], restDays: {}, cheatDays: cd });
     const b = T.buildBackupData();
-    ok = ok && b.version === 1 && eq(b.cheatDays, cd);
+    ok = ok && b.version === 2 && eq(b.cheatDays, cd);
     const origAsk = W.askConfirm;
     W.askConfirm = () => Promise.resolve(true);
     const el = W.document.getElementById('importText');
@@ -2689,6 +2691,148 @@ async function main() {
       && !JSON.stringify(cand).includes('チートミール');
     T.swap({ ...fx, cheatDays: {} });
     return ok;
+  });
+
+  /* ===== PFC未入力記録（v381） ===== */
+  test('食事品目の検証（PFC不明null・グラム不明0・不正値は不明へ）', () => {
+    const out = T.sanitizeMeals({ presets: [], days: { [iso(-1)]: [{ items: [
+      { name: '外食', kcal: 800, p: null, f: null, c: null, g: 0, label: '100g' },
+      { name: 'Pだけ', kcal: 500, p: 35, f: 'x', g: 'bad', label: '謎' },
+      { name: '旧形式', kcal: 156, p: 2.5, f: 0.3, c: 37.1, g: 150, label: '150g' },
+      { name: '明示0', kcal: 10, p: 0, f: 0, c: 0, g: 10 }
+    ] }] } });
+    const items = out.days[iso(-1)][0].items;
+    return items.length === 4 &&
+      items[0].p === null && items[0].g === 0 && items[0].label === '' &&
+      items[1].p === 35 && items[1].f === null && items[1].c === null && items[1].g === 0 && items[1].label === '' &&
+      items[2].p === 2.5 && items[2].g === 150 && items[3].p === 0;
+  });
+  test('保存形式の版1→2（変換なしで番号だけ進む）', () => {
+    localStorage.setItem('simple_schema_version', '1');
+    T.migrateStorage();
+    return localStorage.getItem('simple_schema_version') === '2' && T.schemaState().version === 2 && !T.schemaState().future;
+  });
+  test('バックアップ版2と未入力品目の往復（未来版は拒否）', async () => {
+    const meals = { presets: [], recipes: [], days: { [iso(-1)]: [{ items: [{ name: '外食', kcal: 800, p: null, f: null, c: null, g: 0, label: '' }] }] } };
+    T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {}, mealStore: meals, cheatDays: {} });
+    const b = T.buildBackupData();
+    const back = T.sanitizeMeals(JSON.parse(JSON.stringify(b.meals)));
+    let ok = b.version === 2 && eq(back.days[iso(-1)][0].items, meals.days[iso(-1)][0].items);
+    const origAsk = W.askConfirm, origAlert = W.alert;
+    let alerted = '';
+    W.askConfirm = () => Promise.resolve(true);
+    W.alert = function (m) { alerted = String(m); };
+    const el = W.document.getElementById('importText');
+    try {
+      el.value = JSON.stringify({ version: 3, workouts: [], cardios: [], dayPplMap: {} });
+      await W.importFromJsonText();
+      ok = ok && alerted.includes('新しい版');
+      el.value = JSON.stringify({ version: 1, workouts: [], cardios: [], dayPplMap: {},
+        meals: { presets: [], days: { [iso(-2)]: [{ items: [{ name: '旧', kcal: 100, p: 5, f: 2, c: 10, g: 50, label: '50g' }] }] } } });
+      await W.importFromJsonText();
+      ok = ok && T.data().workouts.length === 0; /* 版1バックアップも復元できる */
+    } finally { W.askConfirm = origAsk; W.alert = origAlert; if (el) el.value = ''; }
+    T.swap({ ...fx, mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
+    return ok;
+  });
+  test('食事フォームの読み取り（kcalのみ・Pのみ・自動計算・手入力優先・明示0）', () => {
+    W.enterMealMode('record');
+    const doc = W.document;
+    const set = (id, v) => { doc.getElementById(id).value = v; };
+    const form = (name, g, k, p, f, c, manual) => {
+      set('mealName', name); set('mealG', g); set('mealKcal', k); set('mealP', p); set('mealF', f); set('mealC', c);
+      doc.getElementById('mealKcal').dataset.manual = manual ? '1' : '';
+      return T.mealReadFormItem();
+    };
+    let r = form('外食ラーメン', '', '800', '', '', '', true);
+    let ok = r.item && r.item.kcal === 800 && r.item.p === null && r.item.g === 0 && r.item.label === '';
+    r = form('サラダチキン', '', '120', '25', '', '', true);
+    ok = ok && r.item.p === 25 && r.item.f === null && r.item.c === null;
+    r = form('手入力', '150', '', '10', '5', '20', false);
+    ok = ok && r.item.kcal === 165 && r.item.g === 150 && r.item.label === '150g';
+    r = form('表記優先', '', '300', '10', '5', '20', true); /* PFC計算165 < 入力300：確認なしで手入力 */
+    ok = ok && r.item && r.item.kcal === 300;
+    r = form('明示0', '', '0', '0', '0', '0', true);
+    ok = ok && r.item && r.item.p === 0 && r.item.kcal === 0;
+    r = form('kcal不足', '', '', '10', '', '', false);
+    ok = ok && r.error === 'kcal';
+    r = form('', '', '100', '', '', '', true);
+    ok = ok && r.error === 'name';
+    return ok;
+  });
+  test('上書き確認の条件（手入力で超えた時だけ・候補の自動値では出ない）', () => {
+    const doc = W.document;
+    const set = (id, v) => { doc.getElementById(id).value = v; };
+    set('mealName', '丼'); set('mealG', ''); set('mealKcal', '100'); set('mealP', '10'); set('mealF', '5'); set('mealC', '20');
+    doc.getElementById('mealKcal').dataset.manual = '1';
+    let r = T.mealReadFormItem();
+    let ok = !!r.confirm && r.confirm.calc === 165 && r.confirm.manual === 100 && r.confirm.itemCalc.kcal === 165;
+    doc.getElementById('mealKcal').dataset.manual = ''; /* 候補の自動kcal相当 */
+    r = T.mealReadFormItem();
+    ok = ok && r.item && r.item.kcal === 100 && !r.confirm;
+    set('mealKcal', '165'); doc.getElementById('mealKcal').dataset.manual = '1'; /* 同値では出さない */
+    r = T.mealReadFormItem();
+    return ok && r.item && !r.confirm;
+  });
+  test('マイレシピは未入力材料で登録できない（プレビュー・換算・完全材料は可）', () => {
+    const bad = [{ name: '外食', kcal: 800, p: null, f: null, c: null, g: 0, label: '' }];
+    const badG = [{ name: '鶏', kcal: 100, p: 20, f: 2, c: 0, g: 0, label: '' }];
+    const good = [{ name: '鶏', kcal: 100, p: 20, f: 2, c: 0, g: 100, label: '100g' }];
+    return T.recipePer100(bad, null) === null && T.recipePer100(badG, null) === null &&
+      T.recipePreviewText(bad, '').includes('登録できません') &&
+      T.recipePer100(good, null).kcal === 100 && !T.recipeItemsComplete(bad) && T.recipeItemsComplete(good);
+  });
+  test('未入力の表示（トップ注記・日シートのダッシュ・履歴・品目行の小印）', () => {
+    const meals = { presets: [], recipes: [], days: { [iso(0)]: [{ items: [
+      { name: '外食ラーメン', kcal: 800, p: 35, f: null, c: null, g: 0, label: '' },
+      { name: 'ごはん', kcal: 156, p: 2.5, f: 0.3, c: 37.1, g: 150, label: '150g' }
+    ] }] } };
+    T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {}, mealStore: meals, cheatDays: {},
+             bodyData: { heightCm: 170, age: 35, sex: 'm', kcalManual: 2300 }, weightData: [{ d: iso(0), kg: 70 }] });
+    const top = T.mealSumHtml(iso(0));
+    const sheet = T.sheetHtml(iso(0));
+    const hist = T.mealHistoryHtml();
+    const hub = T.hubMealHistoryHtml();
+    const rows = T.mealItemRows(meals.days[iso(0)][0].items, null);
+    const ok = top.includes('pfc-miss') && top.includes('F・C未入力あり') &&
+      sheet.includes('F—/C—') && sheet.includes('F・C未入力あり') && !sheet.includes('外食ラーメン（') &&
+      hist.includes('F・C未入力あり') && hub.includes('F・C未入力あり') &&
+      rows.includes('未入力あり') && !rows.includes('外食ラーメン</span><span class="ml-fa">');
+    T.swap({ ...fx, mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
+    return ok;
+  });
+  test('分析は完全日だけ（平均・達成率・比較・完全日0日・kcal平均は全日）', () => {
+    const meals = { days: {} }, workouts = [], rd = {};
+    const full = (ds, kcal) => { meals.days[ds] = [{ items: [{ name: 'x', kcal: kcal, p: 100, f: 50, c: 250, g: 400, label: '400g' }] }]; };
+    const miss = (ds, kcal) => { meals.days[ds] = [{ items: [{ name: '外食', kcal: kcal, p: null, f: null, c: null, g: 0, label: '' }] }]; };
+    [-1, -2, -3].forEach((n, i) => { workouts.push({ id: 'pf' + i, name: 'ベンチプレス', dateStr: iso(n), setList: [{ weight: 60, reps: 8 }] }); full(iso(n), 2400); });
+    [-4, -5, -6].forEach(n => { rd[iso(n)] = 1; full(iso(n), 2000); });
+    miss(iso(-7), 3000); rd[iso(-7)] = 1; /* 休息日の未入力日：比較から外れる */
+    miss(iso(-8), 1000);
+    T.swap({ workouts: workouts, cardios: [], dayPplMap: {}, goalsData: {}, hiitDays: [], restDays: rd, cheatDays: {}, mealStore: meals,
+             bodyData: { heightCm: 170, age: 35, sex: 'm', kcalManual: 2400 },
+             weightData: [{ d: iso(0), kg: 70 }], sleepData: [] });
+    const r = T.restCompareCalc(iso(0), 140);
+    const h = T.restCompareHtml();
+    const ai = T.aiMeal(d => d >= iso(-27) && d <= iso(0), d => false, '今月', '前月').join('');
+    let ok = r.enough && r.train.n === 3 && r.rest.n === 3 && r.pfcMiss === 2 && r.rest.kcal === 2000 &&
+      h.includes('PFC未入力2日は除いています') &&
+      ai.includes('PFCの平均はP100g') && ai.includes('PFC未入力のある2日は除いています') &&
+      ai.includes('PFC未入力1日は除いています') && ai.includes('休息日（3日）は2,000kcal');
+    /* 完全日0日：PFC平均を出さず理由を出す。kcal平均には未入力日も入る */
+    const meals2 = { days: {} };
+    meals2.days[iso(-1)] = [{ items: [{ name: '外食', kcal: 900, p: null, f: null, c: null, g: 0, label: '' }] }];
+    T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {}, hiitDays: [], restDays: {}, cheatDays: {}, mealStore: meals2,
+             bodyData: { heightCm: 170, age: 35, sex: 'm', kcalManual: 2400 }, weightData: [{ d: iso(0), kg: 70 }], sleepData: [] });
+    const ai2 = T.aiMeal(d => d >= iso(-27) && d <= iso(0), d => false, '今月', '前月').join('');
+    ok = ok && ai2.includes('平均900kcal') && ai2.includes('PFCは未入力のある日だけのため、平均は出していません');
+    T.swap({ ...fx, mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {}, restDays: {} });
+    return ok;
+  });
+  test('ヘルプに旧文（自動計算のみ・100g扱い）が残っていない', () => {
+    const txt = JSON.stringify(T.HELP_PAGES.meals);
+    return !txt.includes('グラムを空にすると100gで計算します') &&
+      txt.includes('kcalだけでも記録できます') && txt.includes('登録できません');
   });
 
   document.getElementById('ver').textContent = '対象: アプリ ' + APP_VER + '／' + T.version + '（診断' + (tests.length + 1) + '項目）';
