@@ -74,7 +74,7 @@ body .bg-gray-900 { background: rgba(var(--bg-rgb), .80); }
 body .border-gray-700,
 body .border-gray-800 { border-color: var(--line); }
 body .divide-gray-700 > :not([hidden]) ~ :not([hidden]) { border-color: var(--line); }
-body .rounded-2xl { border-radius: 4px; }
+body .rounded-2xl { border-radius: 3px; }
 body .rounded-xl { border-radius: 3px; }
 /* 文字色・見出し */
 body .text-white,
@@ -133,7 +133,7 @@ input.border,
 textarea.border,
 .me-add input {
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: 3px;
   background: linear-gradient(180deg, rgba(255,255,255,.028), rgba(255,255,255,0) 55%) padding-box, linear-gradient(var(--bg), var(--bg)) padding-box, linear-gradient(180deg, var(--gold-hi), var(--gold-lo)) border-box;
   box-shadow: inset 0 1px 2px rgba(0,0,0,.45), 0 0 0 0 rgba(var(--gold-rgb), 0);
   transition: border-color .18s var(--ease-b), box-shadow .18s var(--ease-b);
@@ -307,13 +307,13 @@ body .ex-toggle-icon.is-open {
   max-width: 320px;
   background: var(--surface);
   border: 1px solid var(--gold-line);
-  border-radius: 4px;
+  border-radius: 3px;
   padding: 24px 20px 16px;
   box-shadow: 0 16px 40px rgba(0,0,0,.7);
 }
 @keyframes modalIn { from { opacity: 0; transform: translateY(8px) scale(.96); } to { opacity: 1; transform: none; } }
 #prModal { z-index: 140; cursor: pointer; } /* 確認ダイアログ・トーストより前面 */
-.pr-box { position: relative; width: 100%; max-width: 320px; padding: 28px 16px; text-align: center; color: var(--on-gold); background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); border-radius: 4px; box-shadow: 0 16px 40px rgba(0,0,0,.7), 0 0 28px rgba(var(--gold-rgb), .45); animation: prIn .5s cubic-bezier(.2,1.5,.35,1), prGlow 1.1s ease-in-out .5s 2, prShake .3s linear .74s; }
+.pr-box { position: relative; width: 100%; max-width: 320px; padding: 28px 16px; text-align: center; color: var(--on-gold); background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); border-radius: 3px; box-shadow: 0 16px 40px rgba(0,0,0,.7), 0 0 28px rgba(var(--gold-rgb), .45); animation: prIn .5s cubic-bezier(.2,1.5,.35,1), prGlow 1.1s ease-in-out .5s 2, prShake .3s linear .74s; }
 .pr-tw { position: relative; display: inline-block; }
 .pr-t { white-space: nowrap; font-family: var(--num); font-size: 28px; font-weight: 600; letter-spacing: 0.12em; text-indent: 0.12em; }
 .pr-sealpos { position: absolute; right: -46px; top: 50%; margin-top: -60px; width: 120px; height: 120px; pointer-events: none; }
@@ -455,7 +455,7 @@ button:not(:disabled):active { transform: scale(.98); }
 .cal-head button { width: 44px; height: 36px; font-size: 22px; line-height: 1; color: var(--gold); }
 .cal-head button:disabled { color: var(--disabled); }
 .cal-title { font-family: var(--num); font-size: 20px; font-weight: 500; letter-spacing: 0.1em; }
-.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; text-align: center; background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); margin: 0 -10px; padding: 0; border: 3px solid var(--gold); border-radius: 16px; overflow: hidden; } /* 外枠は下の3カードと同じ枠線（3px・金・角丸16px）で、左右端もそろえる（カード余白14pxから10px広げる）。中の格子は1pxの金グラデのまま。列は印に押し広げられないよう均等固定 */
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; text-align: center; background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); margin: 0 -10px; padding: 0; border: 3px solid var(--gold); border-radius: 3px; overflow: hidden; } /* 外枠は下の3カードと同じ枠線（3px・金・角3px）で、左右端もそろえる（カード余白14pxから10px広げる）。中の格子は1pxの金グラデのまま。列は印に押し広げられないよう均等固定 */
 .cal-w { min-width: 0; font-size: 11px; color: var(--muted); padding: 4px 0 6px; letter-spacing: 0.1em; background: var(--surface); }
 .cal-d { min-width: 0; padding: 5px 0 4px; background: var(--surface); display: flex; flex-direction: column; align-items: center; gap: 3px; font-family: var(--num); font-size: 16px; line-height: 1; }
 .cal-grid > div:not(.cal-d):not(.cal-w) { min-width: 0; background: var(--surface); } /* 月初・月末の空白マス（金が透けて全面金になるのを防ぐ） */
@@ -570,7 +570,7 @@ button.is-busy,
 /* ================= 追加: 展開グラフの凡例と推定1RM（赤の実線）。グラフの色は固定 ================= */
 .hm-leg { display: flex; justify-content: flex-end; gap: 14px; margin-bottom: 4px; font-size: 11px; letter-spacing: 0.08em; color: var(--muted); }
 .hm-leg span { display: inline-flex; align-items: center; gap: 5px; }
-.hm-leg span::before { content: ''; display: inline-block; width: 12px; height: 2px; border-radius: 1px; }
+.hm-leg span::before { content: ''; display: inline-block; width: 12px; height: 2px; border-radius: 3px; }
 .hm-leg .lg-g::before { background: var(--gold); }
 .hm-leg .lg-r { color: #c0605a; }
 .hm-leg .lg-r::before { background: #d96b66; }
@@ -616,12 +616,12 @@ button.is-busy,
 /* ================= 追加: 専用テンキー（kg／回／有酸素の分）。既存の変数・金枠をそのまま使う ================= */
 /* 有酸素フォーム：時間入力と保存を横並びに（修行の＋セット/保存と同じ間隔）。1行短くなる分、下も詰める */
 .cd-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.cd-row #cardioMinutes { border: 1px solid transparent; border-radius: 6px; width: 100%; background: linear-gradient(180deg, rgba(255,255,255,.028), rgba(255,255,255,0) 55%) padding-box, linear-gradient(var(--bg), var(--bg)) padding-box, linear-gradient(180deg, var(--gold-hi), var(--gold-lo)) border-box; } /* 中の色を種目名に合わせる（透けなし） */ /* 枠色を種目名と同じ薄金（--field-line）に */
+.cd-row #cardioMinutes { border: 1px solid transparent; border-radius: 3px; width: 100%; background: linear-gradient(180deg, rgba(255,255,255,.028), rgba(255,255,255,0) 55%) padding-box, linear-gradient(var(--bg), var(--bg)) padding-box, linear-gradient(180deg, var(--gold-hi), var(--gold-lo)) border-box; } /* 中の色を種目名に合わせる（透けなし） */ /* 枠色を種目名と同じ薄金（--field-line）に */
 #cardioMinutes { padding-bottom: 6px; padding-right: 32px; }
-/* 修行フォームの欄＝金のグラデーション枠＋丸角6px。kg・回は右端に単位ラベル固定 */
+/* 修行フォームの欄＝金のグラデーション枠＋角3px。kg・回は右端に単位ラベル固定 */
 #exerciseName, .set-row .weight-input, .set-row .reps-input {
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: 3px;
   background: linear-gradient(180deg, rgba(255,255,255,.028), rgba(255,255,255,0) 55%) padding-box, linear-gradient(var(--bg), var(--bg)) padding-box, linear-gradient(180deg, var(--gold-hi), var(--gold-lo)) border-box;
 }
 .set-row .weight-input, .set-row .reps-input { padding: 0 26px 6px; }
@@ -696,7 +696,7 @@ body.np-open { padding-bottom: calc(var(--np-h, 226px) + 16px); }
   flex-direction: column;
   background: var(--bg); /* 不透明（v373）：下のグラフ線が文字に重ならないように */
   border-top: 1px solid var(--line);
-  border-radius: 4px 4px 0 0;
+  border-radius: 3px 3px 0 0;
   animation: sheetUp .3s var(--ease-b);
 }
 @keyframes sheetUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
@@ -860,7 +860,7 @@ button:active { transform: scale(.95); }
 #bottomNav button.on svg, #topNav button.on svg { filter: drop-shadow(0 0 6px rgba(var(--gold-rgb), .45)); }
 
 /* --- 空状態の作り込み --- */
-.empty-box { margin: 18px 14px 22px; padding: 26px 18px 22px; border: 1px solid var(--gold-line); border-radius: 4px; text-align: center; background: transparent; }
+.empty-box { margin: 18px 14px 22px; padding: 26px 18px 22px; border: 1px solid var(--gold-line); border-radius: 3px; text-align: center; background: transparent; }
 .empty-ic { width: 46px; height: 46px; margin: 0 auto 12px; border: 1px solid var(--gold-line); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--gold); }
 .empty-ic svg { width: 22px; height: 22px; }
 .empty-t { font-size: 14px; letter-spacing: .08em; color: var(--text); margin-bottom: 6px; }
@@ -904,7 +904,7 @@ button:active { transform: scale(.95); }
 .ach-name { margin-top: 2px; font-size: 12px; color: var(--text); }
 .ach-item.off .ach-name { color: var(--muted); }
 .ach-sub { font-size: 11px; color: var(--muted); }
-.ach-new-badge { font-size: 11px; font-weight: 700; color: var(--gold); border: 1px solid var(--gold); border-radius: 999px; padding: 1px 7px; }
+.ach-new-badge { font-size: 11px; font-weight: 700; color: var(--gold); border: 1px solid var(--gold); border-radius: 3px; padding: 1px 7px; }
 .ach-entry-gold { background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); border: none; color: var(--on-gold); font-weight: 700; }
 .ach-entry-gold .ach-entry-n { color: var(--on-gold); opacity: .78; }
 .ach-entry-gold .ach-entry-ar { color: var(--on-gold); }
@@ -919,8 +919,8 @@ button:active { transform: scale(.95); }
 .goal-row { cursor: pointer; }
 .goal-done { color: var(--gold); font-weight: 700; }
 .goal-sub { color: var(--text); opacity: .85; }
-.goal-bar { height: 4px; margin: 0 14px 4px; background: var(--line); border-radius: 2px; overflow: hidden; }
-.goal-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--gold-lo), var(--gold-hi) 55%, var(--gold-hi-h)); } /* 中身は全ゲージ共通の横グラデ（左が濃く右へ光る。高さ4px・角丸2pxは据え置き） */
+.goal-bar { height: 4px; margin: 0 14px 4px; background: var(--line); border-radius: 3px; overflow: hidden; }
+.goal-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--gold-lo), var(--gold-hi) 55%, var(--gold-hi-h)); } /* 中身は全ゲージ共通の横グラデ（左が濃く右へ光る。高さ4px・角3px） */
 .goal-edit { display: flex; align-items: center; gap: 6px; }
 .goal-input { width: 84px; padding: 6px 8px; background: var(--bg); border: 1px solid var(--gold-line); border-radius: 3px; color: var(--text); font-size: 14px; }
 #menuEditor .me-ops button, #menuEditor .me-add button { background: #000; } /* 編集ページのボタンは黒背景で視認性アップ */
@@ -972,10 +972,10 @@ button:active { transform: scale(.95); }
 /* ===== 種目名の変更（詳細ページ） ===== */
 .dt-ren { flex: none; padding: 6px 10px; background: #000; border: 1px solid var(--gold-line); border-radius: 3px; color: var(--gold); font-size: 11px; cursor: pointer; }
 .ren-box { padding: 4px 14px 14px; }
-.ren-input { width: 100%; box-sizing: border-box; padding: 9px 10px; border: 1px solid transparent; border-radius: 6px; background: linear-gradient(var(--bg), var(--bg)) padding-box, linear-gradient(180deg, var(--gold-hi), var(--gold-lo)) border-box; color: var(--text); font-size: 14px; }
+.ren-input { width: 100%; box-sizing: border-box; padding: 9px 10px; border: 1px solid transparent; border-radius: 3px; background: linear-gradient(var(--bg), var(--bg)) padding-box, linear-gradient(180deg, var(--gold-hi), var(--gold-lo)) border-box; color: var(--text); font-size: 14px; }
 .ren-note { margin-top: 8px; font-size: 11px; color: var(--muted); line-height: 1.5; }
 .ren-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-.ren-chip { padding: 6px 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; color: var(--text); font-size: 12px; cursor: pointer; }
+.ren-chip { padding: 6px 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 3px; color: var(--text); font-size: 12px; cursor: pointer; }
 .ren-btns { display: flex; gap: 8px; margin-top: 12px; }
 /* ===== 効く部位（詳細ページ） ===== */
 /* 通常表示の1行は目標行と同じ標準の厚さ（.dt-row＋標準チップ）。増えた分は下の「詳細ページの余白詰め」で相殺する */
@@ -1020,7 +1020,7 @@ button:active { transform: scale(.95); }
 .snap-btn { flex: none; padding: 5px 12px; background: none; border: 1px solid var(--gold-line); border-radius: 3px; color: var(--gold); font-size: 11px; cursor: pointer; }
 
 /* ================= 身体データページ ================= */
-.bd-input { width: 110px; padding: 6px 8px; border: 1px solid transparent; border-radius: 6px; background: linear-gradient(var(--bg), var(--bg)) padding-box, linear-gradient(180deg, var(--gold-hi), var(--gold-lo)) border-box; color: var(--text); font-size: 14px; }
+.bd-input { width: 110px; padding: 6px 8px; border: 1px solid transparent; border-radius: 3px; background: linear-gradient(var(--bg), var(--bg)) padding-box, linear-gradient(180deg, var(--gold-hi), var(--gold-lo)) border-box; color: var(--text); font-size: 14px; }
 .bd-date { font-size: 14px; }
 .bd-chips { display: inline-flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 .bd-saverow { padding: 12px 14px 0; }
@@ -1028,7 +1028,7 @@ button:active { transform: scale(.95); }
 .bd-graph .hm-leg { display: none; }
 .bd-leg { display: flex; justify-content: flex-end; gap: 14px; margin-bottom: 4px; font-size: 11px; letter-spacing: 0.08em; color: var(--muted); }
 .bd-leg span { display: inline-flex; align-items: center; gap: 5px; }
-.bd-leg span::before { content: ''; display: inline-block; width: 12px; height: 2px; border-radius: 1px; }
+.bd-leg span::before { content: ''; display: inline-block; width: 12px; height: 2px; border-radius: 3px; }
 .bd-leg .lg-g::before { background: var(--gold); }
 .bd-leg .lg-r { color: #c0605a; }
 .bd-leg .lg-r::before { background: #d96b66; }
@@ -1053,7 +1053,7 @@ body::after { content: ''; position: fixed; inset: 0; z-index: -1; pointer-event
    見出しは .dt-sec（金14px）流用。左右は本文と同じ14px（親の p-3.5 が持つ）ので見出し側の左右余白は0 */
 #tabContentCardio .cd-sec { padding: 0 0 8px; }
 .hiit-presets { display: flex; gap: 6px; margin-bottom: 4px; }
-.hiit-chip { flex: 1; background: transparent; border: 1px solid var(--line); color: var(--muted); border-radius: 10px; padding: 5px 2px; font-size: 11px; line-height: 1.5; transition: transform .12s var(--ease-b), border-color .18s var(--ease-b), box-shadow .18s var(--ease-b); }
+.hiit-chip { flex: 1; background: transparent; border: 1px solid var(--line); color: var(--muted); border-radius: 3px; padding: 5px 2px; font-size: 11px; line-height: 1.5; transition: transform .12s var(--ease-b), border-color .18s var(--ease-b), box-shadow .18s var(--ease-b); }
 .hiit-chip b { display: block; font-size: 14px; color: var(--text); }
 .hiit-chip.on { border-color: transparent; color: var(--gold); box-shadow: 0 0 0 2px rgba(236,232,221, .9), 0 0 14px rgba(236,232,221, .25); } /* 選択中は金文字＋入力欄フォーカスと同じ白い輪2pxと光（影で描くので寸法不変） */
 .hiit-chip.on b { color: var(--gold); }
@@ -1097,10 +1097,10 @@ body::after { content: ''; position: fixed; inset: 0; z-index: -1; pointer-event
 .hf-round { color: var(--text); font-size: 14px; }
 .hf-round b { color: var(--gold); font-size: 24px; }
 .hf-segs { display: flex; gap: 8px; justify-content: center; margin-top: 14px; }
-.hf-segs i { flex: 1; max-width: 34px; height: 8px; border-radius: 4px; background: var(--line); }
+.hf-segs i { flex: 1; max-width: 34px; height: 8px; border-radius: 3px; background: var(--line); }
 .hf-segs i.done { background: linear-gradient(90deg, var(--gold-lo), var(--gold-hi)); }
 .hf-segs i.now { background: var(--np-red); box-shadow: 0 0 14px rgba(192,96,90,.95); }
-.hf-segs .hf-segbar { flex: 1; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.hf-segs .hf-segbar { flex: 1; height: 8px; border-radius: 3px; background: var(--line); overflow: hidden; }
 .hf-segs .hf-segbar i { display: block; height: 100%; max-width: none; background: linear-gradient(90deg, var(--gold-lo), var(--gold-hi)); }
 .hf-phase { text-align: center; font-size: 28px; line-height: 1.2; letter-spacing: .5em; text-indent: .5em; margin-top: 30px; color: var(--text); }
 .hf-move { display: flex; align-items: center; justify-content: center; text-align: center; height: 104px; font-size: 46px; letter-spacing: .06em; line-height: 1.2; color: var(--text); }
@@ -1175,12 +1175,12 @@ body:has(#mealPage:not([hidden])) #topNav, body:has(#setPage:not([hidden])) #top
       ID付きで書いてある。IDを外さない。 */
 #mealPage .dt-body, #setPage .dt-body, #achPage .dt-body, #bodyPage .dt-body { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
 #calendarCard { border-bottom: none; }
-/* ===== トップの3カード（現在の分割／今日の部位／今日の栄養摂取）：太い丸角金枠で「押せる入口」と分かる形に。
+/* ===== トップの3カード（現在の分割／今日の部位／今日の栄養摂取）：太い金枠（角3px）で「押せる入口」と分かる形に。
    押した瞬間だけ白い光が枠から強く漏れる（常時は光らせない）。内側の左端・右端は従来の位置（左56px・右388px@412幅）に合わせ、
    カード化で中身が跳ねないように余白を逆算している ===== */
-#topViewSplit, #topToday, #topMeal { position: relative; margin: 10px 4px 0; border: 3px solid var(--gold); border-radius: 16px; background: rgba(var(--bg-rgb), .35); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .12s var(--ease-b), border-color .12s var(--ease-b); } /* 影はアニメーションさせない（v275：大きな影の描き直しが実機でちらつくため） */
-#topViewSplit::before, #topToday::before, #topMeal::before { content: ''; position: absolute; inset: 0; border-radius: 16px; opacity: 0; pointer-events: none; box-shadow: 0 0 0 2px rgba(255,255,255,.95), 0 0 30px 10px rgba(255,255,255,.85), 0 0 78px 30px rgba(var(--gold-rgb), .55); transition: opacity .14s var(--ease-b); will-change: opacity; } /* 完成した光漏れを最初から用意した層。押下時は opacity だけ動かすので影の描き直しが起きない（v275）。will-change は3枚の小さい層だけに付け、光を事前に描いておくため */
-#topViewSplit::after, #topToday::after, #topMeal::after { content: ''; position: absolute; inset: -5px; border: 2px solid rgba(255,255,255,.95); border-radius: 20px; opacity: 0; filter: blur(5px); transition: opacity .14s var(--ease-b); pointer-events: none; will-change: opacity; } /* ぼかしは静的な層に焼き込み、opacity だけ動かす */
+#topViewSplit, #topToday, #topMeal { position: relative; margin: 10px 4px 0; border: 3px solid var(--gold); border-radius: 3px; background: rgba(var(--bg-rgb), .35); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .12s var(--ease-b), border-color .12s var(--ease-b); } /* 影はアニメーションさせない（v275：大きな影の描き直しが実機でちらつくため） */
+#topViewSplit::before, #topToday::before, #topMeal::before { content: ''; position: absolute; inset: 0; border-radius: 3px; opacity: 0; pointer-events: none; box-shadow: 0 0 0 2px rgba(255,255,255,.95), 0 0 30px 10px rgba(255,255,255,.85), 0 0 78px 30px rgba(var(--gold-rgb), .55); transition: opacity .14s var(--ease-b); will-change: opacity; } /* 完成した光漏れを最初から用意した層。押下時は opacity だけ動かすので影の描き直しが起きない（v275）。will-change は3枚の小さい層だけに付け、光を事前に描いておくため */
+#topViewSplit::after, #topToday::after, #topMeal::after { content: ''; position: absolute; inset: -5px; border: 2px solid rgba(255,255,255,.95); border-radius: 3px; opacity: 0; filter: blur(5px); transition: opacity .14s var(--ease-b); pointer-events: none; will-change: opacity; } /* ぼかしは静的な層に焼き込み、opacity だけ動かす */
 #topViewSplit:active, #topToday:active:not(.no-glow), #topMeal:active, #topViewSplit.top-pressed, #topToday.top-pressed:not(.no-glow), #topMeal.top-pressed { transform: scale(.982); border-color: #fff; box-shadow: inset 0 0 26px rgba(255,240,200,.45); z-index: 2; } /* 外側グローは ::before 層が持つ。本体は内側の光だけを即時表示（アニメーションなし） */
 #topViewSplit:active::before, #topToday:active:not(.no-glow)::before, #topMeal:active::before, #topViewSplit.top-pressed::before, #topToday.top-pressed:not(.no-glow)::before, #topMeal.top-pressed::before { opacity: 1; }
 #topViewSplit:active::after, #topToday:active:not(.no-glow)::after, #topMeal:active::after, #topViewSplit.top-pressed::after, #topToday.top-pressed:not(.no-glow)::after, #topMeal.top-pressed::after { opacity: 1; }
@@ -1240,7 +1240,7 @@ body.at-meal #bottomNav { display: none; }
 .ml-nametap{cursor:pointer;}
 .ml-nametap.empty{font-size:12px; color:var(--gold); border-bottom:1px solid var(--gold); padding-bottom:1px; white-space:nowrap;}
 .ml-pname.ml-nametap{border-bottom:1px solid var(--gold-line); padding-bottom:1px;}
-.ml-nameedit{width:130px; height:34px; border: 1px solid transparent; border-radius: 6px; background: linear-gradient(var(--bg), var(--bg)) padding-box, linear-gradient(180deg, var(--gold-hi), var(--gold-lo)) border-box; color:var(--text); font-size:14px; padding:0 8px; outline:none;}
+.ml-nameedit{width:130px; height:34px; border: 1px solid transparent; border-radius: 3px; background: linear-gradient(var(--bg), var(--bg)) padding-box, linear-gradient(180deg, var(--gold-hi), var(--gold-lo)) border-box; color:var(--text); font-size:14px; padding:0 8px; outline:none;}
 .mh-wform{display:flex; align-items:center; gap:6px;}
 .mh-wform .bd-input{flex:1; min-width:0;}
 .mh-wform .bd-date{white-space:nowrap;}
@@ -1337,14 +1337,14 @@ body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 /* 実TDEE（v304）：トップ栄養カード内の2箱横並び＋内訳。見出し藤紫14px・白14px・補助11px、太さ500 */
 .rt-wrap{margin-top:8px; padding-top:8px; border-top:1px solid var(--line);}
 .rt-boxes{display:grid; grid-template-columns:1fr 1fr; gap:8px;}
-.rt-box{border:1px solid var(--line); border-radius:6px; padding:8px 10px; min-width:0;}
+.rt-box{border:1px solid var(--line); border-radius:3px; padding:8px 10px; min-width:0;}
 .rt-h{font-size:14px; font-weight:500; color:var(--fuji); letter-spacing:.08em;}
 .rt-num{font-size:14px; font-weight:500; color:var(--text); margin-top:2px; white-space:nowrap;}
 .rt-num span{font-size:11px; color:var(--muted);}
 .rt-none{color:var(--text);}
 .rt-sub{font-size:11px; font-weight:500; color:var(--muted); line-height:1.5; margin-top:2px;}
 .rt-note{font-size:11px; font-weight:500; color:var(--muted); line-height:1.6; margin-top:6px;}
-.ml-card{border:1px solid var(--line); border-radius:12px; margin-bottom:10px; background:rgba(var(--bg-rgb),.35); overflow:hidden;}
+.ml-card{border:1px solid var(--line); border-radius:3px; margin-bottom:10px; background:rgba(var(--bg-rgb),.35); overflow:hidden;}
 .ml-card.ml-draft{border:none; border-bottom:1px solid var(--line); border-radius:0; background:none; margin-bottom:0;}
 .ml-ecard{border:none; border-bottom:1px solid var(--line); border-radius:0; background:none; margin-bottom:0;}
 .ml-card.ml-pcard{border:none; border-bottom:1px solid var(--line); border-radius:0; background:none; margin-bottom:0;}
@@ -1380,8 +1380,8 @@ button.ml-item-main:focus-visible{outline:none;} /* 白枠は出さない既存�
 .ml-go{flex:1; height:48px; background:linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); border:none; color:var(--on-gold); font-size:13px; font-weight:700; letter-spacing:.18em; border-radius:3px; cursor:pointer;}
 .ml-go.big{width:100%; margin-top:16px; height:48px;}
 .ml-frow{display:flex; align-items:center; gap:8px; margin-top:6px;}
-.ml-namein{flex:1; min-width:0; height:44px; border: 1px solid transparent; border-radius: 6px; background: linear-gradient(var(--bg), var(--bg)) padding-box, linear-gradient(180deg, var(--gold-hi), var(--gold-lo)) border-box; color:var(--text); font-size:15px; padding:0 10px; outline:none; text-align:center; transition:border-color .18s var(--ease-b), box-shadow .18s var(--ease-b);}
-.ml-gin{width:100%; height:44px; border: 1px solid transparent; border-radius: 6px; background: linear-gradient(var(--bg), var(--bg)) padding-box, linear-gradient(180deg, var(--gold-hi), var(--gold-lo)) border-box; color:var(--text); font-size:15px; padding:0 20px 0 8px; text-align:center; outline:none; font-variant-numeric:tabular-nums; transition:border-color .18s var(--ease-b), box-shadow .18s var(--ease-b);}
+.ml-namein{flex:1; min-width:0; height:44px; border: 1px solid transparent; border-radius: 3px; background: linear-gradient(var(--bg), var(--bg)) padding-box, linear-gradient(180deg, var(--gold-hi), var(--gold-lo)) border-box; color:var(--text); font-size:15px; padding:0 10px; outline:none; text-align:center; transition:border-color .18s var(--ease-b), box-shadow .18s var(--ease-b);}
+.ml-gin{width:100%; height:44px; border: 1px solid transparent; border-radius: 3px; background: linear-gradient(var(--bg), var(--bg)) padding-box, linear-gradient(180deg, var(--gold-hi), var(--gold-lo)) border-box; color:var(--text); font-size:15px; padding:0 20px 0 8px; text-align:center; outline:none; font-variant-numeric:tabular-nums; transition:border-color .18s var(--ease-b), box-shadow .18s var(--ease-b);}
 .ml-cap{font-size:11px; color:var(--muted); margin:10px 0 12px;} /* v347: 説明文の上下余白 */
 .ml-cap-row{display:flex; align-items:center; justify-content:space-between; gap:8px;} /* v381: 補助文字1行（左＝案内、右＝ヘルプ） */
 .ml-cap-help{margin:-6px 0; cursor:pointer;} /* v382: 白文字12px＋金下線（単体ボタン統一の描き方）。負マージンで補助文字行の高さは変えない */
@@ -1389,7 +1389,7 @@ button.ml-item-main:focus-visible{outline:none;} /* 白枠は出さない既存�
 .ml-kcal .pfc-miss{font-size:11px;} /* トップ合計行の span 12px より優先して11pxに保つ */
 .ml-miss{flex:none;} /* 品目行の未入力小印 */
 .smi-chips{display:grid; grid-template-columns:repeat(5,1fr); gap:6px; margin:2px 0 4px;} /* v347: 412px前後で5個×2行に固定（最終行に食物繊維だけ残らない） */
-.smi-chip{background:transparent; border:1px solid var(--line); border-radius:999px; color:var(--muted); font-size:11px; padding:6px 0; text-align:center; white-space:nowrap; cursor:pointer;}
+.smi-chip{background:transparent; border:1px solid var(--line); border-radius:3px; color:var(--muted); font-size:11px; padding:6px 0; text-align:center; white-space:nowrap; cursor:pointer;}
 @media (max-width:395px){ .smi-chips{display:flex; flex-wrap:wrap;} .smi-chip{font-size:12px; padding:6px 10px;} } /* v347: 狭い画面（360px等）は従来の折り返しに戻す */
 .smi-chip.on{border-color:var(--gold); color:var(--gold);}
 .smi-row{display:flex; align-items:center; gap:8px; margin-top:6px;}
@@ -1400,7 +1400,7 @@ button.ml-item-main:focus-visible{outline:none;} /* 白枠は出さない既存�
 .set-unit i.lb{left:10px; right:auto;} /* v347: P・F・Cラベルを入力欄の中の左へ（gと左右対称） */
 .ml-frow3 .set-unit i{right:7px;} /* v381: 4欄化で内側余白を詰める（360px実測） */
 .ml-frow3 .set-unit i.lb{left:7px;}
-.ml-pf input{width:100%; height:48px; border: 1px solid transparent; border-radius: 6px; background: linear-gradient(var(--bg), var(--bg)) padding-box, linear-gradient(180deg, var(--gold-hi), var(--gold-lo)) border-box; color:var(--text); font-size:15px; padding:0 18px 0 20px; text-align:right; outline:none; font-variant-numeric:tabular-nums; transition:border-color .18s var(--ease-b), box-shadow .18s var(--ease-b);}
+.ml-pf input{width:100%; height:48px; border: 1px solid transparent; border-radius: 3px; background: linear-gradient(var(--bg), var(--bg)) padding-box, linear-gradient(180deg, var(--gold-hi), var(--gold-lo)) border-box; color:var(--text); font-size:15px; padding:0 18px 0 20px; text-align:right; outline:none; font-variant-numeric:tabular-nums; transition:border-color .18s var(--ease-b), box-shadow .18s var(--ease-b);}
 .ml-pf input#mealKcal{padding:0 7px 0 35px;} /* kcalラベル分の左余白 */
 .kcal-unit i.lb{font-size:11px;}
 #mealSuppTab .ml-draft .ml-bd{padding-left:0; padding-right:0;} /* サプリ：フォームの行を＋プリセットと同幅に */
@@ -1540,7 +1540,7 @@ body input::placeholder, body textarea::placeholder { font-weight: 500 !importan
 .hist-split, .hist-part { color: var(--text); font-size: 14px; font-weight: 500; }
 
 /* ===== トップのダッシュボード化（v305）：3マス＋分割・部位の横並び ===== */
-#topCond { position: relative; margin: 10px 4px 0; border: 3px solid var(--gold); border-radius: 16px; background: rgba(var(--bg-rgb), .35); padding: 8px 9px; }
+#topCond { position: relative; margin: 10px 4px 0; border: 3px solid var(--gold); border-radius: 3px; background: rgba(var(--bg-rgb), .35); padding: 8px 9px; }
 .tc-warn { color: #c0605a; font-size: 11px; line-height: 1.5; margin-bottom: 6px; }
 .tc-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; }
 .tc-cell { padding: 0 10px; min-width: 0; }
@@ -1628,8 +1628,8 @@ body.at-top { overflow: hidden; }
 .mi-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 10px 0; font-size: 14px; } /* 1行目=栄養素名＋数字、2行目=全幅バー（v332） */
 .mi-lb { flex: none; color: var(--text); }
 .mi-row .rc-bar { order: 3; flex: 1 1 100%; }
-.mi-bar { flex: 1; height: 10px; border-radius: 99px; background: rgba(255,255,255,.08); overflow: hidden; }
-.mi-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--gold-lo, #8a6d3b), var(--gold)); border-radius: 99px; }
+.mi-bar { flex: 1; height: 10px; border-radius: 3px; background: rgba(255,255,255,.08); overflow: hidden; }
+.mi-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--gold-lo, #8a6d3b), var(--gold)); border-radius: 3px; }
 .mi-num { flex: none; margin-left: auto; color: var(--text); font-size: 12px; white-space: nowrap; }
 .mi-rec { margin-top: 10px; font-size: 14px; color: var(--text); line-height: 1.6; }
 .mi-rec-h { color: var(--fuji); }
@@ -1804,8 +1804,8 @@ body.at-top { overflow: visible; padding-bottom: calc(84px + env(safe-area-inset
 .rc-diff-num { color: var(--gold); } /* 差のkcalは大事な数字として金 */
 .rc-note { font-size: 11px; line-height: 1.6; color: var(--muted); margin-top: 4px; } /* 不明日数・溜まり具合の説明文 */
 .rc-ex-bd { font-size: 11px; } /* 運動消費の内訳（補助文字。色は本文の白のまま） */
-.rc-ex-bar { height: 6px; border-radius: 99px; background: rgba(255,255,255,.08); overflow: hidden; margin: 1px 0 5px; } /* 運動消費の棒の地（摂取kcal棒と同じ白系、良し悪しの色分けなし） */
-.rc-ex-bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #9aa0a6, #d7dade 55%, #ffffff); } /* トップの摂取kcal棒と同じ白グラデーション */
+.rc-ex-bar { height: 6px; border-radius: 3px; background: rgba(255,255,255,.08); overflow: hidden; margin: 1px 0 5px; } /* 運動消費の棒の地（摂取kcal棒と同じ白系、良し悪しの色分けなし） */
+.rc-ex-bar i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #9aa0a6, #d7dade 55%, #ffffff); } /* トップの摂取kcal棒と同じ白グラデーション */
 #mealSumTab .mh-sec + .mh-sec { margin-top: 14px; } /* 記録一覧・比較・微量栄養素セクションの間隔 */
 .rec-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 32px; } /* 記録一覧（v379）：食事・休息日／体重・睡眠の2列 */
 .rec-cell { display: flex; justify-content: space-between; font-size: 14px; font-weight: 500; line-height: 1.7; color: var(--text); } /* ラベル左・数字は列の右端。rc-lineと同じ文字基準 */
@@ -1829,9 +1829,9 @@ body.at-top { overflow: visible; padding-bottom: calc(84px + env(safe-area-inset
 /* ===== 今日の部位カード上固定（v383）：ボタンは中身を上下中央に寄せるため、進捗「○/○ 種目完了」が消える完遂・休息日で見出しから全部下がっていた（進捗ありで左カード見出しより6.1px下、消えると15.4px下）。中身を上詰めに固定し、見出しを左カードと揃える。カード高さ・朱印の中央配置・矢印・タップの光は不変 ===== */
 .top-duo #topToday { display: flex; flex-direction: column; justify-content: flex-start; }
 
-/* 初回案内カード（v385）：記録ゼロの間だけトップ最上部。金枠3px・角16px・地は他の押せるカードと同じ描き方。
+/* 初回案内カード（v385）：記録ゼロの間だけトップ最上部。金枠3px・角3px・地は他の押せるカードと同じ描き方。
    見出しは藤紫14px、本文は白14px、「開く ›」は金14px（文字サイズ基準） */
-.top-start { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: calc(100% - 8px); margin: 0 4px 10px; padding: 10px 12px; border: 3px solid var(--gold); border-radius: 16px; background: rgba(var(--bg-rgb), .35); color: var(--text); font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .12s var(--ease-b), border-color .12s var(--ease-b); }
+.top-start { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: calc(100% - 8px); margin: 0 4px 10px; padding: 10px 12px; border: 3px solid var(--gold); border-radius: 3px; background: rgba(var(--bg-rgb), .35); color: var(--text); font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .12s var(--ease-b), border-color .12s var(--ease-b); }
 .top-start:active { transform: scale(.982); border-color: #fff; }
 .top-start:focus-visible { outline: none; border-color: #fff; } /* 白枠は出さない既存の決まり（v374） */
 .top-start-h { display: block; font-size: 14px; font-weight: 500; letter-spacing: .14em; line-height: 1.5; color: var(--fuji); }

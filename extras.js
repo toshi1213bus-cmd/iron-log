@@ -7207,14 +7207,14 @@ document.addEventListener('input', e => {
   const st = document.createElement('style');
   st.textContent =
     '#mealCand{margin:2px 0 4px;}' +
-    '.mc-flat,.mc-phead{display:flex;align-items:center;gap:8px;width:100%;background:rgba(255,255,255,.03);border:1px solid #2a2a2c;border-radius:6px;color:#ece8dd;font-size:14px;text-align:left;padding:10px 12px;margin-bottom:6px;cursor:pointer;}' +
-    '.mc-parent{border:1px solid #2a2a2c;border-radius:6px;margin-bottom:6px;overflow:hidden;background:rgba(255,255,255,.02);}' +
+    '.mc-flat,.mc-phead{display:flex;align-items:center;gap:8px;width:100%;background:rgba(255,255,255,.03);border:1px solid #2a2a2c;border-radius:3px;color:#ece8dd;font-size:14px;text-align:left;padding:10px 12px;margin-bottom:6px;cursor:pointer;}' +
+    '.mc-parent{border:1px solid #2a2a2c;border-radius:3px;margin-bottom:6px;overflow:hidden;background:rgba(255,255,255,.02);}' +
     '.mc-phead{border:none;margin:0;background:none;border-radius:0;}' +
     '.mc-nm{flex:1;min-width:0;}' +
     '.mc-chev{color:#c9a96a;font-weight:700;transition:transform .2s;}' +
     '.mc-parent.open .mc-chev{transform:rotate(90deg);}' +
-    '.mc-n{font-size:11px;color:#b8b2a2;border:1px solid #2a2a2c;border-radius:99px;padding:1px 7px;flex:none;}' +
-    '.mc-st{flex:none;font-size:11px;color:#c9a96a;border:1px solid rgba(201,169,106,.5);border-radius:99px;padding:1px 7px;}' +
+    '.mc-n{font-size:11px;color:#b8b2a2;border:1px solid #2a2a2c;border-radius:3px;padding:1px 7px;flex:none;}' +
+    '.mc-st{flex:none;font-size:11px;color:#c9a96a;border:1px solid rgba(201,169,106,.5);border-radius:3px;padding:1px 7px;}' +
     '.mc-pfc{margin-left:auto;font-size:11px;color:#b8b2a2;flex:none;}' +
     '.mc-child{display:flex;align-items:center;gap:8px;width:100%;background:none;border:none;border-top:1px solid #2a2a2c;color:#ece8dd;font-size:14px;text-align:left;padding:10px 12px 10px 20px;cursor:pointer;}' +
     '.mc-chip{flex:none;font-size:12px;font-weight:700;color:#c9a96a;width:64px;}' +
