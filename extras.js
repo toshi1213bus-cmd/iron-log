@@ -286,8 +286,8 @@ const HELP_PAGES = {
     ['注意', '記録の修正・削除は、トップのカレンダーで日付をタップしてください。']
   ] },
   mealSummary: { title: '食事まとめ', sections: [
-    ['できること', '微量栄養素10種の充足率（今日と直近7日平均の切り替え）と、不足している栄養素を補える食品、直近28日のトレ日と休息日の平均kcal・PFCの差を確認できます。'],
-    ['数字の見方', 'バーは1日の目安量に対する割合です。7日平均は昨日までの7日のうち食事を記録した日だけの平均です。70%未満の栄養素は「不足栄養素」に低い順で出ます。サプリで登録した栄養素も合算します。直近28日のトレ日と休息日で、平均kcalとPFCの差を確認できます。食事を記録した日だけの平均です。休息日は、休息日として記録した日だけを数えます。記録していない日は、どちらにも入れません。運動消費は、筋トレの記録セット数に休憩込み3分を掛け、MET3.5と最新の体重で換算した推定に、有酸素の消費を足したものです。HIITは含みません。種目や休憩の長さ、強さによって実際の消費は変わるため、あくまで目安で正確な値ではありません。目標カロリーや実TDEEの計算には使っていません。'],
+    ['できること', '直近28日の記録一覧（食事・休息日・体重・睡眠の日数）と、微量栄養素10種の充足率（今日と直近7日平均の切り替え）、不足している栄養素を補える食品、直近28日のトレ日と休息日の平均kcal・PFCの差を確認できます。'],
+    ['数字の見方', '記録一覧は今日を含む28日の記録日数です。食事・体重・睡眠は28日中の日数で、休息日は休息日として記録した日数です。バーは1日の目安量に対する割合です。7日平均は昨日までの7日のうち食事を記録した日だけの平均です。70%未満の栄養素は「不足栄養素」に低い順で出ます。サプリで登録した栄養素も合算します。直近28日のトレ日と休息日で、平均kcalとPFCの差を確認できます。食事を記録した日だけの平均です。比較の休息日は、休息日として記録して食事も記録した日だけを数えるため、記録一覧の休息日と日数が違うことがあります。記録していない日は、どちらにも入れません。運動消費は、筋トレの記録セット数に休憩込み3分を掛け、MET3.5と最新の体重で換算した推定に、有酸素の消費を足したものです。HIITは含みません。種目や休憩の長さ、強さによって実際の消費は変わるため、あくまで目安で正確な値ではありません。目標カロリーや実TDEEの計算には使っていません。'],
     ['注意', '手入力の食品は微量栄養素の計算に含まれません。マイレシピは記録時点の数字で合算します。']
   ] },
   profile: { title: 'プロフィール', sections: [
@@ -2168,6 +2168,30 @@ function microHtml() {
   const note = noteParts.length ? '<div class="mi-note">' + noteParts.join('／') + '（辞書から選んだ食品・マイレシピ・サプリだけ反映）</div>' : '';
   return head + rows + rec + note + '</div>';
 }
+/* 記録一覧（v379）：直近28日（今日を含む28日）の記録日数。比較と同じ窓に揃える。
+   食事・体重・睡眠は28日中の日数、休息日はマークした日数だけ（達成率ではないので分母なし）。
+   比較側の休息日は食事記録もある日だけなので、こちらの休息日と数が違うことがある（ヘルプに明記） */
+function recordListCalc(endDs) {
+  const end = endDs || dstr(new Date());
+  const days = [];
+  for (let i = 27; i >= 0; i--) days.push(shiftDate(end, -i));
+  const inWin = new Set(days);
+  const uniq = list => new Set((list || []).filter(x => x && inWin.has(x.d)).map(x => x.d)).size;
+  return {
+    meal: days.filter(d => mealEntriesOn(d).length).length,
+    rest: days.filter(d => restDays[d]).length,
+    weight: uniq(weightData),
+    sleep: uniq(sleepData)
+  };
+}
+function recordListHtml() {
+  const r = recordListCalc(null);
+  const cell = (lb, num) => '<div class="rec-cell"><span>' + lb + '</span><span class="rec-num">' + num + '</span></div>';
+  return '<div class="mh-sec rec-sec"><div class="mh-h">記録一覧（直近28日）</div><div class="rec-grid">' +
+    cell('食事', r.meal + '/28日') + cell('休息日', r.rest + '日') +
+    cell('体重', r.weight + '/28日') + cell('睡眠', r.sleep + '/28日') +
+    '</div></div>';
+}
 /* トレ日と休息日の食事比較（v375）：直近28日（今日を含む28日）のうち、食事記録のある日だけを
    dayKind で分けて平均する。不明の日（記録漏れ・マーク開始前）はどちらにも入れず、日数だけ出す。
    目標kcal・PFCは休息日で切り替えない。P達成率は休息日の平均P÷目標P（目標が計算できなければ出さない） */
@@ -2229,7 +2253,7 @@ function restCompareHtml() {
     const avgLine = (lb, a) => '<div class="rc-line">' + lb + '平均 ' + nf(a.kcal) + 'kcal・P' + Math.round(a.p) + 'g・F' + Math.round(a.f) + 'g・C' + Math.round(a.c) + 'g</div>';
     const solo = (r.train.n >= 3 ? exLine(r.train, null, 'トレ日の') + avgLine('トレ日', r.train) : '') +
       (r.rest.n >= 3 ? exLine(r.rest, null, '休息日の') + avgLine('休息日', r.rest) : '');
-    body = '<div class="rc-line">トレ日の食事記録 ' + r.train.n + '日／休息日の食事記録 ' + r.rest.n + '日</div>' + solo +
+    body = solo + /* 記録日数の行は記録一覧（v379）へ移したので、ここには出さない */
       '<div class="rc-note">' + lack.join('、') + 'たまると比較が出ます</div>' +
       (solo ? '<div class="rc-note">運動消費は目安です（HIITは含みません）</div>' : '');
   }
@@ -2239,7 +2263,7 @@ function restCompareHtml() {
 function renderMealHome() {
   const el = document.getElementById('mealSumTab');
   if (!el) return;
-  el.innerHTML = helpBtn('mealSummary') + restCompareHtml() + microHtml(); /* 比較（v375）は微量栄養素の上。体重グラフと回復量はトップへ移設（v319） */
+  el.innerHTML = helpBtn('mealSummary') + recordListHtml() + restCompareHtml() + microHtml(); /* 記録一覧（v379）→比較（v375）→微量栄養素。体重グラフと回復量はトップへ移設（v319） */
 }
 
 /* ===== 入力ハブ（トップの下タブ「入力」から開く全画面：体重・睡眠・疲労感の入力＋食事/サプリのプリセット記録と履歴） ===== */
@@ -6485,7 +6509,7 @@ window.PPLTest = {
   sanitizeRestDays: (typeof sanitizeRestDays === 'function') ? sanitizeRestDays : null,
   dayKind: (typeof dayKind === 'function') ? dayKind : null,
   toggleRestDay: (typeof toggleRestDay === 'function') ? toggleRestDay : null,
-  restCompareCalc: restCompareCalc, restCompareHtml: restCompareHtml, exerciseKcalOn: exerciseKcalOn, calPartOf: calPartOf, sheetHtml: sheetHtml,
+  restCompareCalc: restCompareCalc, restCompareHtml: restCompareHtml, recordListCalc: recordListCalc, recordListHtml: recordListHtml, exerciseKcalOn: exerciseKcalOn, calPartOf: calPartOf, sheetHtml: sheetHtml,
   sanitizeSplitId: (typeof sanitizeSplitId === 'function') ? sanitizeSplitId : null,
   sanitizeSplitAnchor: (typeof sanitizeSplitAnchor === 'function') ? sanitizeSplitAnchor : null,
   sanitizeSplitAnchors: (typeof sanitizeSplitAnchors === 'function') ? sanitizeSplitAnchors : null,
@@ -6504,13 +6528,14 @@ window.PPLTest = {
   bodyCalc: bodyCalc, realTdeeCalc: realTdeeCalc, realTdeeHtml: realTdeeHtml, tdeeProposal: tdeeProposal, weeklyAvgWeight: weeklyAvgWeight, bodyAdjustCalc: bodyAdjustCalc, aiReport: aiReport, aiBody: aiBody, aiConfidence: aiConfidence, gorillaWord: gorillaWord, plateauEx: plateauEx, gorillaHeads: gorillaHeads, trendWord: trendWord, snapData: snapData, buildBackupData: (typeof buildBackupData === 'function') ? buildBackupData : null, usageWarn: usageWarn, KCAL_PER_MIN: typeof KCAL_PER_MIN !== 'undefined' ? KCAL_PER_MIN : null,
   sanitizeBody: (typeof sanitizeBody === 'function') ? sanitizeBody : null,
   sanitizeWeightLog: (typeof sanitizeWeightLog === 'function') ? sanitizeWeightLog : null,
-  data: function () { return { workouts: workouts, cardios: cardios, dayPplMap: dayPplMap, restDays: restDays, hiitDays: hiitDays, goalsData: goalsData, muscleData: muscleData, bodyData: bodyData, weightData: weightData }; },
+  data: function () { return { workouts: workouts, cardios: cardios, dayPplMap: dayPplMap, restDays: restDays, hiitDays: hiitDays, goalsData: goalsData, muscleData: muscleData, bodyData: bodyData, weightData: weightData, sleepData: sleepData }; },
   swap: function (fx) {
-    const keep = { w: workouts, c: cardios, p: dayPplMap, g: goalsData, m: muscleData, b: bodyData, wt: weightData, h: hiitDays, ms: mealStore, ss: suppStore, rd: restDays };
+    const keep = { w: workouts, c: cardios, p: dayPplMap, g: goalsData, m: muscleData, b: bodyData, wt: weightData, sl: sleepData, h: hiitDays, ms: mealStore, ss: suppStore, rd: restDays };
     workouts = fx.workouts || []; cardios = fx.cardios || []; dayPplMap = fx.dayPplMap || {}; goalsData = fx.goalsData || {}; restDays = fx.restDays || {};
     if (fx.muscleData !== undefined) muscleData = fx.muscleData;
     if (fx.bodyData !== undefined) bodyData = fx.bodyData;
     if (fx.weightData !== undefined) weightData = fx.weightData;
+    if (fx.sleepData !== undefined) sleepData = fx.sleepData;
     if (fx.hiitDays !== undefined) hiitDays = fx.hiitDays;
     if (fx.mealStore !== undefined) mealStore = fx.mealStore;
     if (fx.suppStore !== undefined) suppStore = fx.suppStore;
@@ -6521,6 +6546,7 @@ window.PPLTest = {
     if (keep.m !== undefined) muscleData = keep.m;
     if (keep.b !== undefined) bodyData = keep.b;
     if (keep.wt !== undefined) weightData = keep.wt;
+    if (keep.sl !== undefined) sleepData = keep.sl;
     if (keep.h !== undefined) hiitDays = keep.h;
     if (keep.ms !== undefined) mealStore = keep.ms;
     if (keep.ss !== undefined) suppStore = keep.ss;

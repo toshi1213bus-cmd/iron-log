@@ -1781,4 +1781,6 @@ body.at-top { overflow: visible; padding-bottom: calc(84px + env(safe-area-inset
 .rc-ex-bd { font-size: 11px; } /* 運動消費の内訳（補助文字。色は本文の白のまま） */
 .rc-ex-bar { height: 6px; border-radius: 99px; background: rgba(255,255,255,.08); overflow: hidden; margin: 1px 0 5px; } /* 運動消費の棒の地（摂取kcal棒と同じ白系、良し悪しの色分けなし） */
 .rc-ex-bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #9aa0a6, #d7dade 55%, #ffffff); } /* トップの摂取kcal棒と同じ白グラデーション */
-#mealSumTab .mh-sec + .mh-sec { margin-top: 14px; } /* 比較セクションと微量栄養素セクションの間隔 */
+#mealSumTab .mh-sec + .mh-sec { margin-top: 14px; } /* 記録一覧・比較・微量栄養素セクションの間隔 */
+.rec-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 32px; } /* 記録一覧（v379）：食事・休息日／体重・睡眠の2列 */
+.rec-cell { display: flex; justify-content: space-between; font-size: 14px; font-weight: 500; line-height: 1.7; color: var(--text); } /* ラベル左・数字は列の右端。rc-lineと同じ文字基準 */

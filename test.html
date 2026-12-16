@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v378';
+const APP_VER = 'v379';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 21249, hash: 'a77d6d9a7696' },
   { name: 'app-core.js', size: 97959, hash: '8df33589469f' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras.js', size: 594484, hash: 'f8906fcaf0ce' },
-  { name: 'theme.css', size: 193538, hash: 'aca9ca9e73a1' },
+  { name: 'extras.js', size: 596403, hash: '6f54175ac1b6' },
+  { name: 'theme.css', size: 193900, hash: 'c6ef98563d16' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: '2d804e1ba4bb' }
+  { name: 'sw.js', size: 7799, hash: 'c8fdd37ed58c' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -2464,6 +2464,40 @@ async function main() {
     const ok = h.includes('食事記録があと1日分たまると7日平均が出ます') && !h.includes('mi-row');
     T.setMicroMode('today');
     T.swap({ ...fx, weightData: keepW });
+    return ok;
+  });
+  test('記録一覧の28日境界と休息日の数え方（v379）', () => {
+    const keepW = T.data().weightData, keepS = T.data().sleepData;
+    const meals = { days: {} }, rd = {};
+    const meal = ds => { meals.days[ds] = [{ id: 'm' + ds, slot: '昼', items: [{ name: 'x', kcal: 2000, p: 140, f: 60, c: 240 }] }]; };
+    meal(iso(0)); meal(iso(-27)); meal(iso(-28)); /* 今日と28日目は数え、29日前は数えない */
+    rd[iso(-1)] = 1; rd[iso(-27)] = 1; rd[iso(-28)] = 1; /* -1は食事なしマーク：一覧には入るが比較には入らない */
+    T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {}, hiitDays: [], restDays: rd, mealStore: meals,
+             bodyData: { heightCm: 170, age: 35, sex: 'm' },
+             weightData: [{ d: iso(0), kg: 70 }, { d: iso(0), kg: 70 }, { d: iso(-27), kg: 71 }, { d: iso(-28), kg: 72 }],
+             sleepData: [{ d: iso(-1), h: 7 }, { d: iso(-27), h: 6 }, { d: iso(-28), h: 8 }] });
+    const r = T.recordListCalc(iso(0));
+    const h = T.recordListHtml();
+    const ok = eq(r, { meal: 2, rest: 2, weight: 2, sleep: 2 })
+      && T.restCompareCalc(iso(0), 140).rest.n === 1
+      && h.includes('記録一覧（直近28日）') && h.includes('食事') && h.includes('2/28日')
+      && h.includes('休息日') && h.includes('>2日<') && h.includes('体重') && h.includes('睡眠');
+    T.swap({ ...fx, weightData: keepW, sleepData: keepS });
+    return ok;
+  });
+  test('比較側の記録日数の行は出さない（v379）', () => {
+    const keepW = T.data().weightData, keepS = T.data().sleepData;
+    const meals = { days: {} }, workouts = [];
+    [-1, -2, -3].forEach((n, i) => {
+      workouts.push({ id: 'rt' + i, name: 'ベンチプレス', dateStr: iso(n), setList: [{ weight: 60, reps: 8 }] });
+      meals.days[iso(n)] = [{ id: 'm' + n, slot: '昼', items: [{ name: 'x', kcal: 2400, p: 150, f: 70, c: 300 }] }];
+    });
+    T.swap({ workouts: workouts, cardios: [], dayPplMap: {}, goalsData: {}, hiitDays: [], restDays: {}, mealStore: meals,
+             bodyData: { heightCm: 170, age: 35, sex: 'm' }, weightData: [{ d: iso(0), kg: 70 }], sleepData: [] });
+    const h = T.restCompareHtml();
+    const ok = !h.includes('トレ日の食事記録') && !h.includes('休息日の食事記録')
+      && h.includes('トレ日平均 2,400kcal') && h.includes('休息日の記録があと3日分たまると比較が出ます');
+    T.swap({ ...fx, weightData: keepW, sleepData: keepS });
     return ok;
   });
   test('未来日とトレ日には休息マークを付けられない', () => {
