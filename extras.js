@@ -732,12 +732,12 @@ function partSetsHtml() {
   const c = {};
   aDays.forEach(t => { c[t] = 0; });
   workouts.forEach(w => { if (!test(w.dateStr) || !inViewEra(w.dateStr)) return; const p = pplOf(w.dateStr); if (Object.prototype.hasOwnProperty.call(c, p)) c[p] += (w.setList || []).length; }); /* 見る分割の時代の中だけ数える（trainIn と同じ） */
-  let h = '<div class="bg-gray-800 border border-gray-700 rounded-2xl" style="margin-top:12px"><div class="dt-sec">' + (wkMode ? '今週のセット数' : '今月のセット数') + '</div><div class="hm-sub" style="padding:0 16px 6px">目安 ' + lo + '〜' + hi + 'セット（帯の範囲）</div><div class="dt-n' + (aDays.length > 3 ? ' dt-n-wrap' : '') + '">';
+  let h = '<div class="bg-gray-800 border border-gray-700 rounded-2xl" style="margin-top:8px"><div class="dt-sec">' + (wkMode ? '今週のセット数' : '今月のセット数') + '</div><div class="hm-sub" style="padding:0 16px 6px">目安 ' + lo + '〜' + hi + 'セット（帯の範囲）</div><div class="dt-n' + (aDays.length > 3 ? ' dt-n-wrap' : '') + '">';
   aDays.forEach(t => {
     const n = c[t];
     /* ラベルはチップ化：少なめ=down（赤字赤枠）／目安内=up（金枠金字）／多め=same（薄灰の枠と字） */
     const st = n < lo ? '<span class="an-bd down">少なめ</span>' : (n <= hi ? '<span class="an-bd up">目安内</span>' : '<span class="an-bd same">多め</span>');
-    h += '<div style="margin-bottom:10px"><div><span class="hm-lb">' + dayLabelBr(t) + '</span></div>' +
+    h += '<div style="margin-bottom:8px"><div><span class="hm-lb">' + dayLabelBr(t) + '</span></div>' +
       '<div style="display:flex;align-items:center;margin-top:2px"><span style="white-space:nowrap"><span class="dt-v">' + n + '</span><span class="dt-u">セット</span></span><span style="margin-left:8px">' + st + '</span></div>';
     const pct = Math.min(n, scale) / scale * 100;
     h += '<div style="position:relative;height:6px;border-radius:3px;background:var(--line);margin-top:4px">' +
@@ -828,7 +828,7 @@ function muscleRowsHtml(agg, volAgg, prevVolAgg) {
       ratio = '<span style="margin-left:10px;white-space:nowrap"><span class="dt-u" style="margin-left:0">' + (wkMode ? '先週比' : '先月比') + '</span> <span class="an-bd ' + rc + '">' + rs + '</span></span>';
     }
     const dtBtn = wkMode ? '' : '<button type="button" class="hm-dt mus-dt" data-an="musgraph" data-kind="mus" data-mid="' + m.id + '" aria-expanded="false" aria-label="' + m.name + 'の詳細">詳細<span class="hm-chev"></span></button>';
-    h += '<div style="margin-bottom:10px" data-musrow="' + m.id + '"><div style="display:flex;justify-content:space-between;align-items:center"><span class="hm-lb" style="white-space:nowrap">' + m.name + '</span>' + dtBtn + '</div>' +
+    h += '<div style="margin-bottom:8px" data-musrow="' + m.id + '"><div style="display:flex;justify-content:space-between;align-items:center"><span class="hm-lb" style="white-space:nowrap">' + m.name + '</span>' + dtBtn + '</div>' +
       '<div class="mv-row" style="display:flex;align-items:center;flex-wrap:nowrap;margin-top:2px">' +
       '<span style="white-space:nowrap"><span class="dt-v">' + fmtMuscleSets(v) + '</span><span class="dt-u">セット</span></span>' +
       '<span style="margin-left:8px">' + st + '</span>' +
@@ -972,7 +972,7 @@ function muscleBlockHtml() {
   musUnList = agg.names;
   const volAgg = muscleVolAggPeriod(anPeriod);
   const prevVolAgg = muscleVolAggPrev(anPeriod);
-  let h = '<div class="bg-gray-800 border border-gray-700 rounded-2xl" style="margin-top:12px"><div class="dt-sec">' + (wkMode ? '今週の部位別セット数/負荷量' : '今月の部位別セット数/負荷量') + '</div><div class="hm-sub" style="padding:0 16px 6px">目安 ' + (wkMode ? '10〜20' : '40〜80') + 'セット（帯の範囲）</div><div class="mus-grid" style="padding:0 10px 10px">';
+  let h = '<div class="bg-gray-800 border border-gray-700 rounded-2xl" style="margin-top:8px"><div class="dt-sec">' + (wkMode ? '今週の部位別セット数/負荷量' : '今月の部位別セット数/負荷量') + '</div><div class="hm-sub" style="padding:0 16px 6px">目安 ' + (wkMode ? '10〜20' : '40〜80') + 'セット（帯の範囲）</div><div class="mus-grid" style="padding:0 10px 8px">';
   h += muscleRowsHtml(agg, volAgg, prevVolAgg);
   if (agg.un > 0) {
     h += '<div style="grid-column:1/-1;margin-top:2px">' + muscleUnInnerHtml(agg) + '</div>';
@@ -1014,7 +1014,7 @@ function paintAnCard() {
 function renderAnalysis() {
   const el = document.getElementById('analysisBody');
   if (!el) return;
-  const trend = '<div id="anTrend" class="bg-gray-800 border border-gray-700 rounded-2xl" style="margin-top:12px">' + anTrendHtml() + '</div>';
+  const trend = '<div id="anTrend" class="bg-gray-800 border border-gray-700 rounded-2xl" style="margin-top:8px">' + anTrendHtml() + '</div>';
   /* 並び：期間タブ → まとめ → 推移 → PPL＋部位別（部位別負荷量の推移カードは廃止）。推移は期間タブに連動する（週間まとめ＝週間推移（直近4週）／月間まとめ＝月間推移）（「分析させる」は廃止し、入口はトップの下タブ「分析」へ） */
   el.innerHTML = viewNoteHtml() + anTabsHtml() + '<div id="anSummary">' + anSummaryHtml() + '</div>' + trend + '<div id="anLower">' + anLowerHtml() + '</div>';
 }
@@ -4320,7 +4320,7 @@ function viewDef() { return SPLITS[viewSplitId] || SPLITS.PPL; }
 /* 見る分割 ≠ 使う分割の時に、見る面へ出す小さな注記（記録は使う分割で行う旨） */
 function viewNoteHtml() {
   if (viewSplitId === splitId) return '';
-  return '<div class="hm-sub" style="padding:10px 16px 0">' + viewDef().name + ' を表示しています。記録は ' + splitDef().name + ' で行います。</div>';
+  return '<div class="hm-sub" style="padding:8px 16px 0">' + viewDef().name + ' を表示しています。記録は ' + splitDef().name + ' で行います。</div>';
 }
 /* 回し方の並びに出す部位ごとの表示名（定義の daysLine と同じ表記。組み立てた並びが daysLine と一致することを診断で検証する） */
 const DAY_LINE_LABEL = { PUSH: 'PUSH', PULL: 'PULL', LEGS: 'LEGS', OTHER: 'Other', UPPER: 'Upper', LOWER: 'Lower', FULL: 'Full Body', CHEST: 'Chest', BACK: 'Back', LEG: 'Legs', SHOULDER: 'Shoulder & Arms' };
@@ -4403,7 +4403,7 @@ window.pickUseSplit = function () {
 async function confirmUseSplit(id) {
   const from = splitDef(), to = SPLITS[id];
   const first = to.daysLine.split(' → ')[0]; /* 初日の表示名（UL なら Upper、PPL なら PUSH） */
-  const msg = '分割法を変更しますか？<br><span style="display:inline-block;margin-top:10px;font-size:12px;line-height:1.8;letter-spacing:.05em;color:var(--muted)">' +
+  const msg = '分割法を変更しますか？<br><span style="display:inline-block;margin-top:8px;font-size:12px;line-height:1.6;letter-spacing:.08em;color:var(--muted)">' +
     from.name + ' から ' + to.name + ' に変更します。変更した日から、新しい分割の初日（' + first + '）から回し直します。今までの記録やメニューは消えません。</span>';
   if (!(await askConfirm(msg, '変更する'))) return;
   if (applyUseSplit(id)) location.reload(); /* 保存失敗の通知は transact 側で出す */
@@ -4826,7 +4826,7 @@ function renderHome() {
     }
     return;
   }
-  h += '<div class="hm-card"><div class="hm-pad" style="padding-bottom:12px"><div class="hm-exh"><div class="hm-lb">今日のメニュー</div><div class="hm-lb hm-gold">' +
+  h += '<div class="hm-card"><div class="hm-pad" style="padding-bottom:8px"><div class="hm-exh"><div class="hm-lb">今日のメニュー</div><div class="hm-lb hm-gold">' +
     doneN + ' / ' + names.length + ' 完了</div></div><div class="hm-prog"><div style="width:' +
     Math.round(doneN / names.length * 100) + '%"></div></div></div>';
   names.forEach((n, i) => {
@@ -7208,7 +7208,7 @@ document.addEventListener('input', e => {
   const st = document.createElement('style');
   st.textContent =
     '#mealCand{margin:2px 0 4px;}' +
-    '.mc-flat,.mc-phead{display:flex;align-items:center;gap:8px;width:100%;background:rgba(255,255,255,.03);border:1px solid #2a2a2c;border-radius:3px;color:#ece8dd;font-size:14px;text-align:left;padding:10px 12px;margin-bottom:6px;cursor:pointer;}' +
+    '.mc-flat,.mc-phead{display:flex;align-items:center;gap:8px;width:100%;background:rgba(255,255,255,.03);border:1px solid #2a2a2c;border-radius:3px;color:#ece8dd;font-size:14px;text-align:left;padding:8px 12px;margin-bottom:6px;cursor:pointer;}' +
     '.mc-parent{border:1px solid #2a2a2c;border-radius:3px;margin-bottom:6px;overflow:hidden;background:rgba(255,255,255,.02);}' +
     '.mc-phead{border:none;margin:0;background:none;border-radius:0;}' +
     '.mc-nm{flex:1;min-width:0;}' +
@@ -7217,7 +7217,7 @@ document.addEventListener('input', e => {
     '.mc-n{font-size:11px;color:#b8b2a2;border:1px solid #2a2a2c;border-radius:3px;padding:1px 7px;flex:none;}' +
     '.mc-st{flex:none;font-size:11px;color:#c9a96a;border:1px solid rgba(201,169,106,.5);border-radius:3px;padding:1px 7px;}' +
     '.mc-pfc{margin-left:auto;font-size:11px;color:#b8b2a2;flex:none;}' +
-    '.mc-child{display:flex;align-items:center;gap:8px;width:100%;background:none;border:none;border-top:1px solid #2a2a2c;color:#ece8dd;font-size:14px;text-align:left;padding:10px 12px 10px 20px;cursor:pointer;}' +
+    '.mc-child{display:flex;align-items:center;gap:8px;width:100%;background:none;border:none;border-top:1px solid #2a2a2c;color:#ece8dd;font-size:14px;text-align:left;padding:8px 12px 8px 20px;cursor:pointer;}' +
     '.mc-chip{flex:none;font-size:12px;font-weight:700;color:#c9a96a;width:64px;}' +
     '.mc-chip.wide{width:auto;}';
   document.head.appendChild(st);

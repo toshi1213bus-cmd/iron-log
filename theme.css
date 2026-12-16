@@ -85,7 +85,7 @@ body .text-gray-500 { color: var(--muted); }
 body .text-orange-400 { color: var(--gold); }
 body h2.uppercase {
   font-size: 11px;
-  letter-spacing: 0.22em;
+  letter-spacing: 0.14em;
   color: var(--fuji) !important; /* 見出しは藤紫。再塗装ブロックの .text-orange-400 !important（金）に勝つため !important */
   font-weight: 600;
 }
@@ -106,8 +106,8 @@ body .bg-orange-500 {
   background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo));
   color: var(--on-gold);
   font-weight: 700;
-  letter-spacing: 0.3em;
-  text-indent: 0.3em;
+  letter-spacing: 0.2em;
+  text-indent: 0.2em;
 }
 body .hover\:bg-orange-600:hover { background: linear-gradient(180deg, var(--gold-hi-h), var(--gold-lo-h)); }
 
@@ -127,7 +127,7 @@ body textarea::placeholder {
   font-family: 'Noto Sans JP', system-ui, sans-serif;
   font-size: 14px;
   font-weight: 400;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.02em;
 }
 input.border,
 textarea.border,
@@ -154,7 +154,7 @@ div.bg-gray-900.border.overflow-hidden > input {
   padding-top: 0;
   padding-bottom: 0;
 }
-#exerciseName { font-size: 17px; letter-spacing: 0.06em; }
+#exerciseName { font-size: 17px; letter-spacing: 0.02em; }
 /* 数字は細い条件付きフォント（日本語は自動でNoto Sansにフォールバック）。テンキー入力なのでカーソルは出さない */
 .weight-input,
 .reps-input,
@@ -162,7 +162,7 @@ div.bg-gray-900.border.overflow-hidden > input {
   font-family: var(--num);
   font-size: 22px;
   font-weight: 500;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.02em;
   caret-color: transparent;
   cursor: pointer;
 }
@@ -171,7 +171,7 @@ div.bg-gray-900.border.overflow-hidden > input {
   font-family: var(--num);
   font-size: 14px;
   font-weight: 500;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.02em;
 }
 /* セット行：左の「1.」と右の✕を同じ幅にして kg × 回 を中央に */
 .set-row {
@@ -186,7 +186,7 @@ div.bg-gray-900.border.overflow-hidden > input {
 @keyframes rowIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 .set-row.row-in { animation: rowIn .24s var(--ease-b); }
 /* 入力フォームの間隔：種目名 → 1行目 → 追加/保存 は10px で均等。セットを増やしたときの行間は4pxと狭め */
-#setsContainer + div { margin-top: 10px; }
+#setsContainer + div { margin-top: 8px; }
 #setsContainer > .set-row + .set-row { margin-top: 4px; }
 
 /* 7セグメント表示風フォント「DSEG7-Classic Bold」(作: keshikan 氏 / SIL Open Font License 1.1)
@@ -220,8 +220,8 @@ div.bg-gray-900.border.overflow-hidden > button {
   padding-bottom: 0;
   font-size: 14px;
   font-weight: 700;
-  letter-spacing: 0.25em;
-  text-indent: 0.25em;
+  letter-spacing: 0.2em;
+  text-indent: 0.2em;
 }
 div.bg-gray-900.border.overflow-hidden > button.border-t { border-color: var(--field-line); }
 /* タイマー（3分/2分/1分/✕）・出力・復元・編集：金枠 */
@@ -231,7 +231,7 @@ button.bg-gray-900.border {
   min-height: 44px;
   font-size: 14px;
   font-weight: 700;
-  letter-spacing: 0.15em;
+  letter-spacing: 0.2em;
 }
 button.bg-gray-900.border:hover {
   border-color: var(--gold);
@@ -269,7 +269,7 @@ body .ex-toggle-icon.is-open {
   border-radius: 3px;
   padding: 12px 22px;
   font-size: 14px;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.02em;
   box-shadow: 0 10px 28px rgba(0,0,0,.6);
   opacity: 0;
   pointer-events: none;
@@ -308,7 +308,7 @@ body .ex-toggle-icon.is-open {
   background: var(--surface);
   border: 1px solid var(--gold-line);
   border-radius: 3px;
-  padding: 24px 20px 16px;
+  padding: 16px 20px;
   box-shadow: 0 16px 40px rgba(0,0,0,.7);
 }
 @keyframes modalIn { from { opacity: 0; transform: translateY(8px) scale(.96); } to { opacity: 1; transform: none; } }
@@ -323,13 +323,13 @@ body .ex-toggle-icon.is-open {
 .pr-burst { position: absolute; right: -46px; top: 50%; margin-top: -60px; width: 120px; height: 120px; pointer-events: none; }
 .pr-burst i { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; border-radius: 50%; background: radial-gradient(circle, #fff3c4, #e8c877); opacity: 0; animation: prBurst .7s ease-out .74s both; }
 @keyframes prBurst { 0% { opacity: 0; transform: translate(0, 0) scale(1); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(.35); } }
-.pr-msg { margin-top: 10px; font-size: 17px; font-weight: 700; line-height: 1.55; }
+.pr-msg { margin-top: 8px; font-size: 17px; font-weight: 700; line-height: 1.6; }
 .pr-dust { position: absolute; inset: 0; pointer-events: none; }
 .pr-dust i { position: absolute; bottom: 14px; left: 50%; width: 6px; height: 6px; border-radius: 50%; background: radial-gradient(circle, #ffedb0, #c9a96a); opacity: 0; animation: prDust 1.25s ease-out forwards; animation-delay: var(--dl, 0s); }
 @keyframes prDust { 0% { transform: translate(0, 0) scale(1); opacity: 0; } 15% { opacity: 1; } 100% { transform: translate(var(--x, 0px), -130px) scale(.35); opacity: 0; } }
 @keyframes prIn { 0% { opacity: 0; transform: scale(.8); } 60% { opacity: 1; transform: scale(1.05); } 100% { opacity: 1; transform: scale(1); } }
 @keyframes prGlow { 0%, 100% { box-shadow: 0 16px 40px rgba(0,0,0,.7), 0 0 28px rgba(var(--gold-rgb), .45); } 50% { box-shadow: 0 16px 40px rgba(0,0,0,.7), 0 0 54px rgba(var(--gold-rgb), .85); } }
-.modal-box p { text-align: center; font-size: 14px; letter-spacing: 0.1em; color: var(--fuji); margin-bottom: 20px; } /* モーダルの題は見出しとして藤紫 */
+.modal-box p { text-align: center; font-size: 14px; letter-spacing: 0.14em; color: var(--fuji); margin-bottom: 12px; } /* モーダルの題は見出しとして藤紫 */
 .modal-actions { display: flex; gap: 10px; }
 .modal-actions button {
   flex: 1;
@@ -343,15 +343,15 @@ body .ex-toggle-icon.is-open {
   color: var(--gold);
 }
 /* 選択モーダル（#pplPicker＝部位分類／#splitPicker＝表示する分割）：現在の選択は金文字＋チェック */
-.pk-list { border-top: 1px solid var(--line); margin-bottom: 16px; }
-.pk-opt { position: relative; display: block; width: 100%; padding: 13px 0; text-align: center; font-size: 14px; letter-spacing: 0.2em; text-indent: 0.2em; color: var(--text); border-bottom: 1px solid var(--line); background: none; }
+.pk-list { border-top: 1px solid var(--line); margin-bottom: 12px; }
+.pk-opt { position: relative; display: block; width: 100%; padding: 12px 0; text-align: center; font-size: 14px; letter-spacing: 0.2em; text-indent: 0.2em; color: var(--text); border-bottom: 1px solid var(--line); background: none; }
 .pk-opt:active { background: var(--hover-1); }
 .pk-opt.cur { color: var(--gold); font-weight: 700; }
 .pk-opt.cur::after { content: ''; position: absolute; right: 18px; top: 50%; width: 5px; height: 10px; border-right: 2px solid var(--gold); border-bottom: 2px solid var(--gold); transform: translateY(-65%) rotate(45deg); }
 /* 使う分割の選択（#useSplitPicker）：選択肢は分割名＋回し方の2段。回し方は小さく薄い色で添える（現在の分割でも金にしない） */
-#useSplitPicker .pk-line { display: block; margin-top: 3px; font-size: 11px; font-weight: 400; letter-spacing: 0.08em; color: var(--muted); }
+#useSplitPicker .pk-line { display: block; margin-top: 2px; font-size: 11px; font-weight: 400; letter-spacing: 0.08em; color: var(--muted); }
 /* 共有カードの期間選択（v386）：補助文字は使う分割と同じ2段。記録がない期間は薄くして選べない */
-#sharePicker .pk-line { display: block; margin-top: 3px; font-size: 11px; font-weight: 400; letter-spacing: 0.08em; color: var(--muted); text-indent: 0; }
+#sharePicker .pk-line { display: block; margin-top: 2px; font-size: 11px; font-weight: 400; letter-spacing: 0.08em; color: var(--muted); text-indent: 0; }
 #sharePicker .pk-opt:disabled { color: var(--disabled); }
 #sharePicker .pk-opt:disabled .pk-line { color: var(--disabled); }
 .modal-actions .modal-danger {
@@ -382,11 +382,11 @@ body .ex-toggle-icon.is-open {
 
 /* ================= ホーム ================= */
 .hm-card { border-bottom: 1px solid var(--line); }
-.hm-pad { padding: 14px; }
+.hm-pad { padding: 8px 14px; }
 .hm-pad-flush { padding-bottom: 0; margin-bottom: -1px; } /* 部位選択タブの下線とカードの区切り線を重ねる（ホーム上段） */
-.hm-lb { font-size: 11px; letter-spacing: 0.15em; color: var(--muted); }
+.hm-lb { font-size: 11px; letter-spacing: 0.14em; color: var(--muted); }
 .hm-gold { color: var(--gold); }
-.hm-big { font-family: var(--num); font-weight: 300; font-size: 46px; letter-spacing: 0.12em; line-height: 1.1; color: var(--gold-hi); }
+.hm-big { font-family: var(--num); font-weight: 300; font-size: 46px; letter-spacing: 0.14em; line-height: 1.2; color: var(--gold-hi); }
 .hm-big-long { letter-spacing: 0.02em; white-space: nowrap; font-size: min(46px, 11vw); } /* Shoulder & Arms を1行に。狭い画面では少し縮む */
 /* 部位文字の右横に勲章（選択中の部位のメニューを全完了したときだけ）。勲章は実物らしく固定色（赤・金・銀・青） */
 .hm-top { display: flex; align-items: center; gap: 14px; }
@@ -395,28 +395,28 @@ body .ex-toggle-icon.is-open {
 /* 一枚絵の上の文字：柔らかい影で浮かせる（アート上のテキスト範囲のみ。金ボタン系は除外） */
 #tabContentHome, #tabContentWorkout, #tabContentCardio, #tabContentSettings, #topPage, .full-page, #aiPage, #bodyPage, #achPage, #exDetail, #menuEditor, #daySheet, #mealHomeTab, #mealSuppTab, #mealSumTab { text-shadow: 0 1px 3px rgba(0,0,0,.55), 0 0 8px rgba(0,0,0,.30); }
 .ai-conf-b, .goal-chip { text-shadow: none; }
-.hm-word { font-size: 12px; color: var(--text-3); margin-top: 6px; line-height: 1.55; }
-.hm-word-lb { font-size: 11px; letter-spacing: 0.1em; color: var(--gold); margin-right: 6px; }
-.ai-conf { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); margin-top: 10px; margin-bottom: 10px; padding: 0 14px; } /* 左端をカード（14px）に合わせる */
+.hm-word { font-size: 12px; color: var(--text-3); margin-top: 6px; line-height: 1.6; }
+.hm-word-lb { font-size: 11px; letter-spacing: 0.08em; color: var(--gold); margin-right: 6px; }
+.ai-conf { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); margin-top: 8px; margin-bottom: 8px; padding: 0 14px; } /* 左端をカード（14px）に合わせる */
 .ai-conf-b { color: var(--on-gold); background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); border-radius: 3px; padding: 1px 9px; font-weight: 600; font-size: 12px; }
 button:not(:disabled):active { transform: scale(.98); }
 @media (prefers-reduced-motion: reduce) { .pr-box, .hm-medal { animation: none; } .pr-dust, .pr-burst { display: none; } .pr-seal { animation: none; transform: rotate(-10deg); } button { transition: none; } button:not(:disabled):active { transform: none; } }
 .hm-medal .md { display: block; width: 40px; height: 40px; filter: drop-shadow(0 1px 2px rgba(0,0,0,.65)); }
 .hm-medal-lb { font-family: var(--num); font-size: 10px; font-weight: 600; letter-spacing: 0.2em; text-indent: 0.2em; line-height: 1; color: var(--gold); }
 .hm-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
-.mh-stat { font-size: 12px; color: var(--muted); margin-bottom: 10px; } /* まとめタブの数字行（見出しとグラフの間） */
+.mh-stat { font-size: 12px; color: var(--muted); margin-bottom: 8px; } /* まとめタブの数字行（見出しとグラフの間） */
 #setPage .set-blk { background: var(--bg) !important; } /* 設定ページの復元ボタンを黒背景に（Tailwind再塗装に勝つため !important） */
 #snapList .snap-btn { background: var(--bg); } /* スナップショットの復元ボタンも黒背景 */
 .dt-row .set-unit .bd-input { padding-right: 36px; } /* 身体データの単位ラベルに数字が潜らないよう右を開ける */
 /* 部位選択（PUSH/PULL/LEGS/OTHER）：下タブ・種目編集タブと同じ下線のみのタブ。非選択＝下線なし／選択中＝金文字＋2px金下線 */
-.hm-ord { display: flex; gap: 0; margin-top: 10px; border-bottom: 1px solid var(--line); }
-.hm-ord button { flex: 1; font-size: 11px; letter-spacing: 0.12em; padding: 8px 0; margin-bottom: -1px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: var(--muted); background: none; }
+.hm-ord { display: flex; gap: 0; margin-top: 8px; border-bottom: 1px solid var(--line); }
+.hm-ord button { flex: 1; font-size: 11px; letter-spacing: 0.08em; padding: 8px 0; margin-bottom: -1px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: var(--muted); background: none; }
 .hm-ord button.cur { color: var(--gold); border-bottom: 2px solid var(--gold); }
 .hm-ord button:active { color: var(--gold); }
 .hm-exh { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .hm-prog { height: 2px; background: var(--line); margin-top: 10px; }
 .hm-prog div { height: 2px; background: linear-gradient(90deg, var(--gold-lo), var(--gold-hi) 55%, var(--gold-hi-h)); } /* ホーム進捗も全ゲージ共通の横グラデ */
-.hm-ex { border-top: 1px solid var(--line); padding: 12px 14px; cursor: pointer; }
+.hm-ex { border-top: 1px solid var(--line); padding: 8px 14px; cursor: pointer; }
 .hm-row2 { display: flex; align-items: center; min-width: 0; }
 .hm-chk { width: 20px; height: 20px; border: 1px solid var(--gold); border-radius: 3px; flex: none; margin-right: 10px; position: relative; }
 .hm-chk.f { background: var(--gold); }
@@ -426,7 +426,7 @@ button:not(:disabled):active { transform: scale(.98); }
 .hm-row2 .hm-en { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* 長い種目名は省略。右の操作ボタンを押しのけない */
 .hm-en.dn { color: var(--muted); }
 .hm-mini { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; padding-left: 30px; }
-.hm-st { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; font-family: var(--num); font-size: 14px; font-weight: 500; letter-spacing: 0.04em; }
+.hm-st { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; font-family: var(--num); font-size: 14px; font-weight: 500; letter-spacing: 0.02em; }
 /* ホーム：種目タップで展開 */
 .card-sep { border-top: 1px solid var(--line); }
 .hm-act { flex: none; display: flex; align-items: center; gap: 12px; }
@@ -443,7 +443,7 @@ button:not(:disabled):active { transform: scale(.98); }
 [data-musrow].mus-open .hm-chev, [data-musgrp].mus-open .hm-chev { transform: rotate(-135deg); margin-bottom: -3px; }
 .mus-g { margin-top: 8px; }
 /* 部位別ブロックのグループ見出し（PUSH／PULL／LEGS／OTHER）：まとめ側の .an-t と同じ金の小文字。2つ目以降は細い線で区切る */
-.mus-grp { margin: 4px 0 6px; padding-top: 12px; border-top: 1px solid var(--line); }
+.mus-grp { margin: 4px 0 6px; padding-top: 8px; border-top: 1px solid var(--line); }
 .mus-grp-hd { display: flex; align-items: center; gap: 10px; } /* 見出しのすぐ隣に「詳細」ボタン（右寄せにしない） */
 .mus-grid > .mus-grp:first-child { margin-top: 0; padding-top: 0; border-top: none; }
 /* 金の折れ線：光と、左から右へ描かれる動き */
@@ -454,9 +454,9 @@ button:not(:disabled):active { transform: scale(.98); }
 .cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
 .cal-head button { width: 44px; height: 36px; font-size: 22px; line-height: 1; color: var(--gold); }
 .cal-head button:disabled { color: var(--disabled); }
-.cal-title { font-family: var(--num); font-size: 20px; font-weight: 500; letter-spacing: 0.1em; }
+.cal-title { font-family: var(--num); font-size: 20px; font-weight: 500; letter-spacing: 0.08em; }
 .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; text-align: center; background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); margin: 0 -10px; padding: 0; border: 3px solid var(--gold); border-radius: 3px; overflow: hidden; } /* 外枠は下の3カードと同じ枠線（3px・金・角3px）で、左右端もそろえる（カード余白14pxから10px広げる）。中の格子は1pxの金グラデのまま。列は印に押し広げられないよう均等固定 */
-.cal-w { min-width: 0; font-size: 11px; color: var(--muted); padding: 4px 0 6px; letter-spacing: 0.1em; background: var(--surface); }
+.cal-w { min-width: 0; font-size: 11px; color: var(--muted); padding: 4px 0 6px; letter-spacing: 0.08em; background: var(--surface); }
 .cal-d { min-width: 0; padding: 5px 0 4px; background: var(--surface); display: flex; flex-direction: column; align-items: center; gap: 3px; font-family: var(--num); font-size: 16px; line-height: 1; }
 .cal-grid > div:not(.cal-d):not(.cal-w) { min-width: 0; background: var(--surface); } /* 月初・月末の空白マス（金が透けて全面金になるのを防ぐ） */
 .cal-d.today { color: var(--gold); box-shadow: inset 0 0 0 2px rgba(236,232,221, .9), inset 0 0 14px rgba(236,232,221, .25); } /* 今日は入力欄の選択中と同じ白い輪＋光を、マスの内側に重ねる（隣のマスに被らないよう inset） */
@@ -464,7 +464,7 @@ button:not(:disabled):active { transform: scale(.98); }
 .cal-dot, .cal-ring { display: inline-block; width: 8px; height: 8px; border-radius: 50%; box-sizing: border-box; }
 .cal-dot { background: var(--gold); }
 .cal-ring { border: 1.5px solid var(--gold); }
-.cal-legend { display: flex; gap: 16px; justify-content: center; margin-top: 10px; font-size: 11px; letter-spacing: 0.1em; color: var(--muted); }
+.cal-legend { display: flex; gap: 16px; justify-content: center; margin-top: 8px; font-size: 11px; letter-spacing: 0.08em; color: var(--muted); }
 .cal-legend span { display: flex; align-items: center; gap: 6px; }
 
 /* ================= スクロールバー ================= */
@@ -473,7 +473,7 @@ button:not(:disabled):active { transform: scale(.98); }
 
 /* ================= 種目の編集 ================= */
 .ms-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0; }
-.ms-t { flex: none; width: 52px; font-size: 11px; letter-spacing: 0.2em; color: var(--gold); font-weight: 500; }
+.ms-t { flex: none; width: 52px; font-size: 11px; letter-spacing: 0.14em; color: var(--gold); font-weight: 500; }
 #menuEditor, #exDetail, #achPage, #aiPage, #bodyPage { position: fixed; inset: 0; max-width: 28rem; margin: 0 auto; background: var(--bgimg); z-index: 120; display: flex; flex-direction: column; }
 #menuEditor, #exDetail { background: var(--bgimg-cardio, var(--bgimg)); background-size: cover; background-position: center; } /* トレーニング側の詳細ページは雄叫びゴリラに統一 */
 #editPage { background: var(--bgimg-cardio, var(--bgimg)); background-size: cover; background-position: center; } /* 編集ページも咆哮ゴリラ */
@@ -485,29 +485,29 @@ button:not(:disabled):active { transform: scale(.98); }
 #editPage .ms-t { font-size: 14px; letter-spacing: 0.08em; }
 #editPage .ms-slot { height: 32px; font-size: 11px; }
 #editPage .me-sec.me-gold { color: var(--fuji); }
-#editPage .me-sub { font-size: 11px; color: var(--muted); font-weight: 400; letter-spacing: 0.05em; margin-top: 2px; }
+#editPage .me-sub { font-size: 11px; color: var(--muted); font-weight: 400; letter-spacing: 0.08em; margin-top: 2px; }
 #aiPage { background: var(--bgimg-settings, var(--bgimg)); background-size: cover; background-position: center; } /* AI分析はゴリラなしの飛沫 */
-.me-head { padding: 14px 16px 0; border-bottom: 1px solid var(--line); }
+.me-head { padding: 8px 16px 0; border-bottom: 1px solid var(--line); }
 .me-tabs { display: grid; grid-template-columns: repeat(4, 1fr); margin: 12px -16px 0; }
-.me-tabs button { padding: 12px 0; font-size: 12px; letter-spacing: 0.12em; color: var(--muted); }
+.me-tabs button { padding: 8px 0; font-size: 12px; letter-spacing: 0.08em; color: var(--muted); }
 .me-tabs button.cur { color: var(--gold); box-shadow: inset 0 -2px 0 var(--gold); }
 .me-body, .dt-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
-.me-sec, .dt-sec { padding: 16px 16px 8px; font-size: 14px; letter-spacing: .14em; font-weight: 700; color: var(--muted); }
-.me-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--line); }
+.me-sec, .dt-sec { padding: 8px 16px 6px; font-size: 14px; letter-spacing: .14em; font-weight: 700; color: var(--muted); }
+.me-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 16px; border-top: 1px solid var(--line); }
 .me-name { font-size: 14px; font-weight: 500; min-width: 0; word-break: break-all; }
 .me-name.dn { color: var(--muted); }
 .me-ops { display: flex; gap: 6px; flex: none; }
 .me-ops button { min-width: 40px; height: 36px; padding: 0 10px; font-size: 12px; color: var(--gold); border: 1px solid var(--gold-line); border-radius: 3px; }
 .me-ops button:disabled { color: var(--disabled); border-color: var(--line); }
 .me-ops .me-del { color: var(--muted); }
-.me-pad { padding: 10px 16px; }
+.me-pad { padding: 8px 16px; }
 .me-add { display: flex; gap: 8px; padding: 0 16px; }
 .me-add input { flex: 1; min-width: 0; height: 44px; padding: 0 12px; font-size: 15px; }
-.me-add button { flex: none; width: 72px; height: 44px; font-size: 13px; font-weight: 700; letter-spacing: 0.15em; color: var(--gold); border: 1px solid var(--gold-line); border-radius: 3px; }
-.me-chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 16px 0; }
+.me-add button { flex: none; width: 72px; height: 44px; font-size: 13px; font-weight: 700; letter-spacing: 0.2em; color: var(--gold); border: 1px solid var(--gold-line); border-radius: 3px; }
+.me-chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 16px 0; }
 .me-chip { padding: 8px 12px; font-size: 13px; color: var(--text); border: 1px solid var(--line); border-radius: 3px; }
-.me-foot { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); background: var(--bg); }
-.me-foot button { height: 48px; font-size: 14px; font-weight: 700; letter-spacing: 0.25em; text-indent: 0.25em; border-radius: 3px; border: 1px solid var(--gold-line); color: var(--gold); }
+.me-foot { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 8px 16px calc(8px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); background: var(--bg); }
+.me-foot button { height: 48px; font-size: 14px; font-weight: 700; letter-spacing: 0.2em; text-indent: 0.2em; border-radius: 3px; border: 1px solid var(--gold-line); color: var(--gold); }
 .me-foot .primary { background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); color: var(--on-gold); border-color: transparent; }
 
 /* ================= 追加: PRミニ勲章（ホームの種目名のすぐ右。コンプリート勲章と同じ多色モチーフの小型版＋下に小さく PR） =================
@@ -519,7 +519,7 @@ button:not(:disabled):active { transform: scale(.98); }
 /* ================= 追加: タイマー（左＋/− ・中央 時間＋円形目盛りリング ・右 START/STOP） =================
    数字（#timerDisplay）の大きさは extras.js の fitTimer が中央の幅から決める。列幅 68px・gap 8px は従来のまま（数字は大きくならない・小さくならない） */
 .tm-row { display: grid; grid-template-columns: 68px 1fr 68px; align-items: stretch; gap: 8px; }
-.tm-wrap { padding: 14px 14px 8px; } /* 下は金の細線の近くまで */
+.tm-wrap { padding: 8px 14px; } /* 下は金の細線の近くまで */
 .tm-col { display: flex; flex-direction: column; justify-content: space-between; align-items: center; gap: 4px; } /* 丸ボタンを四隅（左上＋・左下−・右上START・右下STOP）へ */
 .tm-center { position: relative; display: flex; align-items: center; justify-content: center; min-width: 0; white-space: nowrap; }
 .tm-center #timerDisplay { position: relative; z-index: 1; } /* 数字は常にリングの手前 */
@@ -531,7 +531,7 @@ button:not(:disabled):active { transform: scale(.98); }
 .tm-ring .tm-tk.hd { stroke: var(--gold); }
 .tm-ring .tm-rc { fill: none; stroke: var(--line); stroke-width: .8; }
 /* 丸型メーター風ボタン：細い円枠＋内側の目盛り刻み */
-.tm-btn { position: relative; flex: none; width: 60px; height: 60px; padding: 0; line-height: 1; background: var(--bg); border: 1px solid var(--gold-line); border-radius: 50%; color: var(--gold); font-family: var(--num); font-size: 12px; font-weight: 600; letter-spacing: 0.04em; white-space: nowrap; transition: background .15s var(--ease-b), border-color .15s var(--ease-b), transform .12s var(--ease-b), box-shadow .18s var(--ease-b); }
+.tm-btn { position: relative; flex: none; width: 60px; height: 60px; padding: 0; line-height: 1; background: var(--bg); border: 1px solid var(--gold-line); border-radius: 50%; color: var(--gold); font-family: var(--num); font-size: 12px; font-weight: 600; letter-spacing: 0.02em; white-space: nowrap; transition: background .15s var(--ease-b), border-color .15s var(--ease-b), transform .12s var(--ease-b), box-shadow .18s var(--ease-b); }
 .tm-row > .tm-col:first-child .tm-btn { font-size: 27px; font-weight: 500; letter-spacing: 0; }
 .tm-btn::before { content: ''; position: absolute; inset: 2px; border-radius: 50%; pointer-events: none; background: repeating-conic-gradient(rgba(var(--gold-rgb), .7) 0 1.5deg, transparent 1.5deg 15deg); -webkit-mask: radial-gradient(circle closest-side, transparent calc(100% - 3px), #000 calc(100% - 3px)); mask: radial-gradient(circle closest-side, transparent calc(100% - 3px), #000 calc(100% - 3px)); }
 .tm-btn:hover { border-color: var(--gold); background: var(--hover-1); }
@@ -544,7 +544,7 @@ button:not(:disabled):active { transform: scale(.98); }
 
 /* ================= 追加: 「＋ セット」と「保存」を横幅2分割で横並び（高さ48pxは従来どおり）。追加は金枠・金文字 ================= */
 .act-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-#tabContentWorkout .act-row > button { height: 48px; padding: 0; font-size: 14px; font-weight: 700; letter-spacing: 0.25em; text-indent: 0.25em; border-radius: 3px; } /* ID付き：保存ボタンの .bg-orange-500（字間 0.3em）に勝つ */
+#tabContentWorkout .act-row > button { height: 48px; padding: 0; font-size: 14px; font-weight: 700; letter-spacing: 0.2em; text-indent: 0.2em; border-radius: 3px; } /* ID付き：保存ボタンの .bg-orange-500（字間 0.3em）に勝つ */
 .act-row > .act-add { background: var(--bg); border: 1px solid var(--gold-line); color: var(--gold); }
 .act-row > .act-add:hover { border-color: var(--gold); background: var(--hover-1); }
 
@@ -569,7 +569,7 @@ button.is-busy,
 
 /* ================= 追加: 展開グラフの凡例と推定1RM（赤の実線）。グラフの色は固定 ================= */
 .hm-leg { display: flex; justify-content: flex-end; gap: 14px; margin-bottom: 4px; font-size: 11px; letter-spacing: 0.08em; color: var(--muted); }
-.hm-leg span { display: inline-flex; align-items: center; gap: 5px; }
+.hm-leg span { display: inline-flex; align-items: center; gap: 4px; }
 .hm-leg span::before { content: ''; display: inline-block; width: 12px; height: 2px; border-radius: 3px; }
 .hm-leg .lg-g::before { background: var(--gold); }
 .hm-leg .lg-r { color: #c0605a; }
@@ -577,19 +577,19 @@ button.is-busy,
 .ln-rm { stroke-dasharray: 1 1; stroke-dashoffset: 1; animation: drawLn .45s var(--ease-b) forwards; filter: drop-shadow(0 0 3px rgba(217, 107, 102, .45)); }
 
 /* ================= 追加: 種目別の詳細ページ（ホームの「詳細」から開く全画面。土台は種目の編集と共通） ================= */
-.dt-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.dt-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 14px; border-bottom: 1px solid var(--line); }
 .dt-head > div:first-child { min-width: 0; word-break: break-all; }
 .sh-x, .dt-x { flex: none; width: 36px; height: 32px; font-size: 16px; }
 .dt-x { color: var(--text); } /* 右上の金の「✕」 */
 .dt-ttl { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 10px; }
 .dt-ttl .hm-sub { margin-top: 0; white-space: nowrap; } /* 種目名の横の「最終実施」 */
-.dt-pad { padding: 4px 16px 10px; }
+.dt-pad { padding: 4px 16px 8px; }
 .dt-grid { display: grid; grid-template-columns: 1fr 1fr; }
-.dt-cell { padding: 12px 14px; border-top: 1px solid var(--line); }
+.dt-cell { padding: 8px 14px; border-top: 1px solid var(--line); }
 .dt-grid .dt-cell:nth-child(even) { border-left: 1px solid var(--line); }
-.dt-v { font-family: var(--num); font-size: 22px; font-weight: 500; letter-spacing: 0.04em; line-height: 1.2; }
-.dt-u { font-size: 12px; color: var(--muted); margin-left: 3px; letter-spacing: 0.04em; }
-.dt-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 10px 14px; border-top: 1px solid var(--line); }
+.dt-v { font-family: var(--num); font-size: 22px; font-weight: 500; letter-spacing: 0.02em; line-height: 1.2; }
+.dt-u { font-size: 12px; color: var(--muted); margin-left: 2px; letter-spacing: 0.02em; }
+.dt-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 8px 14px; border-top: 1px solid var(--line); }
 .dt-row .dt-v { font-size: 17px; }
 .dt-date { font-size: 12px; color: var(--muted); margin-left: 10px; }
 .dt-sec-row { display: flex; align-items: center; justify-content: space-between; }
@@ -597,7 +597,7 @@ button.is-busy,
 .mus-grid { display: grid; grid-template-columns: 1fr; column-gap: 14px; letter-spacing: 0; } /* 部位別セット数の専用グリッド（.dt-n の flex 流用で16項目が潰れたバグの修正）／2列→1列に変更（長い部位名でラベルが2行に落ちるため、ひでぴ判断） */
 .mus-grid .mv-row .dt-v, .mus-grid .mv-row .dt-u { letter-spacing: 0; } /* 部位行2行目（セット数＋負荷量＋比率）の数字と単位の字間だけ詰める */
 .mus-grid .mv-row .dt-v { font-size: 17px; } /* 部位別ブロック2行目の数字（セット数・負荷量）は、まとめPPL行の日数（.an-part .dt-v）と同じ17pxに。未分類行（.mv-row の外）は対象外で現行のまま */
-.dt-graph { padding: 4px 14px 14px; }
+.dt-graph { padding: 4px 14px 8px; }
 .dt-cmp { display: grid; grid-template-columns: repeat(3, 1fr); }
 .dt-cmp .dt-cell + .dt-cell { border-left: 1px solid var(--line); }
 .dt-d { font-size: 12px; margin-top: 2px; }
@@ -605,12 +605,12 @@ button.is-busy,
 .dt-d.down { color: #c0605a; }
 .dt-d.same { color: var(--muted); }
 .dt-day { border-top: 1px solid var(--line); }
-.dt-dh { display: flex; align-items: center; gap: 10px; padding: 12px 14px; cursor: pointer; user-select: none; }
+.dt-dh { display: flex; align-items: center; gap: 10px; padding: 8px 14px; cursor: pointer; user-select: none; }
 .dt-dd { flex: none; font-family: var(--num); font-size: 16px; letter-spacing: 0.08em; color: var(--gold); } /* 履歴の日付と同じ */
-.dt-sum { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 2px 12px; font-family: var(--num); font-size: 15px; font-weight: 500; letter-spacing: 0.05em; }
-.dt-sum i { font-style: normal; font-size: 11px; color: var(--muted); letter-spacing: 0.1em; margin-right: 4px; }
+.dt-sum { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 2px 12px; font-family: var(--num); font-size: 15px; font-weight: 500; letter-spacing: 0.02em; }
+.dt-sum i { font-style: normal; font-size: 11px; color: var(--muted); letter-spacing: 0.08em; margin-right: 4px; }
 .dt-sets { padding: 0 14px 12px; }
-.dt-set { display: flex; gap: 8px; font-family: var(--num); font-size: 15px; font-weight: 500; letter-spacing: 0.05em; line-height: 1.7; }
+.dt-set { display: flex; gap: 8px; font-family: var(--num); font-size: 15px; font-weight: 500; letter-spacing: 0.02em; line-height: 1.6; }
 .dt-sn { width: 20px; color: var(--muted); }
 
 /* ================= 追加: 専用テンキー（kg／回／有酸素の分）。既存の変数・金枠をそのまま使う ================= */
@@ -678,8 +678,8 @@ body.np-open { padding-bottom: calc(var(--np-h, 226px) + 16px); }
   font-family: 'Noto Sans JP', system-ui, sans-serif;
   font-size: 14px;
   font-weight: 700;
-  letter-spacing: 0.25em;
-  text-indent: 0.25em;
+  letter-spacing: 0.2em;
+  text-indent: 0.2em;
   background: var(--np-red); /* 完了：枠内も同じ落ち着いた赤 */
   color: #fff;
   border-color: var(--np-red);
@@ -700,10 +700,10 @@ body.np-open { padding-bottom: calc(var(--np-h, 226px) + 16px); }
   animation: sheetUp .3s var(--ease-b);
 }
 @keyframes sheetUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
-.sh-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.sh-head { display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-bottom: 1px solid var(--line); }
 .sh-x { margin-left: auto; color: var(--text); }
-.sh-body { flex: 1; overflow-y: auto; padding: 4px 14px 14px; }
-.sh-sec { padding: 14px 0 8px; font-size: 14px; font-weight: 700; letter-spacing: 0.14em; color: var(--fuji); }
+.sh-body { flex: 1; overflow-y: auto; padding: 4px 14px 8px; }
+.sh-sec { padding: 8px 0 6px; font-size: 14px; font-weight: 700; letter-spacing: 0.14em; color: var(--fuji); }
 /* 日付シートの中身：白文字14px／薄灰の補助文字11px（履歴と同基準。編集ボタン・✕・追加ボタンは対象外） */
 #daySheet .text-xs.text-white,
 #daySheet .ex-content .text-white,
@@ -724,15 +724,15 @@ body.np-open { padding-bottom: calc(var(--np-h, 226px) + 16px); }
 #daySheet .sh-body .space-y-2 > div:last-child { border-bottom: 1px solid var(--line) !important; }
 /* 有酸素履歴：日付と記録を一行に。複数件は2件目以降を記録の頭に揃える */
 .ch-grid { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; row-gap: 4px; align-items: baseline; }
-.sh-foot { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 12px 14px calc(12px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); background: var(--bg); }
+.sh-foot { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 8px 14px calc(8px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); background: var(--bg); }
 .sh-foot button { min-height: 44px; padding: 0 4px; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; border-radius: 3px; border: 1px solid var(--gold-line); color: var(--gold); }
 .sh-foot.five { grid-template-columns: repeat(5, 1fr); }
 .sh-foot.five button { font-size: 11px; letter-spacing: 0; padding: 0 2px; }
 
 /* ================= 追加: 調子ラベル（ホーム種目行の「今日／前回」の横） =================
    上昇・好調＝金文字＋金枠／停滞注意・下降＝赤文字＋赤枠／プラトー＝赤文字＋金枠／記録なし＝白系・枠なし */
-.hm-tr { font-size: 11px; font-weight: 500; letter-spacing: 0.1em; white-space: nowrap; color: var(--gold); }
-.hm-tr.hot { font-weight: 600; letter-spacing: 0.15em; }
+.hm-tr { font-size: 11px; font-weight: 500; letter-spacing: 0.08em; white-space: nowrap; color: var(--gold); }
+.hm-tr.hot { font-weight: 600; letter-spacing: 0.08em; }
 /* プラトー検知！！ ＋ 対処案（種目カードを開いているときだけ）：1行に収める */
 .hm-trw { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
 .hm-tip { font-size: 11px; letter-spacing: 0; color: var(--text-3); white-space: nowrap; }
@@ -750,8 +750,8 @@ body.np-open { padding-bottom: calc(var(--np-h, 226px) + 16px); }
   color: var(--text);
   font-size: 12px;
   font-weight: 500;
-  line-height: 1rem;
-  letter-spacing: 0.1em;
+  line-height: 1.2;
+  letter-spacing: 0.08em;
   padding: 4px;
   white-space: nowrap;
   transition: border-color .15s var(--ease-b), color .15s var(--ease-b);
@@ -787,14 +787,14 @@ body.np-open { padding-bottom: calc(var(--np-h, 226px) + 16px); }
 /* ================= 追加: 月間/設定タブの上サブタブ（月間/分析・設定）と分析カード =================
    サブタブはホームの部位選択（.hm-ord）をそのまま使い、見出し・数値・区切りは詳細ページの部品（.dt-sec / .dt-grid / .dt-cell / .dt-v / .dt-u / .gr-btn）を流用 */
 .an-tabs { margin-top: 0; } /* .hm-pad の中に置くので、.hm-ord の上の余白は不要 */
-.an-hd, .an-part { display: grid; grid-template-columns: 52px 1fr 1fr; align-items: center; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--line); }
+.an-hd, .an-part { display: grid; grid-template-columns: 52px 1fr 1fr; align-items: center; gap: 8px; padding: 8px 14px; border-top: 1px solid var(--line); }
 .an-hd { padding: 8px 14px; }
-.an-t { font-size: 11px; letter-spacing: 0.2em; font-weight: 500; color: var(--fuji); }
-.an-c { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; }
+.an-t { font-size: 11px; letter-spacing: 0.14em; font-weight: 500; color: var(--fuji); }
+.an-c { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
 .an-part .dt-v { font-size: 17px; }
 .dt-cell .an-bd { margin-top: 4px; }
 /* 前週比・前月比バッジ（％は使わず差分のみ）。増＝金／減＝赤／±0・記録なし＝控えめ */
-.an-bd { display: inline-block; font-size: 11px; line-height: 1.5; letter-spacing: 0.05em; white-space: nowrap; padding: 0 6px; border: 1px solid var(--line); border-radius: 3px; color: var(--muted); background: #000; }
+.an-bd { display: inline-block; font-size: 11px; line-height: 1.2; letter-spacing: 0.08em; white-space: nowrap; padding: 0 6px; border: 1px solid var(--line); border-radius: 3px; color: var(--muted); background: #000; }
 .an-bd.up { color: var(--gold); border-color: var(--gold-line); }
 .an-bd.down { color: #c0605a; border-color: #c0605a; }
 .an-bd.same { color: #fff; border-color: #fff; }
@@ -811,9 +811,9 @@ body.np-open { padding-bottom: calc(var(--np-h, 226px) + 16px); }
 }
 
 /* ホームの過去記録（詳細と同じ部品・色のまま、行に収まるよう少し小さく） */
-.hm-past { margin-top: 10px; }
+.hm-past { margin-top: 8px; }
 .hm-past .dt-day:first-child { border-top: none; }
-.hm-past .dt-dh { padding: 9px 2px; }
+.hm-past .dt-dh { padding: 8px 2px; }
 .hm-past .dt-dd { font-size: 14px; }
 .hm-past .dt-sum { font-size: 13px; }
 .hm-past .dt-sets { padding: 0 2px 10px; }
@@ -821,7 +821,7 @@ body.np-open { padding-bottom: calc(var(--np-h, 226px) + 16px); }
 
 /* トースト内の「元に戻す」ボタン */
 #toast.undoable { pointer-events: auto; }
-#toast .toast-undo { font-variant-numeric: tabular-nums; margin-left: 14px; background: none; border: none; color: var(--gold); font-weight: 700; font-size: 12px; letter-spacing: 0.05em; white-space: nowrap; flex: none; cursor: pointer; padding: 4px 2px; text-decoration: underline; }
+#toast .toast-undo { font-variant-numeric: tabular-nums; margin-left: 14px; background: none; border: none; color: var(--gold); font-weight: 700; font-size: 12px; letter-spacing: 0.08em; white-space: nowrap; flex: none; cursor: pointer; padding: 4px 2px; text-decoration: underline; }
 #toast.undoable span { white-space: nowrap; }
 
 /* ================= UI/UX仕上げ：雰囲気合わせ＋動き＋空状態＋タブアイコン ================= */
@@ -860,17 +860,17 @@ button:active { transform: scale(.95); }
 #bottomNav button.on svg, #topNav button.on svg { filter: drop-shadow(0 0 6px rgba(var(--gold-rgb), .45)); }
 
 /* --- 空状態の作り込み --- */
-.empty-box { margin: 18px 14px 22px; padding: 26px 18px 22px; border: 1px solid var(--gold-line); border-radius: 3px; text-align: center; background: transparent; }
+.empty-box { margin: 8px 14px; padding: 16px 18px; border: 1px solid var(--gold-line); border-radius: 3px; text-align: center; background: transparent; }
 .empty-ic { width: 46px; height: 46px; margin: 0 auto 12px; border: 1px solid var(--gold-line); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--gold); }
 .empty-ic svg { width: 22px; height: 22px; }
-.empty-t { font-size: 14px; letter-spacing: .08em; color: var(--text); margin-bottom: 6px; }
-.empty-s { font-size: 12px; color: var(--muted); margin-bottom: 16px; }
-.empty-btn { background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); color: var(--on-gold); border: none; font-weight: 700; font-size: 13px; letter-spacing: .08em; padding: 10px 26px; border-radius: 3px; cursor: pointer; }
+.empty-t { font-size: 14px; letter-spacing: .14em; color: var(--text); margin-bottom: 6px; }
+.empty-s { font-size: 12px; color: var(--muted); margin-bottom: 12px; }
+.empty-btn { background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); color: var(--on-gold); border: none; font-weight: 700; font-size: 13px; letter-spacing: .2em; padding: 10px 26px; border-radius: 3px; cursor: pointer; }
 
 /* ================= シャープ統一＋グラフ固定欄 ================= */
 .rounded-2xl { border-color: var(--line) !important; border-radius: 3px !important; }
 .empty-box { border-radius: 3px; }
-.gr-info { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; padding: 9px 12px; border: 1px solid var(--line); border-radius: 3px; background: transparent; font-size: 12px; letter-spacing: .04em; color: var(--muted); }
+.gr-info { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; padding: 8px 12px; border: 1px solid var(--line); border-radius: 3px; background: transparent; font-size: 12px; letter-spacing: .02em; color: var(--muted); }
 .gr-info b { color: var(--text); font-weight: 600; }
 .gr-info .gr-d { color: var(--gold); font-family: var(--num); font-size: 13px; letter-spacing: .08em; }
 #anInfo { margin: 0 16px 14px; } /* v347: まとめの文字左端16px統一 */
@@ -889,7 +889,7 @@ button:active { transform: scale(.95); }
 .pt-hit { cursor: pointer; }
 
 /* ===== 実績（分析タブの入り口行＋専用ページ） ===== */
-.ach-entry { display: flex; align-items: center; justify-content: space-between; width: 100%; margin-top: 12px; padding: 14px; background: transparent; border: 1px solid var(--line); border-radius: 3px; color: var(--text); font-size: 14px; cursor: pointer; }
+.ach-entry { display: flex; align-items: center; justify-content: space-between; width: 100%; margin-top: 8px; padding: 8px 14px; background: transparent; border: 1px solid var(--line); border-radius: 3px; color: var(--text); font-size: 14px; cursor: pointer; }
 .ach-entry-r { display: flex; align-items: center; gap: 8px; }
 .ach-entry-n { font-size: 12px; color: var(--muted); }
 .ach-entry-ar { color: var(--gold); font-size: 16px; }
@@ -897,7 +897,7 @@ button:active { transform: scale(.95); }
 .pf-card + .dt-sec { border-top: 1px solid var(--line); } /* カード直下に端まで薄い仕切り線 */
 #achPage .dt-sec { padding-left: 16px; padding-right: 16px; } /* 実績見出しの左右は入力ページ（16px）に統一 */
 /* 得意種目はカードの中身が16pxになったので補正不要 */
-.ach-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px 8px; padding: 2px 14px 20px; }
+.ach-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 2px 14px 12px; }
 .ach-item { text-align: center; }
 .ach-medal { display: inline-block; width: 44px; height: 44px; background: url("data:image/png;base64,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") center / contain no-repeat; }
 .ach-medal.off { filter: grayscale(.95); opacity: .5; }
@@ -924,7 +924,7 @@ button:active { transform: scale(.95); }
 .goal-edit { display: flex; align-items: center; gap: 6px; }
 .goal-input { width: 84px; padding: 6px 8px; background: var(--bg); border: 1px solid var(--gold-line); border-radius: 3px; color: var(--text); font-size: 14px; }
 #menuEditor .me-ops button, #menuEditor .me-add button { background: #000; } /* 編集ページのボタンは黒背景で視認性アップ */
-.mh-wform .goal-btn { background: none; border: none; border-bottom: 1px solid var(--gold-line); border-radius: 0; color: var(--text); font-size: 12px; font-weight: 500; letter-spacing: 0.1em; padding: 4px; } /* ハブの記録ボタン（.ex-edit）と同じ金下線に統一 */
+.mh-wform .goal-btn { background: none; border: none; border-bottom: 1px solid var(--gold-line); border-radius: 0; color: var(--text); font-size: 12px; font-weight: 500; letter-spacing: 0.08em; padding: 4px; } /* ハブの記録ボタン（.ex-edit）と同じ金下線に統一 */
 .mh-wform .goal-btn.danger { border-bottom: none; color: var(--np-red); font-size: 15px; }
 .del-x { color: var(--np-red); }
 /* キーボード入力の欄も選択中は同じ白い輪 */
@@ -952,47 +952,47 @@ button:active { transform: scale(.95); }
 .goal-btn[data-dt="rename-cancel"]:hover, .goal-btn[data-dt="goal-cancel"]:hover, .goal-btn[data-dt="mus-cancel"]:hover { background: var(--hover-1); border-color: var(--gold); }
 
 /* ===== プロフィール（実績ページ上部のカード） ===== */
-.pf-card { margin: 14px 14px 0; padding: 14px 2px; background: transparent; border: none; } /* 中身の左右を16pxに統一 */ /* カードの枠線は廃止（下の仕切り線が区切り） */
+.pf-card { margin: 8px 14px 0; padding: 8px 2px; background: transparent; border: none; } /* 中身の左右を16pxに統一 */ /* カードの枠線は廃止（下の仕切り線が区切り） */
 .pf-top { display: flex; gap: 14px; align-items: center; }
 .pf-lv { flex: none; width: 64px; height: 64px; border: 2px solid var(--gold); border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .pf-lvn { font-size: 24px; font-weight: 700; color: var(--gold); line-height: 1; font-family: var(--num); }
-.pf-lvl { font-size: 8px; letter-spacing: .18em; color: var(--muted); margin-top: 2px; }
+.pf-lvl { font-size: 8px; letter-spacing: .08em; color: var(--muted); margin-top: 2px; }
 .pf-main { flex: 1; min-width: 0; }
 .pf-title { font-size: 17px; font-weight: 700; color: var(--text); }
-.pf-xp { font-size: 11px; color: var(--muted); margin-top: 3px; }
+.pf-xp { font-size: 11px; color: var(--muted); margin-top: 2px; }
 .pf-bar { height: 6px; margin-top: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
 .pf-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--gold-lo), var(--gold-hi) 55%, var(--gold-hi-h)); } /* 中身は全ゲージ共通の横グラデ */
-.pf-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 8px; margin-top: 14px; }
+.pf-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
 .pf-sv { font-size: 15px; font-weight: 600; color: var(--text); font-family: var(--num); }
-.pf-line { margin-top: 12px; font-size: 12px; color: var(--text); }
-.pf-sec { margin-top: 14px; font-size: 14px; letter-spacing: .14em; font-weight: 700; color: var(--fuji); }
-.pf-ex { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding-top: 7px; padding-left: 8px; font-size: 13px; color: var(--text); } /* 種目行は見出し（16px）より少し内側の24pxに */
+.pf-line { margin-top: 8px; font-size: 12px; color: var(--text); }
+.pf-sec { margin-top: 8px; font-size: 14px; letter-spacing: .14em; font-weight: 700; color: var(--fuji); }
+.pf-ex { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding-top: 6px; padding-left: 8px; font-size: 13px; color: var(--text); } /* 種目行は見出し（16px）より少し内側の24pxに */
 .pf-exd { font-size: 11px; color: var(--muted); white-space: nowrap; }
 
 /* ===== 種目名の変更（詳細ページ） ===== */
 .dt-ren { flex: none; padding: 6px 10px; background: #000; border: 1px solid var(--gold-line); border-radius: 3px; color: var(--gold); font-size: 11px; cursor: pointer; }
-.ren-box { padding: 4px 14px 14px; }
-.ren-input { width: 100%; box-sizing: border-box; padding: 9px 10px; border: 1px solid transparent; border-radius: 3px; background: linear-gradient(var(--bg), var(--bg)) padding-box, linear-gradient(180deg, var(--gold-hi), var(--gold-lo)) border-box; color: var(--text); font-size: 14px; }
-.ren-note { margin-top: 8px; font-size: 11px; color: var(--muted); line-height: 1.5; }
+.ren-box { padding: 4px 14px 8px; }
+.ren-input { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid transparent; border-radius: 3px; background: linear-gradient(var(--bg), var(--bg)) padding-box, linear-gradient(180deg, var(--gold-hi), var(--gold-lo)) border-box; color: var(--text); font-size: 14px; }
+.ren-note { margin-top: 8px; font-size: 11px; color: var(--muted); line-height: 1.6; }
 .ren-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .ren-chip { padding: 6px 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 3px; color: var(--text); font-size: 12px; cursor: pointer; }
 .ren-btns { display: flex; gap: 8px; margin-top: 12px; }
 /* ===== 効く部位（詳細ページ） ===== */
 /* 通常表示の1行は目標行と同じ標準の厚さ（.dt-row＋標準チップ）。増えた分は下の「詳細ページの余白詰め」で相殺する */
 /* 編集：1部位1行、右に現在値と段階ボタン（.gr-btn） */
-.mus-row { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-top: 1px solid var(--line); }
+.mus-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); }
 .mus-row .hm-lb { flex: 1; }
 .mus-cur { flex: none; min-width: 24px; text-align: right; color: var(--gold); font-size: 13px; }
 .mus-btns { flex: none; display: flex; gap: 12px; }
 
 /* ===== 詳細ページの余白詰め（効く部位行を標準の厚さに戻した分を全体で相殺。#exDetail 内だけに効かせ、他ページ共用の素のルールは変えない） ===== */
-#exDetail .dt-sec { padding-top: 14px; padding-bottom: 7px; } /* 見出し4か所：16/8→14/7（−12px） */
+#exDetail .dt-sec { padding-top: 8px; padding-bottom: 6px; } /* 見出し4か所：16/8→14/7（−12px） */
 /* 種目詳細の文字基準：白14px・補助11px・ボタン12px（タイトル16pxだけ例外） */
 #exDetail .hm-sub { font-size: 11px; }
-#exDetail .hm-lb { font-size: 14px; letter-spacing: normal; color: var(--text); }
+#exDetail .hm-lb { font-size: 14px; letter-spacing: .02em; color: var(--text); }
 #exDetail .dt-row .dt-v { font-size: 14px; }
 #exDetail .dt-date { font-size: 14px; color: var(--text); margin-left: 6px; }
-#exDetail .dt-line { font-size: 14px; color: var(--text); padding: 10px 14px; border-top: 1px solid var(--line); white-space: nowrap; }
+#exDetail .dt-line { font-size: 14px; color: var(--text); padding: 8px 14px; border-top: 1px solid var(--line); white-space: nowrap; }
 #exDetail .dt-d { font-size: 11px; margin-left: 2px; }
 #exDetail .gr-info { font-size: 11px; color: var(--text); }
 #exDetail .goal-chip { font-size: 11px; }
@@ -1001,23 +1001,23 @@ button:active { transform: scale(.95); }
 #exDetail .cmp-aux { padding-top: 0; }
 #exDetail .dt-ttl { flex-direction: column; align-items: flex-start; } /* 最終実施日は種目名の下に固定 */
 #exDetail .dt-cell { padding-top: 10px; padding-bottom: 10px; } /* 基本サマリー＋前回比較のセル：12→10（−8px） */
-#exDetail .dt-row.pr-row { padding-top: 9px; padding-bottom: 9px; } /* 自己ベスト3行：10→9（−6px）。目標・効く部位行は対象外 */
+#exDetail .dt-row.pr-row { padding-top: 8px; padding-bottom: 8px; } /* 自己ベスト3行：10→9（−6px）。目標・効く部位行は対象外 */
 #exDetail .dt-graph { padding-bottom: 10px; } /* グラフ下余白：14→10（−4px）。分析側の .dt-graph は変えない */
-#exDetail .gr-info { padding-top: 7px; padding-bottom: 7px; } /* グラフ下の情報欄：9→7（−4px）。分析側の .gr-info は変えない */
+#exDetail .gr-info { padding-top: 6px; padding-bottom: 6px; } /* グラフ下の情報欄：9→7（−4px）。分析側の .gr-info は変えない */
 
 /* ===== ローカル分析（AI分析ページ） ===== */
 .ai-per { display: flex; gap: 8px; padding: 12px 14px 0; }
-.ai-card { margin: 2px 14px 0; padding: 14px; background: var(--surface); border: 1px solid var(--gold-line); border-radius: 3px; }
+.ai-card { margin: 2px 14px 0; padding: 8px 14px; background: var(--surface); border: 1px solid var(--gold-line); border-radius: 3px; }
 .ai-line { display: flex; gap: 8px; font-size: 14px; line-height: 1.6; color: var(--text); }
 .ai-line + .ai-line { margin-top: 8px; }
 .ai-dot { color: var(--gold); font-size: 10px; line-height: 2.1; }
-.ai-note { padding: 12px 14px; font-size: 11px; color: var(--muted); line-height: 1.5; }
+.ai-note { padding: 8px 14px; font-size: 11px; color: var(--muted); line-height: 1.6; }
 /* 目標の未設定チップ（金枠） */
-.goal-chip { display: inline-block; padding: 3px 10px; background: #000; border: 1px solid var(--gold-line); border-radius: 3px; color: var(--gold); font-size: 12px; }
+.goal-chip { display: inline-block; padding: 2px 10px; background: #000; border: 1px solid var(--gold-line); border-radius: 3px; color: var(--gold); font-size: 12px; }
 
 /* ===== スナップショット（設定の自動バックアップ欄） ===== */
-.snap-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 0; font-size: 12px; color: var(--text); }
-.snap-btn { flex: none; padding: 5px 12px; background: none; border: 1px solid var(--gold-line); border-radius: 3px; color: var(--gold); font-size: 11px; cursor: pointer; }
+.snap-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 0; font-size: 12px; color: var(--text); }
+.snap-btn { flex: none; padding: 4px 12px; background: none; border: 1px solid var(--gold-line); border-radius: 3px; color: var(--gold); font-size: 11px; cursor: pointer; }
 
 /* ================= 身体データページ ================= */
 .bd-input { width: 110px; padding: 6px 8px; border: 1px solid transparent; border-radius: 3px; background: linear-gradient(var(--bg), var(--bg)) padding-box, linear-gradient(180deg, var(--gold-hi), var(--gold-lo)) border-box; color: var(--text); font-size: 14px; }
@@ -1027,7 +1027,7 @@ button:active { transform: scale(.95); }
 .bd-graph { margin: 0 14px; }
 .bd-graph .hm-leg { display: none; }
 .bd-leg { display: flex; justify-content: flex-end; gap: 14px; margin-bottom: 4px; font-size: 11px; letter-spacing: 0.08em; color: var(--muted); }
-.bd-leg span { display: inline-flex; align-items: center; gap: 5px; }
+.bd-leg span { display: inline-flex; align-items: center; gap: 4px; }
 .bd-leg span::before { content: ''; display: inline-block; width: 12px; height: 2px; border-radius: 3px; }
 .bd-leg .lg-g::before { background: var(--gold); }
 .bd-leg .lg-r { color: #c0605a; }
@@ -1039,7 +1039,7 @@ button:active { transform: scale(.95); }
 
 /* 会議の採用分：数字の等幅表示とゴリラカード共有ボタン */
 body { font-variant-numeric: tabular-nums; }
-.pf-share { margin-top: 10px; width: 100%; padding: 9px 0; border: 1px solid var(--gold-line); border-radius: 3px; color: var(--gold); font-size: 13px; font-weight: 700; background: var(--bg); letter-spacing: .08em; } /* 金塗りは身体データだけにし、共有は金枠へ格下げ（v373） */
+.pf-share { margin-top: 8px; width: 100%; padding: 8px 0; border: 1px solid var(--gold-line); border-radius: 3px; color: var(--gold); font-size: 13px; font-weight: 700; background: var(--bg); letter-spacing: .2em; } /* 金塗りは身体データだけにし、共有は金枠へ格下げ（v373） */
 
 /* 朱印（落款）：咆哮ゴリラの印をCSS埋め込みで表示。勲章とPRバッジで共用 */
 .seal { display: block; background: url("data:image/png;base64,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") center / contain no-repeat; }
@@ -1053,17 +1053,17 @@ body::after { content: ''; position: fixed; inset: 0; z-index: -1; pointer-event
    見出しは .dt-sec（金14px）流用。左右は本文と同じ14px（親の p-3.5 が持つ）ので見出し側の左右余白は0 */
 #tabContentCardio .cd-sec { padding: 0 0 8px; }
 .hiit-presets { display: flex; gap: 6px; margin-bottom: 4px; }
-.hiit-chip { flex: 1; background: transparent; border: 1px solid var(--line); color: var(--muted); border-radius: 3px; padding: 5px 2px; font-size: 11px; line-height: 1.5; transition: transform .12s var(--ease-b), border-color .18s var(--ease-b), box-shadow .18s var(--ease-b); }
+.hiit-chip { flex: 1; background: transparent; border: 1px solid var(--line); color: var(--muted); border-radius: 3px; padding: 4px 2px; font-size: 11px; line-height: 1.2; transition: transform .12s var(--ease-b), border-color .18s var(--ease-b), box-shadow .18s var(--ease-b); }
 .hiit-chip b { display: block; font-size: 14px; color: var(--text); }
 .hiit-chip.on { border-color: transparent; color: var(--gold); box-shadow: 0 0 0 2px rgba(236,232,221, .9), 0 0 14px rgba(236,232,221, .25); } /* 選択中は金文字＋入力欄フォーカスと同じ白い輪2pxと光（影で描くので寸法不変） */
 .hiit-chip.on b { color: var(--gold); }
 .hiit-srow { display: flex; align-items: center; justify-content: space-between; padding: 4px 2px; border-bottom: 1px solid var(--line); }
-.hiit-k { font-size: 14px; font-weight: 700; letter-spacing: .12em; }
+.hiit-k { font-size: 14px; font-weight: 700; letter-spacing: .08em; }
 .hiit-v { display: flex; align-items: baseline; gap: 6px; }
 /* 共通設定ページのボタン（出力 (JSON)／ファイルから復元／復元実行／ヘルプ）は「＋ セット」と同じ配色（黒地・金の細枠・金文字） */
 #setPage button.bg-gray-900.border { background: var(--bg) !important; border-color: var(--gold-line) !important; color: var(--gold) !important; }
 #setPage button.bg-gray-900.border:hover { border-color: var(--gold) !important; background: var(--hover-1) !important; }
-.hiit-in { width: 76px; text-align: center; font-family: var(--num); font-size: 22px; font-weight: 500; letter-spacing: .06em; caret-color: transparent; cursor: pointer; padding: 2px 4px; }
+.hiit-in { width: 76px; text-align: center; font-family: var(--num); font-size: 22px; font-weight: 500; letter-spacing: .02em; caret-color: transparent; cursor: pointer; padding: 2px 4px; }
 .hiit-v small { font-size: 11px; color: var(--muted); }
 .hiit-total { text-align: center; font-size: 11px; color: var(--muted); margin: 8px 0 6px; }
 .hiit-total-main { color: var(--text); font-size: 14px; font-weight: 700; }
@@ -1073,12 +1073,12 @@ body::after { content: ''; position: fixed; inset: 0; z-index: -1; pointer-event
 .hiit-mv-row { display: grid; grid-template-columns: 28px 1fr 28px; align-items: center; gap: 8px; }
 .hiit-mv-row + .hiit-mv-row { margin-top: 4px; }
 .hiit-mv-num { font-size: 11px; font-weight: 700; color: var(--muted); text-align: center; }
-.hiit-mv-input { width: 100%; text-align: center; font-size: 17px; letter-spacing: .06em; }
+.hiit-mv-input { width: 100%; text-align: center; font-size: 17px; letter-spacing: .02em; }
 .hiit-mv-row > button { width: 28px; padding: 0; font-size: 14px; text-align: center; background: none; border: none; cursor: pointer; }
 .hiit-mv-row.row-in { animation: rowIn .24s var(--ease-b); }
 /* ボタン行：トレーニングの .act-row と同寸（1fr 1fr／gap 8px／高さ48px／14px太字／字間.25em／角丸3px） */
 .hiit-actrow { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
-.hiit-actrow > button { height: 48px; padding: 0; font-size: 14px; font-weight: 700; letter-spacing: .25em; text-indent: .25em; border-radius: 3px; }
+.hiit-actrow > button { height: 48px; padding: 0; font-size: 14px; font-weight: 700; letter-spacing: .2em; text-indent: .2em; border-radius: 3px; }
 .hiit-mvadd { background: var(--bg); border: 1px solid var(--gold-line); color: var(--gold); }
 .hiit-mvadd:disabled { color: var(--muted); border-color: var(--line); }
 .hiit-start { border: none; color: var(--on-gold); background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); }
@@ -1093,7 +1093,7 @@ body::after { content: ''; position: fixed; inset: 0; z-index: -1; pointer-event
 #hiitPage:not([hidden]) .hf-inner { animation: hfIn .24s ease-out; }
 @keyframes hfIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
 .hf-top { display: flex; justify-content: space-between; align-items: baseline; }
-.hf-ttl { color: var(--fuji); font-size: 14px; letter-spacing: .18em; }
+.hf-ttl { color: var(--fuji); font-size: 14px; letter-spacing: .14em; }
 .hf-round { color: var(--text); font-size: 14px; }
 .hf-round b { color: var(--gold); font-size: 24px; }
 .hf-segs { display: flex; gap: 8px; justify-content: center; margin-top: 14px; }
@@ -1103,7 +1103,7 @@ body::after { content: ''; position: fixed; inset: 0; z-index: -1; pointer-event
 .hf-segs .hf-segbar { flex: 1; height: 8px; border-radius: 3px; background: var(--line); overflow: hidden; }
 .hf-segs .hf-segbar i { display: block; height: 100%; max-width: none; background: linear-gradient(90deg, var(--gold-lo), var(--gold-hi)); }
 .hf-phase { text-align: center; font-size: 28px; line-height: 1.2; letter-spacing: .5em; text-indent: .5em; margin-top: 30px; color: var(--text); }
-.hf-move { display: flex; align-items: center; justify-content: center; text-align: center; height: 104px; font-size: 46px; letter-spacing: .06em; line-height: 1.2; color: var(--text); }
+.hf-move { display: flex; align-items: center; justify-content: center; text-align: center; height: 104px; font-size: 46px; letter-spacing: .02em; line-height: 1.2; color: var(--text); }
 #hiitPage.hf-nomove .hf-move { height: 24px; }
 .hf-move-in { animation: hfMoveIn .38s cubic-bezier(.2,.9,.25,1); }
 @keyframes hfMoveIn { 0% { opacity: 0; transform: translateY(18px) scale(.94); } 60% { opacity: 1; transform: translateY(0) scale(1.03); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
@@ -1119,11 +1119,11 @@ body::after { content: ''; position: fixed; inset: 0; z-index: -1; pointer-event
 @keyframes hfPulse { 0% { transform: scaleY(1.15) scale(1); } 35% { transform: scaleY(1.15) scale(1.14); } 100% { transform: scaleY(1.15) scale(1); } }
 .hf-sub { font-size: 11px; color: var(--muted); letter-spacing: .3em; text-indent: .3em; margin-top: 8px; }
 .hf-next { margin-top: auto; border: 1px solid var(--gold-line); border-radius: 3px; background: rgba(0,0,0,.35); padding: 12px 16px; display: flex; align-items: baseline; gap: 12px; min-height: 56px; box-sizing: border-box; }
-.hf-next-lb { color: var(--fuji); font-size: 11px; letter-spacing: .25em; flex: none; }
-.hf-next-nm { color: var(--text); font-size: 21px; letter-spacing: .05em; line-height: 1.3; }
+.hf-next-lb { color: var(--fuji); font-size: 11px; letter-spacing: .14em; flex: none; }
+.hf-next-nm { color: var(--text); font-size: 21px; letter-spacing: .02em; line-height: 1.2; }
 .hf-next-sec { margin-left: auto; color: var(--gold); font-size: 14px; flex: none; }
 .hf-ctrls { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
-.hf-ctrls button { height: 56px; border-radius: 3px; font-size: 14px; letter-spacing: .25em; text-indent: .25em; cursor: pointer; transition: transform .12s var(--ease-b), box-shadow .18s var(--ease-b); }
+.hf-ctrls button { height: 56px; border-radius: 3px; font-size: 14px; letter-spacing: .2em; text-indent: .2em; cursor: pointer; transition: transform .12s var(--ease-b), box-shadow .18s var(--ease-b); }
 .hf-ctrls button:active { transform: scale(.98); }
 .hf-pause { background: var(--bg); border: 1px solid var(--gold-line); color: var(--gold); }
 .hf-stop { background: rgba(0,0,0,.45); border: 1px solid rgba(255,138,128,.55); color: #ff8a80; } /* 終了は明るい赤文字＋赤枠（残り3秒の赤い膜の上でも読める） */
@@ -1185,28 +1185,28 @@ body:has(#mealPage:not([hidden])) #topNav, body:has(#setPage:not([hidden])) #top
 #topViewSplit:active::before, #topToday:active:not(.no-glow)::before, #topMeal:active::before, #topViewSplit.top-pressed::before, #topToday.top-pressed:not(.no-glow)::before, #topMeal.top-pressed::before { opacity: 1; }
 #topViewSplit:active::after, #topToday:active:not(.no-glow)::after, #topMeal:active::after, #topViewSplit.top-pressed::after, #topToday.top-pressed:not(.no-glow)::after, #topMeal.top-pressed::after { opacity: 1; }
 #topViewSplit.top-pressed, #topToday.top-pressed, #topMeal.top-pressed { transition: transform .12s var(--ease-b), border-color .12s var(--ease-b); } /* 遅延230msの間に沈み込みと枠の白化が終わるよう速める。光は層の opacity（.14s） */
-.top-act { font-size: 12px; font-weight: 500; letter-spacing: .1em; color: var(--text); border-bottom: 1px solid var(--gold-line); padding-bottom: 2px; white-space: nowrap; } /* 右上の動作表示（白文字＋金下線） */
+.top-act { font-size: 12px; font-weight: 500; letter-spacing: .08em; color: var(--text); border-bottom: 1px solid var(--gold-line); padding-bottom: 2px; white-space: nowrap; } /* 右上の動作表示（白文字＋金下線） */
 #topToday { display: block; width: calc(100% - 8px); text-align: left; padding: 8px 9px; color: var(--gold); font: inherit; }
-#topToday .tt-part { font-size: 32px; font-weight: 700; letter-spacing: 0.14em; line-height: 1.15; color: var(--text); white-space: nowrap; } /* 部位名は白＋栄養の合計数字と同じ32px */
-#topToday .tt-h { display: block; font-size: 14px; line-height: 1.5; letter-spacing: .14em; font-weight: 700; color: var(--fuji); margin-bottom: 10px; }
+#topToday .tt-part { font-size: 32px; font-weight: 700; letter-spacing: 0.14em; line-height: 1.2; color: var(--text); white-space: nowrap; } /* 部位名は白＋栄養の合計数字と同じ32px */
+#topToday .tt-h { display: block; font-size: 14px; line-height: 1.2; letter-spacing: .14em; font-weight: 700; color: var(--fuji); margin-bottom: 10px; }
 #topToday .tt-grid { display: grid; grid-template-columns: 30px minmax(0, auto) auto 1fr 30px; grid-template-rows: auto auto; row-gap: 8px; column-gap: 2px; } /* 1行目「今日の部位」＋右端に「開く ›」、2行目＝左矢印＋部位＋右矢印。進捗と完遂朱印は部位の説明文の右の同じ場所に出し分け（朱印は2段にまたがる）。矢印の列は出さない時も空きとして残し、部位名の位置を跳ねさせない */
 #topToday .tt-grid .tt-h { grid-column: 2; grid-row: 1; margin-bottom: 0; }
 #topToday .tt-act { grid-column: 4 / span 2; grid-row: 1; justify-self: end; align-self: center; } /* 見出しの左端は部位名の左端に揃える。段の間隔は row-gap が持つので下余白は消す */
 #topToday .tt-grid .tt-main { grid-column: 2; grid-row: 2; align-self: baseline; display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 8px; min-width: 0; } /* 部位名＋説明文＋進捗。入りきらない時は進捗が下の行へ回る。空メニューの案内はここに入れず3行目へ置く */
 #topToday .tt-medal { grid-column: 3; grid-row: 1 / span 2; align-self: center; }
-#topToday .tt-prog { white-space: nowrap; font-size: 13px; font-weight: 500; letter-spacing: 0.06em; color: var(--text); } /* 進捗は説明文の右（朱印と同じ場所）。全部完了したら消えて朱印に替わる */
+#topToday .tt-prog { white-space: nowrap; font-size: 13px; font-weight: 500; letter-spacing: 0.02em; color: var(--text); } /* 進捗は説明文の右（朱印と同じ場所）。全部完了したら消えて朱印に替わる */
 #topToday .tt-prog-empty { grid-column: 2; grid-row: 3; } /* 空メニューの案内は全分割で部位＋説明の下の行に統一（部位名の左端に揃う） */
 #topToday .tt-arrow { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: -4px -7px; font-size: 30px; line-height: 1; font-weight: 700; color: var(--gold); cursor: pointer; -webkit-tap-highlight-color: transparent; align-self: center; justify-self: center; } /* 金色の山形。列は30pxでもタップ範囲は44×44を確保する（負マージンで列の外へ広げる） */
 #topToday .tt-arrow-prev { grid-column: 1; grid-row: 2; }
 #topToday .tt-arrow-next { grid-column: 5; grid-row: 2; }
 #topToday .tt-arrow-off { cursor: default; pointer-events: none; } /* 矢印を出さない時の空き（部位名の位置を固定する） */
 #topToday .tt-medal .seal { width: 52px; height: 52px; filter: drop-shadow(0 1px 2px rgba(0,0,0,.65)); } /* 印52＋「完遂」文字で2段分（約64）の高さに合わせる。ホーム時代（印40）より一回り大きい */
-#topToday .tt-sub { font-size: 13px; color: var(--muted); letter-spacing: .06em; white-space: nowrap; } /* 部位名との間隔は tt-main の column-gap が持つ */
+#topToday .tt-sub { font-size: 13px; color: var(--muted); letter-spacing: .02em; white-space: nowrap; } /* 部位名との間隔は tt-main の column-gap が持つ */
 #topNav .ach-new-badge { position: absolute; top: 3px; right: calc(50% - 25px); background: rgba(var(--bg-rgb), .92); }
 .pf-body { margin: 10px 0 2px; }
-#saveMark { position: fixed; right: 16px; bottom: calc(94px + env(safe-area-inset-bottom, 0px)); z-index: 60; font-size: 10px; letter-spacing: .1em; color: var(--muted); pointer-events: none; } /* 最新の自動控えの日付。全画面レイヤー（z-120）の下に隠れる */
+#saveMark { position: fixed; right: 16px; bottom: calc(94px + env(safe-area-inset-bottom, 0px)); z-index: 60; font-size: 10px; letter-spacing: .08em; color: var(--muted); pointer-events: none; } /* 最新の自動控えの日付。全画面レイヤー（z-120）の下に隠れる */
 body:not(.at-top) #saveMark { display: none; } /* トップ以外（フィットネス・食事モード）では出さない */
-#persistMark { position: fixed; right: 16px; bottom: calc(78px + env(safe-area-inset-bottom, 0px)); z-index: 60; font-size: 10px; letter-spacing: .1em; color: var(--muted); pointer-events: none; white-space: nowrap; } /* 永続化の状態。保存日のすぐ下に同じ文字サイズで、必ず1行で出す（右端は保存日と一致） */
+#persistMark { position: fixed; right: 16px; bottom: calc(78px + env(safe-area-inset-bottom, 0px)); z-index: 60; font-size: 10px; letter-spacing: .08em; color: var(--muted); pointer-events: none; white-space: nowrap; } /* 永続化の状態。保存日のすぐ下に同じ文字サイズで、必ず1行で出す（右端は保存日と一致） */
 body:not(.at-top) #persistMark { display: none; } /* トップ以外では出さない（保存日と同じ） */
 .persist-warn { color: #e5484d !important; font-weight: 700; } /* 永続化されていない時の警告表示（トップ・設定で共通） */
 #topNav { position: fixed; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); width: calc(100% - 24px); max-width: 26.5rem; display: grid; grid-template-columns: repeat(5, 1fr); align-items: center; background: rgba(21, 38, 66, .95); border: 1px solid rgba(88, 134, 205, .6); border-radius: 24px; box-shadow: 0 10px 28px rgba(0,0,0,.5); z-index: 50; } /* バーはモード色（トップ=青） */
@@ -1235,8 +1235,8 @@ body.at-meal #bottomNav { display: none; }
 .hist-pbtn{flex:1; border:0; background:rgba(255,255,255,.05); color:var(--text); font:inherit; font-size:14px; font-weight:700; padding:12px 0; cursor:pointer;}
 .hist-pbtn + .hist-pbtn{border-left:1px solid var(--line);}
 .hist-pbtn:disabled{opacity:.35; cursor:default;}
-.hist-row{display:flex; align-items:center; gap:10px; flex-wrap:wrap; width:100%; border-bottom:1px solid rgba(255,255,255,.06); padding:12px 2px;}
-.stock-card{margin-top:18px; border:1px solid var(--gold-line); border-radius:3px; background:#0b0a09; overflow:hidden;}
+.hist-row{display:flex; align-items:center; gap:10px; flex-wrap:wrap; width:100%; border-bottom:1px solid rgba(255,255,255,.06); padding:8px 2px;}
+.stock-card{margin-top:8px; border:1px solid var(--gold-line); border-radius:3px; background:#0b0a09; overflow:hidden;}
 .ml-nametap{cursor:pointer;}
 .ml-nametap.empty{font-size:12px; color:var(--gold); border-bottom:1px solid var(--gold); padding-bottom:1px; white-space:nowrap;}
 .ml-pname.ml-nametap{border-bottom:1px solid var(--gold-line); padding-bottom:1px;}
@@ -1245,23 +1245,23 @@ body.at-meal #bottomNav { display: none; }
 .mh-wform .bd-input{flex:1; min-width:0;}
 .mh-wform .bd-date{white-space:nowrap;}
 #mealSumTab .bd-graph{margin-top:10px;}
-.mh-sec{border-top:1px solid var(--gold-line); margin-top:14px; padding-top:14px;}
+.mh-sec{border-top:1px solid var(--gold-line); margin-top:8px; padding-top:8px;}
 .mh-water{display:flex; align-items:center; justify-content:space-between;}
 .mh-note{font-size:12px; color:var(--muted); padding:8px 0 2px;}
 #mealSuppTab .stock-acts{display:flex; justify-content:flex-end;}
-#mealSuppTab .stock-acts .ml-go{flex:0 0 calc((100% - 8px) / 2); box-sizing:border-box; padding:11px 26px;}
+#mealSuppTab .stock-acts .ml-go{flex:0 0 calc((100% - 8px) / 2); box-sizing:border-box; padding:10px 26px;}
 #mealSuppTab .stock-acts.editing{display:grid; grid-template-columns:1fr 1fr;}
-.stock-hd{position:relative; display:block; width:100%; padding:12px 40px; background:none; border:0; color:var(--gold); font:inherit; font-size:14px; font-weight:800; letter-spacing:.16em; text-align:center; cursor:pointer;}
+.stock-hd{position:relative; display:block; width:100%; padding:12px 40px; background:none; border:0; color:var(--gold); font:inherit; font-size:14px; font-weight:800; letter-spacing:.14em; text-align:center; cursor:pointer;}
 .stock-hd .ex-toggle-icon{position:absolute; right:14px; top:50%; margin-top:-4px;}
 .stock-card .ml-bd{border-top:1px solid var(--gold-line); padding-top:8px;}
 #mealSuppTab .stock-card .ml-bd{padding-left:14px; padding-right:14px;}
-.stock-row{display:flex; align-items:center; gap:10px; width:100%; background:none; border:0; border-bottom:1px solid rgba(255,255,255,.06); padding:11px 2px; font:inherit; cursor:pointer; text-align:left;}
+.stock-row{display:flex; align-items:center; gap:10px; width:100%; background:none; border:0; border-bottom:1px solid rgba(255,255,255,.06); padding:10px 2px; font:inherit; cursor:pointer; text-align:left;}
 .stock-nm{font-size:13px; font-weight:700; color:var(--text); white-space:nowrap;}
 .stock-st{font-size:12px; color:var(--muted); white-space:nowrap; margin-left:auto;} /* 残量バーを廃止した分、残り日数を右寄せにする（旧 .stock-row .rc-bar{flex:1} の押し出し役を置換） */
 .stock-st.zero{color:#c0605a;}
 .hist-date{font-family:var(--num); font-size:14px; font-weight:700; letter-spacing:.08em; color:var(--gold);}
 .hist-vol{font-size:14px; font-weight:700; color:#fff;}
-.rc-row{display:flex; align-items:center; gap:10px; padding:7px 0;}
+.rc-row{display:flex; align-items:center; gap:10px; padding:6px 0;}
 .rc-row + .rc-row{border-top:1px solid rgba(255,255,255,.05);}
 .rc-pt{font-size:12px; font-weight:700; letter-spacing:.14em; width:52px; flex:none;}
 .rc-bar{flex:1; height:6px; border-radius:3px; background:var(--line); overflow:hidden;} /* 地をベタに・角丸3pxに統一 */
@@ -1282,26 +1282,26 @@ body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 /* ホーム最上部の小ボタン行（左：トップへ／右：種目の編集） */
 .hm-util { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
 .hm-util > .hm-util-btn { margin-left: auto; } /* 分割変更ボタンが無い時も「編集」を右端に保つ */
-.hm-util-btn { background: none; border: 1px solid var(--line); border-radius: 3px; color: var(--muted); font-size: 14px; font-weight: 700; letter-spacing: 0.1em; line-height: 1rem; padding: 6px 12px; cursor: pointer; }
+.hm-util-btn { background: none; border: 1px solid var(--line); border-radius: 3px; color: var(--muted); font-size: 14px; font-weight: 700; letter-spacing: 0.08em; line-height: 1.2; padding: 6px 12px; cursor: pointer; }
 /* 「編集」も他の文字ボタンと同じ白文字＋金下線に揃える（大きさは従来のまま。下線ぶん下余白を 1px 詰めて高さを変えない） */
 .hm-util-btn.gold { color: var(--text); border: none; border-bottom: 1px solid var(--gold-line); border-radius: 0; padding-bottom: 5px; transition: border-color .15s var(--ease-b), color .15s var(--ease-b); }
 .hm-util-btn.gold:active, .hm-util-btn.gold:focus-visible { border-bottom-color: var(--gold); outline: none; }
 /* ホーム最上段左上の「使う分割の変更」ボタン：記録アクション（.gr-btn）と同じ白文字＋金下線の流儀で、一回り大きい。
    右端の「編集」（.hm-util-btn）と高さが揃うよう、行高と上下余白を合わせている（下線ぶん下余白を 1px 詰める） */
-.hm-split-btn { position: relative; background: none; border: 0; border-bottom: 1px solid var(--gold-line); border-radius: 0; color: var(--text); font-size: 14px; font-weight: 500; line-height: 1rem; letter-spacing: 0.1em; padding: 6px 4px 5px; white-space: nowrap; cursor: pointer; transition: border-color .15s var(--ease-b), color .15s var(--ease-b); }
+.hm-split-btn { position: relative; background: none; border: 0; border-bottom: 1px solid var(--gold-line); border-radius: 0; color: var(--text); font-size: 14px; font-weight: 500; line-height: 1.2; letter-spacing: 0.08em; padding: 6px 4px 5px; white-space: nowrap; cursor: pointer; transition: border-color .15s var(--ease-b), color .15s var(--ease-b); }
 .hm-split-btn::after { content: ''; position: absolute; inset: -8px -2px; } /* 見た目はそのまま、タップできる範囲だけ少し広げる（.gr-btn と同じ） */
 .hm-split-btn:active, .hm-split-btn:focus-visible { border-bottom-color: var(--gold); outline: none; }
 /* ホームでメニューが空の時だけ出す案内（種目がある時は出ない） */
 .hm-empty-ttl { font-size: 14px; font-weight: 700; color: var(--text); margin-bottom: 6px; }
-.hm-empty-txt { font-size: 12px; color: var(--muted); line-height: 1.7; }
-.hm-empty-btn { display: flex; align-items: center; justify-content: center; width: 100%; height: 48px; margin-top: 12px; background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); color: var(--on-gold); border: none; border-radius: 3px; font-size: 14px; font-weight: 700; letter-spacing: 0.08em; cursor: pointer; }
+.hm-empty-txt { font-size: 12px; color: var(--muted); line-height: 1.6; }
+.hm-empty-btn { display: flex; align-items: center; justify-content: center; width: 100%; height: 48px; margin-top: 8px; background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); color: var(--on-gold); border: none; border-radius: 3px; font-size: 14px; font-weight: 700; letter-spacing: 0.2em; cursor: pointer; }
 .hm-empty-note { font-size: 12px; color: var(--muted); margin-top: 10px; text-align: center; }
 
 /* ===== 食事管理ページ（ml-）：サンプルv5の形を色変数で ===== */
 #topMeal{padding:8px 9px 0;} /* 栄養カード（枠・余白は3カード共通ルール） */
-.ml-sum{padding:14px 16px 12px; border-bottom:1px solid var(--line);}
+.ml-sum{padding:8px 16px; border-bottom:1px solid var(--line);}
 #topMeal .ml-sum{padding:4px 0 6px; border-bottom:none;} /* カード内では下線を外し、左右はカード余白に任せる（バーの左右端は従来位置） */
-#topMeal .mh-water{padding:0 0 0 32px; font-size:12px; line-height:1.3; justify-content:flex-start; gap:10px;} /* 水分量は左詰め */
+#topMeal .mh-water{padding:0 0 0 32px; font-size:12px; line-height:1.2; justify-content:flex-start; gap:10px;} /* 水分量は左詰め */
 .ml-top{display:flex; align-items:baseline; gap:10px;} /* 「合計」を数字・kcal/目標と同じラインに */
 .ml-top .ml-kcal{margin-top:0;}
 .ml-chev{margin-left:auto; color:var(--gold); font-size:20px; font-weight:700; line-height:1;}
@@ -1316,11 +1316,11 @@ body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 #topViewSplit .vs-head{display:flex; align-items:center; justify-content:space-between; margin-left:32px; margin-bottom:6px;} /* 見出しの左端は「今日の部位」の部位名に揃える */
 #topViewSplit .vs-head .mh-h{margin-bottom:0;}
 #topViewSplit .vs-main{display:flex; align-items:baseline; flex-wrap:wrap; column-gap:10px; margin-left:32px;} /* 分割名・回し方の左端も部位名に揃える */
-#topViewSplit .vs-name{font-size:32px; font-weight:700; letter-spacing:.14em; line-height:1.15; color:var(--text); white-space:nowrap;} /* 分割名は「今日の部位」の部位名と同じ大きさ */
-#topViewSplit .vs-line{font-size:13px; color:var(--muted); letter-spacing:.06em; white-space:nowrap;} /* 回し方は部位の説明文と同じ大きさ・色。入りきらない時は丸ごと下の行へ回す */
+#topViewSplit .vs-name{font-size:32px; font-weight:700; letter-spacing:.14em; line-height:1.2; color:var(--text); white-space:nowrap;} /* 分割名は「今日の部位」の部位名と同じ大きさ */
+#topViewSplit .vs-line{font-size:13px; color:var(--muted); letter-spacing:.02em; white-space:nowrap;} /* 回し方は部位の説明文と同じ大きさ・色。入りきらない時は丸ごと下の行へ回す */
 #topViewSplit .vs-day.cur{color:var(--gold); font-weight:700;} /* 回し方の並びの中で今日の部位だけ金色＋太字の目印 */
 #topViewSplit .vs-note{font-size:12px; color:var(--muted); padding:8px 0 0 32px; line-height:1.6;} /* 注記の左端も見出し・分割名に揃える */
-.ml-slb{font-size:11px; letter-spacing:.22em; color:var(--muted);}
+.ml-slb{font-size:11px; letter-spacing:.14em; color:var(--muted);}
 .ml-kcal{margin-top:2px; font-size:14px; color:var(--muted);}
 .ml-kcal b{font-size:32px; font-weight:700; color:var(--text);}
 .ml-kcal span{font-size:12px;}
@@ -1333,37 +1333,37 @@ body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 .ml-pf1 span{font-size:11px; font-weight:700; color:var(--gold);}
 .ml-pf1 b{font-size:12px; white-space:nowrap;}
 .ml-pf1 .ml-bar{flex:1; margin:0; min-width:14px;}
-.ml-note{font-size:11px; color:var(--muted); margin-top:10px; margin-bottom:6px; line-height:1.6;} /* v347: 注記の上下余白 */
+.ml-note{font-size:11px; color:var(--muted); margin-top:8px; margin-bottom:6px; line-height:1.6;} /* v347: 注記の上下余白 */
 /* 実TDEE（v304）：トップ栄養カード内の2箱横並び＋内訳。見出し藤紫14px・白14px・補助11px、太さ500 */
 .rt-wrap{margin-top:8px; padding-top:8px; border-top:1px solid var(--line);}
 .rt-boxes{display:grid; grid-template-columns:1fr 1fr; gap:8px;}
 .rt-box{border:1px solid var(--line); border-radius:3px; padding:8px 10px; min-width:0;}
-.rt-h{font-size:14px; font-weight:500; color:var(--fuji); letter-spacing:.08em;}
+.rt-h{font-size:14px; font-weight:500; color:var(--fuji); letter-spacing:.14em;}
 .rt-num{font-size:14px; font-weight:500; color:var(--text); margin-top:2px; white-space:nowrap;}
 .rt-num span{font-size:11px; color:var(--muted);}
 .rt-none{color:var(--text);}
-.rt-sub{font-size:11px; font-weight:500; color:var(--muted); line-height:1.5; margin-top:2px;}
+.rt-sub{font-size:11px; font-weight:500; color:var(--muted); line-height:1.6; margin-top:2px;}
 .rt-note{font-size:11px; font-weight:500; color:var(--muted); line-height:1.6; margin-top:6px;}
-.ml-card{border:1px solid var(--line); border-radius:3px; margin-bottom:10px; background:rgba(var(--bg-rgb),.35); overflow:hidden;}
+.ml-card{border:1px solid var(--line); border-radius:3px; margin-bottom:8px; background:rgba(var(--bg-rgb),.35); overflow:hidden;}
 .ml-card.ml-draft{border:none; border-bottom:1px solid var(--line); border-radius:0; background:none; margin-bottom:0;}
 .ml-ecard{border:none; border-bottom:1px solid var(--line); border-radius:0; background:none; margin-bottom:0;}
 .ml-card.ml-pcard{border:none; border-bottom:1px solid var(--line); border-radius:0; background:none; margin-bottom:0;}
 .ml-pname{font-size:14px; font-weight:700; letter-spacing:.08em; white-space:nowrap;}
-.ml-hd{display:flex; align-items:center; gap:8px; padding:11px 12px;}
+.ml-hd{display:flex; align-items:center; gap:8px; padding:10px 12px;}
 .ml-grow{flex:1; display:flex; align-items:center; gap:10px; background:none; border:none; color:var(--text); text-align:left; cursor:pointer; padding:2px 0; min-width:0;}
-.ml-no{font-size:14px; font-weight:700; letter-spacing:.06em; white-space:nowrap;}
+.ml-no{font-size:14px; font-weight:700; letter-spacing:.02em; white-space:nowrap;}
 .ml-no.gold{color:var(--gold); font-size:14px;}
 .ml-mk{font-size:14px; color:var(--muted); white-space:nowrap;}
 .ml-mk b{color:var(--text); font-size:14px;}
 .ml-grow .ex-toggle-icon{margin-left:auto;}
 .ml-bd:first-child{border-top:none; padding-top:12px;}
-.ml-bd{display:none; border-top:1px solid rgba(255,255,255,.06); padding:4px 14px 13px;}
+.ml-bd{display:none; border-top:1px solid rgba(255,255,255,.06); padding:4px 14px 12px;}
 .ml-card.open .ml-bd, .ml-bd.show{display:block;}
 .ml-icobtn{flex:none; background:none; border:none; color:var(--np-red); font-size:17px; padding:6px 4px; cursor:pointer;}
 .ml-chevbtn{flex:none; background:none; border:none; padding:6px 2px 6px 6px; cursor:pointer;} /* シェブロン単独ボタン（行の一番右端に置く） */
 .hub-pbd{display:none;} .hub-pbd.show{display:block;} /* 入力ページのセットの中身 */
 #hubBody .ml-pcard .ml-hd{cursor:pointer;} /* セット行タップで開閉 */
-.ml-item{display:flex; align-items:center; gap:8px; padding:5px 0; border-bottom:1px solid rgba(255,255,255,.05);}
+.ml-item{display:flex; align-items:center; gap:8px; padding:4px 0; border-bottom:1px solid rgba(255,255,255,.05);}
 .ml-item-main{flex:1; min-width:0; display:flex; align-items:center; gap:8px; background:none; border:none; padding:0; margin:0; color:inherit; font:inherit; text-align:left;} /* v382: 品目行タップで編集（buttonでも見た目は従来通り） */
 button.ml-item-main{cursor:pointer;}
 button.ml-item-main:focus-visible{outline:none;} /* 白枠は出さない既存の決まり */
@@ -1376,8 +1376,8 @@ button.ml-item-main:focus-visible{outline:none;} /* 白枠は出さない既存�
 .ml-del{background:none; border:none; color:var(--np-red); font-size:16px; padding:4px 0 4px 8px; cursor:pointer;}
 .ml-empty{font-size:12px; color:var(--muted); padding:8px 0;}
 .ml-acts{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px;}
-.ml-addbtn{flex:1; height:48px; background:var(--bg); border:1px solid var(--gold-line); color:var(--gold); font-size:13px; font-weight:700; letter-spacing:.18em; border-radius:3px; cursor:pointer;}
-.ml-go{flex:1; height:48px; background:linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); border:none; color:var(--on-gold); font-size:13px; font-weight:700; letter-spacing:.18em; border-radius:3px; cursor:pointer;}
+.ml-addbtn{flex:1; height:48px; background:var(--bg); border:1px solid var(--gold-line); color:var(--gold); font-size:13px; font-weight:700; letter-spacing:.2em; border-radius:3px; cursor:pointer;}
+.ml-go{flex:1; height:48px; background:linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); border:none; color:var(--on-gold); font-size:13px; font-weight:700; letter-spacing:.2em; border-radius:3px; cursor:pointer;}
 .ml-go.big{width:100%; margin-top:16px; height:48px;}
 .ml-frow{display:flex; align-items:center; gap:8px; margin-top:6px;}
 .ml-namein{flex:1; min-width:0; height:44px; border: 1px solid transparent; border-radius: 3px; background: linear-gradient(var(--bg), var(--bg)) padding-box, linear-gradient(180deg, var(--gold-hi), var(--gold-lo)) border-box; color:var(--text); font-size:15px; padding:0 10px; outline:none; text-align:center; transition:border-color .18s var(--ease-b), box-shadow .18s var(--ease-b);}
@@ -1405,7 +1405,7 @@ button.ml-item-main:focus-visible{outline:none;} /* 白枠は出さない既存�
 .kcal-unit i.lb{font-size:11px;}
 #mealSuppTab .ml-draft .ml-bd{padding-left:0; padding-right:0;} /* サプリ：フォームの行を＋プリセットと同幅に */
 #mealSuppTab .ml-draft .ml-hd{padding-left:0; padding-right:0;} /* サプリ：日付も入力欄の左端に揃える */
-.ml-foot{margin-top:24px; font-size:10px; color:var(--muted); line-height:1.7;}
+.ml-foot{margin-top:16px; font-size:10px; color:var(--muted); line-height:1.6;}
 
 /* 仕切り線を画面端まで（負マージン＋同量パディングで中身の位置は変えない） */
 .mh-sec{margin-left:-16px; margin-right:-16px; padding-left:16px; padding-right:16px;}
@@ -1419,8 +1419,8 @@ button.ml-item-main:focus-visible{outline:none;} /* 白枠は出さない既存�
 #hubBody { padding: 18px 16px calc(96px + env(safe-area-inset-bottom, 0px)); scrollbar-width: none; }
 #hubBody::-webkit-scrollbar { width: 0; height: 0; } /* スクロールバーの溝が右端を食うのを防ぐ＝食事ページと同方式。アコーディオン開閉で右端が縮む不具合の修正 */
 .hub-sec { margin-top: 4px; }
-.hub-sec + .hub-sec { border-top: 1px solid var(--gold-line); margin: 16px -16px 0; padding: 14px 16px 0; }
-.hub-h, .mh-h { font-size: 14px; letter-spacing: .14em; font-weight: 700; color: var(--fuji); margin-bottom: 10px; }
+.hub-sec + .hub-sec { border-top: 1px solid var(--gold-line); margin: 8px -16px 0; padding: 8px 16px 0; }
+.hub-h, .mh-h { font-size: 14px; letter-spacing: .14em; font-weight: 700; color: var(--fuji); margin-bottom: 6px; }
 /* 設定：バックアップ見出し・スナップショット見出しとも14px藤紫文字 */
 #setPage h2 { font-size: 14px; letter-spacing: .14em; font-weight: 700; color: var(--fuji) !important; } /* 再塗装 .text-orange-400 !important に対抗 */
 #setPage div.text-xs.font-bold { font-size: 14px; color: var(--fuji) !important; } /* 再塗装 .text-gray-300 !important に対抗 */
@@ -1448,7 +1448,7 @@ button.ml-item-main:focus-visible{outline:none;} /* 白枠は出さない既存�
 #tabContentWorkout h2.uppercase,
 #tabContentCardio h2.uppercase { font-size: 14px; font-weight: 700; letter-spacing: 0.14em; }
 #formHeaderContainer button,
-#cardioDateBanner button { background: none; border: 0; border-bottom: 1px solid var(--gold-line); border-radius: 0; color: var(--text) !important; font-size: 12px; font-weight: 500; line-height: 1rem; letter-spacing: 0.1em; padding: 4px; white-space: nowrap; }
+#cardioDateBanner button { background: none; border: 0; border-bottom: 1px solid var(--gold-line); border-radius: 0; color: var(--text) !important; font-size: 12px; font-weight: 500; line-height: 1.2; letter-spacing: 0.08em; padding: 4px; white-space: nowrap; }
 #tabContentWorkout .set-label { font-size: 11px; }
 #tabContentWorkout .set-row > span.font-bold:not(.set-label) { font-size: 14px; }
 #tabContentWorkout .set-row .del-x { font-size: 14px; }
@@ -1529,7 +1529,7 @@ body input::placeholder, body textarea::placeholder { font-weight: 500 !importan
 .an-sum .an-hd .hm-lb { color: var(--text); } /* 見出し行「部位別」「回数」「総負荷量」は白（v357） */
 .an-sum .an-hd .hm-lb.an-gold { color: var(--fuji); } /* 「有酸素」は藤紫のまま */
 .an-sum .an-note, .an-sum .dt-v, .an-sum .dt-u { color: var(--text); } /* .an-t 部位名ラベルは見出しとして藤紫のまま */
-.an-vr { display: flex; align-items: center; gap: 6px; margin-top: 3px; white-space: nowrap; }
+.an-vr { display: flex; align-items: center; gap: 6px; margin-top: 2px; white-space: nowrap; }
 .an-sum .dt-cell .an-bd { margin-top: 0; }
 .an-sum .an-hd, .an-sum .an-part { grid-template-columns: 52px 0.8fr 1.35fr; }
 .an-sum .an-r { text-align: right; }
@@ -1541,7 +1541,7 @@ body input::placeholder, body textarea::placeholder { font-weight: 500 !importan
 
 /* ===== トップのダッシュボード化（v305）：3マス＋分割・部位の横並び ===== */
 #topCond { position: relative; margin: 10px 4px 0; border: 3px solid var(--gold); border-radius: 3px; background: rgba(var(--bg-rgb), .35); padding: 8px 9px; }
-.tc-warn { color: #c0605a; font-size: 11px; line-height: 1.5; margin-bottom: 6px; }
+.tc-warn { color: #c0605a; font-size: 11px; line-height: 1.6; margin-bottom: 6px; }
 .tc-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; }
 .tc-cell { padding: 0 10px; min-width: 0; }
 .tc-cell:first-child { padding-left: 2px; }
@@ -1556,7 +1556,7 @@ body input::placeholder, body textarea::placeholder { font-weight: 500 !importan
 .top-duo #topViewSplit, .top-duo #topToday { margin: 0; width: auto; }
 .top-duo #topViewSplit .vs-head { margin-left: 0; }
 .top-duo #topViewSplit .vs-main { margin-left: 0; }
-.top-duo #topViewSplit .vs-name { font-size: 22px; letter-spacing: .06em; }
+.top-duo #topViewSplit .vs-name { font-size: 22px; letter-spacing: .14em; } /* v390: 最長Upper-Lowerでも138.9px<列146.3pxで入るため見出し型へ。tt-partはShoulder & Armsが列145.7pxを超えるため.06例外 */
 .top-duo #topViewSplit .vs-note { padding: 4px 0 0; font-size: 11px; color: var(--muted); }
 .top-duo #topToday .tt-grid { grid-template-columns: 24px minmax(0, 1fr) 24px; grid-template-rows: auto auto; row-gap: 4px; column-gap: 0; }
 .top-duo #topToday .tt-grid .tt-h { grid-column: 1 / span 2; grid-row: 1; }
@@ -1631,7 +1631,7 @@ body.at-top { overflow: hidden; }
 .mi-bar { flex: 1; height: 10px; border-radius: 3px; background: rgba(255,255,255,.08); overflow: hidden; }
 .mi-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--gold-lo, #8a6d3b), var(--gold)); border-radius: 3px; }
 .mi-num { flex: none; margin-left: auto; color: var(--text); font-size: 12px; white-space: nowrap; }
-.mi-rec { margin-top: 10px; font-size: 14px; color: var(--text); line-height: 1.6; }
+.mi-rec { margin-top: 8px; font-size: 14px; color: var(--text); line-height: 1.6; }
 .mi-rec-h { color: var(--fuji); }
 .mi-rec-item { margin-top: 10px; }
 .mi-rec-h + .mi-rec-item { margin-top: 2px; }
@@ -1671,28 +1671,28 @@ body.at-top { overflow: hidden; }
 #mealBody { --help-x: 105px; }
 #mealSuppTab { --help-x: 202px; }
 #mealSumTab { --help-x: 139px; }
-.pg-help { position: absolute; top: 11px; left: var(--help-x, 90px); z-index: 5; background: none; border: none; border-bottom: 1px solid var(--gold-line); border-radius: 0; padding: 0 0 2px; font-size: 12px; font-weight: 500; line-height: 1.2; letter-spacing: .1em; color: var(--text); white-space: nowrap; cursor: pointer; }
+.pg-help { position: absolute; top: 11px; left: var(--help-x, 90px); z-index: 5; background: none; border: none; border-bottom: 1px solid var(--gold-line); border-radius: 0; padding: 0 0 2px; font-size: 12px; font-weight: 500; line-height: 1.2; letter-spacing: .08em; color: var(--text); white-space: nowrap; cursor: pointer; }
 .pg-help::after { content: ''; position: absolute; inset: -14px -8px -14px -6px; } /* 見た目はそのまま、タップ範囲だけ44px四方以上に広げる */
 .pg-help:active, .pg-help:focus-visible { border-bottom-color: var(--gold); outline: none; }
 #mealBody .pg-help, #mealSumTab .pg-help { top: 7px; } /* 器の上端が他ページより4px下にある分を補正し、見出しとの高さを揃える */
 .dt-ttl .pg-help { position: relative; top: auto; left: auto; flex: none; }
 .pg-help-inline { position: relative; top: auto; left: auto; flex: none; margin-left: 12px; margin-right: auto; } /* 筋トレHOME見るモード：分割変更ボタンの右に並べる */
-.help-box { max-width: 360px; max-height: calc(100dvh - 48px); overflow-y: auto; padding: 20px 20px 16px; }
-.help-title { font-size: 14px; font-weight: 500; letter-spacing: .08em; color: var(--fuji); margin-bottom: 12px; }
+.help-box { max-width: 360px; max-height: calc(100dvh - 48px); overflow-y: auto; padding: 16px 20px; }
+.help-title { font-size: 14px; font-weight: 500; letter-spacing: .14em; color: var(--fuji); margin-bottom: 12px; }
 .help-sec { margin-bottom: 12px; }
-.help-t { font-size: 14px; font-weight: 500; letter-spacing: .08em; color: var(--fuji); margin-bottom: 2px; }
-.help-d { font-size: 14px; font-weight: 500; line-height: 1.7; color: var(--text); }
-.help-box .modal-actions { margin-top: 16px; }
-.help-idx-h { font-size: 14px; font-weight: 500; letter-spacing: .08em; color: var(--fuji); margin-bottom: 4px; }
-.help-idx-row { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 11px 2px; background: none; border: none; border-top: 1px solid var(--line); font-size: 14px; font-weight: 500; color: var(--text); text-align: left; cursor: pointer; }
+.help-t { font-size: 14px; font-weight: 500; letter-spacing: .14em; color: var(--fuji); margin-bottom: 2px; }
+.help-d { font-size: 14px; font-weight: 500; line-height: 1.6; color: var(--text); }
+.help-box .modal-actions { margin-top: 12px; }
+.help-idx-h { font-size: 14px; font-weight: 500; letter-spacing: .14em; color: var(--fuji); margin-bottom: 4px; }
+.help-idx-row { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 10px 2px; background: none; border: none; border-top: 1px solid var(--line); font-size: 14px; font-weight: 500; color: var(--text); text-align: left; cursor: pointer; }
 .help-idx-row:first-child { border-top: none; }
 .help-idx-chev { color: var(--gold); font-size: 14px; }
 
 /* 実TDEEの根拠（v315、v316で見出しの右へ）：見出し行の右端に白文字＋金下線。押せる範囲は上下に広げ、行の高さは変えない */
 .rt-headrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.rt-basis { flex: none; margin: -12px 0 -2px; padding: 12px 0 2px; background: none; border: none; border-bottom: 1px solid var(--gold-line); font-size: 12px; font-weight: 500; letter-spacing: .1em; color: var(--text); white-space: nowrap; cursor: pointer; }
-.rt-basis-h { font-size: 14px; font-weight: 500; color: var(--fuji); letter-spacing: .08em; margin-bottom: 12px; }
-.rt-basis-line { font-size: 14px; font-weight: 500; color: var(--text); line-height: 1.7; }
+.rt-basis { flex: none; margin: -12px 0 -2px; padding: 12px 0 2px; background: none; border: none; border-bottom: 1px solid var(--gold-line); font-size: 12px; font-weight: 500; letter-spacing: .08em; color: var(--text); white-space: nowrap; cursor: pointer; }
+.rt-basis-h { font-size: 14px; font-weight: 500; color: var(--fuji); letter-spacing: .14em; margin-bottom: 12px; }
+.rt-basis-line { font-size: 14px; font-weight: 500; color: var(--text); line-height: 1.6; }
 .rt-basis-box .modal-actions { margin-top: 18px; }
 .rt-subrow { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .rt-prop { flex: none; font-size: 14px; color: var(--text); white-space: nowrap; }
@@ -1701,7 +1701,7 @@ body.at-top { overflow: hidden; }
 /* 実TDEEの途切れ表示と区切り直し（v384）：根拠は長くなっても画面内に収めて一番上から開く。
    区切り直し・取り消しは白文字＋金下線の文字ボタン12px（タップ範囲は上下13pxで確保） */
 .rt-basis-box { max-height: calc(100dvh - 48px); overflow-y: auto; }
-.rt-reset { display: block; margin-top: 8px; padding: 13px 0; background: none; border: none; border-bottom: 1px solid var(--gold-line); font-size: 12px; font-weight: 500; letter-spacing: .08em; color: var(--text); text-align: left; cursor: pointer; }
+.rt-reset { display: block; margin-top: 8px; padding: 12px 0; background: none; border: none; border-bottom: 1px solid var(--gold-line); font-size: 12px; font-weight: 500; letter-spacing: .08em; color: var(--text); text-align: left; cursor: pointer; }
 .rt-reset:active { border-bottom-color: var(--gold); }
 
 /* ===== トップ再配置（v319）：1週間カレンダー＋回復円＋圧縮グラフ＋下バー保存済み ===== */
@@ -1717,7 +1717,7 @@ body.at-top { overflow: visible; padding-bottom: calc(84px + env(safe-area-inset
 .rc-circs.rc-center { justify-content: center; gap: 49px; }
 .rc-cell { flex: none; width: 64px; text-align: center; }
 .rc-circ { display: block; }
-.rc-under { font-size: 11px; color: #ece8dd; line-height: 1.3; white-space: nowrap; }
+.rc-under { font-size: 11px; color: #ece8dd; line-height: 1.2; white-space: nowrap; }
 .rc-under.rest { color: #c0605a; }
 .rc-under.done { color: #dcc28a; }
 /* グラフ：平均kcalと凡例を同じ行に。薄灰は白文字 */
@@ -1756,12 +1756,12 @@ body.at-top { overflow: visible; padding-bottom: calc(84px + env(safe-area-inset
 #topNav > button:nth-child(4) { left: 60%; }
 #navSave { position: absolute; right: 0; top: 0; height: 100%; width: 20%; }
 #topNav .ach-new-badge { right: calc(50% - 25px); }
-#navSave { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding-right: 0; font-size: 10px; line-height: 1.3; letter-spacing: .04em; color: var(--text); white-space: nowrap; pointer-events: none; }
+#navSave { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding-right: 0; font-size: 10px; line-height: 1.2; letter-spacing: .04em; color: var(--text); white-space: nowrap; pointer-events: none; }
 #navSave .ns-ok { color: #ece8dd; font-size: 11px; }
 #navSave .ns-warn { color: #c0605a; font-weight: 700; }
 
 /* ===== マイレシピ（v324） ===== */
-.mr-panel { margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,.06); }
+.mr-panel { margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,.06); }
 .mr-h { font-size: 14px; font-weight: 700; letter-spacing: .14em; color: var(--fuji); }
 .mr-namein { text-align: left; }
 .mr-prev { font-size: 14px; color: var(--text); margin-top: 6px; }
@@ -1785,7 +1785,7 @@ body.at-top { overflow: visible; padding-bottom: calc(84px + env(safe-area-inset
 .top-duo #topToday .tt-head { grid-column: 1 / -1; grid-row: 1; display: flex; align-items: center; justify-content: space-between; } /* 見出し行：今日の部位／休息日／開く の左右の空きを均等にする */
 .top-duo #topToday .tt-head .tt-h { margin-bottom: 0; }
 .top-duo #topToday .tt-head .tt-act { grid-column: auto; }
-.top-duo #topToday .tt-rest { position: relative; font-size: 12px; font-weight: 500; letter-spacing: .1em; color: var(--text); border-bottom: 1px solid var(--gold-line); padding-bottom: 2px; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; } /* 白文字＋金下線12px（「開く」と同型） */
+.top-duo #topToday .tt-rest { position: relative; font-size: 12px; font-weight: 500; letter-spacing: .08em; color: var(--text); border-bottom: 1px solid var(--gold-line); padding-bottom: 2px; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; } /* 白文字＋金下線12px（「開く」と同型） */
 .top-duo #topToday .tt-rest::after { content: ''; position: absolute; inset: -14px -8px; } /* 見た目はそのまま、当たり判定だけ上下に広げる */
 .top-duo #topToday .tt-rest.on { color: var(--gold); border-bottom-color: var(--gold); } /* 記録中は金（選択の色） */
 .top-duo #topToday .tt-rest-off { opacity: .35; cursor: default; pointer-events: none; } /* トレ・HIIT記録がある日は無効（矢印の無効表示と同じ沈め方） */
@@ -1795,20 +1795,20 @@ body.at-top { overflow: visible; padding-bottom: calc(84px + env(safe-area-inset
 .cal-legend span { gap: 4px; }
 @media (max-width: 380px) { .cal-legend { gap: 4px 7px; letter-spacing: 0; } }
 .sh-rest { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 0 2px; } /* 日シート最上部の休息日トグル行 */
-.sh-rest-btn { position: relative; flex: none; background: none; border: 0; border-bottom: 1px solid var(--gold-line); border-radius: 0; color: var(--text); font-size: 12px; font-weight: 500; line-height: 1rem; letter-spacing: .1em; padding: 4px; white-space: nowrap; cursor: pointer; }
+.sh-rest-btn { position: relative; flex: none; background: none; border: 0; border-bottom: 1px solid var(--gold-line); border-radius: 0; color: var(--text); font-size: 12px; font-weight: 500; line-height: 1.2; letter-spacing: .08em; padding: 4px; white-space: nowrap; cursor: pointer; }
 .sh-rest-btn::after { content: ''; position: absolute; inset: -12px -6px; }
 .sh-rest-btn.on { color: var(--gold); border-bottom-color: var(--gold); }
 .sh-rest-btn:disabled { color: var(--disabled); border-bottom-color: var(--line); cursor: default; }
 .sh-rest-note { font-size: 11px; color: var(--muted); white-space: nowrap; }
-.rc-line { font-size: 14px; font-weight: 500; line-height: 1.7; color: var(--text); } /* 食事まとめ「トレ日と休息日」の数字行 */
+.rc-line { font-size: 14px; font-weight: 500; line-height: 1.6; color: var(--text); } /* 食事まとめ「トレ日と休息日」の数字行 */
 .rc-diff-num { color: var(--gold); } /* 差のkcalは大事な数字として金 */
 .rc-note { font-size: 11px; line-height: 1.6; color: var(--muted); margin-top: 4px; } /* 不明日数・溜まり具合の説明文 */
 .rc-ex-bd { font-size: 11px; } /* 運動消費の内訳（補助文字。色は本文の白のまま） */
 .rc-ex-bar { height: 6px; border-radius: 3px; background: rgba(255,255,255,.08); overflow: hidden; margin: 1px 0 5px; } /* 運動消費の棒の地（摂取kcal棒と同じ白系、良し悪しの色分けなし） */
 .rc-ex-bar i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #9aa0a6, #d7dade 55%, #ffffff); } /* トップの摂取kcal棒と同じ白グラデーション */
-#mealSumTab .mh-sec + .mh-sec { margin-top: 14px; } /* 記録一覧・比較・微量栄養素セクションの間隔 */
+#mealSumTab .mh-sec + .mh-sec { margin-top: 8px; } /* 記録一覧・比較・微量栄養素セクションの間隔 */
 .rec-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 32px; } /* 記録一覧（v379）：食事・休息日／体重・睡眠の2列 */
-.rec-cell { display: flex; justify-content: space-between; font-size: 14px; font-weight: 500; line-height: 1.7; color: var(--text); } /* ラベル左・数字は列の右端。rc-lineと同じ文字基準 */
+.rec-cell { display: flex; justify-content: space-between; font-size: 14px; font-weight: 500; line-height: 1.6; color: var(--text); } /* ラベル左・数字は列の右端。rc-lineと同じ文字基準 */
 
 /* ===== チートデイ（v380）：カレンダーの真っ赤な☓と日シート見出しのボタン ===== */
 .cal-d { position: relative; } /* ☓をマス全体に重ねる土台 */
@@ -1818,7 +1818,7 @@ body.at-top { overflow: visible; padding-bottom: calc(84px + env(safe-area-inset
     linear-gradient(to top right, transparent calc(50% - 2px), #e5484d calc(50% - 2px), #e5484d calc(50% + 2px), transparent calc(50% + 2px)),
     linear-gradient(to bottom right, transparent calc(50% - 2px), #e5484d calc(50% - 2px), #e5484d calc(50% + 2px), transparent calc(50% + 2px));
 } /* 対角線2本・線幅4px。凡例には並べない */
-.cheat-btn { position: relative; flex: none; background: none; border: 0; border-bottom: 1px solid var(--gold-line); border-radius: 0; color: var(--text); font-size: 12px; font-weight: 500; line-height: 1rem; letter-spacing: .1em; padding: 4px; white-space: nowrap; cursor: pointer; } /* 部位ボタンと同じ白＋金下線12px */
+.cheat-btn { position: relative; flex: none; background: none; border: 0; border-bottom: 1px solid var(--gold-line); border-radius: 0; color: var(--text); font-size: 12px; font-weight: 500; line-height: 1.2; letter-spacing: .08em; padding: 4px; white-space: nowrap; cursor: pointer; } /* 部位ボタンと同じ白＋金下線12px */
 .cheat-btn::after { content: ''; position: absolute; inset: -10px -5px; } /* 当たり判定だけ広げる */
 .cheat-btn.on { color: #e5484d; border-bottom-color: #e5484d; } /* 記録中は赤文字＋赤下線 */
 .cheat-btn:focus-visible { border-bottom-color: var(--gold); outline: none; }
@@ -1834,6 +1834,9 @@ body.at-top { overflow: visible; padding-bottom: calc(84px + env(safe-area-inset
 .top-start { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: calc(100% - 8px); margin: 0 4px 10px; padding: 10px 12px; border: 3px solid var(--gold); border-radius: 3px; background: rgba(var(--bg-rgb), .35); color: var(--text); font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .12s var(--ease-b), border-color .12s var(--ease-b); }
 .top-start:active { transform: scale(.982); border-color: #fff; }
 .top-start:focus-visible { outline: none; border-color: #fff; } /* 白枠は出さない既存の決まり（v374） */
-.top-start-h { display: block; font-size: 14px; font-weight: 500; letter-spacing: .14em; line-height: 1.5; color: var(--fuji); }
-.top-start-t { display: block; font-size: 14px; font-weight: 500; line-height: 1.5; }
+.top-start-h { display: block; font-size: 14px; font-weight: 500; letter-spacing: .14em; line-height: 1.2; color: var(--fuji); }
+.top-start-t { display: block; font-size: 14px; font-weight: 500; line-height: 1.6; }
 .top-start-act { font-size: 14px; font-weight: 500; color: var(--gold); white-space: nowrap; }
+
+/* v390: 文字間隔・行間・余白をトップ基準に統一。p-3.5（14px）の器は上下だけ8px（左右14px維持、カレンダーの !important 詰めが優先） */
+body .p-3\.5 { padding-top: 8px; padding-bottom: 8px; }

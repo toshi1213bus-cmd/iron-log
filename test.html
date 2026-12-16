@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v389';
+const APP_VER = 'v390';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 21365, hash: '2149014f1839' },
   { name: 'app-core.js', size: 101089, hash: '2c52587c9b1f' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras.js', size: 633348, hash: '58cf0423330f' },
-  { name: 'theme.css', size: 200840, hash: '3b25657abc21' },
+  { name: 'extras.js', size: 633336, hash: '771b1f379069' },
+  { name: 'theme.css', size: 201136, hash: '26b48c88e975' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: '6eabeb17bdf8' }
+  { name: 'sw.js', size: 7799, hash: 'c746d6a3c023' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -2326,7 +2326,7 @@ async function main() {
       if (headStyle(id) !== '-5px/4px/0px') throw new Error(id + ' の見出し余白が想定と違います: ' + headStyle(id));
     });
     ['exDetail', 'bodyPage', 'editPage'].forEach(id => {
-      if (headStyle(id) !== '0px/0px/12px') throw new Error(id + ' の見出し余白が想定と違います: ' + headStyle(id));
+      if (headStyle(id) !== '0px/0px/8px') throw new Error(id + ' の見出し余白が想定と違います: ' + headStyle(id));
     });
     return true;
   });
