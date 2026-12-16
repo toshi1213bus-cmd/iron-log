@@ -346,6 +346,7 @@ function sanitizeBody(raw) {
   const a = num(raw.age); if (a !== null && a >= 10 && a <= 100) out.age = Math.round(a);
   if (raw.sex === 'm' || raw.sex === 'f') out.sex = raw.sex;
   if (raw.goal === 'cut' || raw.goal === 'bulk' || raw.goal === 'recomp') out.goal = raw.goal;
+  if (raw.pace === 'slow' || raw.pace === 'std' || raw.pace === 'fast') out.pace = raw.pace; /* 目標ペース（v392。無い旧データは標準扱い） */
   if (raw.life === 'low' || raw.life === 'mid' || raw.life === 'high') out.life = raw.life;
   const t = num(raw.targetKg); if (t !== null && t >= 30 && t <= 300) out.targetKg = Math.round(t * 10) / 10;
   const k = num(raw.kcalManual); if (k !== null && k >= 800 && k <= 6000) out.kcalManual = Math.round(k);

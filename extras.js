@@ -5945,10 +5945,14 @@ function requestPersist() {
 
 
 /* ===== 身体データ（トップの下バーから開く専用ページ）
-   simple_body … 設定 { heightCm, age, sex, goal, life, targetKg, kcalManual, adjKcal, adjDate, tdeeFrom }
+   simple_body … 設定 { heightCm, age, sex, goal, pace, life, targetKg, kcalManual, adjKcal, adjDate, tdeeFrom }
    simple_weight … 体重ログ [{ d, kg }]（1日1件・日付順）
    計算は目安：基礎代謝（ミフリン式）×活動量（日常の動き＋直近4週の運動量）→ 維持カロリー → 目標タイプで調整 → PFC配分 ===== */
-const BODY_GOALS = { cut: { label: '減量', adj: -400 }, bulk: { label: '増量', adj: 250 }, recomp: { label: 'リコンプ', adj: 0 } };
+/* 目標ペース（v392）：方向は目標、幅はペースが決める。標準は従来値（減量-400／増量+250／リコンプ±0）で、未設定・不正値は標準扱い＝今まで通り */
+const BODY_PACES = { slow: { label: 'ゆっくり' }, std: { label: '標準' }, fast: { label: '速め' } };
+const BODY_GOALS = { cut: { label: '減量', adj: { slow: -250, std: -400, fast: -550 } }, bulk: { label: '増量', adj: { slow: 150, std: 250, fast: 350 } }, recomp: { label: 'リコンプ', adj: { slow: 0, std: 0, fast: 0 } } };
+function paceOf(b) { return (b && BODY_PACES[b.pace]) ? b.pace : 'std'; }
+function goalAdj(goal, pace) { return BODY_GOALS[BODY_GOALS[goal] ? goal : 'recomp'].adj[BODY_PACES[pace] ? pace : 'std']; }
 const BODY_LIFE = { low: { label: '座り中心', f: 1.2 }, mid: { label: '普通', f: 1.375 }, high: { label: 'よく動く', f: 1.55 } };
 function weightOn(ds) { const e = weightData.find(x => x.d === ds); return e ? e.kg : null; }
 function latestWeight() { return weightData.length ? weightData[weightData.length - 1] : null; }
@@ -5975,11 +5979,12 @@ function bodyCalc() {
   const act = activityFactor();
   const maint = Math.round(bmrOf(b, kg) * act.f / 10) * 10;
   const goal = BODY_GOALS[b.goal] ? b.goal : 'recomp';
-  const kcal = b.kcalManual > 0 ? b.kcalManual : maint + BODY_GOALS[goal].adj + (b.adjKcal || 0);
+  const pace = paceOf(b);
+  const kcal = b.kcalManual > 0 ? b.kcalManual : maint + goalAdj(goal, pace) + (b.adjKcal || 0);
   const pG = Math.round(kg * 2), fG = Math.round(kcal * 0.25 / 9);
   const cG = Math.max(0, Math.round((kcal - pG * 4 - fG * 9) / 4));
   return { kg: kg, date: lw.d, avg: weeklyAvgWeight(), bmi: Math.round(kg / Math.pow(b.heightCm / 100, 2) * 10) / 10,
-    bmr: Math.round(bmrOf(b, kg)), factor: act.f, maint: maint, goal: goal, kcal: kcal, manual: b.kcalManual > 0, adj: b.adjKcal || 0,
+    bmr: Math.round(bmrOf(b, kg)), factor: act.f, maint: maint, goal: goal, pace: pace, kcal: kcal, manual: b.kcalManual > 0, adj: b.adjKcal || 0,
     pG: pG, fG: fG, cG: cG, trainWk: act.trainWk, cardioWk: act.cardioWk, targetKg: b.targetKg || 0 };
 }
 
@@ -6094,7 +6099,8 @@ function realTdeeCalc(endDs, mealDays, weights, fromDs) {
 function tdeeProposal(rt, bc) {
   if (!rt || !rt.ok || rt.conf === '低' || !bc) return null; /* 信頼度が中以上の時だけ提案する */
   const goal = BODY_GOALS[bc.goal] ? bc.goal : 'recomp';
-  const adj = BODY_GOALS[goal].adj;
+  const paceKey = paceOf(bc);
+  const adj = goalAdj(goal, paceKey);
   let proposal = rt.tdee + adj, floored = false;
   if (goal === 'cut' && proposal < bc.bmr) { proposal = Math.ceil(bc.bmr / 10) * 10; floored = true; /* 切り上げて基礎代謝を下回らない */ } /* 基礎代謝を下回らない */
   const diff = proposal - bc.kcal;
@@ -6116,7 +6122,7 @@ function tdeeProposal(rt, bc) {
                  hi: mag - paceHalf > 0 ? Math.max(1, Math.round(Math.abs(diffKg) / (mag - paceHalf))) : null };
   }
   const plateau = goal !== 'recomp' && rt.periodDays >= 14 && Math.abs(rt.slopeWeek) < 0.1;
-  return { goal: goal, adj: adj, proposal: proposal, floored: floored, diff: diff, same: same,
+  return { goal: goal, pace: paceKey, adj: adj, proposal: proposal, floored: floored, diff: diff, same: same,
     applyKcal: applyKcal, capped: Math.abs(diff) > 300,
     paceLo: pace - paceHalf, paceHi: pace + paceHalf, weeks: weeks, nowWeeks: nowWeeks, plateau: plateau };
 }
@@ -6216,7 +6222,7 @@ window.showRealTdeeBasis = function () {
     const fmtPace = v => (v > 0 ? '+' : v < 0 ? '−' : '±') + fmtKg(Math.abs(Math.round(v * 10) / 10));
     if (p) {
       const adjTxt = p.adj === 0 ? '実TDEEそのまま'
-        : '実TDEE' + (p.adj > 0 ? '＋' : '−') + BODY_GOALS[p.goal].label + nf(Math.abs(p.adj)) + 'kcal';
+        : '実TDEE' + (p.adj > 0 ? '＋' : '−') + BODY_GOALS[p.goal].label + '・' + BODY_PACES[p.pace].label + nf(Math.abs(p.adj)) + 'kcal';
       lines.push('提案は' + nf(p.proposal) + 'kcalです（' + adjTxt + '）');
       if (p.floored) lines.push('基礎代謝を下回らないよう、ここで止めています');
       if (p.same) lines.push('今の目標' + nf(bc.kcal) + 'kcalとほぼ同じです。今の目標のままでOKです');
@@ -6293,7 +6299,7 @@ function bodyAdjustCalc() {
   const aPrev = weightAvg(shiftDate(today, -13), shiftDate(today, -7));
   if (aNow === null || aPrev === null) return null;
   const goal = BODY_GOALS[b.goal] ? b.goal : 'recomp';
-  const expected = BODY_GOALS[goal].adj * 7 / 7700; /* 想定の週変化(kg) */
+  const expected = goalAdj(goal, paceOf(b)) * 7 / 7700; /* 想定の週変化(kg)。ペース込み */
   const actual = aNow - aPrev;
   const gapKcal = (actual - expected) * 1100; /* ズレの1日あたりkcal換算（1kg＝7700kcal÷7日） */
   let step = -Math.round(gapKcal * 0.5 / 10) * 10;
@@ -6350,7 +6356,7 @@ function aiBody() {
       lines.push('実TDEEは約' + nf(rt.tdee) + 'kcalです（信頼度' + rt.conf + '、' + fmtD(rt.start) + '〜' + fmtD(rt.end) + 'の記録から逆算' + (rt.from ? '、' + fmtD(rt.from) + 'から区切り直し済み' : '') + '）。' +
         (!p ? '目標の提案は信頼度が中以上になってから出します。'
           : p.same ? '提案は今の目標とほぼ同じです。'
-          : '提案は' + nf(p.proposal) + 'kcal（' + BODY_GOALS[p.goal].label + '）で、目標への反映は手動です。'));
+          : '提案は' + nf(p.proposal) + 'kcal（' + BODY_GOALS[p.goal].label + (p.goal === 'recomp' ? '' : '・' + BODY_PACES[p.pace].label) + '）で、目標への反映は手動です。'));
     } else {
       lines.push('実TDEEはまだ出せません（' + (rt.outOfRange ? '記録の確認が必要です' : rt.missing.join('・')) + '）。');
     }
@@ -6366,7 +6372,7 @@ function openBodyPage() {
     if (achEl) removeAch();
     bodyState = { date: dstr(new Date()),
       form: { height: bodyData.heightCm || '', age: bodyData.age || '', sex: bodyData.sex || '',
-        goal: bodyData.goal || 'recomp', life: bodyData.life || 'mid',
+        goal: bodyData.goal || 'recomp', pace: paceOf(bodyData), life: bodyData.life || 'mid',
         target: bodyData.targetKg || '', kcal: bodyData.kcalManual || '' } };
     bodyEl = document.createElement('div');
     bodyEl.id = 'bodyPage';
@@ -6499,19 +6505,20 @@ function bodyPageHtml() {
   }
   /* 体重の記録フォームと推移グラフは食事ホームへ移設 */
   /* 設定 */
-  const chips = (key, opts, val) => '<span class="bd-chips">' + opts.map(o =>
-    '<button type="button" class="gr-btn' + (val === o[0] ? ' on' : '') + '" data-bd="' + key + '" data-v="' + o[0] + '">' + o[1] + '</button>').join('') + '</span>';
+  const chips = (key, opts, val, dis) => '<span class="bd-chips">' + opts.map(o =>
+    '<button type="button" class="gr-btn' + (val === o[0] ? ' on' : '') + '" data-bd="' + key + '" data-v="' + o[0] + '"' + (dis ? ' disabled' : '') + '>' + o[1] + '</button>').join('') + '</span>';
   const frow = (k, inner) => '<div class="dt-row"><div class="hm-lb">' + k + '</div><div>' + inner + '</div></div>';
   h += '<div class="dt-sec">設定</div>' +
     frow('身長', '<span class="set-unit"><input id="bdHeight" aria-label="身長（cm）" class="bd-input reps-input" type="text" readonly inputmode="none" value="' + f.height + '"><i>cm</i></span>') +
     frow('年齢', '<span class="set-unit"><input id="bdAge" aria-label="年齢（歳）" class="bd-input reps-input" type="text" readonly inputmode="none" value="' + f.age + '"><i>歳</i></span>') +
     frow('性別', chips('sex', [['m', '男'], ['f', '女']], f.sex)) +
     frow('目標', chips('goal', [['cut', '減量'], ['bulk', '増量'], ['recomp', 'リコンプ']], f.goal)) +
+    frow('目標ペース', chips('pace', [['slow', 'ゆっくり'], ['std', '標準'], ['fast', '速め']], f.pace, f.goal === 'recomp')) +
     frow('日常の動き', chips('life', [['low', '座り中心'], ['mid', '普通'], ['high', 'よく動く']], f.life)) +
     frow('目標体重', '<span class="set-unit"><input id="bdTarget" aria-label="目標体重（kg）" class="bd-input weight-input" type="text" readonly inputmode="none" value="' + f.target + '"><i>kg</i></span>') +
     frow('目標カロリー', '<span class="set-unit"><input id="bdKcal" aria-label="目標カロリー（kcal）" class="bd-input reps-input" type="text" readonly inputmode="none" placeholder="自動" value="' + f.kcal + '"><i>kcal</i></span>') +
     '<div class="bd-saverow"><button type="button" class="goal-btn" data-bd="save">設定を保存</button></div>' +
-    '<div class="ai-note">目標カロリーを空にすると自動計算になります。手入力した間は自動補正（第2弾）も止まります。</div>';
+    '<div class="ai-note">目標カロリーを空にすると自動計算になります。手入力した間は自動補正（第2弾）も止まります。リコンプでは目標ペースによらず±0です。</div>';
   /* 推奨 */
   h += '<div class="dt-sec">推奨</div>';
   if (c) {
@@ -6535,9 +6542,10 @@ async function onBodyClick(e) {
   }
   const act = btn.dataset.bd;
   if (act === 'close') { leaveBodyPage(); return; }
-  if (act === 'sex' || act === 'goal' || act === 'life') {
+  if (act === 'sex' || act === 'goal' || act === 'life' || act === 'pace') {
     bodyState.form[act] = btn.dataset.v;
     btn.parentElement.querySelectorAll('.gr-btn').forEach(x => x.classList.toggle('on', x === btn));
+    if (act === 'goal') bodyEl.querySelectorAll('[data-bd="pace"]').forEach(x => { x.disabled = btn.dataset.v === 'recomp'; }); /* リコンプではペースは効かないので薄く押せなくする（行は残して跳ねさせない） */
     return;
   }
   if (act === 'dprev' || act === 'dnext') {
@@ -6579,13 +6587,14 @@ async function onBodyClick(e) {
     if (age !== null) nb.age = Math.round(age);
     if (f.sex === 'm' || f.sex === 'f') nb.sex = f.sex;
     nb.goal = BODY_GOALS[f.goal] ? f.goal : 'recomp';
+    nb.pace = BODY_PACES[f.pace] ? f.pace : 'std';
     nb.life = BODY_LIFE[f.life] ? f.life : 'mid';
     if (target !== null) nb.targetKg = Math.round(target * 10) / 10;
     if (kcal !== null) nb.kcalManual = Math.round(kcal);
-    if (nb.goal === bodyData.goal && bodyData.adjKcal) { nb.adjKcal = bodyData.adjKcal; if (bodyData.adjDate) nb.adjDate = bodyData.adjDate; } /* 目標が同じなら自動補正を引き継ぐ */
+    if (nb.goal === bodyData.goal && nb.pace === paceOf(bodyData) && bodyData.adjKcal) { nb.adjKcal = bodyData.adjKcal; if (bodyData.adjDate) nb.adjDate = bodyData.adjDate; } /* 目標とペースが同じなら自動補正を引き継ぐ。どちらか変えたら二重補正防止でリセット */
     if (bodyData.tdeeFrom) nb.tdeeFrom = bodyData.tdeeFrom; /* 実TDEEの区切り直し起点は設定保存で消さない（v384） */
     const ok = transact(['body'], () => { bodyData = nb; });
-    if (ok) { bodyState.form = { height: nb.heightCm || '', age: nb.age || '', sex: nb.sex || '', goal: nb.goal, life: nb.life, target: nb.targetKg || '', kcal: nb.kcalManual || '' }; paintBodyPage(); alert('設定を保存しました。'); }
+    if (ok) { bodyState.form = { height: nb.heightCm || '', age: nb.age || '', sex: nb.sex || '', goal: nb.goal, pace: nb.pace, life: nb.life, target: nb.targetKg || '', kcal: nb.kcalManual || '' }; paintBodyPage(); alert('設定を保存しました。'); }
     return;
   }
 }

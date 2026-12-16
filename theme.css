@@ -1032,6 +1032,9 @@ button:active { transform: scale(.95); }
 .bd-input { width: 110px; padding: 6px 8px; border: 1px solid transparent; border-radius: 3px; background: linear-gradient(var(--bg), var(--bg)) padding-box, linear-gradient(180deg, var(--gold-hi), var(--gold-lo)) border-box; color: var(--text); font-size: 14px; }
 .bd-date { font-size: 14px; }
 .bd-chips { display: inline-flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+/* リコンプ時の目標ペース（v392）：効かない選択は薄く押せなくする。選択中の金文字も沈める */
+.bd-chips .gr-btn:disabled { color: var(--disabled); border-bottom-color: var(--line); }
+.bd-chips .gr-btn.on:disabled { background: none; -webkit-background-clip: border-box; background-clip: border-box; color: var(--disabled); }
 .bd-saverow { padding: 12px 14px 0; }
 .bd-graph { margin: 0 14px; }
 .bd-graph .hm-leg { display: none; }
