@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v382';
+const APP_VER = 'v383';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 21249, hash: 'a77d6d9a7696' },
   { name: 'app-core.js', size: 100933, hash: 'dec8d4dc9872' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
   { name: 'extras.js', size: 621685, hash: '714002ed925b' },
-  { name: 'theme.css', size: 197157, hash: '8cb6b16c0c4f' },
+  { name: 'theme.css', size: 197702, hash: 'edaa19829566' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: '0efb8f00c23c' }
+  { name: 'sw.js', size: 7799, hash: '6f55af917288' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -2899,6 +2899,29 @@ async function main() {
       W.alert = origAlert;
       T.swap({ ...fx, mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
     }
+  });
+
+  /* ===== 今日の部位カード上固定（v383） ===== */
+  test('今日の部位の見出しは進捗が消えても下がらず左カードと揃う', () => {
+    const doc = W.document;
+    const top = doc.getElementById('topToday');
+    const cs = W.getComputedStyle(top);
+    const okStyle = cs.display === 'flex' && cs.flexDirection === 'column' && cs.justifyContent.includes('start'); /* Chromeは計算値がflow-startになる */
+    const headDiff = () => {
+      const vsH = doc.querySelector('#topViewSplit .vs-head .mh-h');
+      const ttH = top.querySelector('.tt-h');
+      return (vsH && ttH) ? Math.abs(ttH.getBoundingClientRect().top - vsH.getBoundingClientRect().top) : 999;
+    };
+    T.swap({ workouts: [{ id: 'k1', name: '腹筋', dateStr: iso(-1), setList: [{ weight: 0, reps: 20 }] }], cardios: [], dayPplMap: { [iso(-1)]: 'OTHER' }, goalsData: {} });
+    T.setSplit('PPL', null); T.setViewSplit('PPL'); T.renderTop(); T.renderHome();
+    const names = Array.from(doc.querySelectorAll('#tabContentHome .hm-en')).map(e => e.textContent.trim());
+    const okProg = headDiff() <= 1;
+    if (!names.length) { T.swap(fx); T.renderTop(); return okStyle && okProg; }
+    T.swap({ workouts: names.map((n, i) => ({ id: 'kd' + i, name: n, dateStr: iso(0), setList: [{ weight: 10, reps: 10 }] })), cardios: [], dayPplMap: { [iso(0)]: 'PUSH' }, goalsData: {} });
+    T.renderTop();
+    const okDone = !top.querySelector('.tt-prog') && headDiff() <= 1; /* 完遂で進捗が消えても見出しは動かない */
+    T.swap(fx); T.renderTop();
+    return okStyle && okProg && okDone;
   });
 
   document.getElementById('ver').textContent = '対象: アプリ ' + APP_VER + '／' + T.version + '（診断' + (tests.length + 1) + '項目）';

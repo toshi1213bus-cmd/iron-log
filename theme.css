@@ -1813,3 +1813,6 @@ body.at-top { overflow: visible; padding-bottom: calc(84px + env(safe-area-inset
 .cheat-btn.on:focus-visible { border-bottom-color: #e5484d; }
 #cheatPicker button:focus { outline: none; } /* ダイアログのフォーカス白枠を出さない（v374と同基準） */
 #cheatPicker { position: fixed; inset: 0; background: rgba(0,0,0,.72); backdrop-filter: blur(3px); display: flex; align-items: center; justify-content: center; padding: 24px; z-index: 135; } /* 部位選択モーダルと同じ覆い */
+
+/* ===== 今日の部位カード上固定（v383）：ボタンは中身を上下中央に寄せるため、進捗「○/○ 種目完了」が消える完遂・休息日で見出しから全部下がっていた（進捗ありで左カード見出しより6.1px下、消えると15.4px下）。中身を上詰めに固定し、見出しを左カードと揃える。カード高さ・朱印の中央配置・矢印・タップの光は不変 ===== */
+.top-duo #topToday { display: flex; flex-direction: column; justify-content: flex-start; }
