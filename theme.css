@@ -734,7 +734,7 @@ body.np-open { padding-bottom: calc(var(--np-h, 226px) + 16px); }
 /* ================= 追加: 単体ボタンの統一（白文字＋細い金下線・コンパクト）
    対象：.hm-in（ホーム「入力」）／.hm-dt（ホーム・部位別の「詳細」）／.gr-btn（詳細ページの件数切替）／.ppl-btn（部位分類）／.ex-edit（履歴・日付シートの「編集」）／.sh-share（日付シートの「共有」）
    保存・更新などのゴールド塗りボタンは対象外（従来のまま）。押下・選択中は下線が金になる ================= */
-.hm-in, .hm-dt, .gr-btn, .ppl-btn, .ex-edit, .sh-share {
+.hm-in, .hm-dt, .gr-btn, .ppl-btn, .ex-edit, .sh-share, .ml-cap-help {
   position: relative;
   flex: none;
   background: none;
@@ -751,14 +751,14 @@ body.np-open { padding-bottom: calc(var(--np-h, 226px) + 16px); }
   transition: border-color .15s ease, color .15s ease;
 }
 /* 見た目はコンパクトのまま、タップできる範囲だけ少し広げる */
-.hm-in::after, .hm-dt::after, .gr-btn::after, .ppl-btn::after, .ex-edit::after, .sh-share::after { content: ''; position: absolute; inset: -10px -5px; }
+.hm-in::after, .hm-dt::after, .gr-btn::after, .ppl-btn::after, .ex-edit::after, .sh-share::after, .ml-cap-help::after { content: ''; position: absolute; inset: -10px -5px; }
 /* 削除✕・開閉シェブロンも見た目はそのまま、タップ範囲だけ44px四方目安に広げる（v372）。隣と重なる側は控えめに */
 .del-x, .ml-del, .ml-icobtn, .ml-chevbtn, .mh-wform .goal-btn.danger { position: relative; }
 .del-x::after, .ml-del::after, .ml-icobtn::after { content: ''; position: absolute; inset: -11px -8px; }
 .ml-chevbtn::after { content: ''; position: absolute; inset: -4px -14px -4px -8px; }
 .mh-wform .goal-btn.danger::after { content: ''; position: absolute; inset: -9px -12px -9px -2px; }
-.hm-in:active, .hm-dt:active, .gr-btn:active, .ppl-btn:active, .ex-edit:active, .sh-share:active,
-.gr-btn.on, .hm-in:focus-visible, .hm-dt:focus-visible, .gr-btn:focus-visible, .ppl-btn:focus-visible, .ex-edit:focus-visible, .sh-share:focus-visible { border-bottom-color: var(--gold); outline: none; }
+.hm-in:active, .hm-dt:active, .gr-btn:active, .ppl-btn:active, .ex-edit:active, .sh-share:active, .ml-cap-help:active,
+.gr-btn.on, .hm-in:focus-visible, .hm-dt:focus-visible, .gr-btn:focus-visible, .ppl-btn:focus-visible, .ex-edit:focus-visible, .sh-share:focus-visible, .ml-cap-help:focus-visible { border-bottom-color: var(--gold); outline: none; }
 .gr-btn.on { background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 /* ホーム「アップ」：過去最大重量の記録がないときは押せない（色・下線を沈める） */
 .hm-up:disabled, .hm-up:disabled:active { color: var(--disabled); border-bottom-color: var(--line); transform: none; }
@@ -1357,6 +1357,10 @@ body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 .hub-pbd{display:none;} .hub-pbd.show{display:block;} /* 入力ページのセットの中身 */
 #hubBody .ml-pcard .ml-hd{cursor:pointer;} /* セット行タップで開閉 */
 .ml-item{display:flex; align-items:center; gap:8px; padding:5px 0; border-bottom:1px solid rgba(255,255,255,.05);}
+.ml-item-main{flex:1; min-width:0; display:flex; align-items:center; gap:8px; background:none; border:none; padding:0; margin:0; color:inherit; font:inherit; text-align:left;} /* v382: 品目行タップで編集（buttonでも見た目は従来通り） */
+button.ml-item-main{cursor:pointer;}
+button.ml-item-main:focus-visible{outline:none;} /* 白枠は出さない既存の決まり */
+.ml-item.editing{background:rgba(var(--gold-rgb),.08); box-shadow:inset 2px 0 0 var(--gold);} /* v382: 編集中の品目 */
 .ml-fn{font-size:14px;}
 .ml-fa{font-size:11px; color:var(--muted); white-space:nowrap;}
 .ml-push{margin-left:auto;}
@@ -1373,7 +1377,7 @@ body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 .ml-gin{width:100%; height:44px; border: 1px solid transparent; border-radius: 6px; background: linear-gradient(var(--bg), var(--bg)) padding-box, linear-gradient(180deg, var(--gold-hi), var(--gold-lo)) border-box; color:var(--text); font-size:15px; padding:0 20px 0 8px; text-align:center; outline:none; font-variant-numeric:tabular-nums; transition:border-color .28s ease, box-shadow .28s ease;}
 .ml-cap{font-size:11px; color:var(--muted); margin:10px 0 12px;} /* v347: 説明文の上下余白 */
 .ml-cap-row{display:flex; align-items:center; justify-content:space-between; gap:8px;} /* v381: 補助文字1行（左＝案内、右＝ヘルプ） */
-.ml-cap-help{flex:none; background:none; border:none; color:var(--muted); font-size:11px; white-space:nowrap; cursor:pointer; padding:8px 0 8px 8px; margin:-8px 0;} /* 当たり判定だけ広げ、行の高さは変えない */
+.ml-cap-help{margin:-6px 0; cursor:pointer;} /* v382: 白文字12px＋金下線（単体ボタン統一の描き方）。負マージンで補助文字行の高さは変えない */
 .pfc-miss{color:var(--np-red); font-size:11px; white-space:nowrap;} /* v381: PFC未入力の赤注記（11px） */
 .ml-kcal .pfc-miss{font-size:11px;} /* トップ合計行の span 12px より優先して11pxに保つ */
 .ml-miss{flex:none;} /* 品目行の未入力小印 */

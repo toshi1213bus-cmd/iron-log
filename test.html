@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v381';
+const APP_VER = 'v382';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 21249, hash: 'a77d6d9a7696' },
   { name: 'app-core.js', size: 100933, hash: 'dec8d4dc9872' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras.js', size: 613736, hash: '2e6179db03f3' },
-  { name: 'theme.css', size: 196605, hash: 'ff00be9bd9c9' },
+  { name: 'extras.js', size: 621685, hash: '714002ed925b' },
+  { name: 'theme.css', size: 197157, hash: '8cb6b16c0c4f' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: '775acd921238' }
+  { name: 'sw.js', size: 7799, hash: '0efb8f00c23c' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -2205,7 +2205,7 @@ async function main() {
     W.enterMealMode('record');
     one(doc.getElementById('mealBody'), 'meals');
     const mealTxt = doc.getElementById('mealBody').textContent;
-    if (!mealTxt.includes('kcalだけでも記録できます') || !mealTxt.includes('入力方法はヘルプ')) throw new Error('食事の補助文字1行がありません');
+    if (!mealTxt.includes('kcalだけでも記録できます') || !mealTxt.includes('詳しくはヘルプ') || mealTxt.includes('入力方法はヘルプ')) throw new Error('食事の補助文字1行がありません');
     if (mealTxt.includes('グラムを空にすると100gで計算します')) throw new Error('食事の旧グラム説明が残っています');
     if (!doc.getElementById('mealKcal')) throw new Error('kcal欄がありません');
     if (mealTxt.includes('食品名を打つと候補が出ます')) throw new Error('食事の旧説明が残っています');
@@ -2832,7 +2832,73 @@ async function main() {
   test('ヘルプに旧文（自動計算のみ・100g扱い）が残っていない', () => {
     const txt = JSON.stringify(T.HELP_PAGES.meals);
     return !txt.includes('グラムを空にすると100gで計算します') &&
-      txt.includes('kcalだけでも記録できます') && txt.includes('登録できません');
+      txt.includes('kcalだけでも記録できます') && txt.includes('登録できません') &&
+      txt.includes('品目行をタップすると入力欄に読み込まれて') &&
+      txt.includes('「変更を反映」でその品目だけ差し替わる') &&
+      txt.includes('kcalだけ記録した品目も後からPFCを埋められます') &&
+      txt.includes('反映した後に「更新」を押すと保存されます');
+  });
+
+  /* ===== 品目の後から編集・補助文字（v382） ===== */
+  test('品目編集（読み込み・反映・キャンセル・未追加入力の保護・チート除外）', async () => {
+    const meals = { presets: [{ name: '', items: [
+      { name: '外食ラーメン', kcal: 800, p: null, f: null, c: null, g: 0, label: '' },
+      { name: '鶏むね肉', kcal: 165, p: 35, f: 2, c: 0, g: 150, label: '150g' },
+      { name: 'チートミール（推定）', kcal: 1000, p: 25, f: 50, c: 112.5, g: 188, label: '推定' }
+    ] }], recipes: [], days: {} };
+    T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {}, mealStore: meals, cheatDays: {} });
+    const doc = W.document;
+    const origAlert = W.alert;
+    let alerted = '';
+    W.alert = function (m) { alerted = String(m); };
+    try {
+      W.enterMealMode('record');
+      W.mealTogglePreset(0, 'edit');
+      const bodyTxt = doc.getElementById('mealBody').textContent;
+      let ok = bodyTxt.includes('詳しくはヘルプ') && !bodyTxt.includes('入力方法はヘルプ');
+      /* 未追加の入力がある時は読み込まず、入力を守る */
+      doc.getElementById('mealName').value = '入力中';
+      await W.mealItemEditStart(0);
+      ok = ok && T.mealItemEditState() === null && doc.getElementById('mealName').value === '入力中' &&
+        alerted.includes('入力中の内容があります');
+      doc.getElementById('mealName').value = '';
+      /* チートミール（推定）は編集対象外 */
+      await W.mealItemEditStart(2);
+      ok = ok && T.mealItemEditState() === null;
+      /* kcalのみ品目を読み込む（PFC・グラムは空欄、kcalは手入力扱い） */
+      await W.mealItemEditStart(0);
+      const st = T.mealItemEditState();
+      ok = ok && st && st.mode === 'edit' && st.idx === 0 &&
+        doc.getElementById('mealName').value === '外食ラーメン' &&
+        doc.getElementById('mealKcal').value === '800' &&
+        doc.getElementById('mealKcal').dataset.manual === '1' &&
+        doc.getElementById('mealP').value === '' && doc.getElementById('mealG').value === '' &&
+        doc.getElementById('mealBody').textContent.includes('変更を反映');
+      /* PFCを埋めて反映（計算560 < 800なので上書き確認なし）。未入力表示が消える */
+      doc.getElementById('mealP').value = '35';
+      doc.getElementById('mealF').value = '20';
+      doc.getElementById('mealC').value = '60';
+      await W.mealItemEditApply();
+      const afterTxt = doc.getElementById('mealBody').textContent;
+      ok = ok && T.mealItemEditState() === null && !afterTxt.includes('未入力あり') &&
+        doc.getElementById('mealName').value === '';
+      /* キャンセルで元通り */
+      await W.mealItemEditStart(1);
+      doc.getElementById('mealP').value = '99';
+      W.mealItemEditCancel();
+      ok = ok && T.mealItemEditState() === null && doc.getElementById('mealName').value === '';
+      await W.mealItemEditStart(1);
+      ok = ok && doc.getElementById('mealP').value === '35';
+      W.mealItemEditCancel();
+      /* 品目行はbuttonで読み上げ名があり、チート行はbuttonにならない */
+      const rows = T.mealItemRows(meals.presets[0].items, 'mealDelEditWorkItem', -1);
+      ok = ok && rows.includes('aria-label="外食ラーメンを編集"') &&
+        !rows.includes('aria-label="チートミール（推定）を編集"');
+      return ok;
+    } finally {
+      W.alert = origAlert;
+      T.swap({ ...fx, mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
+    }
   });
 
   document.getElementById('ver').textContent = '対象: アプリ ' + APP_VER + '／' + T.version + '（診断' + (tests.length + 1) + '項目）';
