@@ -360,6 +360,11 @@ window.paintDataUsage = paintDataUsage; window.cardioKcalPerMin = cardioKcalPerM
 
 /* ===== ページ別ヘルプ（v350）：本文はここ1か所だけに持ち、各ページの「ヘルプ」と設定の目次が同じ showHelp を呼ぶ ===== */
 const HELP_PAGES = {
+  start: { title: 'はじめに・ホーム画面に追加', sections: [
+    ['ホーム画面に追加', 'ホーム画面に追加すると、アプリのようにアイコンから開けます。Android（Chrome）は右上のメニューから「アプリをインストール」または「ホーム画面に追加」、iPhone（Safari）は共有ボタンから「ホーム画面に追加」を選んでください。'],
+    ['ヘルプの場所', '各ページの説明は、見出しの隣の「ヘルプ」から開けます。全体の目次は、下の設定アイコンを開いて下部の「ヘルプ」にあります。トップページの説明も目次の中です。'],
+    ['注意', '記録は端末の中だけに保存されます。記録を始める前に、ホーム画面へ追加しておくのがおすすめです。']
+  ] },
   top: { title: 'トップ・カレンダー', sections: [
     ['できること', 'カレンダー、回復量、今日の部位、体重・摂取kcalの推移、今日の栄養を1画面で確認できます。'],
     ['操作方法', '日付をタップすると、その日の記録の確認・修正・削除・追加ができます。年月をタップすると1週間表示と月表示が切り替わります。現在の分割は「見る分割」で、記録は使う分割で行います。『今日の部位』カードの『休息日』を押すと、今日を休息日として記録できます。休息日にしても部位は進まず、次回も同じ部位から始まります。もう一度押すと取り消せます。過去の日は、カレンダーで日付をタップして休息日にできます。カレンダーの『休』は休息日の印です。日付をタップした画面の見出しにある『チートデイ』を押すと、その日をチートデイとして記録できます。カレンダーではマス全体の赤い☓で示します（凡例には並べていません）。トレーニングやHIITの記録がある日は休息日にできません。有酸素だけの日は休息日にできます。'],
@@ -1896,9 +1901,29 @@ function topGraphHtml() {
   return '<div class="mh-hrow top-sec-hrow"><div class="mh-h mh-h14">体重・摂取kcal推移</div><div class="mh-spans">' + mhPagerBtns() + '</div></div>' +
     '<div class="combo-stats">' + kStat + comboLegendHtml() + '</div>' + comboGraphHtml();
 }
+/* 初回案内カード（v385）：トレ・有酸素・食事・体重の記録が全部ゼロの間だけトップ最上部に出す。
+   どれか1つでも記録が入れば消える。ホーム画面から開いている時は出さない（追加済みのため）。
+   本文は HELP_PAGES.start が正本で、設定のヘルプ目次の一番上にも同じものが並ぶ */
+function startGuideOn() {
+  const standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  if (standalone) return false;
+  if (workouts.length || cardios.length || weightData.length) return false;
+  const days = (mealStore && mealStore.days) || {};
+  return !Object.keys(days).some(d => Array.isArray(days[d]) && days[d].length);
+}
+function paintTopStart() {
+  const el = document.getElementById('topStart');
+  if (!el) return;
+  el.innerHTML = startGuideOn()
+    ? '<button type="button" class="top-start" aria-label="はじめに：ホーム画面への追加とヘルプの場所を開く" onclick="showHelp(\'start\')">' +
+      '<span><span class="top-start-h">はじめに</span><span class="top-start-t">ホーム画面への追加とヘルプの場所</span></span>' +
+      '<span class="top-start-act">開く ›</span></button>'
+    : '';
+}
 function renderTop() {
   const sub = document.getElementById('topToday');
   if (!sub) return;
+  paintTopStart(); /* 初回案内カード（v385）：記録が入ればここで消える */
   ensureMenu();
   /* 今日の部位は見る分割に追従させる（見る＝使うの間は従来どおり使う分割の今日）。ここは表示だけで、記録は使う分割のまま */
   const viewing = viewSplitId !== splitId;
@@ -2031,6 +2056,7 @@ window.openSetPage = function () {
   openLayer('set', () => !setEl && !detailEl && !sheetEl && !editorOpen(), () => {
     setEl = document.getElementById('setPage');
     setEl.hidden = false;
+    const sc = setEl.querySelector('.dt-body'); if (sc) sc.scrollTop = 0; /* 設定は開くたび先頭から（v385：隠して残す作りなので前回の位置が残る） */
     return () => { safe(paintDataUsage); safe(paintSnapshots); };
   });
 };
@@ -6955,7 +6981,7 @@ window.PPLTest = {
   muscleSuggest: muscleSuggest, muscleAgg: muscleAgg, muscleAggPeriod: muscleAggPeriod,
   muscleVolAgg: muscleVolAgg, muscleVolAggPeriod: muscleVolAggPeriod, muscleVolAggPrev: muscleVolAggPrev,
   muscleBlockHtml: muscleBlockHtml, renderAnalysis: renderAnalysis,
-  HELP_PAGES: HELP_PAGES, helpBtn: helpBtn, helpIndexHtml: helpIndexHtml, achPageHtml: achPageHtml, aiPageHtml: aiPageHtml, /* 診断用：ページ別ヘルプ（v350） */
+  HELP_PAGES: HELP_PAGES, helpBtn: helpBtn, helpIndexHtml: helpIndexHtml, startGuideOn: startGuideOn, paintTopStart: paintTopStart, /* 診断用：初回案内（v385） */ achPageHtml: achPageHtml, aiPageHtml: aiPageHtml, /* 診断用：ページ別ヘルプ（v350） */
   muscleSessionVolSeries: muscleSessionVolSeries, musGraphHtml: musGraphHtml, grpGraphHtml: grpGraphHtml, partSessionVolSeries: partSessionVolSeries, monthGraphHtml: monthGraphHtml,
   anWeekSeries: anWeekSeries, anWeekGraphHtml: anWeekGraphHtml, anWeekInfoHtml: anWeekInfoHtml, anSeries: anSeries,
   getAnPeriod: function () { return anPeriod; },

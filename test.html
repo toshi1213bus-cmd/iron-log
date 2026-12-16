@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v384';
+const APP_VER = 'v385';
 const EXPECTED_FILES = [
-  { name: 'index.html', size: 21249, hash: 'a77d6d9a7696' },
+  { name: 'index.html', size: 21365, hash: '2149014f1839' },
   { name: 'app-core.js', size: 101089, hash: '2c52587c9b1f' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras.js', size: 629412, hash: '8cf24da2ee7c' },
-  { name: 'theme.css', size: 198336, hash: '38495f9bacd1' },
+  { name: 'extras.js', size: 631957, hash: 'cffac8109880' },
+  { name: 'theme.css', size: 199510, hash: '5fca890b44df' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: '1f9dad695e56' }
+  { name: 'sw.js', size: 7799, hash: '7ef287672ed9' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -2197,7 +2197,7 @@ async function main() {
   /* ページ別ヘルプ（v350）：本文は HELP_PAGES 1か所、設定目次はキー順に生成する */
   test('ページ別ヘルプの本文と目次（v350）', () => {
     const keys = Object.keys(T.HELP_PAGES || {});
-    const want = ['top','home','workout','cardio','summary','mealHome','meals','supp','mealSummary','profile','ai','settings'];
+    const want = ['start','top','home','workout','cardio','summary','mealHome','meals','supp','mealSummary','profile','ai','settings'];
     if (!eq(keys, want)) throw new Error('ヘルプのキーが想定と違います: ' + keys.join(','));
     keys.forEach(k => {
       const p = T.HELP_PAGES[k];
@@ -2213,6 +2213,28 @@ async function main() {
     const doc = W.document;
     if (doc.body.textContent.includes('回転メニュー')) throw new Error('画面に旧ヘルプの文言が残っています');
     if (doc.querySelectorAll('#helpIndex .help-idx-row').length !== want.length) throw new Error('設定の目次が生成されていません');
+    return true;
+  });
+  /* 初回案内（v385）：記録ゼロの間だけトップにカード。どれか記録が入れば消える。本文は目次の一番上 */
+  test('初回案内カードと「はじめに」ヘルプ（v385）', () => {
+    const doc = W.document;
+    const empty = { workouts: [], cardios: [], dayPplMap: {}, goalsData: {}, bodyData: {}, weightData: [], mealStore: { presets: [], recipes: [], days: {} } };
+    const keep = T.swap(empty); T.renderTop();
+    const card = doc.querySelector('#topStart .top-start');
+    if (!card) throw new Error('記録ゼロで初回案内カードが出ていません');
+    if (!card.textContent.includes('ホーム画面への追加とヘルプの場所')) throw new Error('カードの文言が違います');
+    if ((card.getAttribute('onclick') || '').indexOf("showHelp('start')") < 0) throw new Error('カードの開き先が start ではありません');
+    const firstRow = doc.querySelector('#helpIndex .help-idx-row');
+    if (!firstRow || !firstRow.textContent.includes('はじめに・ホーム画面に追加')) throw new Error('目次の一番上が「はじめに」ではありません');
+    const body = JSON.stringify(T.HELP_PAGES.start);
+    if (!body.includes('ホーム画面に追加') || !body.includes('ヘルプの場所') || !body.includes('設定アイコン')) throw new Error('「はじめに」本文に必要な節がありません');
+    /* 体重だけでも記録が入れば消える */
+    T.swap(Object.assign({}, empty, { weightData: [{ d: iso(0), kg: 70 }] })); T.renderTop();
+    if (doc.querySelector('#topStart .top-start')) throw new Error('記録があるのにカードが残っています');
+    /* 食事だけでも消える */
+    T.swap(Object.assign({}, empty, { mealStore: { presets: [], recipes: [], days: { [iso(0)]: [{ items: [{ name: '食事', kcal: 500 }] }] } } })); T.renderTop();
+    if (doc.querySelector('#topStart .top-start')) throw new Error('食事記録があるのにカードが残っています');
+    T.restore(keep); T.renderTop();
     return true;
   });
   test('各ページのヘルプボタンと説明削除（v350）', () => {
