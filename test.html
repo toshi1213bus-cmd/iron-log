@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v388';
+const APP_VER = 'v389';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 21365, hash: '2149014f1839' },
   { name: 'app-core.js', size: 101089, hash: '2c52587c9b1f' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras.js', size: 632938, hash: '55578bb76af5' },
+  { name: 'extras.js', size: 633348, hash: '58cf0423330f' },
   { name: 'theme.css', size: 200840, hash: '3b25657abc21' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: '3ff7ceeb1c6c' }
+  { name: 'sw.js', size: 7799, hash: '6eabeb17bdf8' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -3049,6 +3049,33 @@ async function main() {
       && rad(nav).every(v => v === '24px');
     probe.remove();
     return ok;
+  });
+
+  test('編集は先頭から開き、戻ったら今日の部位（v389）', async () => {
+    const doc = W.document;
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const openEd = async () => { W.openEditPage(); for (let i = 0; i < 25 && doc.getElementById('editPage').hidden; i++) await wait(100); };
+    T.setViewSplit('PPL');
+    const today = T.todayType(true);
+    const other = ['PUSH', 'PULL', 'LEGS', 'OTHER'].find(t => t !== today);
+    W.homeType(other); /* ホームで今日以外の部位を見ている状態 */
+    const okOverride = T.todayType() === other;
+    await openEd();
+    const sc = doc.querySelector('#editPage .dt-body');
+    const spacer = doc.createElement('div'); spacer.style.height = '2000px'; sc.appendChild(spacer); /* 種目が少なくてもスクロールできる高さにする（診断用） */
+    sc.scrollTop = 400;
+    const okScrolled = sc.scrollTop > 0;
+    doc.querySelector('#menuEditor [data-act="save"]').click(); await wait(200);
+    const okSaveStay = !doc.getElementById('editPage').hidden; /* 保存は編集ページに残る */
+    doc.querySelector('#menuEditor [data-act="cancel"]').click(); await wait(200);
+    const okCancelStay = !doc.getElementById('editPage').hidden; /* キャンセルも残る */
+    W.leaveEditPage(); await wait(750);
+    const okBackToday = doc.getElementById('editPage').hidden && T.todayType() === today;
+    await openEd();
+    const okTop = sc.scrollTop === 0; /* 開き直したら先頭 */
+    spacer.remove();
+    W.leaveEditPage(); await wait(750);
+    return okOverride && okScrolled && okSaveStay && okCancelStay && okBackToday && okTop;
   });
 
   document.getElementById('ver').textContent = '対象: アプリ ' + APP_VER + '／' + T.version + '（診断' + (tests.length + 1) + '項目）';

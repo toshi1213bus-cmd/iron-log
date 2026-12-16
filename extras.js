@@ -3747,6 +3747,7 @@ window.openEditPage = function () {
   openLayer('edit', () => !editEl && !detailEl && !sheetEl, () => {
     editEl = document.getElementById('editPage');
     editEl.hidden = false;
+    const sc = editEl.querySelector('.dt-body'); if (sc) sc.scrollTop = 0; /* 編集は開くたび先頭から（v389：隠して残す作りなので前回の位置が残る。設定と同じ形） */
     ensureMenu();
     initDraft();
     editType = viewDef().days[0]; /* 初期タブは見ている分割の初日 */
@@ -3760,7 +3761,7 @@ window.openEditPage = function () {
     return () => safe(() => { renderMenuSummary(); renderEditor(); });
   });
 };
-function removeEditPage() { if (!editEl) return; editEl.hidden = true; editEl = null; draft = null; }
+function removeEditPage() { if (!editEl) return; editEl.hidden = true; editEl = null; draft = null; override = null; viewTypeSel = null; requestRender({ view: 'home' }); } /* 編集から戻ったらホームの部位選択は今日へ（v389。保存・キャンセルは編集に残るので対象外） */
 window.leaveEditPage = async function () {
   if (!editEl) return;
   if (draftDirty() && !(await askConfirm('保存していない変更があります。破棄して閉じますか？', '破棄'))) return;
