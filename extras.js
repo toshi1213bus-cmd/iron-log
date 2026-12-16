@@ -2160,7 +2160,7 @@ function restCompareCalc(endDs, pTarget) {
     const d = shiftDate(end, -i);
     if (!mealEntriesOn(d).length) continue; /* 食事記録のある日だけ */
     const kind = dayKind(d);
-    if (kind === 'unknown') { acc.unknown++; continue; }
+    if (kind === 'unknown') { if (d !== end) acc.unknown++; continue; } /* 今日（end）はトレするか未定なので不明に数えない（v377） */
     const a = acc[kind];
     a.n++;
     a.kcal += mealDayKcal(d);
@@ -2185,14 +2185,15 @@ function restCompareHtml() {
   const bc = bodyCalc();
   const r = restCompareCalc(null, bc ? bc.pG : null);
   const line = (lb, a) => '<div class="rc-line"><span class="rc-lb">' + lb + '（' + a.n + '日）</span>平均 ' + nf(a.kcal) + 'kcal・P' + Math.round(a.p) + 'g・F' + Math.round(a.f) + 'g・C' + Math.round(a.c) + 'g</div>';
-  const exLine = (a, max) => {
+  const exLine = (a, max, lb) => {
     const parts = [];
     if (a.ex.strength > 0) parts.push('筋トレ約' + nf(a.ex.strength));
     if (a.ex.cardio > 0) parts.push('有酸素約' + nf(a.ex.cardio));
     const bd = parts.length ? '<span class="rc-ex-bd">（' + parts.join('＋') + '）</span>' : '';
-    const pct = max > 0 ? Math.round(a.ex.total / max * 100) : 0;
-    return '<div class="rc-line rc-ex">運動消費 約' + nf(a.ex.total) + 'kcal' + bd +
-      '<div class="rc-ex-bar" aria-hidden="true"><i style="width:' + pct + '%"></i></div></div>';
+    /* max が null のときは比較相手がいない単独表示：棒は出さず、どちらの平均か分かるよう名前を付ける（v377） */
+    const bar = (max === null) ? '' :
+      '<div class="rc-ex-bar" aria-hidden="true"><i style="width:' + (max > 0 ? Math.round(a.ex.total / max * 100) : 0) + '%"></i></div>';
+    return '<div class="rc-line rc-ex">' + (lb || '') + '運動消費 約' + nf(a.ex.total) + 'kcal' + bd + bar + '</div>';
   };
   let body;
   if (r.enough) {
@@ -2206,11 +2207,15 @@ function restCompareHtml() {
     const lack = [];
     if (r.train.n < 3) lack.push('トレ日の食事記録があと' + (3 - r.train.n) + '日分');
     if (r.rest.n < 3) lack.push('休息日の記録があと' + (3 - r.rest.n) + '日分');
-    body = '<div class="rc-line">トレ日の食事記録 ' + r.train.n + '日／休息日の食事記録 ' + r.rest.n + '日</div>' +
-      '<div class="rc-note">' + lack.join('、') + 'たまると比較が出ます</div>';
+    /* 比較が出ない間も、3日以上たまっている側の運動消費だけは出す（摂取の平均と差は出さない） */
+    const solo = (r.train.n >= 3 ? exLine(r.train, null, 'トレ日の') : '') +
+      (r.rest.n >= 3 ? exLine(r.rest, null, '休息日の') : '');
+    body = '<div class="rc-line">トレ日の食事記録 ' + r.train.n + '日／休息日の食事記録 ' + r.rest.n + '日</div>' + solo +
+      '<div class="rc-note">' + lack.join('、') + 'たまると比較が出ます</div>' +
+      (solo ? '<div class="rc-note">運動消費は目安です（HIITは含みません）</div>' : '');
   }
   return '<div class="mh-sec rc-sec"><div class="mh-h">トレ日と休息日（直近28日）</div>' + body +
-    '<div class="rc-note">不明' + r.unknown + '日は比較に入れていません</div></div>';
+    (r.unknown > 0 ? '<div class="rc-note">不明' + r.unknown + '日は比較に入れていません</div>' : '') + '</div>';
 }
 function renderMealHome() {
   const el = document.getElementById('mealSumTab');
@@ -6434,7 +6439,7 @@ function hiitFinish() {
 })();
 
 window.PPLTest = {
-  version: 'extras v92',
+  version: 'extras v93',
   dstr: dstr, fmtD: fmtD, trendOf: trendOf, seriesAll: seriesAll, maxWeightOf: maxWeightOf,
   volByDay: volByDay, trainIn: trainIn, cardioIn: cardioIn, cardioKcalPerMin: cardioKcalPerMin,
   achievements: achievements, profileStats: profileStats, shareDayCard: shareDayCard,
