@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v383';
+const APP_VER = 'v384';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 21249, hash: 'a77d6d9a7696' },
-  { name: 'app-core.js', size: 100933, hash: 'dec8d4dc9872' },
+  { name: 'app-core.js', size: 101089, hash: '2c52587c9b1f' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras.js', size: 621685, hash: '714002ed925b' },
-  { name: 'theme.css', size: 197702, hash: 'edaa19829566' },
+  { name: 'extras.js', size: 629412, hash: '8cf24da2ee7c' },
+  { name: 'theme.css', size: 198336, hash: '38495f9bacd1' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: '6f55af917288' }
+  { name: 'sw.js', size: 7799, hash: '1f9dad695e56' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -1849,8 +1849,10 @@ async function main() {
     if (!endsOnly.ok || endsOnly.weightN !== 14 || endsOnly.conf === '高') return false; /* 両端14件では高にならない */
     const aligned = mk({ slope: -0.1, wIdx: Array.from({ length: 21 }, (_, i) => 7 + i), preMealKcal: 5000 });
     if (!aligned.ok || aligned.start !== iso(-21) || aligned.mealN !== 21 || aligned.intake !== 2400) return false; /* 期間前の食事は混ぜない */
-    const stale = mk({ slope: -0.1, wIdx: Array.from({ length: 21 }, (_, i) => i) }); /* 最新の体重が7日前 */
-    return stale.ok && stale.conf === '中';
+    const stale6 = mk({ slope: -0.1, wIdx: Array.from({ length: 22 }, (_, i) => i) }); /* 最新の体重が6日前 */
+    if (!stale6.ok || stale6.conf !== '中') return false;
+    const stale = mk({ slope: -0.1, wIdx: Array.from({ length: 21 }, (_, i) => i) }); /* 最新の体重が7日前（v384：信頼度は低に落ちる） */
+    return stale.ok && stale.conf === '低' && stale.stale === 7;
   });
   test('実TDEE提案', () => {
     /* ロードマップ3（v369）：提案＝実TDEE＋目標調整。信頼度が中以上の時だけ */
@@ -1873,6 +1875,33 @@ async function main() {
     if (!rev || rev.weeks !== null) return false; /* 提案ペースと方向が逆なら到達目安は出さない */
     /* 今の実績ペース（週-0.6kg）のままなら、目標60kgまで約4〜6週間（v370） */
     return !!rev.nowWeeks && rev.nowWeeks.lo === 4 && rev.nowWeeks.hi === 6;
+  });
+  test('実TDEE途切れと区切り直し（v384）', () => {
+    /* 食事が7日途切れた28日：途切れ日数・区間・区切り直し候補日が出て、区切り直すと前が入らない */
+    const days = {}, ws = [];
+    for (let i = 0; i < 28; i++) {
+      ws.push({ d: iso(-28 + i), kg: 80 });
+      if (i < 7 || i >= 14) days[iso(-28 + i)] = [{ items: [{ kcal: 2400 }] }];
+    }
+    const r = T.realTdeeCalc(iso(-1), days, ws, null);
+    if (!r.ok || r.noMealN !== 7 || r.mealN !== 21) return false;
+    if (!r.gap || r.gap.len !== 7 || r.gap.start !== iso(-21) || r.gap.end !== iso(-15)) return false;
+    if (r.resetCand !== iso(-14) || r.from !== null) return false;
+    const r2 = T.realTdeeCalc(iso(-1), days, ws, iso(-14)); /* 途切れの後から区切り直し */
+    if (!r2.ok || r2.start !== iso(-14) || r2.mealN !== 14 || r2.weightN !== 14 || r2.noMealN !== 0) return false;
+    if (r2.gap !== null || r2.from !== iso(-14) || r2.tdee !== 2400) return false;
+    const r3 = T.realTdeeCalc(iso(-1), days, ws, iso(0)); /* 今日から区切り直し直後はまだ出せない */
+    if (r3.ok || r3.mealN !== 0 || r3.weightN !== 0) return false;
+    if (!r3.missing.some(m => m === '食事記録あと10日分')) return false;
+    if (!r3.missing.some(m => m === '体重記録あと10件')) return false;
+    /* 起点日は身体設定の検証を通り、壊れた日付は落ちる（バックアップ・復元・設定保存で消えない土台） */
+    if (!T.sanitizeBody || T.sanitizeBody({ tdeeFrom: iso(-14) }).tdeeFrom !== iso(-14)) return false;
+    if (T.sanitizeBody({ tdeeFrom: '2026-13-40' }).tdeeFrom !== undefined) return false;
+    /* 途切れが無い通常時は候補日が今日で、数字は従来通り */
+    const full = {}, fws = [];
+    for (let i = 0; i < 28; i++) { full[iso(-28 + i)] = [{ items: [{ kcal: 2400 }] }]; fws.push({ d: iso(-28 + i), kg: 80 }); }
+    const rf = T.realTdeeCalc(iso(-1), full, fws, null);
+    return rf.ok && rf.tdee === 2400 && rf.noMealN === 0 && rf.gap === null && rf.resetCand === iso(0);
   });
   test('AI分析の身体セクション', () => {
     T.swap({ workouts: fx.workouts, cardios: fx.cardios, dayPplMap: fx.dayPplMap, goalsData: fx.goalsData,

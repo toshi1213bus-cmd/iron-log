@@ -1691,6 +1691,11 @@ body.at-top { overflow: hidden; }
 .rt-prop { flex: none; font-size: 14px; color: var(--text); white-space: nowrap; }
 .rt-prop b { color: var(--gold); font-weight: 500; }
 .rt-basis-box .rt-apply { flex: 1.6; letter-spacing: 0.05em; }
+/* 実TDEEの途切れ表示と区切り直し（v384）：根拠は長くなっても画面内に収めて一番上から開く。
+   区切り直し・取り消しは白文字＋金下線の文字ボタン12px（タップ範囲は上下13pxで確保） */
+.rt-basis-box { max-height: calc(100dvh - 48px); overflow-y: auto; }
+.rt-reset { display: block; margin-top: 8px; padding: 13px 0; background: none; border: none; border-bottom: 1px solid var(--gold-line); font-size: 12px; font-weight: 500; letter-spacing: .08em; color: var(--text); text-align: left; cursor: pointer; }
+.rt-reset:active { border-bottom-color: var(--gold); }
 
 /* ===== トップ再配置（v319）：1週間カレンダー＋回復円＋圧縮グラフ＋下バー保存済み ===== */
 body.at-top { overflow: visible; padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); } /* 普段は1画面。小さい画面・月表示では自然にスクロール */

@@ -351,6 +351,7 @@ function sanitizeBody(raw) {
   const k = num(raw.kcalManual); if (k !== null && k >= 800 && k <= 6000) out.kcalManual = Math.round(k);
   const adj = num(raw.adjKcal); if (adj !== null && adj !== 0 && adj >= -600 && adj <= 600) out.adjKcal = Math.round(adj);
   if (isRealDate(raw.adjDate)) out.adjDate = String(raw.adjDate);
+  if (isRealDate(raw.tdeeFrom)) out.tdeeFrom = String(raw.tdeeFrom); /* 実TDEEの区切り直し起点（v384。無い旧データは区切りなし） */
   return out;
 }
 /* 体重ログの検証：日付と体重が正しいものだけ。同日は後のものを優先し、日付順に並べる */
