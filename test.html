@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v385';
+const APP_VER = 'v386';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 21365, hash: '2149014f1839' },
   { name: 'app-core.js', size: 101089, hash: '2c52587c9b1f' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras.js', size: 631957, hash: 'cffac8109880' },
-  { name: 'theme.css', size: 199510, hash: '5fca890b44df' },
+  { name: 'extras.js', size: 632940, hash: '451188d35045' },
+  { name: 'theme.css', size: 199668, hash: 'dc6b01e1a0b2' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: '7ef287672ed9' }
+  { name: 'sw.js', size: 7799, hash: 'da0cb71f3286' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -2235,6 +2235,43 @@ async function main() {
     T.swap(Object.assign({}, empty, { mealStore: { presets: [], recipes: [], days: { [iso(0)]: [{ items: [{ name: '食事', kcal: 500 }] }] } } })); T.renderTop();
     if (doc.querySelector('#topStart .top-start')) throw new Error('食事記録があるのにカードが残っています');
     T.restore(keep); T.renderTop();
+    return true;
+  });
+  /* 共有カード（v386）：入口はプロフィールだけ。今日／今週／今月／累計をダイアログで選び、
+     週・月・累計は中身共通（総負荷・トレ日数・有酸素・PR）。記録がない期間は選べない */
+  test('共有カードの期間集計と入口（v386）', () => {
+    const doc = W.document;
+    const mk = (id, name, off, w, r) => ({ id: id, name: name, dateStr: iso(off), setList: [{ weight: w, reps: r }] });
+    T.swap({ workouts: [mk('a1', 'ベンチプレス', -21, 60, 10), mk('a2', 'ベンチプレス', -14, 65, 10),
+        mk('a3', 'ベンチプレス', -7, 70, 10), mk('a4', 'ベンチプレス', 0, 70, 10),
+        mk('b1', 'スクワット', -7, 100, 5), mk('b2', 'スクワット', 0, 100, 5)],
+      cardios: [{ id: 'c1', minutes: 30, dateStr: iso(-7) }, { id: 'c2', minutes: 20, dateStr: iso(0) }],
+      dayPplMap: { [iso(0)]: 'PUSH' }, goalsData: {}, bodyData: {}, weightData: [],
+      mealStore: { presets: [], recipes: [], days: {} } });
+    const today = T.shareCardData('today'), week = T.shareCardData('week'),
+      month = T.shareCardData('month'), total = T.shareCardData('total');
+    if (!today.enabled || today.vol !== 1200 || !today.sub.includes('2種目 2セット') || !today.sub.includes('4週連続')) throw new Error('今日カードが違います: ' + JSON.stringify(today));
+    if (!week.enabled || week.vol !== 1200 || !week.sub.includes('トレ1日') || !week.sub.includes('有酸素 20分') || !week.sub.includes('PR 0回')) throw new Error('今週カードが違います: ' + JSON.stringify(week));
+    if (!month.enabled || !month.sub.startsWith('総負荷 ') || month.sub.includes('食事')) throw new Error('今月カードが違います: ' + JSON.stringify(month));
+    if (!total.enabled || total.vol !== 3650 || total.sub !== '総負荷 3.7t ／ トレ4日 ／ 有酸素 50分 ／ PR 2回') throw new Error('累計カードが違います: ' + JSON.stringify(total));
+    if (T.gorillaHeads(50) !== 1 || T.gorillaHeads(0) !== 0) throw new Error('ゴリラ換算の下限が違います');
+    /* ダイアログ：4択＋補助文字。記録があるので全部選べる */
+    T.pickShareCard();
+    const picker = doc.getElementById('sharePicker');
+    if (!picker) throw new Error('共有ダイアログが出ていません');
+    const opts = picker.querySelectorAll('.pk-opt');
+    if (opts.length !== 4 || [...opts].some(b => b.disabled)) throw new Error('ダイアログの選択肢が違います');
+    if (!picker.textContent.includes('はじめから今日まで')) throw new Error('累計の補助文字がありません');
+    picker.querySelector('[data-v=""]').click();
+    if (doc.getElementById('sharePicker')) throw new Error('キャンセルで閉じていません');
+    /* 日付シートに共有ボタンは残っていない */
+    if (T.sheetHtml(iso(0)).includes('data-sh="share"')) throw new Error('日付シートに共有ボタンが残っています');
+    /* 記録ゼロでは全部選べない */
+    const keep = T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {}, bodyData: {}, weightData: [], mealStore: { presets: [], recipes: [], days: {} } });
+    ['today', 'week', 'month', 'total'].forEach(k => {
+      if (T.shareCardData(k).enabled) throw new Error(k + ': 記録ゼロで選べてしまいます');
+    });
+    T.restore(keep); T.swap(fx);
     return true;
   });
   test('各ページのヘルプボタンと説明削除（v350）', () => {
