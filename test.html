@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v375';
+const APP_VER = 'v376';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 21249, hash: 'a77d6d9a7696' },
   { name: 'app-core.js', size: 97959, hash: '8df33589469f' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras.js', size: 589274, hash: '358af2f18661' },
-  { name: 'theme.css', size: 192858, hash: 'd631dd24a486' },
+  { name: 'extras.js', size: 591867, hash: 'cec4512d3095' },
+  { name: 'theme.css', size: 193384, hash: '9f51c5c217c4' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: '7749c0ab566a' }
+  { name: 'sw.js', size: 7799, hash: '8d1d3fa5637b' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -2329,8 +2329,64 @@ async function main() {
              bodyData: { heightCm: 170, age: 35, sex: 'm' }, weightData: [{ d: iso(0), kg: 70 }] });
     const r = T.restCompareCalc(iso(0), 140);
     const h = T.restCompareHtml();
-    const ok = !r.enough && r.diff === null && h.includes('休息日の記録があと1日分たまると比較が出ます') && !h.includes('平均');
+    const ok = !r.enough && r.diff === null && h.includes('休息日の記録があと1日分たまると比較が出ます') && !h.includes('平均') && !h.includes('運動消費');
     T.swap(fx);
+    return ok;
+  });
+  /* ===== 運動消費（目安）（v376） ===== */
+  test('運動消費の推定式（体重あり・複数ワークアウト合算・HIIT除外）', () => {
+    const keepW = T.data().weightData;
+    const sets = n => Array.from({ length: n }, () => ({ weight: 60, reps: 8 }));
+    T.swap({ workouts: [{ id: 'e1', name: 'ベンチプレス', dateStr: iso(-1), setList: sets(12) },
+                        { id: 'e2', name: 'スクワット', dateStr: iso(-1), setList: sets(8) }],
+             cardios: [{ id: 'ec1', minutes: 10, dateStr: iso(-1) }],
+             dayPplMap: {}, goalsData: {}, hiitDays: [{ d: iso(-2), name: 'タバタ' }], restDays: {},
+             weightData: [{ d: iso(0), kg: 75 }] });
+    const ex = T.exerciseKcalOn(iso(-1)); /* 筋トレ20セット×3分×MET3.5×3.5×75÷200＝275.625、有酸素10分×MET5換算6.5625＝65.625 */
+    const hiit = T.exerciseKcalOn(iso(-2)); /* HIITだけの日は含めない */
+    const ok = Math.abs(ex.strength - 275.625) < 1e-9 && Math.abs(ex.cardio - 65.625) < 1e-9
+      && hiit.strength === 0 && hiit.cardio === 0;
+    T.swap({ ...fx, weightData: keepW });
+    return ok;
+  });
+  test('運動消費の推定式（体重記録なしは固定値のMET比）', () => {
+    const keepW = T.data().weightData;
+    const sets = n => Array.from({ length: n }, () => ({ weight: 60, reps: 8 }));
+    T.swap({ workouts: [{ id: 'e3', name: 'ベンチプレス', dateStr: iso(-1), setList: sets(20) }],
+             cardios: [{ id: 'ec2', minutes: 10, dateStr: iso(-1) }],
+             dayPplMap: {}, goalsData: {}, hiitDays: [], restDays: {}, weightData: [] });
+    const ex = T.exerciseKcalOn(iso(-1)); /* 筋トレ20セット×3分×2.45＝147、有酸素10分×3.5＝35 */
+    const ok = Math.abs(ex.strength - 147) < 1e-9 && Math.abs(ex.cardio - 35) < 1e-9;
+    T.swap({ ...fx, weightData: keepW });
+    return ok;
+  });
+  test('運動消費の比較（分母は食事記録日・休息日の有酸素・10kcal丸めと差）', () => {
+    const keepW = T.data().weightData;
+    const meals = { days: {} }, workouts = [], cardios = [], rd = {};
+    const meal = (ds, kcal) => { meals.days[ds] = [{ id: 'm' + ds, slot: '昼', items: [{ name: 'x', kcal: kcal, p: 150, f: 70, c: 300 }] }]; };
+    const sets = n => Array.from({ length: n }, () => ({ weight: 60, reps: 8 }));
+    [-1, -2, -3].forEach((n, i) => {
+      workouts.push({ id: 'et' + i, name: 'ベンチプレス', dateStr: iso(n), setList: sets(20) });
+      cardios.push({ id: 'etc' + i, minutes: 10, dateStr: iso(n) }); meal(iso(n), 2400);
+    });
+    [-4, -5, -6].forEach((n, i) => { rd[iso(n)] = 1; cardios.push({ id: 'erc' + i, minutes: 15, dateStr: iso(n) }); meal(iso(n), 2000); });
+    workouts.push({ id: 'etx', name: 'ベンチプレス', dateStr: iso(-8), setList: sets(40) }); /* 食事記録なし：分母にも分子にも入れない */
+    cardios.push({ id: 'etcx', minutes: 60, dateStr: iso(-8) });
+    meal(iso(-7), 3000); cardios.push({ id: 'euc', minutes: 60, dateStr: iso(-7) }); /* 不明の日：入れない */
+    T.swap({ workouts: workouts, cardios: cardios, dayPplMap: {}, goalsData: {}, hiitDays: [], restDays: rd, mealStore: meals,
+             bodyData: { heightCm: 170, age: 35, sex: 'm' }, weightData: [{ d: iso(0), kg: 75 }] });
+    const r = T.restCompareCalc(iso(0), 140);
+    const h = T.restCompareHtml();
+    /* トレ日 筋トレ275.625→280・有酸素65.625→70・合計350／休息日 有酸素98.4375→100／差は表示値同士で-250 */
+    const ok = r.train.n === 3 && r.rest.n === 3
+      && eq(r.train.ex, { strength: 280, cardio: 70, total: 350 })
+      && eq(r.rest.ex, { strength: 0, cardio: 100, total: 100 })
+      && r.diff.ex === -250
+      && h.includes('運動消費 約350kcal') && h.includes('（筋トレ約280＋有酸素約70）')
+      && h.includes('運動消費 約100kcal') && h.includes('（有酸素約100）')
+      && h.includes('運動消費差 -250kcal') && h.includes('運動消費は目安です（HIITは含みません）')
+      && h.includes('width:100%') && h.includes('width:29%');
+    T.swap({ ...fx, weightData: keepW });
     return ok;
   });
   test('未来日とトレ日には休息マークを付けられない', () => {

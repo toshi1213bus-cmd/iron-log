@@ -1777,4 +1777,7 @@ body.at-top { overflow: visible; padding-bottom: calc(84px + env(safe-area-inset
 .rc-line { font-size: 14px; font-weight: 500; line-height: 1.7; color: var(--text); } /* 食事まとめ「トレ日と休息日」の数字行 */
 .rc-diff-num { color: var(--gold); } /* 差のkcalは大事な数字として金 */
 .rc-note { font-size: 11px; line-height: 1.6; color: var(--muted); margin-top: 4px; } /* 不明日数・溜まり具合の説明文 */
+.rc-ex-bd { font-size: 11px; } /* 運動消費の内訳（補助文字。色は本文の白のまま） */
+.rc-ex-bar { height: 6px; border-radius: 99px; background: rgba(255,255,255,.08); overflow: hidden; margin: 1px 0 5px; } /* 運動消費の棒の地（摂取kcal棒と同じ白系、良し悪しの色分けなし） */
+.rc-ex-bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #9aa0a6, #d7dade 55%, #ffffff); } /* トップの摂取kcal棒と同じ白グラデーション */
 #mealSumTab .mh-sec + .mh-sec { margin-top: 14px; } /* 比較セクションと微量栄養素セクションの間隔 */
