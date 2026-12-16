@@ -256,6 +256,18 @@ function sanitizeDayPpl(raw, stat) {
   });
   return out;
 }
+/* 休息日マーク（simple_rest_days：{ 'YYYY-MM-DD': 1 }）の検証：実在日付で値が1のものだけ通す。
+   部位ラベル（simple_day_ppl）とは別キーで持ち、ローテーション・回復・分析の語彙には混ぜない（v375） */
+function sanitizeRestDays(raw, stat) {
+  const out = {};
+  if (Array.isArray(raw)) return out; /* 未保存時の初期値（loadJson の fallback）と同じ形は対象外 */
+  if (!raw || typeof raw !== 'object') { if (stat && raw) stat.skipped++; return out; }
+  Object.keys(raw).forEach(k => {
+    if (isRealDate(k) && raw[k] === 1) out[k] = 1;
+    else if (stat) stat.skipped++;
+  });
+  return out;
+}
 /* 現在の分割IDの検証：定義にある分割だけを通し、それ以外は 'PPL' に寄せる（読み取り時に寄せるだけで、保存値は書き戻さない） */
 function sanitizeSplitId(raw) {
   return SPLIT_IDS.includes(raw) ? raw : 'PPL';
@@ -592,6 +604,7 @@ let mealStore = loadChecked('simple_meals', sanitizeMeals);
 let suppStore = loadChecked('simple_supps', sanitizeSupps);
 let stockStore = loadChecked('simple_stocks', sanitizeStocks);
 let dayPplMap = loadChecked('simple_day_ppl', sanitizeDayPpl);
+let restDays = loadChecked('simple_rest_days', sanitizeRestDays); /* 休息日マーク（実績のみ。未来日には付けない） */
 let splitId = sanitizeSplitId(loadJson('simple_split', 'PPL')); /* 現在の分割。未知の値は読み取り時に 'PPL' へ寄せる（書き戻しはしない） */
 /* 分割ごとの anchor（その分割が有効になった日。null＝区切りなし）。実体はこのマップで、splitAnchor は現在の分割分を指す互換用の参照。
    新しい保存キー（simple_split_anchors）が無い場合は、旧キー（simple_split_anchor）の値を現在の分割の anchor として取り込む（移行） */
@@ -624,6 +637,14 @@ let lastTimerSec = 0;
 const TIMER_MAX_SEC = 99 * 60;
 
 const pplOf = d => dayPplMap[d] || 'PUSH';
+/* 日の分類（v375）：トレ日／休息日／不明の判定はここ1か所だけ。まとめ・AI分析・カレンダー・トップは全部これを使う。
+   トレ日＝トレ記録かHIIT記録がある日（HIITのみもトレ日）。休息日＝休息マークがあり、トレ・HIIT記録がない日
+   （有酸素のみは休息日でよい）。それ以外は不明で、比較には入れない（記録漏れを休息日にしない） */
+function dayKind(d) {
+  if (workouts.some(w => w.dateStr === d) || hiitDays.some(x => x.d === d)) return 'train';
+  if (restDays[d]) return 'rest';
+  return 'unknown';
+}
 
 /* ===================== 保存の窓口（transact） =====================
    parts … 変更しうるデータの名前。保存先のキーとメモリ上の変数を1組にしたもの
@@ -636,6 +657,7 @@ const PARTS = {
   supps: { keys: ['simple_supps'], get: () => suppStore, set: v => { suppStore = v; }, save: () => writeJson('simple_supps', suppStore) },
   stocks: { keys: ['simple_stocks'], get: () => stockStore, set: v => { stockStore = v; }, save: () => writeJson('simple_stocks', stockStore) },
   dayPpl: { keys: ['simple_day_ppl'], get: () => dayPplMap, set: v => { dayPplMap = v; }, save: () => writeJson('simple_day_ppl', dayPplMap) },
+  rest: { keys: ['simple_rest_days'], get: () => restDays, set: v => { restDays = v; }, save: () => writeJson('simple_rest_days', restDays) },
   split: { keys: ['simple_split', 'simple_split_anchor', 'simple_split_anchors'], get: () => ({ id: splitId, anchor: splitAnchors[splitId], anchors: Object.assign({}, splitAnchors) }), set: v => { splitId = sanitizeSplitId(v && v.id); if (v && v.anchors && typeof v.anchors === 'object') splitAnchors = sanitizeSplitAnchors(v.anchors); else if (v && 'anchor' in v) splitAnchors[splitId] = sanitizeSplitAnchor(v.anchor); splitAnchor = splitAnchors[splitId]; }, save: () => writeJson('simple_split', splitId) && writeJson('simple_split_anchor', splitAnchors[splitId]) && writeJson('simple_split_anchors', splitAnchors) }
 };
 /* 保存領域だけの取引：parts をまとめて書き込み、1つでも失敗・例外なら全部の保存領域を元の中身に戻して false */
@@ -1067,9 +1089,9 @@ function lockButton(btn) {
   btn.classList.add('is-busy');
   setTimeout(() => { btn.disabled = (btn.id === 'saveBtn' && warmupMode); btn.classList.remove('is-busy'); }, LOCK_MS); /* アップ入力中は保存ボタンを無効のまま */
 }
-function savedFeedback(btn) {
+function savedFeedback(btn, msg) {
   buzz(25);
-  alert('保存しました', 0, 'ok');
+  alert(msg || '保存しました', msg ? 4000 : 0, 'ok');
   lockButton(btn);
 }
 
@@ -1149,7 +1171,9 @@ async function saveWorkoutInner() {
   if (typeof ensureDailySnapshot === 'function') ensureDailySnapshot(); /* スナップショットは保存「前」の状態で作る（その日1回だけ） */
   const backToTop = !!window.__sheetEditTop; /* カレンダーの日付シートから編集に入ったときだけ、保存後にトップへ戻る */
   window.__sheetEditTop = false;
-  const ok = transact(['workouts', 'dayPpl', 'menu'], () => {
+  const restCleared = !!restDays[prDate]; /* 休息日にトレを保存したらマークは自動で外れる（同じ取引の中。通知は保存通知に1行で添える） */
+  const ok = transact(['workouts', 'dayPpl', 'menu', 'rest'], () => {
+    if (restCleared) delete restDays[prDate];
     if (editingId) {
       const target = workouts.find(i => i.id === editingId);
       const dest = mergeInto ? workouts.find(i => i.id === mergeInto.id) : null;
@@ -1185,7 +1209,7 @@ async function saveWorkoutInner() {
     nameInput.blur();
     blurActive();
   } catch (e) { console.log(e); }
-  savedFeedback(btn);
+  savedFeedback(btn, restCleared ? '保存しました（休息日の記録を外しました）' : null);
   /* 2回目以降で過去最高を超えたときだけ、金色の「記録更新！！」モーダルとバイブ（初回記録は出さない） */
   try { if (prBefore && prCheck(prBefore)) showPRModal(prTitle(prBefore)); } catch (e) { console.log(e); }
   if (backToTop && window.enterTop) { try { window.enterTop(); } catch (e) { console.log(e); } }
@@ -1206,11 +1230,15 @@ function markHiitDay(dateStr, name, cfg) {
   const nm = typeof name === 'string' ? name.trim().slice(0, 20) : '';
   const c = hiitCfgOf(cfg);
   if (typeof ensureDailySnapshot === 'function') ensureDailySnapshot(); /* スナップショットは保存「前」の状態で作る（その日1回だけ） */
-  return transact(['hiit'], () => {
+  const restCleared = !!restDays[dateStr]; /* HIITのある日は休息日にできないので、休息日にHIITを記録したらマークも外す（トレ保存と同じ扱い） */
+  const ok = transact(['hiit', 'rest'], () => {
+    if (restCleared) delete restDays[dateStr];
     const ent = { d: dateStr, name: nm };
     if (c) { ent.w = c.w; ent.r = c.r; ent.n = c.n; }
     hiitDays = hiitDays.concat(ent).sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0);
   });
+  if (ok && restCleared) alert('休息日の記録を外しました', 4000, 'ok');
+  return ok;
 }
 /* 日付シートのHIIT欄から、その日の実施マークを1件だけ取り消す（同じ種類が複数あれば最初の1件） */
 function removeHiitDay(dateStr, name) {
@@ -1277,9 +1305,10 @@ async function deleteWorkout(id) {
   requestRender('w');
   if (ok && gone && window.showUndoToast) { /* 削除直後だけ「元に戻す」を出す */
     showUndoToast('記録を削除しました', () => {
-      transact(['workouts', 'dayPpl'], () => {
+      transact(['workouts', 'dayPpl', 'rest'], () => {
         if (!workouts.some(i => i.id === gone.id)) workouts.splice(Math.min(idx, workouts.length), 0, gone);
         if (hadPpl && !(gone.dateStr in dayPplMap)) dayPplMap[gone.dateStr] = oldPpl;
+        if (workouts.some(i => i.dateStr === gone.dateStr)) delete restDays[gone.dateStr]; /* 戻した日が休息日マーク済みなら外す（両立させない） */
       });
       requestRender('all');
     });
@@ -1306,6 +1335,22 @@ function updateDayPpl(dateStr, v) {
   if (!PPL_TYPES.includes(val)) return;
   transact(['dayPpl'], () => { dayPplMap[dateStr] = val; });
   requestRender('w');
+}
+
+/* 休息日マークの付け外し（トップの「休息日」ボタンと日シートのトグルの共通入口）。
+   実績専用なので未来日には付けない。トレ・HIIT記録がある日には付けられない（有酸素のみは可）。
+   すでに付いているマークは、記録と重なっていても外せる（付け外しの出口を塞がない）。
+   部位ラベル（simple_day_ppl）には触れないので、付け外しで今日の部位は進まない */
+function toggleRestDay(dateStr) {
+  if (!isRealDate(dateStr) || dateStr > todayStr()) return false;
+  const marked = !!restDays[dateStr];
+  if (!marked && dayKind(dateStr) === 'train') return false;
+  const ok = transact(['rest'], () => {
+    if (marked) delete restDays[dateStr];
+    else restDays[dateStr] = 1;
+  });
+  if (ok) requestRender('w'); /* トップ・カレンダー・開いている日シートを揃える */
+  return ok;
 }
 
 /* ===================== 履歴リスト（描画だけ。呼ぶのは extras.js の paint） ===================== */
@@ -1471,6 +1516,7 @@ function buildBackupData() {
     supps: suppStore,
     stocks: stockStore,
     dayPplMap: dayPplMap,
+    restDays: restDays, /* 休息日マーク（任意項目の追加なので版は上げない。無い旧バックアップでは今のマークを残す） */
     split: splitId, /* 現在の分割（任意項目の追加なので版は上げない） */
     splitAnchor: splitAnchor, /* 現在の分割が有効になった日（null＝区切りなし） */
     splitAnchors: Object.assign({}, splitAnchors), /* 分割ごとの anchor（任意項目の追加なので版は上げない） */
@@ -1541,7 +1587,7 @@ async function importFromJsonText() {
     alert('JSONの形式が正しくありません。入力内容を確認してください。');
     return;
   }
-  let rawWorkouts, rawCardios = [], rawPpl = {}, rawMenu = null, rawTpl = null, rawGoals, rawMuscle, rawBody, rawWeight, rawSleep, rawFatigue, rawHiit, rawMeals, rawSupps, rawStocks, rawSplit, rawSplitAnchor, rawSplitAnchors;
+  let rawWorkouts, rawCardios = [], rawPpl = {}, rawMenu = null, rawTpl = null, rawGoals, rawMuscle, rawBody, rawWeight, rawSleep, rawFatigue, rawHiit, rawMeals, rawSupps, rawStocks, rawSplit, rawSplitAnchor, rawSplitAnchors, rawRest;
   const oStat = { skipped: 0, dup: 0 }; /* トレーニング・有酸素以外（目標・部位対応・体重など）の除外件数の集計先。確認ダイアログに合計して出す */ /* rawGoals が undefined の間は「バックアップに目標なし＝今の目標を残す」 */
   let oldVersionLabel = null; /* 古い版のバックアップのときだけ入る（警告に使う） */
   if (Array.isArray(imported)) {
@@ -1580,7 +1626,8 @@ async function importFromJsonText() {
     rawTpl = (imported.menuTpl && typeof imported.menuTpl === 'object' && !Array.isArray(imported.menuTpl)) ? imported.menuTpl : null;
     rawSplit = (typeof imported.split === 'string') ? sanitizeSplitId(imported.split) : undefined; /* 分割入りのバックアップだけ、分割も入れ替える（無いバックアップでは今の分割を残す） */
     rawSplitAnchor = (imported.splitAnchor === null || isRealDate(imported.splitAnchor)) ? sanitizeSplitAnchor(imported.splitAnchor) : undefined;
-    rawSplitAnchors = (imported.splitAnchors && typeof imported.splitAnchors === 'object' && !Array.isArray(imported.splitAnchors)) ? sanitizeSplitAnchors(imported.splitAnchors) : undefined; /* 分割ごとの anchor があればそれを正とし、無ければ旧 splitAnchor を復元先の分割分として取り込む */
+    rawSplitAnchors = (imported.splitAnchors && typeof imported.splitAnchors === 'object' && !Array.isArray(imported.splitAnchors)) ? sanitizeSplitAnchors(imported.splitAnchors) : undefined;
+    rawRest = (imported.restDays && typeof imported.restDays === 'object' && !Array.isArray(imported.restDays)) ? sanitizeRestDays(imported.restDays, oStat) : undefined; /* 休息日入りのバックアップだけ入れ替える（無い旧バックアップでは今のマークを残す） */ /* 分割ごとの anchor があればそれを正とし、無ければ旧 splitAnchor を復元先の分割分として取り込む */
   } else {
     alert('バックアップの形式が違います。記録は変更していません。');
     return;
@@ -1595,14 +1642,14 @@ async function importFromJsonText() {
     return;
   }
   /* 2) 件数を見せて確認（除外があればその件数も） */
-  const msg = `トレーニング ${newWorkouts.length}件・有酸素 ${newCardios.length}件` + (rawGoals !== undefined ? `・目標 ${Object.keys(rawGoals).length}件` : '') + (rawMuscle !== undefined ? `・部位対応 ${Object.keys(rawMuscle).length}件` : '') + (rawWeight !== undefined ? `・体重 ${rawWeight.length}件` : '') + (rawSleep !== undefined ? `・睡眠 ${rawSleep.length}件` : '') + (rawFatigue !== undefined ? `・疲労感 ${rawFatigue.length}件` : '') + (rawHiit !== undefined ? `・HIIT ${rawHiit.length}件` : '') + (rawMeals !== undefined ? `・食事 ${Object.keys(rawMeals.days).length}日分` : '') + (rawSupps !== undefined ? '・サプリ' : '') + (rawStocks !== undefined ? `・サプリ在庫 ${rawStocks.length}件` : '') + (rawBody !== undefined ? '・身体設定' : '') + (rawSplit !== undefined || rawSplitAnchor !== undefined || rawSplitAnchors !== undefined ? '・分割設定' : '') + `で上書きします。` +
+  const msg = `トレーニング ${newWorkouts.length}件・有酸素 ${newCardios.length}件` + (rawGoals !== undefined ? `・目標 ${Object.keys(rawGoals).length}件` : '') + (rawMuscle !== undefined ? `・部位対応 ${Object.keys(rawMuscle).length}件` : '') + (rawWeight !== undefined ? `・体重 ${rawWeight.length}件` : '') + (rawSleep !== undefined ? `・睡眠 ${rawSleep.length}件` : '') + (rawFatigue !== undefined ? `・疲労感 ${rawFatigue.length}件` : '') + (rawHiit !== undefined ? `・HIIT ${rawHiit.length}件` : '') + (rawMeals !== undefined ? `・食事 ${Object.keys(rawMeals.days).length}日分` : '') + (rawSupps !== undefined ? '・サプリ' : '') + (rawStocks !== undefined ? `・サプリ在庫 ${rawStocks.length}件` : '') + (rawRest !== undefined ? `・休息日 ${Object.keys(rawRest).length}日分` : '') + (rawBody !== undefined ? '・身体設定' : '') + (rawSplit !== undefined || rawSplitAnchor !== undefined || rawSplitAnchors !== undefined ? '・分割設定' : '') + `で上書きします。` +
     (skipped > 0 ? `<br>不正なデータ ${skipped}件は除外されます。` : '') +
     (dupTotal > 0 ? `<br>同じIDの重複 ${dupTotal}件は、後のデータが優先されます。` : '') +
     (oldVersionLabel ? `<br>⚠ 古い版（${oldVersionLabel}）のバックアップです。内容を確認してください。` : '') + 'よろしいですか？';
   if (!(await askConfirm(msg, '復元'))) return;
   /* 3) 上書き前の状態を simple_pre_restore に控えてから、記録・有酸素・部位・メニューを1つの取引で入れ替える。
         失敗したらメモリ・保存領域とも全部元に戻す */
-  const prevBackup = { workouts, cardios, hiitDays: hiitDays, meals: mealStore, supps: suppStore, stocks: stockStore, dayPplMap, split: splitId, splitAnchor: splitAnchor, splitAnchors: Object.assign({}, splitAnchors), menu: menuData, goals: PARTS.goals ? PARTS.goals.get() : {}, muscle: PARTS.muscle ? PARTS.muscle.get() : {}, body: PARTS.body ? PARTS.body.get() : null, weight: PARTS.weight ? PARTS.weight.get() : null, sleep: PARTS.sleep ? PARTS.sleep.get() : null, fatigue: PARTS.fatigue ? PARTS.fatigue.get() : null };
+  const prevBackup = { workouts, cardios, hiitDays: hiitDays, meals: mealStore, supps: suppStore, stocks: stockStore, dayPplMap, restDays: restDays, split: splitId, splitAnchor: splitAnchor, splitAnchors: Object.assign({}, splitAnchors), menu: menuData, goals: PARTS.goals ? PARTS.goals.get() : {}, muscle: PARTS.muscle ? PARTS.muscle.get() : {}, body: PARTS.body ? PARTS.body.get() : null, weight: PARTS.weight ? PARTS.weight.get() : null, sleep: PARTS.sleep ? PARTS.sleep.get() : null, fatigue: PARTS.fatigue ? PARTS.fatigue.get() : null };
   const restoreParts = ['workouts', 'cardios', 'dayPpl', 'menu'];
   if (rawGoals !== undefined && PARTS.goals) restoreParts.push('goals'); /* 目標入りのバックアップだけ、目標も入れ替える */
   if (rawMuscle !== undefined && PARTS.muscle) restoreParts.push('muscle'); /* 部位対応入りのバックアップだけ、部位対応も入れ替える */
@@ -1615,6 +1662,7 @@ async function importFromJsonText() {
   if (rawMeals !== undefined) restoreParts.push('meals');
   if (rawSupps !== undefined) restoreParts.push('supps');
   if (rawStocks !== undefined) restoreParts.push('stocks');
+  if (rawRest !== undefined) restoreParts.push('rest');
   const ok = transact(restoreParts, () => {
     if (!writeJson('simple_pre_restore', prevBackup)) return false;
     workouts = newWorkouts;
@@ -1629,6 +1677,7 @@ async function importFromJsonText() {
     if (rawMeals !== undefined) mealStore = rawMeals;
     if (rawSupps !== undefined) suppStore = rawSupps;
     if (rawStocks !== undefined) stockStore = rawStocks;
+    if (rawRest !== undefined) restDays = rawRest;
     if (rawSplit !== undefined) splitId = rawSplit;
     if (rawSplitAnchors !== undefined) splitAnchors = rawSplitAnchors; /* 分割ごとの anchor があればマップごと入れ替える */
     else if (rawSplitAnchor !== undefined) splitAnchors[splitId] = rawSplitAnchor; /* 旧形式は復元先の分割の anchor として取り込む */

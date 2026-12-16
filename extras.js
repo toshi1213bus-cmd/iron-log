@@ -238,7 +238,7 @@ window.paintDataUsage = paintDataUsage; window.cardioKcalPerMin = cardioKcalPerM
 const HELP_PAGES = {
   top: { title: 'トップ・カレンダー', sections: [
     ['できること', 'カレンダー、回復量、今日の部位、体重・摂取kcalの推移、今日の栄養を1画面で確認できます。'],
-    ['操作方法', '日付をタップすると、その日の記録の確認・修正・削除・追加ができます。年月をタップすると1週間表示と月表示が切り替わります。現在の分割は「見る分割」で、記録は使う分割で行います。'],
+    ['操作方法', '日付をタップすると、その日の記録の確認・修正・削除・追加ができます。年月をタップすると1週間表示と月表示が切り替わります。現在の分割は「見る分割」で、記録は使う分割で行います。『今日の部位』カードの『休息日』を押すと、今日を休息日として記録できます。休息日にしても部位は進まず、次回も同じ部位から始まります。もう一度押すと取り消せます。過去の日は、カレンダーで日付をタップして休息日にできます。カレンダーの『休』は休息日の印です。トレーニングやHIITの記録がある日は休息日にできません。有酸素だけの日は休息日にできます。'],
     ['数字の見方', '回復量は、前回その部位を鍛えた日からの経過時間と、部位ごとの目安時間から出した割合です。睡眠と疲労感は表示だけで、回復量の計算には入っていません。実TDEEは昨日までの28日の食事と体重の記録から逆算した目安で、目標カロリーとはまだ連動していません。'],
     ['注意', '記録は端末の中だけに保存されます。機種変更やブラウザのデータ削除に備えて、設定からJSONバックアップを残してください。'],
     ['下のアイコン', '分析／プロフィール／カレンダー（トップ）／設定。']
@@ -286,8 +286,8 @@ const HELP_PAGES = {
     ['注意', '記録の修正・削除は、トップのカレンダーで日付をタップしてください。']
   ] },
   mealSummary: { title: '食事まとめ', sections: [
-    ['できること', '今日の微量栄養素10種の充足率と、不足している栄養素を補える食品を確認できます。'],
-    ['数字の見方', 'バーは1日の目安量に対する割合です。70%未満の栄養素は「不足栄養素」に低い順で出ます。サプリで登録した栄養素も合算します。'],
+    ['できること', '今日の微量栄養素10種の充足率と、不足している栄養素を補える食品、直近28日のトレ日と休息日の平均kcal・PFCの差を確認できます。'],
+    ['数字の見方', 'バーは1日の目安量に対する割合です。70%未満の栄養素は「不足栄養素」に低い順で出ます。サプリで登録した栄養素も合算します。直近28日のトレ日と休息日で、平均kcalとPFCの差を確認できます。食事を記録した日だけの平均です。休息日は、休息日として記録した日だけを数えます。記録していない日は、どちらにも入れません。'],
     ['注意', '手入力の食品は微量栄養素の計算に含まれません。マイレシピは記録時点の数字で合算します。']
   ] },
   profile: { title: 'プロフィール', sections: [
@@ -299,7 +299,7 @@ const HELP_PAGES = {
   ai: { title: 'AI分析', sections: [
     ['できること', '端末内の記録だけから、週間／月間の分析文章を自動で作ります。外部AIや通信は使っていません。'],
     ['操作方法', '上部で週間と月間を切り替えます。'],
-    ['数字の見方', 'データ量の表示は、判定のもとになった記録日数です。記録が少ない間は参考程度に見てください。実TDEEは昨日までの28日の記録から逆算した目安で、目標カロリーとはまだ連動していません。'],
+    ['数字の見方', 'データ量の表示は、判定のもとになった記録日数です。記録が少ない間は参考程度に見てください。実TDEEは昨日までの28日の記録から逆算した目安で、目標カロリーとはまだ連動していません。食事の分析でいう休息日は、休息日として記録した日だけです。記録のない日を休息日として推定することはありません。'],
     ['注意', '分析は目安です。体調や疲労感を優先してください。']
   ] },
   settings: { title: '設定', sections: [
@@ -1508,13 +1508,13 @@ function aiMeal(inCur, inPrev, P, PP) {
       if (rates.length) s2 += '目標達成率は' + rates.join('・') + '。';
     }
     lines.push(s2);
-    const trainDays = new Set(workouts.map(x => x.dateStr));
-    const td = curD.filter(d => trainDays.has(d)), rd = curD.filter(d => !trainDays.has(d));
+    /* トレ日／休息日は dayKind の分類だけを使う（休息日はマーク済みの日だけ。不明の日はどちらにも入れない。v375） */
+    const td = curD.filter(d => dayKind(d) === 'train'), rd = curD.filter(d => dayKind(d) === 'rest');
     if (td.length && rd.length) {
       const tk = td.reduce((a, d) => a + mealDayKcal(d), 0) / td.length;
       const rk = rd.reduce((a, d) => a + mealDayKcal(d), 0) / rd.length;
       const df = Math.round(tk - rk);
-      lines.push('トレ日（' + td.length + '日）の平均は' + nf(Math.round(tk)) + 'kcal、休養日（' + rd.length + '日）は' + nf(Math.round(rk)) + 'kcalで、差は' + (df >= 0 ? '+' : '') + nf(df) + 'kcal。');
+      lines.push('トレ日（' + td.length + '日）の平均は' + nf(Math.round(tk)) + 'kcal、休息日（' + rd.length + '日）は' + nf(Math.round(rk)) + 'kcalで、差は' + (df >= 0 ? '+' : '') + nf(df) + 'kcal。');
     }
     return lines;
   } catch (e) { return []; }
@@ -1703,7 +1703,7 @@ window.topCardGo = function (kind, ev) {
     if (ev.key !== 'Enter' && ev.key !== ' ') return;
     ev.preventDefault();
   }
-  if (ev && ev.target && ev.target.closest && ev.target.closest('.tt-arrow')) return; /* 矢印は部位切替専用（遅延・遷移・発光なし） */
+  if (ev && ev.target && ev.target.closest && ev.target.closest('.tt-arrow, .tt-rest')) return; /* 矢印は部位切替専用、「休息日」はマーク専用（遅延・遷移・発光なし） */
   if (topCardBusy) return;
   topCardBusy = true;
   const card = document.getElementById({ split: 'topViewSplit', today: 'topToday', meal: 'topMeal' }[kind]);
@@ -1760,6 +1760,15 @@ function renderTop() {
      セクション自体がボタン（enterFitness）なので、矢印は span にして伝播を止める（button の入れ子にしない）。
      出さない時も空きを残して部位名の位置を跳ねさせない */
   const arrowsOn = !viewing && !workouts.some(w => w.dateStr === today);
+  /* 休息日（v375）：見出し行の真ん中に「休息日」ボタン。今日が休息日の間は大きい表示を「休息日」にし、
+     小さい表示で止まっている部位（次は○○）を見せる。部位そのものは進めない（todayType は変えない）。
+     トレ・HIIT記録がある日は付けられないので無効表示。付いているマークは外せる */
+  const restMarked = !!restDays[today];
+  const restToday = dayKind(today) === 'rest';
+  const restCan = restMarked || dayKind(today) !== 'train';
+  const restHtml = restCan
+    ? '<span class="tt-rest' + (restMarked ? ' on' : '') + '" role="button" aria-pressed="' + restMarked + '" aria-label="' + (restMarked ? '今日の休息日の記録を取り消す' : '今日を休息日として記録する') + '" onpointerdown="event.stopPropagation();document.getElementById(\'topToday\').classList.add(\'no-glow\')" onpointerup="document.getElementById(\'topToday\').classList.remove(\'no-glow\')" onpointercancel="document.getElementById(\'topToday\').classList.remove(\'no-glow\')" onpointerleave="document.getElementById(\'topToday\').classList.remove(\'no-glow\')" onclick="event.stopPropagation();toggleRestDay(\'' + today + '\')">休息日</span>'
+    : '<span class="tt-rest tt-rest-off" aria-hidden="true">休息日</span>';
   /* 矢印は常設（v305）。効かない時は薄表示で、押してもカード側の入口として働く */
   const arrowHtml = (dir, cls, label, glyph) => arrowsOn
     ? '<span class="tt-arrow ' + cls + '" role="button" aria-label="' + label + '" onpointerdown="event.stopPropagation();document.getElementById(\'topToday\').classList.add(\'no-glow\')" onpointerup="document.getElementById(\'topToday\').classList.remove(\'no-glow\')" onpointercancel="document.getElementById(\'topToday\').classList.remove(\'no-glow\')" onpointerleave="document.getElementById(\'topToday\').classList.remove(\'no-glow\')" onclick="event.stopPropagation();shiftTodayType(' + dir + ')">' + glyph + '</span>'
@@ -1768,13 +1777,13 @@ function renderTop() {
      全部完了したら進捗は消えて、同じ場所に完遂朱印が出る。
      メニューが空の時の入力の案内は、部位名と説明文の長さで横に付いたり折り返したりしないよう、
      どの分割でも必ず部位＋説明の下の行（グリッドの3行目）に置く */
-  sub.innerHTML = '<span class="tt-grid"><span class="tt-h">今日の部位</span><span class="top-act tt-act">開く ›</span>' +
+  sub.innerHTML = '<span class="tt-grid"><span class="tt-head"><span class="tt-h">今日の部位</span>' + restHtml + '<span class="top-act tt-act">開く ›</span></span>' +
     arrowHtml(-1, 'tt-arrow-prev', '前の部位へ', '‹') +
-    '<span class="tt-main"><span class="tt-part">' + (viewDef().labels && viewDef().labels[type] || dayLabelBr(type)) + '</span><span class="tt-sub">' + (TT_SUB[type] || '') + '</span>' +
-    (names.length && !allDone ? '<span class="tt-prog">' + doneN + '/' + names.length + ' 種目完了</span>' : '') + '</span>' +
-    (allDone ? TT_MEDAL_HTML : '') +
+    '<span class="tt-main"><span class="tt-part">' + (restToday ? '休息日' : (viewDef().labels && viewDef().labels[type] || dayLabelBr(type))) + '</span><span class="tt-sub">' + (restToday ? '次は' + (viewDef().labels && viewDef().labels[type] || dayLabel(type)) : (TT_SUB[type] || '')) + '</span>' +
+    (names.length && !allDone && !restToday ? '<span class="tt-prog">' + doneN + '/' + names.length + ' 種目完了</span>' : '') + '</span>' +
+    (allDone && !restToday ? TT_MEDAL_HTML : '') +
     arrowHtml(1, 'tt-arrow-next', '次の部位へ', '›') +
-    (names.length ? '' : '<span class="tt-prog tt-prog-empty">種目を入力してください</span>') + '</span>';
+    (names.length || restToday ? '' : '<span class="tt-prog tt-prog-empty">種目を入力してください</span>') + '</span>';
   const tr = document.getElementById('topRecovery');
   if (tr) tr.innerHTML = topRecoveryHtml();
   const tg = document.getElementById('topGraph');
@@ -2128,10 +2137,55 @@ function microHtml() {
   const note = noteParts.length ? '<div class="mi-note">' + noteParts.join('／') + '（辞書から選んだ食品・マイレシピ・サプリだけ反映）</div>' : '';
   return '<div class="mh-sec"><div class="mh-h">微量栄養素（今日）</div>' + rows + rec + note + '</div>';
 }
+/* トレ日と休息日の食事比較（v375）：直近28日（今日を含む28日）のうち、食事記録のある日だけを
+   dayKind で分けて平均する。不明の日（記録漏れ・マーク開始前）はどちらにも入れず、日数だけ出す。
+   目標kcal・PFCは休息日で切り替えない。P達成率は休息日の平均P÷目標P（目標が計算できなければ出さない） */
+function restCompareCalc(endDs, pTarget) {
+  const end = endDs || dstr(new Date());
+  const acc = { train: { n: 0, kcal: 0, p: 0, f: 0, c: 0 }, rest: { n: 0, kcal: 0, p: 0, f: 0, c: 0 }, unknown: 0 };
+  for (let i = 27; i >= 0; i--) {
+    const d = shiftDate(end, -i);
+    if (!mealEntriesOn(d).length) continue; /* 食事記録のある日だけ */
+    const kind = dayKind(d);
+    if (kind === 'unknown') { acc.unknown++; continue; }
+    const a = acc[kind];
+    a.n++;
+    a.kcal += mealDayKcal(d);
+    mealEntriesOn(d).forEach(e => e.items.forEach(it => { a.p += it.p; a.f += it.f; a.c += it.c; }));
+  }
+  const avg = a => a.n ? { n: a.n, kcal: a.kcal / a.n, p: a.p / a.n, f: a.f / a.n, c: a.c / a.n } : { n: 0, kcal: 0, p: 0, f: 0, c: 0 };
+  const train = avg(acc.train), rest = avg(acc.rest);
+  const enough = train.n >= 3 && rest.n >= 3; /* どちらか3日未満は平均が極端になるので比較を出さない */
+  return {
+    train: train, rest: rest, unknown: acc.unknown, enough: enough,
+    diff: enough ? { kcal: rest.kcal - train.kcal, p: rest.p - train.p, f: rest.f - train.f, c: rest.c - train.c } : null,
+    pRate: (enough && pTarget > 0) ? rest.p / pTarget * 100 : null
+  };
+}
+function restCompareHtml() {
+  const bc = bodyCalc();
+  const r = restCompareCalc(null, bc ? bc.pG : null);
+  const line = (lb, a) => '<div class="rc-line"><span class="rc-lb">' + lb + '（' + a.n + '日）</span>平均 ' + nf(a.kcal) + 'kcal・P' + Math.round(a.p) + 'g・F' + Math.round(a.f) + 'g・C' + Math.round(a.c) + 'g</div>';
+  let body;
+  if (r.enough) {
+    const sg = v => (v > 0 ? '+' : '') + nf(v);
+    body = line('トレ日', r.train) + line('休息日', r.rest) +
+      '<div class="rc-line rc-diff">差 <span class="rc-diff-num">' + sg(r.diff.kcal) + 'kcal</span>（P' + sg(r.diff.p) + '・F' + sg(r.diff.f) + '・C' + sg(r.diff.c) + 'g）' +
+      (r.pRate !== null ? 'P達成率 休息日' + Math.round(r.pRate) + '%' : '') + '</div>';
+  } else {
+    const lack = [];
+    if (r.train.n < 3) lack.push('トレ日の食事記録があと' + (3 - r.train.n) + '日分');
+    if (r.rest.n < 3) lack.push('休息日の記録があと' + (3 - r.rest.n) + '日分');
+    body = '<div class="rc-line">トレ日の食事記録 ' + r.train.n + '日／休息日の食事記録 ' + r.rest.n + '日</div>' +
+      '<div class="rc-note">' + lack.join('、') + 'たまると比較が出ます</div>';
+  }
+  return '<div class="mh-sec rc-sec"><div class="mh-h">トレ日と休息日（直近28日）</div>' + body +
+    '<div class="rc-note">不明' + r.unknown + '日は比較に入れていません</div></div>';
+}
 function renderMealHome() {
   const el = document.getElementById('mealSumTab');
   if (!el) return;
-  el.innerHTML = helpBtn('mealSummary') + microHtml(); /* 体重グラフと回復量はトップへ移設（v319）。まとめには微量栄養素だけ残す */
+  el.innerHTML = helpBtn('mealSummary') + restCompareHtml() + microHtml(); /* 比較（v375）は微量栄養素の上。体重グラフと回復量はトップへ移設（v319） */
 }
 
 /* ===== 入力ハブ（トップの下タブ「入力」から開く全画面：体重・睡眠・疲労感の入力＋食事/サプリのプリセット記録と履歴） ===== */
@@ -4609,12 +4663,13 @@ window.calShift = function (d) {
   cal = { y: Math.floor(t / 12), m: t % 12 };
   requestRender({ view: 'calendar' });
 };
-/* 未来日の回転予定：今日の部位（見る分割）から数えるだけ。保存しないので記録しなければ翌日も同じ部位にずれる */
+/* 未来日の回転予定：今日の部位（見る分割）から数えるだけ。保存しないので記録しなければ翌日も同じ部位にずれる。
+   今日が休息日なら部位は進めないので、未来日の表示は1日分ずらす（明日＝今日の部位、明後日＝次の部位。v375） */
 function calPartOf(ds, today) {
   const vd = viewDef();
   const cur = viewSplitId !== splitId ? todayTypeForView(viewSplitId) : todayType(true);
   const i = vd.days.indexOf(cur);
-  const off = Math.round((new Date(ds + 'T00:00:00') - new Date(today + 'T00:00:00')) / 86400000);
+  const off = Math.round((new Date(ds + 'T00:00:00') - new Date(today + 'T00:00:00')) / 86400000) - (dayKind(today) === 'rest' ? 1 : 0);
   const t = vd.days[(((i < 0 ? 0 : i) + off) % vd.days.length + vd.days.length) % vd.days.length];
   return t === 'SHOULDER' ? 'Shoulder' : t === 'FULL' ? 'FULL' : t;
 }
@@ -4625,7 +4680,7 @@ function renderCalendar() {
   const mDays = new Set(Object.keys(mealStore.days).filter(k => mealStore.days[k] && mealStore.days[k].length));
   const sDays = new Set(Object.keys(suppStore.days).filter(k => suppStore.days[k] && suppStore.days[k].length));
   const n = new Date(), today = dstr(n);
-  const marks = s => (tDays.has(s) ? '<i class="cal-dot"></i>' : '') + (cDays.has(s) ? '<i class="cal-ring"></i>' : '') + (hDays.has(s) ? '<span class="cal-fire">🔥</span>' : '') + (mDays.has(s) ? '<span class="cal-rice">🍚</span>' : '') + (sDays.has(s) ? '<span class="cal-rice">💊</span>' : '');
+  const marks = s => (dayKind(s) === 'rest' ? '<span class="cal-rest">休</span>' : '') + (tDays.has(s) ? '<i class="cal-dot"></i>' : '') + (cDays.has(s) ? '<i class="cal-ring"></i>' : '') + (hDays.has(s) ? '<span class="cal-fire">🔥</span>' : '') + (mDays.has(s) ? '<span class="cal-rice">🍚</span>' : '') + (sDays.has(s) ? '<span class="cal-rice">💊</span>' : ''); /* 「休」は休息日の印（v375）。食事・サプリ・有酸素の印とは併記する */
   const cell = s => {
     const d = Number(s.slice(8, 10));
     /* 今日・未来日も、記録が入った時点で部位名を記録スタンプに入れ替える（v323）。
@@ -4654,7 +4709,7 @@ function renderCalendar() {
   el.innerHTML = '<div class="cal-head"><button type="button" onclick="calShift(-1)" aria-label="' + (calOpen ? '前の月' : '前の週') + '">‹</button>' +
     '<button type="button" class="cal-title" onclick="calToggle()" aria-expanded="' + calOpen + '">' + title + '<span class="cal-chev">' + (calOpen ? '▲' : '▼') + '</span></button>' +
     '<button type="button" onclick="calShift(1)"' + (atCur ? ' disabled' : '') + ' aria-label="' + (calOpen ? '次の月' : '次の週') + '">›</button></div><div class="cal-grid">' + g +
-    '</div><div class="cal-legend"><span><i class="cal-dot"></i>トレーニング</span><span><i class="cal-ring"></i>有酸素</span><span>🔥 HIIT</span><span>🍚 食事</span><span>💊 サプリ</span></div>';
+    '</div><div class="cal-legend"><span><i class="cal-dot"></i>トレーニング</span><span><i class="cal-ring"></i>有酸素</span><span>🔥 HIIT</span><span>🍚 食事</span><span>💊 サプリ</span><span><span class="cal-rest">休</span>休息日</span></div>';
 }
 
 /* ===== 日付タップ：ボトムシート
@@ -4670,6 +4725,16 @@ function sheetHtml(d) {
     '<button type="button" class="ppl-btn" aria-haspopup="dialog" onclick="pickPpl(\'' + d + '\')">' + dayLabel(cur) + '</button>' +
     (items.length ? '<button type="button" class="sh-share" data-sh="share">共有</button>' : '') +
     '<button type="button" class="sh-x" data-sh="close" aria-label="閉じる">✕</button></div><div class="sh-body">';
+  /* 休息日トグル（v375）：見出し行の下の最上部。未来日には出さない（実績専用）。
+     トレ・HIIT記録がある日は無効表示で理由を添える（付いているマークは外せる） */
+  if (d <= today) {
+    const marked = !!restDays[d];
+    const hasTrain = items.length > 0, hasHiit = hiitEntriesOn(d).length > 0;
+    const can = marked || (!hasTrain && !hasHiit);
+    const note = marked ? 'もう一度で取り消し' : can ? '有酸素だけの日も可' : (hasTrain && hasHiit ? 'トレ・HIIT記録があるため不可' : hasTrain ? 'トレ記録があるため不可' : 'HIIT記録があるため不可');
+    h += '<div class="sh-rest"><button type="button" class="sh-rest-btn' + (marked ? ' on' : '') + '" data-sh="rest" aria-pressed="' + marked + '"' + (can ? '' : ' disabled') + '>休息日として記録</button>' +
+      '<span class="sh-rest-note">' + note + '</span></div>';
+  }
   h += '<div class="sh-sec">トレーニング</div>';
   if (items.length) {
     h += '<div class="space-y-2">' + items.map(item => {
@@ -4810,6 +4875,7 @@ function openSheet(d) {
       const day = sheetDate, a = b.dataset.sh;
       if (a === 'close') closeSheet();
       else if (a === 'share') shareDayCard(day);
+      else if (a === 'rest') { toggleRestDay(day); }
       else if (a === 'addw') { closeSheet(); enterFitness(); switchTab('workout'); if (editingId !== null) resetForm(); setFormDate(day); }
       else if (a === 'addc') { closeSheet(); enterFitness(); switchTab('cardio'); setCardioDate(day); }
       else if (a === 'addh') { pickHiit(day); }
@@ -6338,7 +6404,7 @@ function hiitFinish() {
 })();
 
 window.PPLTest = {
-  version: 'extras v90',
+  version: 'extras v91',
   dstr: dstr, fmtD: fmtD, trendOf: trendOf, seriesAll: seriesAll, maxWeightOf: maxWeightOf,
   volByDay: volByDay, trainIn: trainIn, cardioIn: cardioIn, cardioKcalPerMin: cardioKcalPerMin,
   achievements: achievements, profileStats: profileStats, shareDayCard: shareDayCard,
@@ -6362,6 +6428,10 @@ window.PPLTest = {
   hiitSeconds: (typeof hiitSeconds === 'function') ? hiitSeconds : null,
   hiitNextInfo: hiitNextInfo, hiitMoveFontSize: hiitMoveFontSize, hiitSecFontRatio: hiitSecFontRatio, /* 診断用：HIIT全画面の次表示と動き名サイズ（v362） */
   sanitizeDayPpl: (typeof sanitizeDayPpl === 'function') ? sanitizeDayPpl : null,
+  sanitizeRestDays: (typeof sanitizeRestDays === 'function') ? sanitizeRestDays : null,
+  dayKind: (typeof dayKind === 'function') ? dayKind : null,
+  toggleRestDay: (typeof toggleRestDay === 'function') ? toggleRestDay : null,
+  restCompareCalc: restCompareCalc, restCompareHtml: restCompareHtml, calPartOf: calPartOf, sheetHtml: sheetHtml,
   sanitizeSplitId: (typeof sanitizeSplitId === 'function') ? sanitizeSplitId : null,
   sanitizeSplitAnchor: (typeof sanitizeSplitAnchor === 'function') ? sanitizeSplitAnchor : null,
   sanitizeSplitAnchors: (typeof sanitizeSplitAnchors === 'function') ? sanitizeSplitAnchors : null,
@@ -6380,10 +6450,10 @@ window.PPLTest = {
   bodyCalc: bodyCalc, realTdeeCalc: realTdeeCalc, realTdeeHtml: realTdeeHtml, tdeeProposal: tdeeProposal, weeklyAvgWeight: weeklyAvgWeight, bodyAdjustCalc: bodyAdjustCalc, aiReport: aiReport, aiBody: aiBody, aiConfidence: aiConfidence, gorillaWord: gorillaWord, plateauEx: plateauEx, gorillaHeads: gorillaHeads, trendWord: trendWord, snapData: snapData, buildBackupData: (typeof buildBackupData === 'function') ? buildBackupData : null, usageWarn: usageWarn, KCAL_PER_MIN: typeof KCAL_PER_MIN !== 'undefined' ? KCAL_PER_MIN : null,
   sanitizeBody: (typeof sanitizeBody === 'function') ? sanitizeBody : null,
   sanitizeWeightLog: (typeof sanitizeWeightLog === 'function') ? sanitizeWeightLog : null,
-  data: function () { return { workouts: workouts, cardios: cardios, dayPplMap: dayPplMap, goalsData: goalsData, muscleData: muscleData, bodyData: bodyData, weightData: weightData }; },
+  data: function () { return { workouts: workouts, cardios: cardios, dayPplMap: dayPplMap, restDays: restDays, hiitDays: hiitDays, goalsData: goalsData, muscleData: muscleData, bodyData: bodyData, weightData: weightData }; },
   swap: function (fx) {
-    const keep = { w: workouts, c: cardios, p: dayPplMap, g: goalsData, m: muscleData, b: bodyData, wt: weightData, h: hiitDays, ms: mealStore, ss: suppStore };
-    workouts = fx.workouts || []; cardios = fx.cardios || []; dayPplMap = fx.dayPplMap || {}; goalsData = fx.goalsData || {};
+    const keep = { w: workouts, c: cardios, p: dayPplMap, g: goalsData, m: muscleData, b: bodyData, wt: weightData, h: hiitDays, ms: mealStore, ss: suppStore, rd: restDays };
+    workouts = fx.workouts || []; cardios = fx.cardios || []; dayPplMap = fx.dayPplMap || {}; goalsData = fx.goalsData || {}; restDays = fx.restDays || {};
     if (fx.muscleData !== undefined) muscleData = fx.muscleData;
     if (fx.bodyData !== undefined) bodyData = fx.bodyData;
     if (fx.weightData !== undefined) weightData = fx.weightData;
@@ -6400,6 +6470,7 @@ window.PPLTest = {
     if (keep.h !== undefined) hiitDays = keep.h;
     if (keep.ms !== undefined) mealStore = keep.ms;
     if (keep.ss !== undefined) suppStore = keep.ss;
+    if (keep.rd !== undefined) restDays = keep.rd;
   }
 };
 

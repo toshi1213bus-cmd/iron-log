@@ -1751,3 +1751,30 @@ body.at-top { overflow: visible; padding-bottom: calc(84px + env(safe-area-inset
 /* ダイアログ・シートを開いた時のフォーカス白枠を出さない（v374、ひでぴ指定） */
 #daySheet button:focus, #modal button:focus, #pplPicker button:focus, #hiitPicker button:focus,
 #splitPicker button:focus, #useSplitPicker button:focus, .sh-x:focus, .dt-x:focus { outline: none; }
+
+/* ===== 休息日マーク（v375）：左右カード比率・見出し行の「休息日」・矢印拡大・カレンダー「休」・日シートトグル・食事比較 ===== */
+.top-duo { grid-template-columns: minmax(0, .86fr) minmax(0, 1.14fr); } /* 分割0.86：部位1.14（ひでぴ決定）。部位カードの見出し行に「休息日」を入れる分を広げる */
+.top-duo #topViewSplit .vs-note { min-height: 49px; } /* 見るモード注記が折り返しても（2行分を常時確保）カード高さが跳ねない */
+.top-duo #topToday .tt-grid { grid-template-columns: 28px minmax(0, 1fr) 28px; } /* 矢印の列は28px */
+.top-duo #topToday .tt-head { grid-column: 1 / -1; grid-row: 1; display: flex; align-items: center; justify-content: space-between; } /* 見出し行：今日の部位／休息日／開く の左右の空きを均等にする */
+.top-duo #topToday .tt-head .tt-h { margin-bottom: 0; }
+.top-duo #topToday .tt-head .tt-act { grid-column: auto; }
+.top-duo #topToday .tt-rest { position: relative; font-size: 12px; font-weight: 500; letter-spacing: .1em; color: var(--text); border-bottom: 1px solid var(--gold-line); padding-bottom: 2px; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; } /* 白文字＋金下線12px（「開く」と同型） */
+.top-duo #topToday .tt-rest::after { content: ''; position: absolute; inset: -14px -8px; } /* 見た目はそのまま、当たり判定だけ上下に広げる */
+.top-duo #topToday .tt-rest.on { color: var(--gold); border-bottom-color: var(--gold); } /* 記録中は金（選択の色） */
+.top-duo #topToday .tt-rest-off { opacity: .35; cursor: default; pointer-events: none; } /* トレ・HIIT記録がある日は無効（矢印の無効表示と同じ沈め方） */
+.top-duo #topToday .tt-arrow { width: 44px; height: 44px; margin: 0 -8px; font-size: 34px; transform: scaleY(2.6); } /* 列28px・字34px・縦伸ばし2.6倍（ひでぴ決定）。当たり判定は44px以上を維持し、伸ばした見かけがカード内に収まる高さにする */
+.cal-rest { font-size: 10px; line-height: 1; font-weight: 500; color: var(--gold); } /* カレンダーの「休」印 */
+.cal-legend { flex-wrap: wrap; gap: 4px 10px; letter-spacing: .04em; } /* 凡例に「休息日」が増えた分、間隔を詰めて1行に収める（収まらなければ折り返す） */
+.cal-legend span { gap: 4px; }
+@media (max-width: 380px) { .cal-legend { gap: 4px 7px; letter-spacing: 0; } }
+.sh-rest { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 0 2px; } /* 日シート最上部の休息日トグル行 */
+.sh-rest-btn { position: relative; flex: none; background: none; border: 0; border-bottom: 1px solid var(--gold-line); border-radius: 0; color: var(--text); font-size: 12px; font-weight: 500; line-height: 1rem; letter-spacing: .1em; padding: 4px; white-space: nowrap; cursor: pointer; }
+.sh-rest-btn::after { content: ''; position: absolute; inset: -12px -6px; }
+.sh-rest-btn.on { color: var(--gold); border-bottom-color: var(--gold); }
+.sh-rest-btn:disabled { color: var(--disabled); border-bottom-color: var(--line); cursor: default; }
+.sh-rest-note { font-size: 11px; color: var(--muted); white-space: nowrap; }
+.rc-line { font-size: 14px; font-weight: 500; line-height: 1.7; color: var(--text); } /* 食事まとめ「トレ日と休息日」の数字行 */
+.rc-diff-num { color: var(--gold); } /* 差のkcalは大事な数字として金 */
+.rc-note { font-size: 11px; line-height: 1.6; color: var(--muted); margin-top: 4px; } /* 不明日数・溜まり具合の説明文 */
+#mealSumTab .mh-sec + .mh-sec { margin-top: 14px; } /* 比較セクションと微量栄養素セクションの間隔 */

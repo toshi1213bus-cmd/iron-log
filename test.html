@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v374';
+const APP_VER = 'v375';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 21249, hash: 'a77d6d9a7696' },
-  { name: 'app-core.js', size: 93865, hash: 'c56dd954cfa8' },
+  { name: 'app-core.js', size: 97959, hash: '8df33589469f' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras.js', size: 581577, hash: '62980632a0c2' },
-  { name: 'theme.css', size: 189068, hash: '132e71eb35e8' },
+  { name: 'extras.js', size: 589274, hash: '358af2f18661' },
+  { name: 'theme.css', size: 192858, hash: 'd631dd24a486' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: '659c9549fd5b' }
+  { name: 'sw.js', size: 7799, hash: '7749c0ab566a' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -2277,6 +2277,131 @@ async function main() {
     if (doc.getElementById('hfDisplay').textContent !== '10') throw new Error('秒だけ表示になっていません');
     if (!eq([T.hiitSecFontRatio(20), T.hiitSecFontRatio(90), T.hiitSecFontRatio(120), T.hiitSecFontRatio(3600)], [.37, .37, .30, .235])) throw new Error('秒の数字サイズが違います');
     return eq([T.hiitMoveFontSize('バーピー'), T.hiitMoveFontSize('あ'.repeat(16))], [46, 28]);
+  });
+
+
+  /* ===== 休息日マーク（v375） ===== */
+  test('休息日マークの検証（不正な日付・値を除外）', () => {
+    const stat = { skipped: 0 };
+    const out = T.sanitizeRestDays({ '2026-12-16': 1, '2026-02-30': 1, '2026-12-15': 0, '2026-12-14': true, 'x': 1 }, stat);
+    return eq(out, { '2026-12-16': 1 }) && stat.skipped === 4
+      && eq(T.sanitizeRestDays(null), {}) && eq(T.sanitizeRestDays([1]), {}) && eq(T.sanitizeRestDays('x'), {});
+  });
+  test('日の分類（トレ／HIITのみ／有酸素+マーク／食事のみ／マーク+トレ）', () => {
+    const meals = { days: {} }; meals.days[iso(-5)] = [{ id: 'm1', slot: '昼', items: [{ name: 'x', kcal: 2000, p: 100, f: 50, c: 250 }] }];
+    T.swap({
+      workouts: [{ id: 'r1', name: 'ベンチプレス', dateStr: iso(-1), setList: [{ weight: 60, reps: 8 }] },
+                 { id: 'r2', name: 'ベンチプレス', dateStr: iso(-6), setList: [{ weight: 60, reps: 8 }] }],
+      cardios: [{ id: 'rc1', minutes: 20, dateStr: iso(-3) }],
+      dayPplMap: {}, goalsData: {}, hiitDays: [{ d: iso(-2), name: 'タバタ' }],
+      restDays: {}, mealStore: meals
+    });
+    const rd = {}; rd[iso(-3)] = 1; rd[iso(-4)] = 1; rd[iso(-6)] = 1;
+    T.swap({ workouts: T.data().workouts, cardios: T.data().cardios, dayPplMap: {}, goalsData: {}, hiitDays: T.data().hiitDays, restDays: rd, mealStore: meals });
+    const ok = T.dayKind(iso(-1)) === 'train' && T.dayKind(iso(-2)) === 'train'
+      && T.dayKind(iso(-3)) === 'rest' && T.dayKind(iso(-4)) === 'rest'
+      && T.dayKind(iso(-5)) === 'unknown' && T.dayKind(iso(-6)) === 'train' && T.dayKind(iso(-30)) === 'unknown';
+    T.swap(fx);
+    return ok;
+  });
+  test('トレ日と休息日の比較（平均・差・P達成率・不明日数）', () => {
+    const meals = { days: {} }, workouts = [], rd = {};
+    const meal = (ds, kcal, p, f, c) => { meals.days[ds] = [{ id: 'm' + ds, slot: '昼', items: [{ name: 'x', kcal: kcal, p: p, f: f, c: c }] }]; };
+    [-1, -2, -3].forEach((n, i) => { workouts.push({ id: 't' + i, name: 'ベンチプレス', dateStr: iso(n), setList: [{ weight: 60, reps: 8 }] }); meal(iso(n), 2400, 150, 70, 300); });
+    [-4, -5, -6].forEach(n => { rd[iso(n)] = 1; meal(iso(n), 2000, 140, 60, 240); });
+    meal(iso(-7), 3000, 100, 100, 400); /* 不明：比較に入れない */
+    meal(iso(-40), 1000, 50, 30, 100); /* 28日の外 */
+    T.swap({ workouts: workouts, cardios: [], dayPplMap: {}, goalsData: {}, hiitDays: [], restDays: rd, mealStore: meals });
+    const r = T.restCompareCalc(iso(0), 140);
+    const ok = r.enough && r.train.n === 3 && r.rest.n === 3 && r.unknown === 1
+      && r.train.kcal === 2400 && r.rest.kcal === 2000 && r.diff.kcal === -400
+      && r.diff.p === -10 && r.diff.f === -10 && r.diff.c === -60 && r.pRate === 100
+      && T.restCompareCalc(iso(0), null).pRate === null;
+    T.swap(fx);
+    return ok;
+  });
+  test('比較はどちらか3日未満では出さない', () => {
+    const meals = { days: {} }, workouts = [], rd = {};
+    const meal = (ds, kcal) => { meals.days[ds] = [{ id: 'm' + ds, slot: '昼', items: [{ name: 'x', kcal: kcal, p: 100, f: 50, c: 250 }] }]; };
+    [-1, -2, -3].forEach((n, i) => { workouts.push({ id: 't' + i, name: 'ベンチプレス', dateStr: iso(n), setList: [{ weight: 60, reps: 8 }] }); meal(iso(n), 2400); });
+    [-4, -5].forEach(n => { rd[iso(n)] = 1; meal(iso(n), 2000); });
+    T.swap({ workouts: workouts, cardios: [], dayPplMap: {}, goalsData: {}, hiitDays: [], restDays: rd, mealStore: meals,
+             bodyData: { heightCm: 170, age: 35, sex: 'm' }, weightData: [{ d: iso(0), kg: 70 }] });
+    const r = T.restCompareCalc(iso(0), 140);
+    const h = T.restCompareHtml();
+    const ok = !r.enough && r.diff === null && h.includes('休息日の記録があと1日分たまると比較が出ます') && !h.includes('平均');
+    T.swap(fx);
+    return ok;
+  });
+  test('未来日とトレ日には休息マークを付けられない', () => {
+    T.swap({ workouts: [{ id: 'r1', name: 'ベンチプレス', dateStr: iso(-1), setList: [{ weight: 60, reps: 8 }] }],
+             cardios: [], dayPplMap: {}, goalsData: {}, hiitDays: [{ d: iso(-2), name: 'タバタ' }], restDays: {} });
+    const ok = T.toggleRestDay(iso(1)) === false && T.toggleRestDay(iso(-1)) === false && T.toggleRestDay(iso(-2)) === false
+      && eq(T.data().restDays, {})
+      && T.toggleRestDay(iso(-3)) === true && T.data().restDays[iso(-3)] === 1
+      && T.toggleRestDay(iso(-3)) === true && eq(T.data().restDays, {});
+    T.swap(fx);
+    return ok;
+  });
+  test('今日を休息日にしても部位は進まず、カレンダー未来日が1日ずれる', () => {
+    T.swap({ workouts: [{ id: 'r1', name: 'ベンチプレス', dateStr: iso(-1), setList: [{ weight: 60, reps: 8 }] }],
+             cardios: [], dayPplMap: {}, goalsData: {}, hiitDays: [], restDays: {} });
+    T.data().dayPplMap[iso(-1)] = 'PUSH';
+    const before = T.todayType(true);
+    const tomBefore = T.calPartOf(iso(1), iso(0));
+    const on = T.toggleRestDay(iso(0));
+    const ok = on === true && T.todayType(true) === before
+      && T.calPartOf(iso(1), iso(0)) === before && T.calPartOf(iso(2), iso(0)) === tomBefore
+      && T.dayKind(iso(0)) === 'rest';
+    T.toggleRestDay(iso(0));
+    const okOff = T.calPartOf(iso(1), iso(0)) === tomBefore && T.dayKind(iso(0)) === 'unknown';
+    T.swap(fx);
+    return ok && okOff;
+  });
+  test('休息日にトレを保存するとマークが自動で外れる', async () => {
+    const rd = {}; rd[iso(0)] = 1;
+    T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {}, hiitDays: [], restDays: rd });
+    const doc = W.document;
+    const nameEl = doc.getElementById('exerciseName');
+    const row = doc.querySelector('#setsContainer .set-row');
+    if (!nameEl || !row) { T.swap(fx); return false; }
+    nameEl.value = 'ベンチプレス';
+    row.querySelector('.weight-input').value = '60';
+    row.querySelector('.reps-input').value = '8';
+    const saved = await W.saveWorkout();
+    const ok = saved !== false && T.data().workouts.length === 1 && eq(T.data().restDays, {});
+    T.swap(fx);
+    return ok;
+  });
+  test('休息日マークのバックアップ往復（旧バックアップでは消えない）', async () => {
+    const rd = {}; rd[iso(-3)] = 1;
+    T.swap({ workouts: [{ id: 'q1', name: 'ベンチプレス', dateStr: iso(0), setList: [{ weight: 40, reps: 10 }] }],
+             cardios: [], dayPplMap: {}, goalsData: {}, hiitDays: [], restDays: rd });
+    const b = T.buildBackupData();
+    let ok = b.version === 1 && eq(b.restDays, rd);
+    const origAsk = W.askConfirm;
+    W.askConfirm = () => Promise.resolve(true);
+    const el = W.document.getElementById('importText');
+    try {
+      el.value = JSON.stringify({ version: 1, workouts: [], cardios: [], dayPplMap: {} }); /* restDays を含まない旧形式 */
+      await W.importFromJsonText();
+      ok = ok && eq(T.data().restDays, rd);
+      const rd2 = {}; rd2[iso(-5)] = 1; rd2[iso(-4)] = 1;
+      el.value = JSON.stringify({ version: 1, workouts: [], cardios: [], dayPplMap: {}, restDays: rd2 });
+      await W.importFromJsonText();
+      ok = ok && eq(T.data().restDays, rd2);
+    } finally { W.askConfirm = origAsk; if (el) el.value = ''; }
+    T.swap(fx);
+    return ok;
+  });
+  test('日シートの休息日トグル（過去日は出る／未来日は出ない／トレ日は無効）', () => {
+    T.swap({ workouts: [{ id: 'r1', name: 'ベンチプレス', dateStr: iso(-1), setList: [{ weight: 60, reps: 8 }] }],
+             cardios: [], dayPplMap: {}, goalsData: {}, hiitDays: [], restDays: {} });
+    const past = T.sheetHtml(iso(-3)), future = T.sheetHtml(iso(1)), train = T.sheetHtml(iso(-1));
+    const ok = past.includes('休息日として記録') && !future.includes('休息日として記録')
+      && train.includes('休息日として記録') && train.includes('トレ記録があるため不可') && train.includes('disabled');
+    T.swap(fx);
+    return ok;
   });
 
   document.getElementById('ver').textContent = '対象: アプリ ' + APP_VER + '／' + T.version + '（診断' + (tests.length + 1) + '項目）';
