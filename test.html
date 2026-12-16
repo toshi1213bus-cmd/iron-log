@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v379';
+const APP_VER = 'v380';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 21249, hash: 'a77d6d9a7696' },
-  { name: 'app-core.js', size: 97959, hash: '8df33589469f' },
+  { name: 'app-core.js', size: 100025, hash: '45102167854b' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras.js', size: 596403, hash: '6f54175ac1b6' },
-  { name: 'theme.css', size: 193900, hash: 'c6ef98563d16' },
+  { name: 'extras.js', size: 604722, hash: 'a65485985947' },
+  { name: 'theme.css', size: 195665, hash: '2e84ce536687' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: 'c8fdd37ed58c' }
+  { name: 'sw.js', size: 7799, hash: '75ab553dc579' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -2568,6 +2568,126 @@ async function main() {
     const ok = past.includes('休息日として記録') && !future.includes('休息日として記録')
       && train.includes('休息日として記録') && train.includes('トレ記録があるため不可') && train.includes('disabled');
     T.swap(fx);
+    return ok;
+  });
+
+  test('チートデイ推定（1.5/2/3/4倍で合計が目標×倍率・品目上限内）', () => {
+    const keepW = T.data().weightData;
+    const body = { heightCm: 170, age: 35, sex: 'm', kcalManual: 2400 };
+    let ok = true;
+    [1.5, 2, 3, 4].forEach(m => {
+      const meals = { days: {} };
+      meals.days[iso(-1)] = [{ items: [{ name: '朝', kcal: 600, p: 40, f: 20, c: 60, g: 300, label: '300g' }] }];
+      T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {}, hiitDays: [], restDays: {}, cheatDays: {}, mealStore: meals,
+               bodyData: body, weightData: [{ d: iso(0), kg: 70 }] });
+      const r = T.cheatApply(iso(-1), m);
+      const ent = meals.days[iso(-1)].find(e => e.cheat === 1);
+      ok = ok && r.ok && T.mealDayKcal(iso(-1)) === Math.round(2400 * m)
+        && eq(T.data().cheatDays[iso(-1)], { m: m, k: Math.round(2400 * m) - 600 })
+        && !!ent && ent.items.every(it => it.kcal <= 6000 && it.p <= 999 && it.f <= 999 && it.c <= 999 && it.g >= 1 && it.g <= 5000)
+        && ent.items.reduce((a, it) => a + it.kcal, 0) === Math.round(2400 * m) - 600;
+    });
+    T.swap({ ...fx, weightData: keepW, cheatDays: {} });
+    return ok;
+  });
+  test('チートデイ印だけ・記録済み超過・目標計算不可', () => {
+    const keepW = T.data().weightData;
+    const meals = { days: {} };
+    meals.days[iso(-1)] = [{ items: [{ name: 'x', kcal: 5000, p: 100, f: 200, c: 500, g: 1000, label: '推定' }] }];
+    T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {}, hiitDays: [], restDays: {}, cheatDays: {}, mealStore: meals,
+             bodyData: { heightCm: 170, age: 35, sex: 'm', kcalManual: 2400 }, weightData: [{ d: iso(0), kg: 70 }] });
+    const over = T.cheatApply(iso(-1), 2); /* 記録済み5,000 > 目標2,400×2 */
+    let ok = over.ok && over.over === true && over.added === 0
+      && eq(T.data().cheatDays[iso(-1)], { m: 2, k: 0 }) && meals.days[iso(-1)].length === 1;
+    T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {}, hiitDays: [], restDays: {}, cheatDays: {}, mealStore: { days: {} },
+             bodyData: {}, weightData: [] }); /* 目標kcalが計算できない */
+    const noT = T.cheatApply(iso(-2), 2);
+    const mark = T.cheatApply(iso(-2), 0);
+    ok = ok && noT.ok === false && mark.ok && eq(T.data().cheatDays[iso(-2)], { m: 0, k: 0 });
+    T.swap({ ...fx, weightData: keepW, cheatDays: {} });
+    return ok;
+  });
+  test('チートデイOFFで印と推定が消え自分の食事は残る（編集済みは確認経由）', async () => {
+    const keepW = T.data().weightData;
+    const meals = { days: {} };
+    meals.days[iso(-1)] = [{ items: [{ name: '朝', kcal: 600, p: 40, f: 20, c: 60, g: 300, label: '300g' }] }];
+    T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {}, hiitDays: [], restDays: {}, cheatDays: {}, mealStore: meals,
+             bodyData: { heightCm: 170, age: 35, sex: 'm', kcalManual: 2400 }, weightData: [{ d: iso(0), kg: 70 }] });
+    T.cheatApply(iso(-1), 2);
+    let ok = T.cheatEdited(iso(-1)) === false && await T.cheatRemove(iso(-1)) === true
+      && eq(T.data().cheatDays, {}) && meals.days[iso(-1)].length === 1 && T.mealDayKcal(iso(-1)) === 600;
+    /* 編集済み：確認でキャンセルなら消えない、承認なら消える */
+    T.cheatApply(iso(-1), 2);
+    meals.days[iso(-1)].find(e => e.cheat === 1).items[0].kcal += 500;
+    const origAsk = W.askConfirm;
+    try {
+      W.askConfirm = () => Promise.resolve(false);
+      ok = ok && T.cheatEdited(iso(-1)) === true && await T.cheatRemove(iso(-1)) === false && !!T.data().cheatDays[iso(-1)];
+      W.askConfirm = () => Promise.resolve(true);
+      ok = ok && await T.cheatRemove(iso(-1)) === true && eq(T.data().cheatDays, {}) && T.mealDayKcal(iso(-1)) === 600;
+    } finally { W.askConfirm = origAsk; }
+    T.swap({ ...fx, weightData: keepW, cheatDays: {} });
+    return ok;
+  });
+  test('チートデイの保存検証と食事のcheat印保持・バックアップ往復', async () => {
+    const cd = {}; cd[iso(-3)] = { m: 2, k: 4200 }; cd[iso(-4)] = { m: 0, k: 0 };
+    const bad = {}; bad[iso(-3)] = { m: 5, k: 100 }; bad['2026-02-30'] = { m: 2, k: 100 }; bad[iso(-4)] = { m: 0, k: 900 };
+    const sm = T.sanitizeMeals({ presets: [], days: (() => { const d = {}; d[iso(-3)] = [{ items: [{ name: 'チートミール（推定）', kcal: 4200, p: 105, f: 210, c: 472.5, g: 788, label: '推定' }], cheat: 1 }]; return d; })() });
+    let ok = eq(T.sanitizeCheatDays(cd), cd)
+      && eq(T.sanitizeCheatDays(bad), (() => { const o = {}; o[iso(-4)] = { m: 0, k: 0 }; return o; })())
+      && sm.days[iso(-3)][0].cheat === 1;
+    T.swap({ workouts: [{ id: 'q1', name: 'ベンチプレス', dateStr: iso(0), setList: [{ weight: 40, reps: 10 }] }],
+             cardios: [], dayPplMap: {}, goalsData: {}, hiitDays: [], restDays: {}, cheatDays: cd });
+    const b = T.buildBackupData();
+    ok = ok && b.version === 1 && eq(b.cheatDays, cd);
+    const origAsk = W.askConfirm;
+    W.askConfirm = () => Promise.resolve(true);
+    const el = W.document.getElementById('importText');
+    try {
+      el.value = JSON.stringify({ version: 1, workouts: [], cardios: [], dayPplMap: {} }); /* cheatDays を含まない旧形式 */
+      await W.importFromJsonText();
+      ok = ok && eq(T.data().cheatDays, cd);
+      const cd2 = {}; cd2[iso(-5)] = { m: 1.5, k: 1200 };
+      el.value = JSON.stringify({ version: 1, workouts: [], cardios: [], dayPplMap: {}, cheatDays: cd2 });
+      await W.importFromJsonText();
+      ok = ok && eq(T.data().cheatDays, cd2);
+    } finally { W.askConfirm = origAsk; if (el) el.value = ''; }
+    T.swap({ ...fx, cheatDays: {} });
+    return ok;
+  });
+  test('チート日は比較と分析文章から外れ注記が出る（実TDEE・記録一覧には入る）', () => {
+    const keepW = T.data().weightData, keepS = T.data().sleepData;
+    const meals = { days: {} }, workouts = [], rd = {}, cd = {};
+    const meal = (ds, kcal) => { meals.days[ds] = [{ items: [{ name: 'x', kcal: kcal, p: 100, f: 50, c: 250, g: 400, label: '400g' }] }]; };
+    [-1, -2, -3].forEach((n, i) => { workouts.push({ id: 'ct' + i, name: 'ベンチプレス', dateStr: iso(n), setList: [{ weight: 60, reps: 8 }] }); meal(iso(n), 2400); });
+    [-4, -5, -6].forEach(n => { rd[iso(n)] = 1; meal(iso(n), 2000); });
+    meal(iso(-7), 9600); cd[iso(-7)] = { m: 4, k: 7200 }; /* チート日（不明日でも比較に入れない） */
+    rd[iso(-8)] = 1; meal(iso(-8), 9600); cd[iso(-8)] = { m: 4, k: 7600 }; /* 休息日チートも外す */
+    T.swap({ workouts: workouts, cardios: [], dayPplMap: {}, goalsData: {}, hiitDays: [], restDays: rd, cheatDays: cd, mealStore: meals,
+             bodyData: { heightCm: 170, age: 35, sex: 'm', kcalManual: 2400 },
+             weightData: [{ d: iso(0), kg: 70 }], sleepData: [] });
+    const r = T.restCompareCalc(iso(0), 140);
+    const h = T.restCompareHtml();
+    const ai = T.aiMeal(d => d >= iso(-27) && d <= iso(0), d => false, '今月', '前月').join('');
+    const ok = r.enough && r.train.n === 3 && r.rest.n === 3 && r.cheat === 2 && r.rest.kcal === 2000
+      && h.includes('チート2日は除いています')
+      && ai.includes('チート2日は除いています') && ai.includes('休息日（3日）は2,000kcal')
+      && T.recordListCalc(iso(0)).meal === 8; /* 記録一覧の食事日数にはチート日も入る */
+    T.swap({ ...fx, weightData: keepW, sleepData: keepS, cheatDays: {} });
+    return ok;
+  });
+  test('チートボタンは未来日に出ずトレ・休息・HIITと同時可、推定は食品候補に出ない', () => {
+    const cd = {}; cd[iso(-1)] = { m: 2, k: 2400 };
+    T.swap({ workouts: [{ id: 'c1', name: 'ベンチプレス', dateStr: iso(-1), setList: [{ weight: 60, reps: 8 }] }],
+             cardios: [], dayPplMap: {}, goalsData: {}, hiitDays: [{ d: iso(-1), name: 'タバタ' }],
+             restDays: {}, cheatDays: cd, mealStore: { days: {} },
+             bodyData: { heightCm: 170, age: 35, sex: 'm', kcalManual: 2400 }, weightData: [{ d: iso(0), kg: 70 }] });
+    const past = T.sheetHtml(iso(-1)), future = T.sheetHtml(iso(1));
+    const cand = T.mcSearch('チート');
+    const ok = past.includes('チートデイ') && past.includes('cheat-btn on') && !future.includes('チートデイ')
+      && T.cheatApply(iso(1), 2).ok === false
+      && !JSON.stringify(cand).includes('チートミール');
+    T.swap({ ...fx, cheatDays: {} });
     return ok;
   });
 

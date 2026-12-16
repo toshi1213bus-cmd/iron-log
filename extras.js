@@ -203,6 +203,105 @@ window.pickHiit = function (d) {
   focusModal(o, '.pk-opt');
 };
 
+/* ===== チートデイ（v380）：日シート見出しのボタンで付け外しする。
+   OFF→倍率ダイアログ（1.5/2/3/4倍以上/印だけ）。選ぶとその日の合計が目標kcal×倍率になるよう
+   残りを「チートミール（推定）」として食事に足す（P10/F45/C45、品目上限以下に分割）。
+   ON→再タップで印と推定を一緒に消す（推定を手で編集していた時だけ確認を挟む）。
+   トレ・有酸素・HIIT・休息日など他の記録とは排他にしない。未来日には付けない ===== */
+function cheatEstimateItems(kcal) {
+  const items = [];
+  let rest = Math.round(kcal);
+  while (rest > 0) {
+    const k = Math.min(6000, rest); /* 1品目6,000kcal以下：C45%でも675gでPFC上限999gに当たらない */
+    const pp = Math.round(k * 0.10 / 4 * 10) / 10, ff = Math.round(k * 0.45 / 9 * 10) / 10, cc = Math.round(k * 0.45 / 4 * 10) / 10;
+    items.push({ name: 'チートミール（推定）', kcal: k, p: pp, f: ff, c: cc, g: Math.max(1, Math.round(pp + ff + cc)), label: '推定' });
+    rest -= k;
+  }
+  return items;
+}
+function cheatApply(d, m) {
+  if (!isRealDate(d) || d > dstr(new Date()) || cheatDays[d] || ![0, 1.5, 2, 3, 4].includes(m)) return { ok: false };
+  if (m === 0) { /* 印だけ：推定は足さない */
+    const ok0 = transact(['cheat'], () => { cheatDays[d] = { m: 0, k: 0 }; });
+    return { ok: ok0, added: 0 };
+  }
+  const bc = bodyCalc();
+  if (!bc || !(bc.kcal > 0)) return { ok: false, noTarget: true };
+  const remain = Math.round(bc.kcal * m) - mealDayKcal(d);
+  if (remain <= 0) { /* 記録済みが既に倍率以上：推定は足さず印だけ */
+    const ok1 = transact(['cheat'], () => { cheatDays[d] = { m: m, k: 0 }; });
+    return { ok: ok1, added: 0, over: true };
+  }
+  if (mealEntriesOn(d).length >= 30) { /* 食事の記録単位の上限（sanitizeMeals）に当たる日は印だけにする */
+    const ok2 = transact(['cheat'], () => { cheatDays[d] = { m: m, k: 0 }; });
+    return { ok: ok2, added: 0, capped: true };
+  }
+  const ok = transact(['cheat', 'meals'], () => {
+    if (!mealStore.days[d]) mealStore.days[d] = [];
+    mealStore.days[d].push({ items: cheatEstimateItems(remain), cheat: 1 });
+    cheatDays[d] = { m: m, k: remain };
+  });
+  return { ok: ok, added: ok ? remain : 0 };
+}
+function cheatEdited(d) {
+  const cur = cheatDays[d];
+  if (!cur) return false;
+  const ents = mealEntriesOn(d).filter(e => e.cheat === 1);
+  if (!ents.length) return false; /* 推定を自分で削除済みなら印だけ消える（確認なし） */
+  const sum = ents.reduce((a, e) => a + mealItemsKcal(e.items), 0);
+  return sum !== (cur.k || 0); /* 推定を手で編集していたら保存した推定kcalと食い違う */
+}
+async function cheatRemove(d) {
+  if (!cheatDays[d]) return false;
+  if (cheatEdited(d) && !(await askConfirm('編集した推定も一緒に消えます。よろしいですか？', '消す'))) return false;
+  const ok = transact(['cheat', 'meals'], () => {
+    if (mealStore.days[d]) {
+      mealStore.days[d] = mealStore.days[d].filter(e => e.cheat !== 1);
+      if (!mealStore.days[d].length) delete mealStore.days[d];
+    }
+    delete cheatDays[d];
+  });
+  if (ok) { if (sheetDate === d) renderSheet(); requestRender('all'); }
+  return ok;
+}
+window.pickCheat = function (d) {
+  if (cheatDays[d]) { cheatRemove(d); return; } /* ON時は再タップで外す（休息日と同じトグル） */
+  if (document.getElementById('cheatPicker')) return; /* 二重表示しない */
+  const bc = bodyCalc();
+  const o = document.createElement('div');
+  o.id = 'cheatPicker';
+  o.setAttribute('role', 'dialog');
+  o.setAttribute('aria-modal', 'true');
+  let opts;
+  if (bc && bc.kcal > 0) {
+    const lb = m => m + '倍（約' + nf(Math.round(bc.kcal * m)) + 'kcal）';
+    opts = [1.5, 2, 3].map(m => '<button type="button" class="pk-opt" data-v="' + m + '">' + lb(m) + '</button>').join('') +
+      '<button type="button" class="pk-opt" data-v="4">4倍以上（約' + nf(Math.round(bc.kcal * 4)) + 'kcal〜）</button>' +
+      '<button type="button" class="pk-opt" data-v="0">印だけ</button>';
+    o.innerHTML = '<div class="modal-box"><p>目標' + nf(bc.kcal) + 'kcalの何倍くらい食べた？</p><div class="pk-list">' + opts +
+      '</div><div class="modal-actions"><button type="button" data-v="">キャンセル</button></div></div>';
+  } else {
+    o.innerHTML = '<div class="modal-box"><p>目標カロリーが計算できると倍率で記録できます</p><div class="pk-list">' +
+      '<button type="button" class="pk-opt" data-v="0">印だけ</button>' +
+      '</div><div class="modal-actions"><button type="button" data-v="">キャンセル</button></div></div>';
+  }
+  o.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b && e.target !== o) return;
+    const v = b ? b.dataset.v : '';
+    o.remove(); restoreModalFocus();
+    if (v === '') return;
+    const r = cheatApply(d, Number(v));
+    if (!r.ok) return;
+    if (sheetDate === d) renderSheet();
+    requestRender('all');
+    if (r.over) window.alert('記録済みの分が既に' + v + '倍を超えています', 4000, 'ok');
+    else if (r.capped) window.alert('食事の記録が多いため、印だけ付けました', 4000, 'ok');
+  });
+  document.body.appendChild(o);
+  focusModal(o, '.pk-opt');
+};
+
 /* ===== データ使用量（「設定」タブ：約◯KB／目安5MB）
    このアプリのキー（simple_ ＝記録・有酸素・部位・メニュー・復元前の控え など ／ iron_ ＝最終バックアップ日・達成表示の既読など）だけを数える。
    localStorage は文字を2バイト（UTF-16）で数えるため、（キー名＋中身）の文字数×2 を使う ===== */
@@ -238,7 +337,7 @@ window.paintDataUsage = paintDataUsage; window.cardioKcalPerMin = cardioKcalPerM
 const HELP_PAGES = {
   top: { title: 'トップ・カレンダー', sections: [
     ['できること', 'カレンダー、回復量、今日の部位、体重・摂取kcalの推移、今日の栄養を1画面で確認できます。'],
-    ['操作方法', '日付をタップすると、その日の記録の確認・修正・削除・追加ができます。年月をタップすると1週間表示と月表示が切り替わります。現在の分割は「見る分割」で、記録は使う分割で行います。『今日の部位』カードの『休息日』を押すと、今日を休息日として記録できます。休息日にしても部位は進まず、次回も同じ部位から始まります。もう一度押すと取り消せます。過去の日は、カレンダーで日付をタップして休息日にできます。カレンダーの『休』は休息日の印です。トレーニングやHIITの記録がある日は休息日にできません。有酸素だけの日は休息日にできます。'],
+    ['操作方法', '日付をタップすると、その日の記録の確認・修正・削除・追加ができます。年月をタップすると1週間表示と月表示が切り替わります。現在の分割は「見る分割」で、記録は使う分割で行います。『今日の部位』カードの『休息日』を押すと、今日を休息日として記録できます。休息日にしても部位は進まず、次回も同じ部位から始まります。もう一度押すと取り消せます。過去の日は、カレンダーで日付をタップして休息日にできます。カレンダーの『休』は休息日の印です。日付をタップした画面の見出しにある『チートデイ』を押すと、その日をチートデイとして記録できます。カレンダーではマス全体の赤い☓で示します（凡例には並べていません）。トレーニングやHIITの記録がある日は休息日にできません。有酸素だけの日は休息日にできます。'],
     ['数字の見方', '回復量は、前回その部位を鍛えた日からの経過時間と、部位ごとの目安時間から出した割合です。睡眠と疲労感は表示だけで、回復量の計算には入っていません。実TDEEは昨日までの28日の食事と体重の記録から逆算した目安で、目標カロリーとはまだ連動していません。'],
     ['注意', '記録は端末の中だけに保存されます。機種変更やブラウザのデータ削除に備えて、設定からJSONバックアップを残してください。'],
     ['下のアイコン', '分析／プロフィール／カレンダー（トップ）／設定。']
@@ -288,6 +387,7 @@ const HELP_PAGES = {
   mealSummary: { title: '食事まとめ', sections: [
     ['できること', '直近28日の記録一覧（食事・休息日・体重・睡眠の日数）と、微量栄養素10種の充足率（今日と直近7日平均の切り替え）、不足している栄養素を補える食品、直近28日のトレ日と休息日の平均kcal・PFCの差を確認できます。'],
     ['数字の見方', '記録一覧は今日を含む28日の記録日数です。食事・体重・睡眠は28日中の日数で、休息日は休息日として記録した日数です。バーは1日の目安量に対する割合です。7日平均は昨日までの7日のうち食事を記録した日だけの平均です。70%未満の栄養素は「不足栄養素」に低い順で出ます。サプリで登録した栄養素も合算します。直近28日のトレ日と休息日で、平均kcalとPFCの差を確認できます。食事を記録した日だけの平均です。比較の休息日は、休息日として記録して食事も記録した日だけを数えるため、記録一覧の休息日と日数が違うことがあります。記録していない日は、どちらにも入れません。運動消費は、筋トレの記録セット数に休憩込み3分を掛け、MET3.5と最新の体重で換算した推定に、有酸素の消費を足したものです。HIITは含みません。種目や休憩の長さ、強さによって実際の消費は変わるため、あくまで目安で正確な値ではありません。目標カロリーや実TDEEの計算には使っていません。'],
+    ['チートデイ', 'たくさん食べた日は、日付をタップした画面の『チートデイ』から、目標カロリーの何倍くらい食べたかを選ぶだけで記録できます。足りない分は「チートミール（推定）」として食事に入ります（P10%・F45%・C45%の配分で、4倍以上は4倍として計算します）。自分で全部記録した日は「印だけ」を選んでください。チートデイはトレ日と休息日の比較と、AI分析のトレ日・休息日の平均からだけ除きます。実TDEEや記録一覧、摂取kcalの推移にはそのまま入ります。もう一度『チートデイ』を押すと、印と推定が一緒に消えます。'],
     ['注意', '手入力の食品は微量栄養素の計算に含まれません。マイレシピは記録時点の数字で合算します。']
   ] },
   profile: { title: 'プロフィール', sections: [
@@ -299,7 +399,7 @@ const HELP_PAGES = {
   ai: { title: 'AI分析', sections: [
     ['できること', '端末内の記録だけから、週間／月間の分析文章を自動で作ります。外部AIや通信は使っていません。'],
     ['操作方法', '上部で週間と月間を切り替えます。'],
-    ['数字の見方', 'データ量の表示は、判定のもとになった記録日数です。記録が少ない間は参考程度に見てください。実TDEEは昨日までの28日の記録から逆算した目安で、目標カロリーとはまだ連動していません。食事の分析でいう休息日は、休息日として記録した日だけです。記録のない日を休息日として推定することはありません。'],
+    ['数字の見方', 'データ量の表示は、判定のもとになった記録日数です。記録が少ない間は参考程度に見てください。実TDEEは昨日までの28日の記録から逆算した目安で、目標カロリーとはまだ連動していません。食事の分析でいう休息日は、休息日として記録した日だけです。チートデイとして記録した日は、トレ日・休息日の平均から除きます。記録のない日を休息日として推定することはありません。'],
     ['注意', '分析は目安です。体調や疲労感を優先してください。']
   ] },
   settings: { title: '設定', sections: [
@@ -1521,13 +1621,16 @@ function aiMeal(inCur, inPrev, P, PP) {
       if (rates.length) s2 += '目標達成率は' + rates.join('・') + '。';
     }
     lines.push(s2);
-    /* トレ日／休息日は dayKind の分類だけを使う（休息日はマーク済みの日だけ。不明の日はどちらにも入れない。v375） */
-    const td = curD.filter(d => dayKind(d) === 'train'), rd = curD.filter(d => dayKind(d) === 'rest');
+    /* トレ日／休息日は dayKind の分類だけを使う（休息日はマーク済みの日だけ。不明の日はどちらにも入れない。v375）。
+       チートデイは普段の食べ方ではないので平均から外し、除いた日数を添える（v380）。週/月の平均そのものは実績として含める */
+    const cheatN = curD.filter(d => cheatDays[d]).length;
+    const td = curD.filter(d => !cheatDays[d] && dayKind(d) === 'train'), rd = curD.filter(d => !cheatDays[d] && dayKind(d) === 'rest');
     if (td.length && rd.length) {
       const tk = td.reduce((a, d) => a + mealDayKcal(d), 0) / td.length;
       const rk = rd.reduce((a, d) => a + mealDayKcal(d), 0) / rd.length;
       const df = Math.round(tk - rk);
-      lines.push('トレ日（' + td.length + '日）の平均は' + nf(Math.round(tk)) + 'kcal、休息日（' + rd.length + '日）は' + nf(Math.round(rk)) + 'kcalで、差は' + (df >= 0 ? '+' : '') + nf(df) + 'kcal。');
+      lines.push('トレ日（' + td.length + '日）の平均は' + nf(Math.round(tk)) + 'kcal、休息日（' + rd.length + '日）は' + nf(Math.round(rk)) + 'kcalで、差は' + (df >= 0 ? '+' : '') + nf(df) + 'kcal。' +
+        (cheatN ? 'チート' + cheatN + '日は除いています。' : ''));
     }
     return lines;
   } catch (e) { return []; }
@@ -2197,10 +2300,11 @@ function recordListHtml() {
    目標kcal・PFCは休息日で切り替えない。P達成率は休息日の平均P÷目標P（目標が計算できなければ出さない） */
 function restCompareCalc(endDs, pTarget) {
   const end = endDs || dstr(new Date());
-  const acc = { train: { n: 0, kcal: 0, p: 0, f: 0, c: 0, exS: 0, exC: 0 }, rest: { n: 0, kcal: 0, p: 0, f: 0, c: 0, exS: 0, exC: 0 }, unknown: 0 };
+  const acc = { train: { n: 0, kcal: 0, p: 0, f: 0, c: 0, exS: 0, exC: 0 }, rest: { n: 0, kcal: 0, p: 0, f: 0, c: 0, exS: 0, exC: 0 }, unknown: 0, cheat: 0 };
   for (let i = 27; i >= 0; i--) {
     const d = shiftDate(end, -i);
     if (!mealEntriesOn(d).length) continue; /* 食事記録のある日だけ */
+    if (cheatDays[d]) { acc.cheat++; continue; } /* チートデイは普段の食べ方ではないので比較から外す（運動消費の分母からも外れる。v380） */
     const kind = dayKind(d);
     if (kind === 'unknown') { if (d !== end) acc.unknown++; continue; } /* 今日（end）はトレするか未定なので不明に数えない（v377） */
     const a = acc[kind];
@@ -2218,7 +2322,7 @@ function restCompareCalc(endDs, pTarget) {
   const train = avg(acc.train), rest = avg(acc.rest);
   const enough = train.n >= 3 && rest.n >= 3; /* どちらか3日未満は平均が極端になるので比較を出さない */
   return {
-    train: train, rest: rest, unknown: acc.unknown, enough: enough,
+    train: train, rest: rest, unknown: acc.unknown, cheat: acc.cheat, enough: enough,
     diff: enough ? { kcal: rest.kcal - train.kcal, p: rest.p - train.p, f: rest.f - train.f, c: rest.c - train.c, ex: rest.ex.total - train.ex.total } : null, /* 運動消費差は表示値（丸めた合計）同士の差 */
     pRate: (enough && pTarget > 0) ? rest.p / pTarget * 100 : null
   };
@@ -2258,6 +2362,7 @@ function restCompareHtml() {
       (solo ? '<div class="rc-note">運動消費は目安です（HIITは含みません）</div>' : '');
   }
   return '<div class="mh-sec rc-sec"><div class="mh-h">トレ日と休息日（直近28日）</div>' + body +
+    (r.cheat > 0 ? '<div class="rc-note">チート' + r.cheat + '日は除いています</div>' : '') +
     (r.unknown > 0 ? '<div class="rc-note">不明' + r.unknown + '日は比較に入れていません</div>' : '') + '</div>';
 }
 function renderMealHome() {
@@ -4766,7 +4871,9 @@ function renderCalendar() {
     const mk = marks(s);
     const sub = mk || s < today ? mk
       : '<span class="cal-part' + (s === today ? ' cal-part-today' : '') + '">' + calPartOf(s, today) + '</span>';
-    return '<div class="cal-d' + (s === today ? ' today' : '') + '" data-d="' + s + '" role="button"><span>' + d + '</span><span class="cal-m">' + sub + '</span></div>';
+    return '<div class="cal-d' + (s === today ? ' today' : '') + '" data-d="' + s + '" role="button">' +
+      (cheatDays[s] ? '<i class="cal-cheat" aria-hidden="true"></i>' : '') + /* チートデイはマス全体に真っ赤な☓。日付と印は上に残す（v380） */
+      '<span>' + d + '</span><span class="cal-m">' + sub + '</span></div>';
   };
   let g = '日月火水木金土'.split('').map(w => '<div class="cal-w">' + w + '</div>').join('');
   let title, atCur;
@@ -4801,6 +4908,7 @@ function sheetHtml(d) {
   const cur = pplOf(d);
   let h = '<div class="sh-head' + (items.length ? ' has-share' : '') + '"><span class="text-sm font-bold text-orange-400">' + fmtD(d) + '</span>' +
     '<button type="button" class="ppl-btn" aria-haspopup="dialog" onclick="pickPpl(\'' + d + '\')">' + dayLabel(cur) + '</button>' +
+    (d <= today ? '<button type="button" class="cheat-btn' + (cheatDays[d] ? ' on' : '') + '" data-sh="cheat" aria-haspopup="dialog" aria-pressed="' + !!cheatDays[d] + '">チートデイ</button>' : '') + /* 部位ボタンの隣。未来日には出さない（v380） */
     (items.length ? '<button type="button" class="sh-share" data-sh="share">共有</button>' : '') +
     '<button type="button" class="sh-x" data-sh="close" aria-label="閉じる">✕</button></div><div class="sh-body">';
   /* 休息日トグル（v375）：見出し行の下の最上部。未来日には出さない（実績専用）。
@@ -4927,6 +5035,8 @@ function removeSheet() {
   if (pk) { pk.remove(); restoreModalFocus(); }
   const hp = document.getElementById('hiitPicker'); /* HIIT選択モーダルも同様 */
   if (hp) { hp.remove(); restoreModalFocus(); }
+  const cp = document.getElementById('cheatPicker'); /* チートデイの倍率モーダルも同様 */
+  if (cp) { cp.remove(); restoreModalFocus(); }
   if (sheetEl) { sheetEl.remove(); restoreModalFocus(); }
   sheetEl = null;
   sheetDate = null;
@@ -4954,6 +5064,7 @@ function openSheet(d) {
       if (a === 'close') closeSheet();
       else if (a === 'share') shareDayCard(day);
       else if (a === 'rest') { toggleRestDay(day); }
+      else if (a === 'cheat') { pickCheat(day); }
       else if (a === 'addw') { closeSheet(); enterFitness(); switchTab('workout'); if (editingId !== null) resetForm(); setFormDate(day); }
       else if (a === 'addc') { closeSheet(); enterFitness(); switchTab('cardio'); setCardioDate(day); }
       else if (a === 'addh') { pickHiit(day); }
@@ -6482,7 +6593,7 @@ function hiitFinish() {
 })();
 
 window.PPLTest = {
-  version: 'extras v94',
+  version: 'extras v95',
   dstr: dstr, fmtD: fmtD, trendOf: trendOf, seriesAll: seriesAll, maxWeightOf: maxWeightOf,
   volByDay: volByDay, trainIn: trainIn, cardioIn: cardioIn, cardioKcalPerMin: cardioKcalPerMin,
   achievements: achievements, profileStats: profileStats, shareDayCard: shareDayCard,
@@ -6507,6 +6618,8 @@ window.PPLTest = {
   hiitNextInfo: hiitNextInfo, hiitMoveFontSize: hiitMoveFontSize, hiitSecFontRatio: hiitSecFontRatio, /* 診断用：HIIT全画面の次表示と動き名サイズ（v362） */
   sanitizeDayPpl: (typeof sanitizeDayPpl === 'function') ? sanitizeDayPpl : null,
   sanitizeRestDays: (typeof sanitizeRestDays === 'function') ? sanitizeRestDays : null,
+  sanitizeCheatDays: (typeof sanitizeCheatDays === 'function') ? sanitizeCheatDays : null,
+  cheatApply: cheatApply, cheatRemove: cheatRemove, cheatEdited: cheatEdited, cheatEstimateItems: cheatEstimateItems, aiMeal: aiMeal,
   dayKind: (typeof dayKind === 'function') ? dayKind : null,
   toggleRestDay: (typeof toggleRestDay === 'function') ? toggleRestDay : null,
   restCompareCalc: restCompareCalc, restCompareHtml: restCompareHtml, recordListCalc: recordListCalc, recordListHtml: recordListHtml, exerciseKcalOn: exerciseKcalOn, calPartOf: calPartOf, sheetHtml: sheetHtml,
@@ -6528,9 +6641,9 @@ window.PPLTest = {
   bodyCalc: bodyCalc, realTdeeCalc: realTdeeCalc, realTdeeHtml: realTdeeHtml, tdeeProposal: tdeeProposal, weeklyAvgWeight: weeklyAvgWeight, bodyAdjustCalc: bodyAdjustCalc, aiReport: aiReport, aiBody: aiBody, aiConfidence: aiConfidence, gorillaWord: gorillaWord, plateauEx: plateauEx, gorillaHeads: gorillaHeads, trendWord: trendWord, snapData: snapData, buildBackupData: (typeof buildBackupData === 'function') ? buildBackupData : null, usageWarn: usageWarn, KCAL_PER_MIN: typeof KCAL_PER_MIN !== 'undefined' ? KCAL_PER_MIN : null,
   sanitizeBody: (typeof sanitizeBody === 'function') ? sanitizeBody : null,
   sanitizeWeightLog: (typeof sanitizeWeightLog === 'function') ? sanitizeWeightLog : null,
-  data: function () { return { workouts: workouts, cardios: cardios, dayPplMap: dayPplMap, restDays: restDays, hiitDays: hiitDays, goalsData: goalsData, muscleData: muscleData, bodyData: bodyData, weightData: weightData, sleepData: sleepData }; },
+  data: function () { return { workouts: workouts, cardios: cardios, dayPplMap: dayPplMap, restDays: restDays, cheatDays: cheatDays, hiitDays: hiitDays, goalsData: goalsData, muscleData: muscleData, bodyData: bodyData, weightData: weightData, sleepData: sleepData }; },
   swap: function (fx) {
-    const keep = { w: workouts, c: cardios, p: dayPplMap, g: goalsData, m: muscleData, b: bodyData, wt: weightData, sl: sleepData, h: hiitDays, ms: mealStore, ss: suppStore, rd: restDays };
+    const keep = { w: workouts, c: cardios, p: dayPplMap, g: goalsData, m: muscleData, b: bodyData, wt: weightData, sl: sleepData, h: hiitDays, ms: mealStore, ss: suppStore, rd: restDays, cd: cheatDays };
     workouts = fx.workouts || []; cardios = fx.cardios || []; dayPplMap = fx.dayPplMap || {}; goalsData = fx.goalsData || {}; restDays = fx.restDays || {};
     if (fx.muscleData !== undefined) muscleData = fx.muscleData;
     if (fx.bodyData !== undefined) bodyData = fx.bodyData;
@@ -6539,6 +6652,7 @@ window.PPLTest = {
     if (fx.hiitDays !== undefined) hiitDays = fx.hiitDays;
     if (fx.mealStore !== undefined) mealStore = fx.mealStore;
     if (fx.suppStore !== undefined) suppStore = fx.suppStore;
+    if (fx.cheatDays !== undefined) cheatDays = fx.cheatDays;
     return keep;
   },
   restore: function (keep) {
@@ -6551,6 +6665,7 @@ window.PPLTest = {
     if (keep.ms !== undefined) mealStore = keep.ms;
     if (keep.ss !== undefined) suppStore = keep.ss;
     if (keep.rd !== undefined) restDays = keep.rd;
+    if (keep.cd !== undefined) cheatDays = keep.cd;
   }
 };
 
@@ -6708,3 +6823,5 @@ document.addEventListener('input', e => {
     '.mc-chip.wide{width:auto;}';
   document.head.appendChild(st);
 })();
+
+window.PPLTest.mcSearch = mcSearch; /* 診断用：推定品目が食品候補に混ざらないことの確認（v380） */

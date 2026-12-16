@@ -1784,3 +1784,19 @@ body.at-top { overflow: visible; padding-bottom: calc(84px + env(safe-area-inset
 #mealSumTab .mh-sec + .mh-sec { margin-top: 14px; } /* 記録一覧・比較・微量栄養素セクションの間隔 */
 .rec-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 32px; } /* 記録一覧（v379）：食事・休息日／体重・睡眠の2列 */
 .rec-cell { display: flex; justify-content: space-between; font-size: 14px; font-weight: 500; line-height: 1.7; color: var(--text); } /* ラベル左・数字は列の右端。rc-lineと同じ文字基準 */
+
+/* ===== チートデイ（v380）：カレンダーの真っ赤な☓と日シート見出しのボタン ===== */
+.cal-d { position: relative; } /* ☓をマス全体に重ねる土台 */
+.cal-d > span { position: relative; z-index: 1; } /* 日付と印は☓の上に残す */
+.cal-cheat { position: absolute; inset: 0; pointer-events: none;
+  background:
+    linear-gradient(to top right, transparent calc(50% - 2px), #e5484d calc(50% - 2px), #e5484d calc(50% + 2px), transparent calc(50% + 2px)),
+    linear-gradient(to bottom right, transparent calc(50% - 2px), #e5484d calc(50% - 2px), #e5484d calc(50% + 2px), transparent calc(50% + 2px));
+} /* 対角線2本・線幅4px。凡例には並べない */
+.cheat-btn { position: relative; flex: none; background: none; border: 0; border-bottom: 1px solid var(--gold-line); border-radius: 0; color: var(--text); font-size: 12px; font-weight: 500; line-height: 1rem; letter-spacing: .1em; padding: 4px; white-space: nowrap; cursor: pointer; } /* 部位ボタンと同じ白＋金下線12px */
+.cheat-btn::after { content: ''; position: absolute; inset: -10px -5px; } /* 当たり判定だけ広げる */
+.cheat-btn.on { color: #e5484d; border-bottom-color: #e5484d; } /* 記録中は赤文字＋赤下線 */
+.cheat-btn:focus-visible { border-bottom-color: var(--gold); outline: none; }
+.cheat-btn.on:focus-visible { border-bottom-color: #e5484d; }
+#cheatPicker button:focus { outline: none; } /* ダイアログのフォーカス白枠を出さない（v374と同基準） */
+#cheatPicker { position: fixed; inset: 0; background: rgba(0,0,0,.72); backdrop-filter: blur(3px); display: flex; align-items: center; justify-content: center; padding: 24px; z-index: 135; } /* 部位選択モーダルと同じ覆い */
