@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v386';
+const APP_VER = 'v387';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 21365, hash: '2149014f1839' },
   { name: 'app-core.js', size: 101089, hash: '2c52587c9b1f' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
   { name: 'extras.js', size: 632940, hash: '451188d35045' },
-  { name: 'theme.css', size: 199668, hash: 'dc6b01e1a0b2' },
+  { name: 'theme.css', size: 200878, hash: 'e5f8e7a3c557' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: 'da0cb71f3286' }
+  { name: 'sw.js', size: 7799, hash: 'c56f67fe9d11' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -3010,6 +3010,27 @@ async function main() {
     const okDone = !top.querySelector('.tt-prog') && headDiff() <= 1; /* 完遂で進捗が消えても見出しは動かない */
     T.swap(fx); T.renderTop();
     return okStyle && okProg && okDone;
+  });
+
+  test('動きの型（B案：減速の止まり方と速さの段）', () => {
+    if (W.matchMedia && W.matchMedia('(prefers-reduced-motion: reduce)').matches) return true; /* 動きを減らす設定では止めるのが正 */
+    const doc = W.document;
+    const probe = doc.createElement('div');
+    probe.innerHTML = '<div class="modal-box"></div><div class="sheet-box"></div><button type="button">x</button><span class="mc-chev">›</span><button type="button" class="transition">y</button>';
+    doc.body.appendChild(probe);
+    const cs = sel => W.getComputedStyle(probe.querySelector(sel));
+    const B = 'cubic-bezier(0.22, 1, 0.36, 1)';
+    const modal = cs('.modal-box'), sheet = cs('.sheet-box'), btn = cs('button'), chev = cs('.mc-chev'), tw = cs('.transition');
+    doc.getElementById('toast').classList.remove('show'); /* 前の診断の表示状態に引きずられない */
+    const toast = W.getComputedStyle(doc.getElementById('toast'));
+    const ok = modal.animationName === 'modalIn' && modal.animationDuration === '0.3s' && modal.animationTimingFunction === B
+      && sheet.animationName === 'sheetUp' && sheet.animationDuration === '0.3s' && sheet.animationTimingFunction === B
+      && btn.transitionDuration === '0.12s' && btn.transitionTimingFunction === B
+      && chev.transitionDuration === '0.2s' && chev.transitionTimingFunction === B
+      && tw.transitionDuration === '0.12s' && tw.transitionTimingFunction === B
+      && toast.transitionDuration === '0.16s, 0.16s' && toast.transitionTimingFunction === B + ', ' + B;
+    probe.remove(); /* 計算値は生きた参照なので、読んでから外す */
+    return ok;
   });
 
   document.getElementById('ver').textContent = '対象: アプリ ' + APP_VER + '／' + T.version + '（診断' + (tests.length + 1) + '項目）';
