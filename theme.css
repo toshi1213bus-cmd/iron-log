@@ -467,7 +467,16 @@ button:not(:disabled):active { transform: scale(.98); }
 .cal-legend { display: flex; gap: 16px; justify-content: center; margin-top: 8px; font-size: 11px; letter-spacing: 0.08em; color: var(--muted); }
 .cal-legend span { display: flex; align-items: center; gap: 6px; }
 
-/* ================= スクロールバー ================= */
+/* ================= スクロールバー =================
+   ページとスクロールする器はバーを出さない（v391）。溝（約6px）が出ると
+   スクロールするページだけ右端が詰まり、タブ切替で左右が跳ねるため。
+   食事（#mealBody）・ハブ（#hubBody）の既存対策と同方式を全器へ。
+   textarea等の入力欄内スクロールは対象外で、下の6pxルールが効く。 */
+html, body, .me-body, .dt-body, .sh-body, .hf-inner, .help-box, .rt-basis-box { scrollbar-width: none; }
+html::-webkit-scrollbar, body::-webkit-scrollbar,
+.me-body::-webkit-scrollbar, .dt-body::-webkit-scrollbar,
+.sh-body::-webkit-scrollbar, .hf-inner::-webkit-scrollbar,
+.help-box::-webkit-scrollbar, .rt-basis-box::-webkit-scrollbar { width: 0; height: 0; }
 ::-webkit-scrollbar { width: 6px; }
 ::-webkit-scrollbar-thumb { background: var(--scroll); border-radius: 3px; }
 
