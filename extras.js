@@ -4166,7 +4166,8 @@ function line(v, w, h, dates, rm, lab, ax, tap, goal) {
       '<text x="' + f(px + 7) + '" y="' + f(ly + 11.5) + '" font-size="11" font-weight="700" fill="' + AH + '" font-family="Barlow Condensed,sans-serif">' + gtxt + '</text>';
   }
   if (big) {
-    s += '<line x1="' + ppx + '" y1="' + (h - pb + 6) + '" x2="' + (w - ppx) + '" y2="' + (h - pb + 6) + '" stroke="#2a2a2c"/>';
+    /* 日付の上の区切り線。目盛りあり（useAx）は0（min）の目盛り線と6px差で2重線になるため引かない（v397）。目盛りなしの詳細グラフはこの1本だけ */
+    if (!useAx) s += '<line x1="' + ppx + '" y1="' + (h - pb + 6) + '" x2="' + (w - ppx) + '" y2="' + (h - pb + 6) + '" stroke="#2a2a2c"/>';
     const step = Math.max(1, Math.ceil(n / Math.max(1, Math.floor((w - 2 * ppx) / 26)))); /* 点が多いときは数字・日付を間引く（最新は必ず出す） */
     P.forEach((q, i) => {
       const last = i === n - 1;
@@ -7084,7 +7085,7 @@ function hiitFinish() {
 })();
 
 window.PPLTest = {
-  version: 'extras v98',
+  version: 'extras v99',
   dstr: dstr, fmtD: fmtD, trendOf: trendOf, seriesAll: seriesAll, maxWeightOf: maxWeightOf,
   volByDay: volByDay, trainIn: trainIn, cardioIn: cardioIn, cardioKcalPerMin: cardioKcalPerMin,
   achievements: achievements, profileStats: profileStats, shareCardData: shareCardData, pickShareCard: pickShareCard, /* 診断用：共有カード（v386） */
@@ -7095,6 +7096,7 @@ window.PPLTest = {
   muscleSuggest: muscleSuggest, muscleAgg: muscleAgg, muscleAggPeriod: muscleAggPeriod,
   muscleVolAgg: muscleVolAgg, muscleVolAggPeriod: muscleVolAggPeriod, muscleVolAggPrev: muscleVolAggPrev,
   muscleBlockHtml: muscleBlockHtml, renderAnalysis: renderAnalysis,
+  lineGraph: line, /* 診断用：グラフ下の線が1本だけか出力HTMLで確認（v397） */
   muscleUnsetNames: muscleUnsetNames, muscleCandText: muscleCandText, approveMuscle: approveMuscle, muscleRowHtml: muscleRowHtml, /* 診断用：1タップ承認（v395） */
   HELP_PAGES: HELP_PAGES, helpBtn: helpBtn, helpIndexHtml: helpIndexHtml, startGuideOn: startGuideOn, paintTopStart: paintTopStart, /* 診断用：初回案内（v385） */ achPageHtml: achPageHtml, aiPageHtml: aiPageHtml, /* 診断用：ページ別ヘルプ（v350） */
   muscleSessionVolSeries: muscleSessionVolSeries, musGraphHtml: musGraphHtml, grpGraphHtml: grpGraphHtml, partSessionVolSeries: partSessionVolSeries, monthGraphHtml: monthGraphHtml,
