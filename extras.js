@@ -847,7 +847,7 @@ function muscleGrowthPct(mid) {
 /* 月間の部位行の週平均行（週平均＋4週前比＋傾向チップ、今月行の上）。agg28 は直近28日の muscleAgg 結果 */
 function muscleStimulusHtml(mid, agg28) {
   const avg = agg28.tot[mid] / 4;
-  let h = '<div class="mv-row" style="display:flex;align-items:center;flex-wrap:nowrap;margin-top:4px">' +
+  let h = '<div class="mv-row" style="display:flex;align-items:center;flex-wrap:nowrap;margin-top:-3px">' + /* v400：部位名行（詳細ボタンの高さ）の空き分を詰め、塊の中の見た目を9pxにそろえる */
     '<span style="white-space:nowrap"><span class="dt-u" style="margin-left:0">週平均</span> <span class="dt-v">' + fmtMuscleSets(avg) + '</span><span class="dt-u">セット</span></span>';
   const gp = muscleGrowthPct(mid);
   if (gp !== null) {
@@ -897,9 +897,9 @@ function muscleRowsHtml(agg, volAgg, prevVolAgg) {
       ratio = '<span style="margin-left:10px;white-space:nowrap"><span class="dt-u" style="margin-left:0">' + (wkMode ? '先週比' : '先月比') + '</span> <span class="an-bd ' + rc + '">' + rs + '</span></span>';
     }
     const dtBtn = wkMode ? '' : '<button type="button" class="hm-dt mus-dt" data-an="musgraph" data-kind="mus" data-mid="' + m.id + '" aria-expanded="false" aria-label="' + m.name + 'の詳細">詳細<span class="hm-chev"></span></button>';
-    h += '<div style="margin-bottom:8px" data-musrow="' + m.id + '"><div style="display:flex;justify-content:space-between;align-items:center"><span class="hm-lb" style="white-space:nowrap">' + m.name + '</span>' + dtBtn + '</div>';
+    h += '<div style="margin-bottom:16px" data-musrow="' + m.id + '"><div style="display:flex;justify-content:space-between;align-items:center"><span class="hm-lb mus-name" style="white-space:nowrap">' + m.name + '</span>' + dtBtn + '</div>' /* v400：塊と塊の間を広げ、部位名は藤紫（theme.css .mus-name） */;
     if (!wkMode) h += muscleStimulusHtml(m.id, agg28);
-    h += '<div class="mv-row" style="display:flex;align-items:center;flex-wrap:nowrap;margin-top:2px">' +
+    h += '<div class="mv-row" style="display:flex;align-items:center;flex-wrap:nowrap;margin-top:' + (wkMode ? 2 : 0) + 'px">' + /* v400：月間は週平均行との見た目を9pxに（週間は現行2pxで9px前後） */
       '<span class="dt-u" style="margin-left:0;margin-right:6px;white-space:nowrap">' + (wkMode ? '今週' : '今月') + '</span>' +
       '<span style="white-space:nowrap"><span class="dt-v">' + fmtMuscleSets(v) + '</span><span class="dt-u">セット</span></span>' +
       '<span style="margin-left:8px">' + st + '</span>' +
@@ -7136,7 +7136,7 @@ function hiitFinish() {
 })();
 
 window.PPLTest = {
-  version: 'extras v101',
+  version: 'extras v102',
   dstr: dstr, fmtD: fmtD, trendOf: trendOf, seriesAll: seriesAll, maxWeightOf: maxWeightOf,
   volByDay: volByDay, trainIn: trainIn, cardioIn: cardioIn, cardioKcalPerMin: cardioKcalPerMin,
   achievements: achievements, profileStats: profileStats, shareCardData: shareCardData, pickShareCard: pickShareCard, /* 診断用：共有カード（v386） */

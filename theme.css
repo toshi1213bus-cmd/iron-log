@@ -439,6 +439,7 @@ button:not(:disabled):active { transform: scale(.98); }
 @keyframes chevClose { from { transform: rotate(-135deg); margin-bottom: -3px; } to { transform: rotate(45deg); margin-bottom: 3px; } }
 /* 部位別アコーディオン（分析の部位別ブロック）：「詳細」の中のシェブロンをボタンと横並びにし、開いた時はホームと同じ回転にする */
 .mus-dt { display: inline-flex; align-items: center; }
+#musBlock [data-musrow] .mus-name { color: var(--fuji); } /* 16部位の部位名は見出し色の藤紫（v400、探しやすさ。サイズ11pxのまま。他画面の .hm-lb には効かない） */
 .mus-dt .hm-chev { display: inline-block; margin: 0 0 3px 6px; }
 [data-musrow].mus-open .hm-chev, [data-musgrp].mus-open .hm-chev { transform: rotate(-135deg); margin-bottom: -3px; }
 .mus-g { margin-top: 8px; }
