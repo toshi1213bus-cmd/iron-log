@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v400';
+const APP_VER = 'v401';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 21365, hash: '2149014f1839' },
   { name: 'app-core.js', size: 102121, hash: 'f916364ca507' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras.js', size: 654447, hash: 'e5f9ac3c86e3' },
-  { name: 'theme.css', size: 205261, hash: 'f9b5789558b1' },
+  { name: 'extras.js', size: 662298, hash: '699d8cef8b86' },
+  { name: 'theme.css', size: 205896, hash: '35d9829eeab2' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: 'f2910724f2c7' }
+  { name: 'sw.js', size: 7799, hash: '4b1059236d5b' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -3400,6 +3400,138 @@ async function main() {
       txt.includes('記録した時のグラム・kcal・PFCがそのまま入ります') &&
       txt.includes('履歴候補の右の✕を押すと候補から外れますが、過去の記録は消えません') &&
       txt.includes('同じ品目をまた記録すると候補に戻ります') && !txt.includes('約440品目');
+  });
+
+  /* ===== マイレシピタブ化＋ホーム一覧（v401） ===== */
+  test('マイレシピタブ化（タブ3つ・登録→一覧・セット側の撤去・登録直後は閉じたまま）', async () => {
+    const recipe = { name: '既存カレー', items: [{ name: '鶏', kcal: 1200, p: 60, f: 40, c: 120, g: 800, label: '800g' }],
+      finishedG: 1000, per100: { kcal: 120, p: 6, f: 4, c: 12, mi: [0,0,0,0,0,0,0,0,0,0], miPartial: false } };
+    const meals = { presets: [{ name: '朝', items: [{ name: 'ごはん', kcal: 156, p: 2.5, f: 0.3, c: 37.1, g: 150, label: '150g' }] }],
+      recipes: [recipe], days: {} };
+    T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {}, mealStore: meals, cheatDays: {} });
+    const doc = W.document, origAlert = W.alert;
+    W.alert = function () {};
+    try {
+      W.enterMealMode('record');
+      W.mealTabMode('item'); /* 前の診断が残したタブ状態を個別記録へ戻してから始める */
+      const tabs = Array.from(doc.querySelectorAll('#mealBody .hm-ord button')).map(b => b.textContent.trim());
+      let ok = eq(tabs, ['個別記録', 'セット登録', 'マイレシピ']) &&
+        doc.querySelector('#mealBody .hm-ord button.cur').textContent.trim() === '個別記録';
+      /* セット登録タブ：レシピボタンもマイレシピ一覧も出ない */
+      W.mealTabMode('preset');
+      let txt = doc.getElementById('mealBody').textContent;
+      const btns = Array.from(doc.querySelectorAll('#mealBody button')).map(b => b.textContent.trim());
+      ok = ok && txt.includes('セット一覧') && !txt.includes('マイレシピ一覧') && !btns.includes('レシピ');
+      /* マイレシピタブ：既存レシピが編集・赤✕・シェブロンの行で出る */
+      W.mealTabMode('recipe');
+      txt = doc.getElementById('mealBody').textContent;
+      ok = ok && doc.querySelector('#mealBody .hm-ord button.cur').textContent.trim() === 'マイレシピ' &&
+        txt.includes('新規マイレシピ') && txt.includes('マイレシピ一覧') && txt.includes('既存カレー') &&
+        !!doc.querySelector('#mealBody .ml-rcard .ml-icobtn');
+      /* 材料を集めて完了→名前・完成重量の段→登録 */
+      doc.getElementById('mealName').value = 'テスト材料';
+      doc.getElementById('mealG').value = '200';
+      doc.getElementById('mealKcal').value = '400';
+      doc.getElementById('mealP').value = '20';
+      doc.getElementById('mealF').value = '10';
+      doc.getElementById('mealC').value = '40';
+      await W.mealAddManual();
+      await W.mealFormDone();
+      ok = ok && !!doc.querySelector('#mealBody .mr-regpanel') &&
+        doc.getElementById('mealBody').textContent.includes('完成重量は任意です。空なら材料合計で換算します') &&
+        doc.getElementById('recipeRegPrev').textContent.includes('材料合計 200g／100gあたり 200kcal');
+      const nameEl = doc.getElementById('recipeRegName');
+      nameEl.value = '新レシピ'; W.mealRecipeRegNameInput(nameEl);
+      await W.mealRecipeRegister();
+      txt = doc.getElementById('mealBody').textContent;
+      ok = ok && meals.recipes.length === 2 && meals.recipes[1].name === '新レシピ' &&
+        meals.recipes[1].finishedG === null && meals.recipes[1].per100.kcal === 200 &&
+        txt.includes('新レシピ') && !doc.querySelector('#mealBody .ml-rcard.open'); /* 登録直後は開かない */
+      return ok;
+    } finally {
+      W.alert = origAlert;
+      W.mealTabMode('item');
+      T.swap({ ...fx, mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
+    }
+  });
+  test('ホームのマイレシピ一覧（0件表示・行の形・記録で開いてグラム記録・離れたら閉じる）', () => {
+    const doc = W.document, origAlert = W.alert;
+    W.alert = function () {};
+    try {
+      T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {}, cheatDays: {},
+        mealStore: { presets: [], recipes: [], days: {} } });
+      W.enterMealMode('home');
+      let hub = doc.getElementById('hubBody');
+      let ok = hub.textContent.includes('マイレシピ一覧') && hub.textContent.includes('マイレシピなし') &&
+        T.hubRecipesHtml() === '<div class="ml-empty">マイレシピなし</div>'; /* 登録ボタンは添えない */
+      const recipe = { name: 'うちのカレー', items: [{ name: '鶏', kcal: 1200, p: 60, f: 40, c: 120, g: 800, label: '800g' }],
+        finishedG: null, per100: { kcal: 150, p: 7.5, f: 5, c: 15, mi: [1,0,0,0,0,0,0,0,0,0], miPartial: true } };
+      const meals = { presets: [], recipes: [recipe], days: {} };
+      T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {}, mealStore: meals, cheatDays: {} });
+      W.mealTab('record'); W.mealTab('home'); /* ホームへ入り直して描き直す */
+      hub = doc.getElementById('hubBody');
+      const row = hub.querySelector('.hub-rcard .ml-hd');
+      ok = ok && !!row && row.textContent.includes('1') && row.textContent.includes('うちのカレー') &&
+        row.textContent.includes('150') && row.textContent.includes('記録') &&
+        !row.textContent.includes('編集') && !hub.querySelector('.hub-rcard .ml-icobtn'); /* ホームは記録専用 */
+      /* 記録ボタンを押すと開いてグラム入力が出る */
+      W.hubRecipeRecordStart(0);
+      const gramEl = doc.getElementById('hubRecipeGram');
+      ok = ok && !!hub.querySelector('.hub-rcard.open') && !!gramEl &&
+        hub.textContent.includes('総量 800g') && hub.textContent.includes('微量栄養素は一部不明');
+      gramEl.value = '200'; W.mealRecipeGramInput(0, 'hub');
+      ok = ok && doc.getElementById('hubRecipeGramPrev').textContent.includes('300kcal');
+      W.hubRecipeRecord(0);
+      const todayItems = (meals.days[iso(0)] || []).flatMap(e => e.items);
+      ok = ok && todayItems.length === 1 && todayItems[0].name === 'うちのカレー' &&
+        todayItems[0].kcal === 300 && todayItems[0].g === 200 && todayItems[0].miPartial === true &&
+        !hub.querySelector('.hub-rcard.open');
+      /* 開いたままホームを離れたら閉じ、グラム入力も消える */
+      W.hubRecipeRecordStart(0);
+      doc.getElementById('hubRecipeGram').value = '100'; W.mealRecipeGramInput(0, 'hub');
+      W.mealTab('record'); W.mealTab('home');
+      hub = doc.getElementById('hubBody');
+      ok = ok && !hub.querySelector('.hub-rcard.open');
+      W.hubRecipeRecordStart(0);
+      ok = ok && doc.getElementById('hubRecipeGram').value === '';
+      return ok;
+    } finally {
+      W.alert = origAlert;
+      W.mealTab('record'); W.mealTabMode('item');
+      T.swap({ ...fx, mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
+    }
+  });
+  test('既存形式のマイレシピ（完成重量なし・一部不明）の表示・記録と赤✕削除の確認', async () => {
+    const recipe = { name: '旧レシピ', items: [{ name: '材料', kcal: 1200, p: 60, f: 40, c: 120, g: 800, label: '800g' }],
+      finishedG: null, per100: { kcal: 150, p: 7.5, f: 5, c: 15, mi: [2,0,0,0,0,0,0,0,0,0], miPartial: true } };
+    const meals = { presets: [], recipes: [recipe], days: {} };
+    T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {}, mealStore: meals, cheatDays: {} });
+    const doc = W.document, origAlert = W.alert, origAsk = W.askConfirm;
+    let asked = '';
+    W.alert = function () {};
+    W.askConfirm = function (m) { asked = String(m); return Promise.resolve(true); };
+    try {
+      W.enterMealMode('record');
+      W.mealTabMode('item');
+      W.mealTabMode('recipe');
+      W.mealToggleRecipe(0);
+      let txt = doc.getElementById('mealBody').textContent;
+      let ok = txt.includes('総量 800g') && txt.includes('総1,200kcal') && txt.includes('100gあたり 150kcal') &&
+        txt.includes('微量栄養素は一部不明');
+      const gramEl = doc.getElementById('recipeGram');
+      gramEl.value = '250'; W.mealRecipeGramInput(0, 'meal');
+      W.mealRecipeRecord(0);
+      const items = (meals.days[iso(0)] || []).flatMap(e => e.items);
+      ok = ok && items.length === 1 && items[0].kcal === 375 && items[0].miPartial === true;
+      await W.mealRecipeDelete(0);
+      ok = ok && asked.includes('旧レシピ') && asked.includes('削除しますか') && meals.recipes.length === 0 &&
+        doc.getElementById('mealBody').textContent.includes('マイレシピなし');
+      return ok;
+    } finally {
+      W.alert = origAlert; W.askConfirm = origAsk;
+      W.mealTabMode('item');
+      T.swap({ ...fx, mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
+    }
   });
 
 

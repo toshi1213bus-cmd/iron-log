@@ -1791,17 +1791,21 @@ body.at-top { overflow: visible; padding-bottom: calc(84px + env(safe-area-inset
 #navSave .ns-ok { color: #ece8dd; font-size: 11px; }
 #navSave .ns-warn { color: #c0605a; font-weight: 700; }
 
-/* ===== マイレシピ（v324） ===== */
+/* ===== マイレシピ（v324、v401でタブ化＋ホーム一覧） ===== */
 .mr-panel { margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,.06); }
+.mr-regpanel { margin-top: 0; padding: 12px 0; border-top: none; border-bottom: 1px solid var(--line); } /* フォームの下に出る登録の段 */
 .mr-h { font-size: 14px; font-weight: 700; letter-spacing: .14em; color: var(--fuji); }
 .mr-namein { text-align: left; }
+.mr-finunit { width: 110px; } /* 完成重量の文字が切れない幅（グラム欄と同じ） */
+.mr-cap { margin: 6px 0 0; } /* 完成重量の補助文字（.ml-cap の作法） */
 .mr-prev { font-size: 14px; color: var(--text); margin-top: 6px; }
-.mr-name { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mr-name { flex: 1; min-width: 0; font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mr-hname { overflow: hidden; text-overflow: ellipsis; } /* ホームの行：長い料理名でもkcal・記録・シェブロンを押し出さない */
 .mr-per { font-size: 11px; color: var(--text); }
 .mr-gramrow { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
 .mr-gunit { width: 110px; }
 .mr-gramrow .mr-prev { margin-top: 0; }
-.mr-delbtn { color: var(--np-red); }
+.mr-acts { grid-template-columns: 1fr; } /* 削除は赤✕に一本化したので、記録ボタンだけ全幅 */
 /* マイレシピのグラム入力用：テンキーを削除・記録ボタンの下に差し込む（v325） */
 #numpad.np-inline { position: static; transform: none; width: 100%; max-width: none; margin-top: 8px; border-top: none; }
 .mr-padslot:has(#numpad) { padding-bottom: 104px; } /* 下タブに最後の行が隠れないよう、差し込み中だけ下に余白 */
