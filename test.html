@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v392';
+const APP_VER = 'v393';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 21365, hash: '2149014f1839' },
-  { name: 'app-core.js', size: 101250, hash: '87403150e3c4' },
+  { name: 'app-core.js', size: 102121, hash: 'f916364ca507' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras.js', size: 634847, hash: '85b1670e8667' },
+  { name: 'extras.js', size: 642159, hash: '63efaca88e13' },
   { name: 'theme.css', size: 202251, hash: '43b406679302' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: 'bb668cf13093' }
+  { name: 'sw.js', size: 7799, hash: 'e54fdeada497' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -148,6 +148,7 @@ async function main() {
     return;
   }
   const T = W.PPLTest;
+
   document.getElementById('ver').textContent = '対象: アプリ ' + APP_VER + '／' + T.version;
   const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const tests = [];
@@ -3094,6 +3095,93 @@ async function main() {
     W.leaveEditPage(); await wait(750);
     return okOverride && okScrolled && okSaveStay && okCancelStay && okBackToday && okTop;
   });
+
+  /* ===== 過去品目の名前候補（v393） ===== */
+  test('過去品目候補（重複排除・サイズ違い別行・新しい順・PFC未入力・チート除外・かな照合）', () => {
+    const chicken110 = { name: 'サラダチキン プレーン', kcal: 115, p: 25.1, f: 1.5, c: 0.5, g: 110, label: '110g' };
+    const meals = { presets: [], recipes: [], days: {
+      [iso(-1)]: [{ items: [chicken110] }],
+      [iso(-2)]: [{ items: [{ name: 'サラダチキン プレーン', kcal: 230, p: 50.2, f: 3, c: 1, g: 220, label: '220g' }] }],
+      [iso(-3)]: [{ items: [chicken110] }],
+      [iso(-4)]: [{ items: [{ name: 'チキンサラダ弁当', kcal: 520, p: null, f: null, c: null, g: 0, label: '' },
+                            { name: 'チートミール（推定）', kcal: 1000, p: 25, f: 50, c: 112.5, g: 188, label: '推定' }] }]
+    } };
+    T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {}, mealStore: meals, cheatDays: {} });
+    const r = T.mcHistSearch('サラダ');
+    const kana = T.mcHistSearch('さらだちきん');
+    const ok = r.length === 3 &&
+      r[0].g === 110 && r[0].date === iso(-1) && r[0].count === 2 &&
+      r[1].g === 220 && r[1].date === iso(-2) &&
+      r[2].name === 'チキンサラダ弁当' && r[2].p === null && r[2].g === 0 &&
+      kana.length === 2 && T.mcHistSearch('チート').length === 0 && T.mcHistSearch('').length === 0;
+    T.swap({ ...fx, mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
+    return ok;
+  });
+  test('過去品目候補の除外（件数が増えたら戻る・sanitize保持・旧データ・バックアップ往復）', () => {
+    const item = { name: 'サラダチキン プレーン', kcal: 115, p: 25.1, f: 1.5, c: 0.5, g: 110, label: '110g' };
+    const key = T.mcHistKey(item);
+    const meals = { presets: [], recipes: [], candHidden: [{ k: key, n: 2 }], days: {
+      [iso(-1)]: [{ items: [item] }], [iso(-3)]: [{ items: [item] }]
+    } };
+    T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {}, mealStore: meals, cheatDays: {} });
+    let ok = T.mcHistSearch('サラダ').length === 0; /* 外した時点の件数2のままでは出ない */
+    meals.days[iso(0)] = [{ items: [item] }]; /* 同じ組み合わせをまた記録 */
+    ok = ok && T.mcHistSearch('サラダ').length === 1;
+    const out = T.sanitizeMeals({ presets: [], days: {}, candHidden: [
+      { k: key, n: 2 }, { k: key, n: 5 }, { k: '', n: 1 }, { k: 'x', n: 0 }, 'junk', { k: 'y', n: 'bad' }
+    ] });
+    ok = ok && eq(out.candHidden, [{ k: key, n: 5 }]);
+    ok = ok && !('candHidden' in T.sanitizeMeals({ presets: [], days: {} })); /* 旧データは無しで読める */
+    const b = T.buildBackupData();
+    const back = T.sanitizeMeals(JSON.parse(JSON.stringify(b.meals)));
+    ok = ok && eq(back.candHidden, [{ k: key, n: 2 }]);
+    T.swap({ ...fx, mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
+    return ok;
+  });
+  test('過去品目候補の表示と操作（履歴が辞書の上・2行表示・選択で値・✕と元に戻す）', () => {
+    const meals = { presets: [], recipes: [], days: {
+      [iso(-1)]: [{ items: [{ name: 'サラダチキン プレーン', kcal: 115, p: 25.1, f: 1.5, c: 0.5, g: 110, label: '110g' }] }],
+      [iso(-4)]: [{ items: [{ name: 'チキンサラダ弁当', kcal: 520, p: null, f: null, c: null, g: 0, label: '' }] }]
+    } };
+    T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {}, mealStore: meals, cheatDays: {} });
+    W.enterMealMode('record');
+    const doc = W.document;
+    const nameEl = doc.getElementById('mealName');
+    const type = v => { nameEl.value = v; nameEl.dispatchEvent(new W.Event('input', { bubbles: true })); };
+    type('サラダ');
+    const cand = doc.getElementById('mealCand');
+    const rows = cand.querySelectorAll('.mc-hist');
+    const md = iso(-1).slice(5).replace('-', '/').replace(/^0/, '').replace(/\/(0)/, '/');
+    let ok = rows.length === 2 && cand.firstElementChild.className === 'mc-hist' &&
+      rows[0].textContent.includes('履歴') && rows[0].textContent.includes('110g') &&
+      rows[0].textContent.includes('115kcal') && rows[0].textContent.includes('P25.1') &&
+      rows[0].textContent.includes(md + '記録') &&
+      rows[1].textContent.includes('P—') &&
+      rows[0].querySelector('.mc-hdel').getAttribute('aria-label').includes('候補から外す');
+    rows[0].querySelector('.mc-hpick').click();
+    ok = ok && nameEl.value === 'サラダチキン プレーン' && doc.getElementById('mealG').value === '110' &&
+      doc.getElementById('mealKcal').value === '115' && doc.getElementById('mealKcal').dataset.manual === '' &&
+      doc.getElementById('mealP').value === '25.1' && cand.innerHTML === '';
+    type('サラダ');
+    cand.querySelector('.mc-hist .mc-hdel').click();
+    ok = ok && cand.querySelectorAll('.mc-hist').length === 1 &&
+      Array.isArray(meals.candHidden) && meals.candHidden.length === 1 &&
+      meals.days[iso(-1)][0].items.length === 1; /* 記録自体は消えていない */
+    const undoBtn = doc.querySelector('#toast .toast-undo');
+    ok = ok && !!undoBtn;
+    if (undoBtn) undoBtn.click();
+    ok = ok && cand.querySelectorAll('.mc-hist').length === 2 && !meals.candHidden;
+    T.swap({ ...fx, mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
+    return ok;
+  });
+  test('ヘルプに過去品目候補と✕の説明（辞書486品目）', () => {
+    const txt = JSON.stringify(T.HELP_PAGES.meals);
+    return txt.includes('辞書486品目と過去の記録') && txt.includes('「履歴」と付いた候補は過去に記録した品目') &&
+      txt.includes('記録した時のグラム・kcal・PFCがそのまま入ります') &&
+      txt.includes('履歴候補の右の✕を押すと候補から外れますが、過去の記録は消えません') &&
+      txt.includes('同じ品目をまた記録すると候補に戻ります') && !txt.includes('約440品目');
+  });
+
 
   document.getElementById('ver').textContent = '対象: アプリ ' + APP_VER + '／' + T.version + '（診断' + (tests.length + 1) + '項目）';
   const fileRows = await checkFiles(); /* 読み取りだけなので、実データの退避より先に行う */

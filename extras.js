@@ -404,8 +404,8 @@ const HELP_PAGES = {
     ['注意', 'セットの登録・編集は、食事／サプリページ上部の「セット登録」から行います。']
   ] },
   meals: { title: '食事記録', sections: [
-    ['できること', '食品名の候補（約440品目）から選ぶか、手入力で食事を記録できます。セット登録とマイレシピもここです。'],
-    ['操作方法', '食品名を打つと候補が出ます。候補を選ぶとkcalとPFCが入り、グラムを変えるとその量に合わせて計算し直します。手入力では、kcalだけでも記録できます。PFCは分かる分だけ入れてください（空欄は未入力として扱い、0にはしません）。PFCが全部入っていてkcalが空なら自動計算します（P×4・F×9・C×4）。kcalを手で入れた場合はその値を優先し、PFCから計算したkcalが入力したkcalを超えた時だけ、上書きするか確認します。グラムは空でも記録できます。品目行をタップすると入力欄に読み込まれてPFCなどを直せます。「変更を反映」でその品目だけ差し替わるので、kcalだけ記録した品目も後からPFCを埋められます。記録枠の編集では、反映した後に「更新」を押すと保存されます。'],
+    ['できること', '食品名の候補（辞書486品目と過去の記録）から選ぶか、手入力で食事を記録できます。セット登録とマイレシピもここです。'],
+    ['操作方法', '食品名を打つと候補が出ます。「履歴」と付いた候補は過去に記録した品目で、選ぶと記録した時のグラム・kcal・PFCがそのまま入ります（グラムを変えても計算し直しません）。履歴候補の右の✕を押すと候補から外れますが、過去の記録は消えません。同じ品目をまた記録すると候補に戻ります。辞書の候補を選ぶとkcalとPFCが入り、グラムを変えるとその量に合わせて計算し直します。手入力では、kcalだけでも記録できます。PFCは分かる分だけ入れてください（空欄は未入力として扱い、0にはしません）。PFCが全部入っていてkcalが空なら自動計算します（P×4・F×9・C×4）。kcalを手で入れた場合はその値を優先し、PFCから計算したkcalが入力したkcalを超えた時だけ、上書きするか確認します。グラムは空でも記録できます。品目行をタップすると入力欄に読み込まれてPFCなどを直せます。「変更を反映」でその品目だけ差し替わるので、kcalだけ記録した品目も後からPFCを埋められます。記録枠の編集では、反映した後に「更新」を押すと保存されます。'],
     ['マイレシピ', '材料を食事セットに集めて「レシピ」ボタンから登録します。完成重量は任意で、空にすると材料の合計で100gあたりに換算します。材料のPFCとグラムが全部そろっていないと登録できません。記録した栄養値はその時点で固定され、後でレシピを直しても過去の記録は変わりません。'],
     ['注意', '「目安」と付いた食品は推定値です。手入力の材料を含む料理は、微量栄養素が一部不明として扱われます。PFC未入力のある日は、PFCの平均やトレ日・休息日の比較には入れません（kcalの平均と実TDEEには入ります）。記録の修正・削除は、トップのカレンダーで日付をタップしてください。']
   ] },
@@ -7082,7 +7082,10 @@ step(() => { if (schemaWarnMsg) window.alert(schemaWarnMsg, 7000); }); /* 保存
 /* ================= 食品候補（food試作の検索を食事フォームへ、2026-12-07） =================
    ・食品名を打つと候補を出すだけの補助。選ばなければ手入力が従来通り使える（手入力は無改造）
    ・候補タップで食品名とPFC（グラム換算）が既存の欄に入る。グラム変更で再換算、PFCを手直しすると連動は切れる
-   ・データは foods-data.js（window.PPLFoodData、成分表から整理した465件） */
+   ・データは foods-data.js（window.PPLFoodData、成分表から整理した486件）
+   ・v393：辞書候補の上に過去の食事記録の候補（履歴）を出す。選ぶと記録時の値がそのまま入る（連動なし）。
+     右の赤い✕で候補からだけ外せる（記録は消えない。除外は mealStore.candHidden に組み合わせキーと
+     外した時点の記録件数を保存し、同じ組み合わせをまた記録して件数が増えたら候補に戻る） */
 const MC_STATE_LABEL = { 'ゆで':'茹','焼き':'焼','蒸し':'蒸','油いため':'炒','から揚げ':'唐揚','塩ゆで':'塩茹','電子レンジ調理':'レンジ','つくだ煮':'佃煮','いり':'煎','水煮缶詰':'水煮缶' };
 function mcStateLabel(st){ return st ? (MC_STATE_LABEL[st] || st) : null; }
 function mcToHira(s){ return s.replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60)); }
@@ -7121,10 +7124,109 @@ function mealCandReset(){
   if (el) el.innerHTML = '';
 }
 function mcPfcText(k){ return 'P' + k.p + ' F' + k.f + ' C' + k.c; }
-function mcRenderCand(list){
+/* 過去品目の組み合わせキー（同名でも値が違えば別候補。除外の照合にも使う） */
+function mcHistKey(it){ return JSON.stringify([it.name, it.g || 0, it.kcal, it.p, it.f, it.c]); }
+/* 過去の食事記録から候補を引く（新しい順・最大10件・組み合わせごとに最新1件）。
+   チート推定品目は候補にしない。除外済みは記録件数が外した時点を超えたら戻す */
+function mcHistSearch(q){
+  const raw = (q || '').trim();
+  if (!raw || typeof mealStore === 'undefined' || !mealStore || !mealStore.days) return [];
+  const tokens = mcTokens(raw);
+  if (!tokens.length) return [];
+  const hidden = {};
+  if (Array.isArray(mealStore.candHidden)) mealStore.candHidden.forEach(x => { if (x && typeof x.k === 'string') hidden[x.k] = x.n; });
+  const byKey = new Map();
+  const dates = Object.keys(mealStore.days).sort().reverse();
+  for (const d of dates){
+    const entries = mealStore.days[d] || [];
+    for (let ei = entries.length - 1; ei >= 0; ei--){
+      const items = (entries[ei] && entries[ei].items) || [];
+      for (let ii = items.length - 1; ii >= 0; ii--){
+        const it = items[ii];
+        if (!it || !it.name || (it.name === 'チートミール（推定）' && it.label === '推定')) continue; /* チート推定は候補にしない（mealIsCheatItem と同じ判定。この節はIIFE外のため直接書く） */
+        const norm = mcNorm(it.name);
+        if (!tokens.every(t => norm.includes(t))) continue;
+        const key = mcHistKey(it);
+        const cur = byKey.get(key);
+        if (cur) cur.count++;
+        else byKey.set(key, { key: key, name: it.name, g: it.g || 0, kcal: it.kcal, p: it.p, f: it.f, c: it.c, date: d, count: 1 });
+      }
+    }
+  }
+  return Array.from(byKey.values())
+    .filter(h => !(h.key in hidden) || h.count > hidden[h.key])
+    .slice(0, 10);
+}
+function mcHistSelect(h){
+  mcSel = null; mcLinked = false; /* 辞書のグラム連動とは別扱い（記録時の値をそのまま入れる） */
+  const set = (id, v) => { const e = document.getElementById(id); if (e) e.value = v; };
+  set('mealName', h.name);
+  set('mealG', h.g > 0 ? String(h.g) : '');
+  set('mealP', h.p === null || h.p === undefined ? '' : String(h.p));
+  set('mealF', h.f === null || h.f === undefined ? '' : String(h.f));
+  set('mealC', h.c === null || h.c === undefined ? '' : String(h.c));
+  const kEl = document.getElementById('mealKcal');
+  if (kEl) { kEl.value = String(h.kcal); kEl.dataset.manual = ''; } /* 自動値扱い＝上書き確認を出さない */
+  const el = document.getElementById('mealCand');
+  if (el) el.innerHTML = '';
+}
+function mcRenderForQuery(q){
+  const el = document.getElementById('mealCand');
+  if (!el) return;
+  if (!q){ el.innerHTML = ''; return; }
+  mcRenderCand(mcSearch(q).slice(0, 40), mcHistSearch(q));
+}
+function mcHistHide(h){
+  const prev = Array.isArray(mealStore.candHidden)
+    ? mealStore.candHidden.find(x => x && x.k === h.key) : null;
+  const prevN = prev ? prev.n : null;
+  const ok = transact(['meals'], () => {
+    if (!Array.isArray(mealStore.candHidden)) mealStore.candHidden = [];
+    const ex = mealStore.candHidden.find(x => x && x.k === h.key);
+    if (ex) ex.n = h.count;
+    else mealStore.candHidden.push({ k: h.key, n: h.count });
+  });
+  if (!ok) { window.alert('保存できませんでした'); return; }
+  const nameEl = document.getElementById('mealName');
+  mcRenderForQuery(nameEl ? nameEl.value.trim() : '');
+  window.showUndoToast('「' + h.name + '」を候補から外した', () => {
+    transact(['meals'], () => {
+      if (!Array.isArray(mealStore.candHidden)) return;
+      if (prevN === null) mealStore.candHidden = mealStore.candHidden.filter(x => !(x && x.k === h.key));
+      else { const ex = mealStore.candHidden.find(x => x && x.k === h.key); if (ex) ex.n = prevN; }
+      if (!mealStore.candHidden.length) delete mealStore.candHidden;
+    });
+    const el2 = document.getElementById('mealName');
+    mcRenderForQuery(el2 ? el2.value.trim() : '');
+  });
+}
+function mcRenderCand(list, hist){
   const el = document.getElementById('mealCand');
   if (!el) return;
   el.innerHTML = '';
+  for (const h of (hist || [])){
+    const row = document.createElement('div');
+    row.className = 'mc-hist';
+    const pick = document.createElement('button');
+    pick.type = 'button'; pick.className = 'mc-hpick';
+    const l1 = document.createElement('div'); l1.className = 'mc-hl1';
+    const tag = document.createElement('span'); tag.className = 'mc-htag'; tag.textContent = '履歴'; l1.appendChild(tag);
+    const nm = document.createElement('span'); nm.className = 'mc-hnm'; nm.textContent = h.name; l1.appendChild(nm);
+    pick.appendChild(l1);
+    const l2 = document.createElement('div'); l2.className = 'mc-hl2';
+    const fv = v => (v === null || v === undefined) ? '—' : v;
+    const md = h.date.slice(5).replace('-', '/').replace(/^0/, '').replace(/\/(0)/, '/');
+    l2.textContent = (h.g > 0 ? h.g + 'g　' : '') + h.kcal + 'kcal　P' + fv(h.p) + '　F' + fv(h.f) + '　C' + fv(h.c) + '　' + md + '記録';
+    pick.appendChild(l2);
+    pick.onclick = () => mcHistSelect(h);
+    row.appendChild(pick);
+    const del = document.createElement('button');
+    del.type = 'button'; del.className = 'mc-hdel'; del.textContent = '✕';
+    del.setAttribute('aria-label', '「' + h.name + '」を候補から外す');
+    del.onclick = () => mcHistHide(h);
+    row.appendChild(del);
+    el.appendChild(row);
+  }
   for (const g of list){
     if (g.kids.length === 1){
       const k = g.kids[0];
@@ -7200,7 +7302,7 @@ document.addEventListener('input', e => {
     if (mcSel && t.value !== mcSel.fn){ mcSel = null; mcLinked = false; }
     const q = t.value.trim();
     if (!q){ const el = document.getElementById('mealCand'); if (el) el.innerHTML = ''; return; }
-    mcRenderCand(mcSearch(q).slice(0, 40));
+    mcRenderForQuery(q);
   } else if (t.id === 'mealG'){
     if (mcLinked) {
       if (t.value === '') mcLinked = false; /* グラムを空にしたら連動解除。表示中のkcal・PFCをそのまま品目の値とする（v381） */
@@ -7228,8 +7330,19 @@ document.addEventListener('input', e => {
     '.mc-pfc{margin-left:auto;font-size:11px;color:#b8b2a2;flex:none;}' +
     '.mc-child{display:flex;align-items:center;gap:8px;width:100%;background:none;border:none;border-top:1px solid #2a2a2c;color:#ece8dd;font-size:14px;text-align:left;padding:8px 12px 8px 20px;cursor:pointer;}' +
     '.mc-chip{flex:none;font-size:12px;font-weight:700;color:#c9a96a;width:64px;}' +
-    '.mc-chip.wide{width:auto;}';
+    '.mc-chip.wide{width:auto;}' +
+    '.mc-hist{display:flex;align-items:stretch;width:100%;background:rgba(255,255,255,.03);border:1px solid #2a2a2c;border-radius:3px;margin-bottom:6px;overflow:hidden;}' +
+    '.mc-hpick{flex:1;min-width:0;background:none;border:none;color:#ece8dd;text-align:left;padding:8px 4px 8px 12px;cursor:pointer;font-family:inherit;}' +
+    '.mc-hl1{display:flex;align-items:center;gap:8px;font-size:14px;letter-spacing:.02em;}' +
+    '.mc-htag{flex:none;font-size:11px;color:#c9a96a;border:1px solid rgba(201,169,106,.5);border-radius:3px;padding:1px 7px;letter-spacing:.08em;}' +
+    '.mc-hnm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}' +
+    '.mc-hl2{font-size:11px;color:#b8b2a2;margin-top:3px;letter-spacing:.02em;line-height:1.5;}' +
+    '.mc-hdel{flex:none;width:44px;background:none;border:none;border-left:1px solid #2a2a2c;color:#e5484d;font-size:16px;cursor:pointer;font-family:inherit;}';
   document.head.appendChild(st);
 })();
 
 window.PPLTest.mcSearch = mcSearch; /* 診断用：推定品目が食品候補に混ざらないことの確認（v380） */
+window.PPLTest.mcHistSearch = mcHistSearch; /* 診断用：過去品目候補（v393） */
+window.PPLTest.mcHistKey = mcHistKey;
+window.PPLTest.mcHistSelect = mcHistSelect;
+window.PPLTest.mcHistHide = mcHistHide;

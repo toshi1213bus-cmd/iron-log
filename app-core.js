@@ -473,6 +473,8 @@ function sanitizeHiitDays(raw, stat) {
 /* 食事（simple_meals：{ presets: [{items:[...]}], recipes: [{name, items, finishedG, per100}], days: { 'YYYY-MM-DD': [{items:[...]}] } }）の検証。
    食品1件 = { name, kcal, p, f, c（食べた量分。未入力は null＝不明、0とは区別する v381）, g（グラム。不明は0）, label（表示用の量。不明は''） }。
    マイレシピから記録した1件は任意で mi（微量栄養素9種・食べた量分）と miPartial（一部不明）を持つ。
+   candHidden（任意・v393）は過去品目候補から外した組み合わせの控え [{k: 組み合わせキー, n: 外した時点の記録件数}]。
+   記録自体は消さず、同じ組み合わせの記録件数が n を超えたら候補に戻る。旧データ（無し）はそのまま読める。
    プリセットは空でも残す（作りかけの置き場）。その日の登録は食品が1つ以上あるものだけ残す。
    旧データ（recipes・mi 無し）は空配列・無しとしてそのまま読める */
 function sanitizeMi(raw) {
@@ -550,6 +552,21 @@ function sanitizeMeals(raw, stat) {
       });
       if (day.length) out.days[d] = day;
     });
+  }
+  if (Array.isArray(raw.candHidden)) {
+    const seen = {};
+    const hidden = [];
+    raw.candHidden.slice(0, 500).forEach(x => {
+      if (!x || typeof x !== 'object') return;
+      const k = typeof x.k === 'string' ? x.k : '';
+      const n = Math.round(Number(x.n));
+      if (!k || k.length > 300 || !isFinite(n) || n < 1 || n > 100000) return;
+      if (seen[k]) { if (n > seen[k].n) seen[k].n = n; return; }
+      const ent = { k: k, n: n };
+      seen[k] = ent;
+      hidden.push(ent);
+    });
+    if (hidden.length) out.candHidden = hidden;
   }
   return out;
 }
