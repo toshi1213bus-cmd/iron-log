@@ -256,6 +256,20 @@ body .ex-toggle-icon.is-open {
   transform: rotate(-135deg); /* ∧（開）。閉＝rotate(45deg)＝∨ */
   margin-bottom: -3px;
 }
+/* 二段目のシェブロンだけ小さく薄く（v410）：食事履歴の枠行とトレーニングホームの過去記録行。
+   一段目（セット行・日行・日シート内・種目行）は従来どおり。margin-right を 1px 増やして中心の横位置を保つ。
+   食事枠行はボタン内配置のため margin-bottom を 4px／開時 -2px にして中心の縦位置も従来に合わせる
+   （実測：閉 -1px・開 +5px で変更前と一致。トレーニング過去行は従来値のままで中心不変） */
+body .hub-ent .ex-toggle-icon,
+body .hm-past .dt-dh .ex-toggle-icon {
+  width: 6px;
+  height: 6px;
+  margin-right: 7px;
+  border-right: 1.25px solid rgba(236,232,221,.45);
+  border-bottom: 1.25px solid rgba(236,232,221,.45);
+}
+body .hub-ent .ex-toggle-icon { margin-bottom: 4px; }
+body .hub-ent .ex-toggle-icon.is-open { margin-bottom: -2px; }
 
 /* ================= トースト・確認ダイアログ ================= */
 #toast {
