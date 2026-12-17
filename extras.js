@@ -394,7 +394,7 @@ const HELP_PAGES = {
   summary: { title: '筋トレまとめ', sections: [
     ['できること', '週間／月間のトレ回数・総負荷量・有酸素の合計と、前週・前月との差を確認できます。'],
     ['操作方法', '上部で週間と月間を切り替えます。推移グラフは指標（トレ回数／有酸素／総負荷量）と期間を切り替えられ、点をタップするとその週・月の数字が出ます。'],
-    ['数字の見方', '週は月曜始まりです。差は「+1日」「-400kg」の形で出します。部位別のセット数の帯は目安の範囲です。効く部位の数字は、1.0＝主に効く部位、0.5＝半分くらいという目安です。名前から出した候補は、承認するまで部位別の集計に入りません。未分類の一覧か、種目詳細の「効く部位」で承認できます。'],
+    ['数字の見方', '週は月曜始まりです。差は「+1日」「-400kg」の形で出します。部位別のセット数の帯は目安の範囲です。効く部位の数字は、1.0＝主に効く部位、0.5＝半分くらいという目安です。名前から出した候補は、承認するまで部位別の集計に入りません。未分類の一覧か、種目詳細の「効く部位」で承認できます。月間の部位別行の下段は、週平均＝直近4週の有効セット数の週平均、成長＝主に効く種目の推定1RMを4週前と比べた伸びの真ん中の値です。比べる記録が足りない部位は成長を出しません。'],
     ['注意', '見ている分割のまとめは、その分割を使い始めた日以降の記録で集計します。']
   ] },
   mealHome: { title: '食事HOME・入力ハブ', sections: [
@@ -814,14 +814,63 @@ function muscleCandText(mp) {
     .map(e => muscleName(e[0]) + e[1].toFixed(1)).join('・');
 }
 function fmtMuscleSets(v) { const r = Math.round(v * 10) / 10; return Number.isInteger(r) ? String(r) : String(r); }
+/* 刺激量×種目成長（v398）：部位の成長%（4週前比）。
+   その部位が主動筋（係数1.0）の種目だけを対象に、種目ごとに最新記録（直近14日以内）と
+   その28日以上前で一番新しい記録の推定1RM（自重種目はスコア系列。軸の定義は aiMoves と同じ）を比べ、
+   対象種目の中央値を返す。材料が足りなければ null（表示側は週平均だけ出す） */
+function muscleGrowthPct(mid) {
+  const today = dstr(new Date());
+  const pcts = [];
+  Object.keys(muscleData).forEach(name => {
+    const mp = muscleData[name];
+    if (!mp || mp[mid] !== 1) return;
+    const s = seriesAll(name);
+    if (!s.length) return;
+    const useRm = s.some(x => x.rm > 0);
+    const vs = useRm ? s.filter(x => x.rm > 0) : s;
+    if (!vs.length) return;
+    const last = vs[vs.length - 1];
+    if (last.d < shiftDate(today, -14)) return; /* 最新が古い種目は今の成長として出さない */
+    const limit = shiftDate(last.d, -28);
+    let base = null;
+    for (let i = vs.length - 2; i >= 0; i--) { if (vs[i].d <= limit) { base = vs[i]; break; } }
+    if (!base) return;
+    const lv = useRm ? last.rm : last.v, bv = useRm ? base.rm : base.v;
+    if (!(lv > 0 && bv > 0)) return;
+    pcts.push((lv - bv) / bv * 100);
+  });
+  if (!pcts.length) return null;
+  pcts.sort((a, b) => a - b);
+  const c = pcts.length >> 1;
+  return pcts.length % 2 ? pcts[c] : (pcts[c - 1] + pcts[c]) / 2;
+}
+/* 月間の部位行の下段（週平均＋成長%＋傾向チップ）。agg28 は直近28日の muscleAgg 結果 */
+function muscleStimulusHtml(mid, agg28) {
+  const avg = agg28.tot[mid] / 4;
+  let h = '<div class="mv-row" style="display:flex;align-items:center;flex-wrap:nowrap;margin-top:4px">' +
+    '<span style="white-space:nowrap"><span class="dt-u" style="margin-left:0">週平均</span> <span class="dt-v">' + fmtMuscleSets(avg) + '</span><span class="dt-u">セット</span></span>';
+  const gp = muscleGrowthPct(mid);
+  if (gp !== null) {
+    const r = Math.round(gp * 10) / 10;
+    const gs = r === 0 ? '±0%' : (r > 0 ? '+' + r.toFixed(1) + '%' : '−' + Math.abs(r).toFixed(1) + '%');
+    /* チップ判定は丸める前の値：+1%以上＝上昇傾向（金）／−1%以下＝下降傾向（赤）／間＝停滞（白） */
+    const gc = gp >= 1 ? 'up' : (gp <= -1 ? 'down' : 'same');
+    const gt = gp >= 1 ? '上昇傾向' : (gp <= -1 ? '下降傾向' : '停滞');
+    h += '<span style="margin-left:10px;white-space:nowrap"><span class="dt-u" style="margin-left:0">成長</span> <span class="dt-v">' + gs + '</span></span>' +
+      '<span style="margin-left:8px"><span class="an-bd ' + gc + '">' + gt + '</span></span>';
+  }
+  return h + '</div>';
+}
 /* 部位別ブロックのグループ分けは、見ている分割の定義（musGroups）から引く（PPL の表は従来の MUS_GROUPS と完全一致）。
    並びは定義側で持つ：三角筋後部はPULLの先頭、三頭はPUSHの最後。MUSCLES 本体の順序は他の画面で使うので変えない。
    定義で部位リストが null の見出し（UL の OTHER）は「残りの部位全部」をこの関数で展開する */
-/* 部位別ブロックの部位行（1行目＝部位名だけ、2行目＝セット数・ラベル（チップ）・負荷量・比率（チップ）、3行目＝ゲージ。2行目の数字は17px（theme.css の .mus-grid .mv-row .dt-v）。月間もゲージ＋ラベルを付け、週間と見た目を統一。.mus-grid の中身だけ。未分類行は含まない） */
+/* 部位別ブロックの部位行（1行目＝部位名だけ、2行目＝今週／今月＋セット数・ラベル（チップ）・負荷量・比率（チップ）、3行目＝ゲージ、月間だけ4行目＝週平均＋成長%＋傾向チップ（v398）。2行目の数字は17px（theme.css の .mus-grid .mv-row .dt-v）。月間もゲージ＋ラベルを付け、週間と見た目を統一。.mus-grid の中身だけ。未分類行は含まない） */
 function muscleRowsHtml(agg, volAgg, prevVolAgg) {
   const wkMode = anPeriod !== 'month';
   /* 目安と物差し：週間は 10〜20／25満タン、月間は 40〜80／100満タン（目安帯はどちらも 40%〜80% の位置） */
   const lo = wkMode ? 10 : 40, hi = wkMode ? 20 : 80, scale = wkMode ? 25 : 100;
+  /* 月間の下段用：直近28日（今日含む）の有効セット数。週間では計算しない */
+  const agg28 = wkMode ? null : muscleAgg(d => d >= shiftDate(dstr(new Date()), -27) && d <= dstr(new Date()));
   let h = '';
   viewDef().musGroups.forEach(g => {
     /* 部位リストが null の見出し（OTHER）は「他の見出しに入らない残りの部位全部」（MUSCLES の順）。固定リストにすると、定義から漏れた部位がブロックから消えてしまうため */
@@ -850,6 +899,7 @@ function muscleRowsHtml(agg, volAgg, prevVolAgg) {
     const dtBtn = wkMode ? '' : '<button type="button" class="hm-dt mus-dt" data-an="musgraph" data-kind="mus" data-mid="' + m.id + '" aria-expanded="false" aria-label="' + m.name + 'の詳細">詳細<span class="hm-chev"></span></button>';
     h += '<div style="margin-bottom:8px" data-musrow="' + m.id + '"><div style="display:flex;justify-content:space-between;align-items:center"><span class="hm-lb" style="white-space:nowrap">' + m.name + '</span>' + dtBtn + '</div>' +
       '<div class="mv-row" style="display:flex;align-items:center;flex-wrap:nowrap;margin-top:2px">' +
+      '<span class="dt-u" style="margin-left:0;margin-right:6px;white-space:nowrap">' + (wkMode ? '今週' : '今月') + '</span>' +
       '<span style="white-space:nowrap"><span class="dt-v">' + fmtMuscleSets(v) + '</span><span class="dt-u">セット</span></span>' +
       '<span style="margin-left:8px">' + st + '</span>' +
       '<span style="margin-left:10px;white-space:nowrap"><span class="dt-v">' + nf(vol) + '</span><span class="dt-u">kg</span></span>' + ratio + '</div>';
@@ -857,6 +907,7 @@ function muscleRowsHtml(agg, volAgg, prevVolAgg) {
     h += '<div style="position:relative;height:6px;border-radius:3px;background:var(--line);margin-top:4px">' +
       '<div style="position:absolute;left:40%;width:40%;top:0;bottom:0;border-radius:3px;background:var(--band)"></div>' +
       '<div style="position:absolute;left:0;top:0;bottom:0;width:' + pct + '%;border-radius:3px;background:linear-gradient(90deg,var(--gold-lo),var(--gold-hi) 55%,var(--gold-hi-h))"></div></div>';
+    if (!wkMode) h += muscleStimulusHtml(m.id, agg28);
     if (!wkMode) h += '<div class="mus-g" hidden></div>';
     h += '</div>';
     });
@@ -7085,7 +7136,7 @@ function hiitFinish() {
 })();
 
 window.PPLTest = {
-  version: 'extras v99',
+  version: 'extras v100',
   dstr: dstr, fmtD: fmtD, trendOf: trendOf, seriesAll: seriesAll, maxWeightOf: maxWeightOf,
   volByDay: volByDay, trainIn: trainIn, cardioIn: cardioIn, cardioKcalPerMin: cardioKcalPerMin,
   achievements: achievements, profileStats: profileStats, shareCardData: shareCardData, pickShareCard: pickShareCard, /* 診断用：共有カード（v386） */
@@ -7095,13 +7146,14 @@ window.PPLTest = {
   sanitizeMuscle: (typeof sanitizeMuscle === 'function') ? sanitizeMuscle : null,
   muscleSuggest: muscleSuggest, muscleAgg: muscleAgg, muscleAggPeriod: muscleAggPeriod,
   muscleVolAgg: muscleVolAgg, muscleVolAggPeriod: muscleVolAggPeriod, muscleVolAggPrev: muscleVolAggPrev,
-  muscleBlockHtml: muscleBlockHtml, renderAnalysis: renderAnalysis,
+  muscleBlockHtml: muscleBlockHtml, muscleGrowthPct: muscleGrowthPct, renderAnalysis: renderAnalysis, /* 診断用：刺激量×種目成長（v398） */
   lineGraph: line, /* 診断用：グラフ下の線が1本だけか出力HTMLで確認（v397） */
   muscleUnsetNames: muscleUnsetNames, muscleCandText: muscleCandText, approveMuscle: approveMuscle, muscleRowHtml: muscleRowHtml, /* 診断用：1タップ承認（v395） */
   HELP_PAGES: HELP_PAGES, helpBtn: helpBtn, helpIndexHtml: helpIndexHtml, startGuideOn: startGuideOn, paintTopStart: paintTopStart, /* 診断用：初回案内（v385） */ achPageHtml: achPageHtml, aiPageHtml: aiPageHtml, /* 診断用：ページ別ヘルプ（v350） */
   muscleSessionVolSeries: muscleSessionVolSeries, musGraphHtml: musGraphHtml, grpGraphHtml: grpGraphHtml, partSessionVolSeries: partSessionVolSeries, monthGraphHtml: monthGraphHtml,
   anWeekSeries: anWeekSeries, anWeekGraphHtml: anWeekGraphHtml, anWeekInfoHtml: anWeekInfoHtml, anSeries: anSeries,
   getAnPeriod: function () { return anPeriod; },
+  setAnPeriod: function (p) { anPeriod = (p === 'month') ? 'month' : 'week'; }, /* 診断用：メモリだけ差し替える（保存はしない） */
   sanitizeWorkouts: (typeof sanitizeWorkouts === 'function') ? sanitizeWorkouts : null,
   sanitizeCardios: (typeof sanitizeCardios === 'function') ? sanitizeCardios : null,
   sanitizeHiitDays: (typeof sanitizeHiitDays === 'function') ? sanitizeHiitDays : null,

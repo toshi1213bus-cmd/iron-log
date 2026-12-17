@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v397';
+const APP_VER = 'v398';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 21365, hash: '2149014f1839' },
   { name: 'app-core.js', size: 102121, hash: 'f916364ca507' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras.js', size: 650294, hash: '0685a5b78af8' },
+  { name: 'extras.js', size: 654045, hash: '09d68a467b3b' },
   { name: 'theme.css', size: 205058, hash: '73103c3b1616' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: 'dece0c7b4f03' }
+  { name: 'sw.js', size: 7799, hash: 'b1726d4a0fcf' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -1518,6 +1518,57 @@ async function main() {
     return ty.length === 3 && ty.includes(114) && !ty.includes(120)
       && dy.length === 1 && dy[0] === 102
       && trend.includes('pt-hit') && detail.includes('pt-hit');
+  });
+  test('成長%の計算（4週前比・中央値）（v398）', () => {
+    /* 推定1RM＝重量×(1+10/30)。胸の主動筋3種目：+4%／+2.5%／−3.3% → 中央値+2.5% */
+    const ex = (id, name, off, w) => ({ id: id, name: name, dateStr: iso(off), setList: [{ weight: w, reps: 10 }] });
+    const md = { 'ベンチプレス': { chest: 1, triceps: 0.5 }, 'チェストプレス': { chest: 1 }, 'ダンベルフライ': { chest: 1 }, 'インクラインプレス': { chest: 1 }, 'ラットプルダウン': { lats: 1 } };
+    const base = [
+      ex('g1', 'ベンチプレス', -35, 75), ex('g2', 'ベンチプレス', -1, 78),
+      ex('g3', 'チェストプレス', -35, 60), ex('g4', 'チェストプレス', -2, 61.5),
+      ex('g5', 'ダンベルフライ', -35, 90), ex('g6', 'ダンベルフライ', -3, 87)
+    ];
+    T.swap({ workouts: base, cardios: [], dayPplMap: {}, goalsData: {}, weightData: [], muscleData: md });
+    let ok = Math.abs(T.muscleGrowthPct('chest') - 2.5) < 0.001;
+    /* 偶数個（+6.5%を足す）：真ん中2つ（+2.5と+4）の平均+3.25% */
+    T.swap({ workouts: base.concat([ex('g7', 'インクラインプレス', -35, 60), ex('g8', 'インクラインプレス', -1, 63.9)]), cardios: [], dayPplMap: {}, goalsData: {}, weightData: [], muscleData: md });
+    ok = ok && Math.abs(T.muscleGrowthPct('chest') - 3.25) < 0.001;
+    /* 材料不足は null：記録なしの背中、係数0.5しかない三頭、最新が15日前、相手が27日前しかない場合 */
+    T.swap({ workouts: [ex('g9', 'ベンチプレス', -50, 75), ex('g10', 'ベンチプレス', -15, 78)], cardios: [], dayPplMap: {}, goalsData: {}, weightData: [], muscleData: md });
+    ok = ok && T.muscleGrowthPct('chest') === null && T.muscleGrowthPct('lats') === null && T.muscleGrowthPct('triceps') === null;
+    T.swap({ workouts: [ex('g11', 'ベンチプレス', -28, 75), ex('g12', 'ベンチプレス', -1, 78)], cardios: [], dayPplMap: {}, goalsData: {}, weightData: [], muscleData: md });
+    ok = ok && T.muscleGrowthPct('chest') === null;
+    /* ちょうど28日前の相手・ちょうど14日前の最新は対象に入る */
+    T.swap({ workouts: [ex('g13', 'ベンチプレス', -42, 75), ex('g14', 'ベンチプレス', -14, 78)], cardios: [], dayPplMap: {}, goalsData: {}, weightData: [], muscleData: md });
+    ok = ok && Math.abs(T.muscleGrowthPct('chest') - 4) < 0.001;
+    T.swap({ ...fx, muscleData: {}, weightData: [] });
+    return ok;
+  });
+  test('月間行に週平均と成長、週間行には出ない（v398）', () => {
+    const ex = (id, name, off, w, n) => ({ id: id, name: name, dateStr: iso(off), setList: Array.from({ length: n || 1 }, () => ({ weight: w, reps: 10 })) });
+    const md = { 'ベンチプレス': { chest: 1 }, 'スクワット': { quads: 1 }, 'アームカール': { biceps: 1 } };
+    T.swap({
+      workouts: [
+        ex('s1', 'ベンチプレス', -35, 75), ex('s2', 'ベンチプレス', -1, 78, 8), /* 胸：成長+4%・直近28日8セット→週平均2 */
+        ex('s3', 'スクワット', -35, 90), ex('s4', 'スクワット', -1, 87), /* 脚：成長−3.3% */
+        ex('s5', 'アームカール', -35, 60), ex('s6', 'アームカール', -1, 60) /* 二頭：成長±0% */
+      ],
+      cardios: [], dayPplMap: {}, goalsData: {}, weightData: [], muscleData: md
+    });
+    T.setAnPeriod('month');
+    const mo = T.muscleBlockHtml();
+    let ok = mo.includes('今月') && mo.includes('週平均') && mo.includes('成長')
+      && mo.includes('+4.0%') && mo.includes('<span class="an-bd up">上昇傾向</span>')
+      && mo.includes('−3.3%') && mo.includes('<span class="an-bd down">下降傾向</span>')
+      && mo.includes('±0%') && mo.includes('<span class="an-bd same">停滞</span>');
+    /* 週平均の数字：胸は直近28日8セット÷4＝2セット */
+    const chestRow = mo.split('data-musrow="chest"')[1].split('data-musrow=')[0];
+    ok = ok && chestRow.includes('週平均</span> <span class="dt-v">2</span>');
+    T.setAnPeriod('week');
+    const wk = T.muscleBlockHtml();
+    ok = ok && wk.includes('今週') && !wk.includes('週平均') && !wk.includes('上昇傾向');
+    T.swap({ ...fx, muscleData: {}, weightData: [] });
+    return ok;
   });
   test('部位別負荷量の集計', () => {
     T.swap({
