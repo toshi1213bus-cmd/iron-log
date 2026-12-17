@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v393';
+const APP_VER = 'v394';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 21365, hash: '2149014f1839' },
   { name: 'app-core.js', size: 102121, hash: 'f916364ca507' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras.js', size: 642159, hash: '63efaca88e13' },
+  { name: 'extras.js', size: 642340, hash: '76a0be76410a' },
   { name: 'theme.css', size: 202251, hash: '43b406679302' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: 'e54fdeada497' }
+  { name: 'sw.js', size: 7799, hash: '1bf0ee304763' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -3114,6 +3114,20 @@ async function main() {
       r[1].g === 220 && r[1].date === iso(-2) &&
       r[2].name === 'チキンサラダ弁当' && r[2].p === null && r[2].g === 0 &&
       kana.length === 2 && T.mcHistSearch('チート').length === 0 && T.mcHistSearch('').length === 0;
+    T.swap({ ...fx, mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
+    return ok;
+  });
+  test('過去品目候補の同名上限（同名3件まで・新しい順・全体10件）', () => {
+    const days = {};
+    for (let i = 1; i <= 5; i++) days[iso(-i)] = [{ items: [{ name: 'サラダチキン', kcal: 100 + i, p: 20, f: 1, c: 1, g: 100 + i * 10, label: '' }] }];
+    days[iso(-6)] = [{ items: [{ name: 'サラダ弁当', kcal: 500, p: null, f: null, c: null, g: 0, label: '' }] }];
+    const meals = { presets: [], recipes: [], days: days };
+    T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {}, mealStore: meals, cheatDays: {} });
+    const r = T.mcHistSearch('サラダ');
+    const ok = r.length === 4 &&
+      r.filter(h => h.name === 'サラダチキン').length === 3 &&
+      r[0].g === 110 && r[1].g === 120 && r[2].g === 130 &&
+      r[3].name === 'サラダ弁当';
     T.swap({ ...fx, mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
     return ok;
   });

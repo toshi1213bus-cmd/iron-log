@@ -7153,8 +7153,10 @@ function mcHistSearch(q){
       }
     }
   }
+  const perName = {};
   return Array.from(byKey.values())
     .filter(h => !(h.key in hidden) || h.count > hidden[h.key])
+    .filter(h => { const n = mcNorm(h.name); perName[n] = (perName[n] || 0) + 1; return perName[n] <= 3; }) /* 同名は新しい順に3件まで（v394） */
     .slice(0, 10);
 }
 function mcHistSelect(h){
