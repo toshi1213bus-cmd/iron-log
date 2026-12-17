@@ -434,8 +434,8 @@ const HELP_PAGES = {
     ['注意', '分析は目安です。体調や疲労感を優先してください。']
   ] },
   settings: { title: '設定', sections: [
-    ['できること', 'バックアップの出力・復元と、各ページヘルプの目次があります。'],
-    ['操作方法', '「出力（JSON）」でバックアップファイルを作ります。復元はファイルを選ぶか、JSONを貼り付けて「復元実行」を押します。'],
+    ['できること', 'CSV出力、バックアップの出力・復元と、各ページヘルプの目次があります。'],
+    ['操作方法', 'CSV出力は、トレーニング／食事／身体データ／有酸素・HIITの記録を、表計算ソフトで開ける表のファイルで書き出します。記録を外で見るためのもので、復元には使えません。「出力（JSON）」でバックアップファイルを作ります。復元はファイルを選ぶか、JSONを貼り付けて「復元実行」を押します。'],
     ['数字の見方', 'スナップショットは毎日自動で作られる端末内の控えで、最大7日分残ります。クラウドは使いません。'],
     ['注意', '記録はブラウザ内に自動保存されますが、ブラウザのデータ削除や端末変更で消えます。JSONバックアップを端末の外にも残してください。復元すると現在の記録は置き換わります（復元前の控えは自動で残ります）。']
   ] }
@@ -7222,8 +7222,86 @@ function hiitFinish() {
   ['hiitWork', 'hiitRest', 'hiitRounds'].forEach(id => document.getElementById(id).addEventListener('input', hiitOnInput));
 })();
 
+/* ===== CSV出力（v408）：記録を種類ごとの表で書き出す。読むだけで保存形式・計算は触らない。
+   Excelで日本語が化けないようBOM付きUTF-8。カンマ・引用符・改行は引用符で逃がし、
+   表計算ソフトで式として動く先頭文字（= + - @）は ' を付けて文字として出す ===== */
+function csvCell(v) {
+  if (v === null || v === undefined) return '';
+  if (typeof v === 'number') return isFinite(v) ? String(v) : '';
+  let s = String(v);
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+function csvTextOf(rows) {
+  return '\uFEFF' + rows.map(r => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
+}
+const csvNum = v => (typeof v === 'number' && isFinite(v)) ? v : null; /* 不明（null）は空欄。0とは区別する */
+function csvRows(kind) {
+  if (kind === 'training') {
+    const rows = [['日付', '部位', '種目', 'セット', '重量kg', '回数']];
+    workouts.slice().sort((a, b) => a.dateStr < b.dateStr ? -1 : a.dateStr > b.dateStr ? 1 : 0).forEach(w => {
+      (w.setList || []).forEach((s, i) => rows.push([w.dateStr, dayPplMap[w.dateStr] || '', w.name, i + 1, csvNum(s.weight), csvNum(s.reps)]));
+    });
+    return rows;
+  }
+  if (kind === 'meal') {
+    const rows = [['日付', '区分', '食品名', 'グラム', 'kcal', 'P', 'F', 'C']];
+    const days = (mealStore && mealStore.days) || {};
+    Object.keys(days).sort().forEach(d => (days[d] || []).forEach(m => (m.items || []).forEach(it =>
+      rows.push([d, '食事', it.name, it.g > 0 ? it.g : null, csvNum(it.kcal), csvNum(it.p), csvNum(it.f), csvNum(it.c)]))));
+    const sdays = (suppStore && suppStore.days) || {};
+    Object.keys(sdays).sort().forEach(d => (sdays[d] || []).forEach(m => (m.items || []).forEach(it =>
+      rows.push([d, 'サプリ', it.name, it.g > 0 ? it.g : null, null, null, null, null])))); /* サプリはkcal・PFCを品目に持たない */
+    rows.splice(1, rows.length - 1, ...rows.slice(1).sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+    return rows;
+  }
+  if (kind === 'body') {
+    const rows = [['日付', '体重kg', '睡眠時間', '疲労感']];
+    const byDay = {};
+    (weightData || []).forEach(x => { (byDay[x.d] = byDay[x.d] || {}).kg = csvNum(x.kg); });
+    (sleepData || []).forEach(x => { (byDay[x.d] = byDay[x.d] || {}).h = csvNum(x.h); });
+    (fatigueData || []).forEach(x => { (byDay[x.d] = byDay[x.d] || {}).f = ['なし', '少し', '強い'][x.f] || null; });
+    Object.keys(byDay).sort().forEach(d => rows.push([d, byDay[d].kg, byDay[d].h, byDay[d].f]));
+    return rows;
+  }
+  /* cardio：有酸素とHIITを1回1行。HIITはkcalに換算しない決まりなので消費kcalは空欄 */
+  const rows = [['日付', '種類', '名前', '時間分', '消費kcal']];
+  const list = [];
+  (cardios || []).forEach(c => list.push([c.dateStr, '有酸素', cardioLabelOf(cardioKindOf(c)), csvNum(c.minutes),
+    Math.round(c.minutes * cardioKcalPerMin(cardioKindOf(c)))]));
+  (hiitDays || []).forEach(e => {
+    const sec = (typeof hiitSeconds === 'function') ? hiitSeconds(e) : null;
+    list.push([e.d, 'HIIT', e.name || '', sec === null ? null : Math.round(sec / 6) / 10, null]);
+  });
+  list.sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
+  return rows.concat(list);
+}
+function csvFileName(kind) { return 'gorilla-' + kind + '-' + todayStr() + '.csv'; }
+async function exportCsv(kind) {
+  if (!['training', 'meal', 'body', 'cardio'].includes(kind)) return;
+  const fileName = csvFileName(kind);
+  const text = csvTextOf(csvRows(kind));
+  try {
+    /* 共有シートはボタンを押した直後にしか開けないため、ここまでawaitを置かない（バックアップ出力と同じ） */
+    if (typeof File === 'function' && navigator.canShare && navigator.share) {
+      const file = new File([text], fileName, { type: 'text/csv' });
+      if (navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file], title: fileName }); return; }
+        catch (e) { if (e && e.name === 'AbortError') return; }
+      }
+    }
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/csv' }));
+    const a = document.createElement('a');
+    a.href = url; a.download = fileName;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  } catch (e) { console.log(e); }
+}
+window.exportCsv = exportCsv;
+
 window.PPLTest = {
-  version: 'extras v109',
+  version: 'extras v110',
+  csvRows: csvRows, csvTextOf: csvTextOf, csvFileName: csvFileName, /* 診断用：CSV出力（v408） */
   dstr: dstr, fmtD: fmtD, trendOf: trendOf, seriesAll: seriesAll, maxWeightOf: maxWeightOf,
   volByDay: volByDay, trainIn: trainIn, cardioIn: cardioIn, cardioKcalPerMin: cardioKcalPerMin,
   achievements: achievements, profileStats: profileStats, shareCardData: shareCardData, pickShareCard: pickShareCard, /* 診断用：共有カード（v386） */
@@ -7279,12 +7357,13 @@ window.PPLTest = {
   sanitizeWeightLog: (typeof sanitizeWeightLog === 'function') ? sanitizeWeightLog : null,
   data: function () { return { workouts: workouts, cardios: cardios, dayPplMap: dayPplMap, restDays: restDays, cheatDays: cheatDays, hiitDays: hiitDays, goalsData: goalsData, muscleData: muscleData, bodyData: bodyData, weightData: weightData, sleepData: sleepData }; },
   swap: function (fx) {
-    const keep = { w: workouts, c: cardios, p: dayPplMap, g: goalsData, m: muscleData, b: bodyData, wt: weightData, sl: sleepData, h: hiitDays, ms: mealStore, ss: suppStore, rd: restDays, cd: cheatDays, tpl: tplData, menu: menuData };
+    const keep = { w: workouts, c: cardios, p: dayPplMap, g: goalsData, m: muscleData, b: bodyData, wt: weightData, sl: sleepData, ft: fatigueData, h: hiitDays, ms: mealStore, ss: suppStore, rd: restDays, cd: cheatDays, tpl: tplData, menu: menuData };
     workouts = fx.workouts || []; cardios = fx.cardios || []; dayPplMap = fx.dayPplMap || {}; goalsData = fx.goalsData || {}; restDays = fx.restDays || {};
     if (fx.muscleData !== undefined) muscleData = fx.muscleData;
     if (fx.bodyData !== undefined) bodyData = fx.bodyData;
     if (fx.weightData !== undefined) weightData = fx.weightData;
     if (fx.sleepData !== undefined) sleepData = fx.sleepData;
+    if (fx.fatigueData !== undefined) fatigueData = fx.fatigueData;
     if (fx.hiitDays !== undefined) hiitDays = fx.hiitDays;
     if (fx.mealStore !== undefined) mealStore = fx.mealStore;
     if (fx.suppStore !== undefined) suppStore = fx.suppStore;
@@ -7298,6 +7377,7 @@ window.PPLTest = {
     if (keep.b !== undefined) bodyData = keep.b;
     if (keep.wt !== undefined) weightData = keep.wt;
     if (keep.sl !== undefined) sleepData = keep.sl;
+    if (keep.ft !== undefined) fatigueData = keep.ft;
     if (keep.h !== undefined) hiitDays = keep.h;
     if (keep.ms !== undefined) mealStore = keep.ms;
     if (keep.ss !== undefined) suppStore = keep.ss;

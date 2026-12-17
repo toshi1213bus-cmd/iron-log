@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v407';
+const APP_VER = 'v408';
 const EXPECTED_FILES = [
-  { name: 'index.html', size: 21385, hash: '8b687ebabe60' },
+  { name: 'index.html', size: 22657, hash: '4e209f560643' },
   { name: 'app-core.js', size: 102282, hash: '83b44d4734f3' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras.js', size: 663999, hash: '98e7691ce039' },
+  { name: 'extras.js', size: 668999, hash: 'ca8dd1263f65' },
   { name: 'theme.css', size: 205848, hash: 'ce5bd861757f' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: '85aadd7ba744' }
+  { name: 'sw.js', size: 7799, hash: '742c2b55279d' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -2466,6 +2466,52 @@ async function main() {
     return true;
   });
   /* 初回案内拡張（v407）：3点＋空表示。記録状態から導出、既存ユーザーに出ない */
+  test('CSV出力（v408）', () => {
+    const empty = { workouts: [], cardios: [], hiitDays: [], dayPplMap: {}, goalsData: {}, bodyData: {}, weightData: [], sleepData: [], fatigueData: [], muscleData: {},
+      mealStore: { presets: [], recipes: [], days: {} }, suppStore: { presets: [], days: {} } };
+    const keep = T.swap(empty);
+    /* ゼロ件：見出し行だけ＋BOM */
+    ['training', 'meal', 'body', 'cardio'].forEach(k => {
+      const t = T.csvTextOf(T.csvRows(k));
+      if (t.charCodeAt(0) !== 0xFEFF) throw new Error(k + ': BOMがありません');
+      if (t.slice(1).trim().includes('\n')) throw new Error(k + ': ゼロ件なのに行があります');
+    });
+    if (!/^gorilla-training-\d{4}-\d{2}-\d{2}\.csv$/.test(T.csvFileName('training'))) throw new Error('ファイル名が違います: ' + T.csvFileName('training'));
+    /* 実データ形での生成＋エスケープ（カンマ・引用符・改行・式の先頭） */
+    T.swap(Object.assign({}, empty, {
+      workouts: [{ id: 'c1', name: 'ベンチ,プレス"x"\n改行', dateStr: iso(-1), setList: [{ weight: 60, reps: 10 }, { weight: 62.5, reps: 8 }] },
+        { id: 'c2', name: '=式', dateStr: iso(0), setList: [{ weight: 20, reps: 5 }] }],
+      dayPplMap: { [iso(-1)]: 'PUSH' },
+      mealStore: { presets: [], recipes: [], days: { [iso(0)]: [{ items: [{ name: 'ご飯', kcal: 252, p: 3.8, f: 0.5, c: 55.7, g: 150 }, { name: '不明品', kcal: 100, p: null, f: null, c: null, g: 0 }] }] } },
+      suppStore: { presets: [], days: { [iso(0)]: [{ items: [{ name: 'ビタミン', g: 1 }] }] } },
+      weightData: [{ d: iso(0), kg: 70.5 }], sleepData: [{ d: iso(0), h: 7.5 }], fatigueData: [{ d: iso(0), f: 1 }, { d: iso(-1), f: 2 }],
+      cardios: [{ id: 'k1', minutes: 30, dateStr: iso(-1), kind: 'run' }],
+      hiitDays: [{ d: iso(0), name: 'タバタ', w: 20, r: 10, n: 8 }]
+    }));
+    const tr = T.csvTextOf(T.csvRows('training'));
+    if (!tr.includes('日付,部位,種目,セット,重量kg,回数')) throw new Error('トレーニング見出しが違います');
+    if (!tr.includes(iso(-1) + ',PUSH,"ベンチ,プレス""x""\n改行",1,60,10')) throw new Error('トレーニング行・エスケープが違います: ' + tr);
+    if (!tr.includes(iso(0) + ",,'=式,1,20,5")) throw new Error('部位なし・式の先頭の逃がしが違います: ' + tr);
+    const ml = T.csvTextOf(T.csvRows('meal'));
+    if (!ml.includes(iso(0) + ',食事,ご飯,150,252,3.8,0.5,55.7')) throw new Error('食事行が違います: ' + ml);
+    if (!ml.includes(iso(0) + ',食事,不明品,,100,,,')) throw new Error('不明項目が空欄になっていません: ' + ml);
+    if (!ml.includes(iso(0) + ',サプリ,ビタミン,1,,,,')) throw new Error('サプリ行が違います: ' + ml);
+    const bd = T.csvTextOf(T.csvRows('body'));
+    if (!bd.includes(iso(0) + ',70.5,7.5,少し')) throw new Error('身体データ行が違います: ' + bd);
+    if (!bd.includes(iso(-1) + ',,,強い')) throw new Error('疲労感だけの日が違います: ' + bd);
+    const cd = T.csvTextOf(T.csvRows('cardio'));
+    if (!cd.includes(iso(-1) + ',有酸素,ラン,30,')) throw new Error('有酸素行が違います: ' + cd);
+    if (!cd.includes(iso(0) + ',HIIT,タバタ,3.8,')) throw new Error('HIIT行（時間・kcal空欄）が違います: ' + cd);
+    /* 設定ページ：CSV出力見出しがバックアップ見出しの上、ボタン4つ */
+    const setPage = W.document.getElementById('setPage');
+    const heads = [...setPage.querySelectorAll('h2')].map(h => h.textContent.trim());
+    if (!(heads.indexOf('CSV出力') >= 0 && heads.indexOf('CSV出力') < heads.indexOf('バックアップ出力/復元'))) throw new Error('見出しの並びが違います: ' + heads.join('/'));
+    const btns = [...setPage.querySelectorAll('button')].filter(b => (b.getAttribute('onclick') || '').includes('exportCsv'));
+    if (btns.length !== 4) throw new Error('CSVボタンが4つありません: ' + btns.length);
+    if (!JSON.stringify(T.HELP_PAGES.settings).includes('CSV出力は、トレーニング／食事／身体データ／有酸素・HIIT')) throw new Error('設定ヘルプにCSV説明がありません');
+    T.restore(keep);
+    return true;
+  });
   test('初回案内の拡張（v407）', () => {
     const doc = W.document;
     const empty = { workouts: [], cardios: [], dayPplMap: {}, goalsData: {}, bodyData: {}, weightData: [], muscleData: {},

@@ -172,7 +172,22 @@
   <div class="dt-head"><div class="dt-ttl"><span class="pg-h">SETTINGS</span><button type="button" class="pg-help" data-help="settings" aria-label="設定のヘルプ" onclick="showHelp('settings')">ヘルプ</button></div><button type="button" class="dt-x" onclick="leaveSetPage()" aria-label="閉じる">✕</button></div>
   <div class="dt-body">
 <div class="bg-gray-800 border border-gray-700 rounded-2xl p-3.5 space-y-3">
-      <h2 class="text-sm font-semibold text-orange-400 uppercase tracking-wider">バックアップ出力/復元</h2>
+      <h2 class="text-sm font-semibold text-orange-400 uppercase tracking-wider">CSV出力</h2>
+      <div class="pt-1 space-y-2">
+        <button type="button" onclick="exportCsv('training')" aria-label="トレーニング記録をCSV出力" class="w-full bg-gray-900 hover:bg-gray-700 text-gray-200 py-3 rounded-xl border border-gray-700 text-xs font-bold transition">
+          トレーニング
+        </button>
+        <button type="button" onclick="exportCsv('meal')" aria-label="食事記録をCSV出力" class="w-full bg-gray-900 hover:bg-gray-700 text-gray-200 py-3 rounded-xl border border-gray-700 text-xs font-bold transition">
+          食事
+        </button>
+        <button type="button" onclick="exportCsv('body')" aria-label="身体データをCSV出力" class="w-full bg-gray-900 hover:bg-gray-700 text-gray-200 py-3 rounded-xl border border-gray-700 text-xs font-bold transition">
+          身体データ
+        </button>
+        <button type="button" onclick="exportCsv('cardio')" aria-label="有酸素・HIIT記録をCSV出力" class="w-full bg-gray-900 hover:bg-gray-700 text-gray-200 py-3 rounded-xl border border-gray-700 text-xs font-bold transition">
+          有酸素・HIIT
+        </button>
+      </div>
+      <h2 class="text-sm font-semibold text-orange-400 uppercase tracking-wider pt-3 border-t border-gray-700">バックアップ出力/復元</h2>
       <div class="pt-1">
         <button type="button" onclick="exportData()" class="w-full bg-gray-900 hover:bg-gray-700 text-gray-200 py-3 rounded-xl border border-gray-700 text-xs font-bold transition">
           出力 (JSON)
