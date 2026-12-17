@@ -406,7 +406,7 @@ const HELP_PAGES = {
   meals: { title: '食事記録', sections: [
     ['できること', '食品名の候補（辞書486品目と過去の記録）から選ぶか、手入力で食事を記録できます。セット登録とマイレシピもここです。'],
     ['操作方法', '食品名を打つと候補が出ます。「履歴」と付いた候補は過去に記録した品目で、選ぶと記録した時のグラム・kcal・PFCがそのまま入ります（グラムを変えても計算し直しません）。履歴候補の右の✕を押すと候補から外れますが、過去の記録は消えません。同じ品目をまた記録すると候補に戻ります。辞書の候補を選ぶとkcalとPFCが入り、グラムを変えるとその量に合わせて計算し直します。手入力では、kcalだけでも記録できます。PFCは分かる分だけ入れてください（空欄は未入力として扱い、0にはしません）。PFCが全部入っていてkcalが空なら自動計算します（P×4・F×9・C×4）。kcalを手で入れた場合はその値を優先し、PFCから計算したkcalが入力したkcalを超えた時だけ、上書きするか確認します。グラムは空でも記録できます。品目行をタップすると入力欄に読み込まれてPFCなどを直せます。「変更を反映」でその品目だけ差し替わるので、kcalだけ記録した品目も後からPFCを埋められます。記録枠の編集では、反映した後に「更新」を押すと保存されます。'],
-    ['マイレシピ', '食事ページ上部の「マイレシピ」で、材料の総量を集めて「完了」を押すと、そのまま一覧に入って登録できます。名前は一覧で名前をタップすると入力枠になり、離れると保存されます（10文字まで）。行をタップして開くと完成重量を入れて「保存」できます。完成重量は任意で、空にすると材料の合計で100gあたりに換算します。名前も完成重量も空のままでも、ホームのマイレシピ一覧から食べた量をグラムで入れて記録できます。材料のPFCとグラムが全部そろっていないと登録できません。家族分の材料の総量で登録しておけば、自分の取り分け分だけグラムで記録できます。記録した栄養値はその時点で固定され、後でレシピを直しても過去の記録は変わりません。'],
+    ['マイレシピ', '食事ページ上部の「マイレシピ」で、材料の総量を集めて「完了」を押すと、そのまま一覧に入って登録できます。名前は一覧で名前をタップすると入力枠になり、離れると保存されます（10文字まで）。行をタップして開くと完成重量を入れて「保存」できます。保存すると閉じて、名前の横に完成重量が出ます。完成重量は任意で、空にすると材料の合計で100gあたりに換算します。名前も完成重量も空のままでも、ホームのマイレシピ一覧から食べた量をグラムで入れて記録できます。材料のPFCとグラムが全部そろっていないと登録できません。家族分の材料の総量で登録しておけば、自分の取り分け分だけグラムで記録できます。記録した栄養値はその時点で固定され、後でレシピを直しても過去の記録は変わりません。'],
     ['注意', '「目安」と付いた食品は推定値です。手入力の材料を含む料理は、微量栄養素が一部不明として扱われます。PFC未入力のある日は、PFCの平均やトレ日・休息日の比較には入れません（kcalの平均と実TDEEには入ります）。記録の修正・削除は、トップのカレンダーで日付をタップしてください。']
   ] },
   supp: { title: 'サプリ', sections: [
@@ -2971,7 +2971,8 @@ window.mealRecipeNameEditStart = function (ri) {
 };
 window.mealRecipeNameSave = function (ri) { if (mealRecipeNameEdit !== ri) return; mealRecipeNameCommit(ri); renderMeal(); };
 /* 開いた中の完成重量の保存（v404）。完了で一覧に入った時点で登録済みで、
-   保存は完成重量の確定用（記録できるかどうかには関係しない）。ボタンは開いたらいつも出す */
+   保存は完成重量の確定用（記録できるかどうかには関係しない）。ボタンは開いたらいつも出す。
+   保存したらアコーディオンを閉じ、名前の横に総量グラムを表示する（v405） */
 window.mealRecipeFinInput = function (ri, el) { mealRecipeFinDrafts[ri] = el.value; };
 window.mealRecipeSave = function (ri) {
   const r = mealRecipes()[ri];
@@ -2985,6 +2986,7 @@ window.mealRecipeSave = function (ri) {
   if (!mealMut(() => { mealStore.recipes[ri] = recipe; })) return;
   delete mealRecipeFinDrafts[ri];
   closePad();
+  mealRecipeOpen = -1; /* 保存したら閉じる（v405） */
   hubRecipeOpen = -1; hubRecipeGram = '';
   renderMeal();
 };
@@ -3038,6 +3040,7 @@ function mealRecipesHtml() {
       '<span class="ml-no">' + (ri + 1) + '</span>' +
       (r.name ? '<span class="ml-pname ml-nametap mr-hname" onclick="event.stopPropagation();mealRecipeNameEditStart(' + ri + ')">' + escapeHtml(r.name) + '</span>'
               : '<span class="ml-nametap empty" onclick="event.stopPropagation();mealRecipeNameEditStart(' + ri + ')">名前をつける</span>') +
+      (r.finishedG ? '<span class="ml-fa mr-fing">' + mlFmt(r.finishedG) + 'g</span>' : '') + /* 総量は表示だけ（v405。タップは行タップ開閉に任せる） */
       '<span class="ml-mk mr-mk"><b>' + mlFmt(r.per100.kcal) + '</b> kcal<span class="mr-per">/100g</span></span>' +
       '<button type="button" class="ex-edit" onclick="mealRecipeEditStart(' + ri + ')">編集</button>' +
       '<button type="button" class="ml-icobtn" onclick="mealRecipeDelete(' + ri + ')" aria-label="マイレシピを削除">✕</button>' +
@@ -4127,7 +4130,19 @@ function openPad(el) {
   syncPad();
   setTimeout(() => {
     if (padInput !== el) return;
-    if (padEl.classList.contains('np-inline')) { const mb = document.getElementById('mealBody'); if (mb) mb.scrollBy({ top: padEl.getBoundingClientRect().bottom - mb.getBoundingClientRect().bottom + 104, behavior: 'smooth' }); } /* 下タブの分だけ余分に送る */
+    if (padEl.classList.contains('np-inline')) {
+      /* テンキー全体が下バー（中央の丸のはみ出し分まで）に隠れない所まで送る（v405）。
+         食事タブは #mealBody の中、ホームは文書全体がスクロールする */
+      const nav = [document.getElementById('mealNav'), navEl].find(n => n && getComputedStyle(n).display !== 'none');
+      let limit = window.innerHeight;
+      if (nav) {
+        limit = nav.getBoundingClientRect().top;
+        const c = nav.querySelector('.nav-c');
+        if (c) limit = Math.min(limit, c.getBoundingClientRect().top);
+      }
+      const dy = padEl.getBoundingClientRect().bottom - (limit - 8);
+      if (dy > 0) (el.closest('#mealBody') || window).scrollBy({ top: dy, behavior: 'smooth' });
+    }
     else if (el.scrollIntoView) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }, 30);
 }
@@ -7188,7 +7203,7 @@ function hiitFinish() {
 })();
 
 window.PPLTest = {
-  version: 'extras v106',
+  version: 'extras v107',
   dstr: dstr, fmtD: fmtD, trendOf: trendOf, seriesAll: seriesAll, maxWeightOf: maxWeightOf,
   volByDay: volByDay, trainIn: trainIn, cardioIn: cardioIn, cardioKcalPerMin: cardioKcalPerMin,
   achievements: achievements, profileStats: profileStats, shareCardData: shareCardData, pickShareCard: pickShareCard, /* 診断用：共有カード（v386） */
