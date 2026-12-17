@@ -7180,7 +7180,7 @@ function hiitFinish() {
 })();
 
 window.PPLTest = {
-  version: 'extras v104',
+  version: 'extras v105',
   dstr: dstr, fmtD: fmtD, trendOf: trendOf, seriesAll: seriesAll, maxWeightOf: maxWeightOf,
   volByDay: volByDay, trainIn: trainIn, cardioIn: cardioIn, cardioKcalPerMin: cardioKcalPerMin,
   achievements: achievements, profileStats: profileStats, shareCardData: shareCardData, pickShareCard: pickShareCard, /* 診断用：共有カード（v386） */
@@ -7502,10 +7502,7 @@ document.addEventListener('input', e => {
     if (!q){ const el = document.getElementById('mealCand'); if (el) el.innerHTML = ''; return; }
     mcRenderForQuery(q);
   } else if (t.id === 'mealG'){
-    if (mcLinked) {
-      if (t.value === '') mcLinked = false; /* グラムを空にしたら連動解除。表示中のkcal・PFCをそのまま品目の値とする（v381） */
-      else mcFill();
-    }
+    if (mcLinked && t.value !== '') mcFill(); /* グラムを空にしても連動は切らない（v403）。空の間はkcal・PFCをそのまま置き、入れ直したら計算し直す。空のまま追加・記録すれば表示中の値が品目の値になる */
   } else if (t.id === 'mealKcal'){
     t.dataset.manual = '1'; /* 手入力kcalの印（上書き確認はこの時だけ出す） */
     if (mcLinked) mcLinked = false; /* kcalを手直ししたら連動を切る */

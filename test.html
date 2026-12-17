@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v402';
+const APP_VER = 'v403';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 21365, hash: '2149014f1839' },
   { name: 'app-core.js', size: 102282, hash: '83b44d4734f3' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras.js', size: 658780, hash: '6f68a0c28b9f' },
+  { name: 'extras.js', size: 658843, hash: 'e384d3bd2d66' },
   { name: 'theme.css', size: 206191, hash: 'db53ad778437' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: 'b221d8c15c8f' }
+  { name: 'sw.js', size: 7799, hash: '084dcdc5b6ea' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -3394,6 +3394,32 @@ async function main() {
     ok = ok && !!undoBtn;
     if (undoBtn) undoBtn.click();
     ok = ok && cand.querySelectorAll('.mc-hist').length === 2 && !meals.candHidden;
+    T.swap({ ...fx, mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
+    return ok;
+  });
+  test('辞書候補のグラム連動（消して空にしても切れず入れ直すと計算し直す・手直しで切れる）', () => {
+    T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {}, mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
+    W.enterMealMode('record');
+    W.mealTabMode('item');
+    const doc = W.document;
+    const setIn = (id, v) => { const e = doc.getElementById(id); e.value = v; e.dispatchEvent(new W.Event('input', { bubbles: true })); };
+    doc.getElementById('mealG').value = '';
+    setIn('mealName', 'マグロ');
+    const cand = doc.getElementById('mealCand');
+    cand.querySelector('.mc-phead').click();
+    cand.querySelector('.mc-child').click(); /* マグロ・赤身 生 115kcal P26.4 F1.4 C0.1 /100g */
+    let ok = doc.getElementById('mealG').value === '100' && doc.getElementById('mealKcal').value === '115' &&
+      doc.getElementById('mealP').value === '26.4';
+    setIn('mealG', '10'); setIn('mealG', '1'); setIn('mealG', ''); /* ⌫で消す途中の1gで1kcalになり、空でも連動は切れない */
+    ok = ok && doc.getElementById('mealKcal').value === '1';
+    setIn('mealG', '2'); setIn('mealG', '20'); setIn('mealG', '200');
+    ok = ok && doc.getElementById('mealKcal').value === '230' && doc.getElementById('mealP').value === '52.8' &&
+      doc.getElementById('mealF').value === '2.8' && doc.getElementById('mealC').value === '0.2';
+    setIn('mealG', ''); setIn('mealG', '50'); /* Cクリア相当から入れ直しても計算し直す */
+    ok = ok && doc.getElementById('mealKcal').value === '58' && doc.getElementById('mealP').value === '13.2';
+    setIn('mealP', '10'); /* PFC手直しで連動が切れる現行維持 */
+    setIn('mealG', '100');
+    ok = ok && doc.getElementById('mealP').value === '10' && doc.getElementById('mealKcal').value === '58';
     T.swap({ ...fx, mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
     return ok;
   });
