@@ -882,7 +882,7 @@ function muscleRowsHtml(agg, volAgg, prevVolAgg) {
     }
     if (!mids.length) return; /* 展開後に部位が0件の見出しはブロックごと出さない（FB の OTHER は FULL が全部位を含むため残りが無い） */
     const grpBtn = wkMode ? '' : '<button type="button" class="hm-dt mus-dt" data-an="musgraph" data-kind="grp" data-mid="' + g[0] + '" aria-expanded="false" aria-label="' + dayLabel(g[0]) + 'の詳細">詳細<span class="hm-chev"></span></button>';
-    h += '<div class="mus-grp" data-musgrp="' + g[0] + '"><div class="mus-grp-hd"><span class="an-t">' + dayLabel(g[0]) + '</span>' + grpBtn + '</div>' + (wkMode ? '' : '<div class="mus-g" hidden></div>') + '</div>';
+    h += '<div class="mus-grp" data-musgrp="' + g[0] + '"><div class="mus-grp-hd"' + (wkMode ? '' : ' data-an="musgraph" data-kind="grp" data-mid="' + g[0] + '"') + '><span class="an-t">' + dayLabel(g[0]) + '</span>' + grpBtn + '</div>' + (wkMode ? '' : '<div class="mus-g" hidden></div>') + '</div>'; /* v411：見出し行全体タップ（詳細ボタンは内側なので二重発火しない） */
     mids.forEach(mid => { const m = MUSCLES.find(x => x.id === mid); if (!m) return;
     const v = agg.tot[m.id];
     const vol = volAgg.tot[m.id], pv = prevVolAgg.tot[m.id];
@@ -897,7 +897,7 @@ function muscleRowsHtml(agg, volAgg, prevVolAgg) {
       ratio = '<span style="margin-left:10px;white-space:nowrap"><span class="dt-u" style="margin-left:0">' + (wkMode ? '先週比' : '先月比') + '</span> <span class="an-bd ' + rc + '">' + rs + '</span></span>';
     }
     const dtBtn = wkMode ? '' : '<button type="button" class="hm-dt mus-dt" data-an="musgraph" data-kind="mus" data-mid="' + m.id + '" aria-expanded="false" aria-label="' + m.name + 'の詳細">詳細<span class="hm-chev"></span></button>';
-    h += '<div style="margin-bottom:16px" data-musrow="' + m.id + '"><div style="display:flex;justify-content:space-between;align-items:center"><span class="hm-lb mus-name" style="white-space:nowrap">' + m.name + '</span>' + dtBtn + '</div>' /* v400：塊と塊の間を広げ、部位名は藤紫（theme.css .mus-name） */;
+    h += '<div data-musrow="' + m.id + '"><div class="mus-hdwrap"' + (wkMode ? '' : ' data-an="musgraph" data-kind="mus" data-mid="' + m.id + '"') + '><div style="display:flex;justify-content:space-between;align-items:center"><span class="hm-lb mus-name" style="white-space:nowrap">' + m.name + '</span>' + dtBtn + '</div>' /* v400：塊と塊の間を広げ、部位名は藤紫（theme.css .mus-name）。v411：見出し塊を包んで全体タップ＋開いた時の膜の範囲にする（グラフは包みの外） */;
     if (!wkMode) h += muscleStimulusHtml(m.id, agg28);
     h += '<div class="mv-row" style="display:flex;align-items:center;flex-wrap:nowrap;margin-top:' + (wkMode ? 2 : 0) + 'px">' + /* v400：月間は週平均行との見た目を9pxに（週間は現行2pxで9px前後） */
       '<span class="dt-u" style="margin-left:0;margin-right:6px;white-space:nowrap">' + (wkMode ? '今週' : '今月') + '</span>' +
@@ -908,6 +908,7 @@ function muscleRowsHtml(agg, volAgg, prevVolAgg) {
     h += '<div style="position:relative;height:6px;border-radius:3px;background:var(--line);margin-top:4px">' +
       '<div style="position:absolute;left:40%;width:40%;top:0;bottom:0;border-radius:3px;background:var(--band)"></div>' +
       '<div style="position:absolute;left:0;top:0;bottom:0;width:' + pct + '%;border-radius:3px;background:linear-gradient(90deg,var(--gold-lo),var(--gold-hi) 55%,var(--gold-hi-h))"></div></div>';
+    h += '</div>'; /* v411：見出し塊（.mus-hdwrap）の終わり。グラフは包みの外で、タップしても閉じない */
     if (!wkMode) h += '<div class="mus-g" hidden></div>';
     h += '</div>';
     });
@@ -1018,7 +1019,7 @@ function toggleMusGraph(b) {
     const bx = w2.querySelector('.mus-g');
     if (bx) { bx.hidden = true; bx.innerHTML = ''; }
     w2.classList.remove('mus-open');
-    const bt = w2.querySelector('[data-an="musgraph"]');
+    const bt = w2.querySelector('button[data-an="musgraph"]');
     if (bt) bt.setAttribute('aria-expanded', 'false');
   });
   musOpen = null;
@@ -1026,7 +1027,8 @@ function toggleMusGraph(b) {
   box.innerHTML = b.dataset.kind === 'grp' ? grpGraphHtml(b.dataset.mid) : musGraphHtml(b.dataset.mid);
   box.hidden = false;
   wrap.classList.add('mus-open');
-  b.setAttribute('aria-expanded', 'true');
+  const btn = wrap.querySelector('button[data-an="musgraph"]'); /* v411：全体タップでも aria-expanded は詳細ボタンに付ける */
+  if (btn) btn.setAttribute('aria-expanded', 'true');
   musOpen = key;
 }
 /* 未分類の中身（v395）：未設定の種目を期間関係なく全部出し、候補をその場で承認できる。

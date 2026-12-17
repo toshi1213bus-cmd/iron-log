@@ -1891,3 +1891,62 @@ body.at-top { overflow: visible; padding-bottom: calc(84px + env(safe-area-inset
 
 /* v390: 文字間隔・行間・余白をトップ基準に統一。p-3.5（14px）の器は上下だけ8px（左右14px維持、カレンダーの !important 詰めが優先） */
 body .p-3\.5 { padding-top: 8px; padding-bottom: 8px; }
+
+/* ===== 開いている見出しの縦線＋薄金膜（v411）：編集中品目行（.ml-item.editing）と同値。
+   一段目・二段目とも見出しだけに貼り、中身には敷かない。線は中身まで通さない。
+   段差は箱の左端で作り、文字位置は負マージン＋同量パディングで現行のまま ===== */
+.ml-card.ml-pcard.open > .ml-hd,
+.ml-card.ml-pcard:has(> .ml-bd.show) > .ml-hd,
+.hub-hist:has(> .hub-histbd.show) > .hub-histhd,
+.hub-ent:has(+ .hub-entbd.show),
+.hm-ex.open > .hm-exh,
+.hm-ex.open > .hm-mini,
+.hm-past .dt-day:has(> .dt-sets:not(.hidden)) > .dt-dh,
+#daySheet [data-id]:has(> .ex-content:not(.hidden)) > div:first-child,
+#daySheet [data-mid]:has(> .ex-content:not(.hidden)) > div:first-child,
+#daySheet [data-sid]:has(> .ex-content:not(.hidden)) > div:first-child,
+[data-musrow].mus-open > .mus-hdwrap,
+[data-musgrp].mus-open > .mus-grp-hd {
+  background: rgba(var(--gold-rgb), .08);
+  box-shadow: inset 2px 0 0 var(--gold);
+}
+/* セット行・マイレシピ行：カードの左右余白（16px）まで膜を広げ、線は画面端に */
+.ml-card.ml-pcard.open > .ml-hd,
+.ml-card.ml-pcard:has(> .ml-bd.show) > .ml-hd {
+  margin-left: -16px; margin-right: -16px;
+  padding-left: 28px; padding-right: 28px;
+}
+/* トレーニング種目行：種目名＋前回の2行。上の余白まで膜を広げ、2行の間の8pxは
+   margin から padding に移して膜を切らさない（文字位置・高さは現行のまま） */
+.hm-ex.open > .hm-exh {
+  margin: -8px -14px 0;
+  padding: 8px 14px 0;
+}
+.hm-ex.open > .hm-mini {
+  margin: 0 -14px;
+  padding: 8px 14px 0 44px;
+}
+/* 日シートの記録行：シート端まで膜を広げ、上の余白（12px）まで含める */
+#daySheet [data-id]:has(> .ex-content:not(.hidden)) > div:first-child,
+#daySheet [data-mid]:has(> .ex-content:not(.hidden)) > div:first-child,
+#daySheet [data-sid]:has(> .ex-content:not(.hidden)) > div:first-child {
+  margin: -12px -14px 0;
+  padding: 12px 14px 0;
+}
+/* 分析の部位ブロック・グループ見出し：カード端まで膜を広げる（グラフは対象外） */
+[data-musrow].mus-open > .mus-hdwrap,
+[data-musgrp].mus-open > .mus-grp-hd {
+  margin-left: -16px; margin-right: -16px;
+  padding-left: 16px; padding-right: 16px;
+}
+/* 部位ブロックの仕切り線（v411）：先頭ブロック（グループ見出しの直後）は線なし、
+   2つ目以降に上線。既存の16px空きの中で線を中央に置き、文字位置は変えない */
+.mus-grid > [data-musrow] { margin-bottom: 16px; }
+.mus-grid > [data-musrow] + [data-musrow] {
+  border-top: 1px solid var(--line);
+  margin-top: -8px;
+  padding-top: 8px;
+}
+/* 部位ブロック全体タップ（月間だけ。週間はグラフ枠自体が無いので無反応のまま） */
+[data-musrow]:has(> .mus-g) > .mus-hdwrap,
+[data-musgrp]:has(> .mus-g) > .mus-grp-hd { cursor: pointer; }

@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v410';
+const APP_VER = 'v411';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 22657, hash: '4e209f560643' },
   { name: 'app-core.js', size: 102598, hash: '05e3ea7e305e' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras.js', size: 675087, hash: 'c0c570050534' },
-  { name: 'theme.css', size: 207215, hash: '58efb9362a25' },
+  { name: 'extras.js', size: 675771, hash: '530f31003e33' },
+  { name: 'theme.css', size: 210155, hash: 'e937558dea6f' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: '64312bbe7f1d' }
+  { name: 'sw.js', size: 7799, hash: 'c5de8c6dce09' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -523,7 +523,7 @@ async function main() {
   test('部位別ブロックで空の見出しを出さない（FB）', () => {
     /* FB は FULL が全部位を含むため OTHER の展開結果が0件になり、見出しごと出ない（部位行は FULL の16件）。
        PPL／UL では空になる見出しは無く、従来どおり全見出しが出る */
-    const heads = h => Array.from(h.matchAll(/<div class="mus-grp" data-musgrp="[^"]+"><div class="mus-grp-hd"><span class="an-t">([^<]+)<\/span>/g)).map(m => m[1]);
+    const heads = h => Array.from(h.matchAll(/<div class="mus-grp" data-musgrp="[^"]+"><div class="mus-grp-hd"[^>]*><span class="an-t">([^<]+)<\/span>/g)).map(m => m[1]);
     T.setViewSplit('FB');
     const musF = T.muscleBlockHtml();
     const okFb = eq(heads(musF), ['FULL']) && (musF.match(/data-musrow=/g) || []).length === 16;
@@ -655,7 +655,7 @@ async function main() {
     return okTop && okSub && okBig && okChips && okFlush;
   });
   test('部位別ブロックの5見出し（BRO）', () => {
-    const heads = h => Array.from(h.matchAll(/<div class="mus-grp" data-musgrp="[^"]+"><div class="mus-grp-hd"><span class="an-t">([^<]+)<\/span>/g)).map(m => m[1]);
+    const heads = h => Array.from(h.matchAll(/<div class="mus-grp" data-musgrp="[^"]+"><div class="mus-grp-hd"[^>]*><span class="an-t">([^<]+)<\/span>/g)).map(m => m[1]);
     T.setViewSplit('BRO');
     const mus = T.muscleBlockHtml();
     const ok = eq(heads(mus), ['CHEST', 'BACK', 'LEG', 'Shoulder & Arms', 'OTHER']) && (mus.match(/data-musrow=/g) || []).length === 16;
@@ -1571,12 +1571,12 @@ async function main() {
     /* v399：週平均行は今月行より前（ゲージの下だと次の部位名と混ざるため） */
     ok = ok && chestRow.indexOf('週平均') < chestRow.indexOf('今月');
     /* v400：塊の間隔（塊の間margin-bottom:16px・週平均行margin-top:-3px・今月行margin-top:0px）と部位名の藤紫クラス。色そのものはtheme.css側 */
-    ok = ok && chestRow.includes('margin-bottom:16px') && chestRow.includes('class="hm-lb mus-name"')
+    ok = ok && chestRow.includes('class="mus-hdwrap"') && chestRow.includes('class="hm-lb mus-name"') /* v411：塊の間隔16pxはtheme.cssへ移設、見出し塊の包みを追加 */
       && chestRow.includes('margin-top:-3px') && chestRow.includes('margin-top:0px');
     T.setAnPeriod('week');
     const wk = T.muscleBlockHtml();
     ok = ok && wk.includes('今週') && !wk.includes('週平均') && !wk.includes('上昇傾向')
-      && wk.includes('margin-bottom:16px') && wk.includes('class="hm-lb mus-name"') && wk.includes('margin-top:2px'); /* v400：週間も塊の間と部位名をそろえる */
+      && wk.includes('class="mus-hdwrap"') && wk.includes('class="hm-lb mus-name"') && wk.includes('margin-top:2px'); /* v400：週間も塊の間と部位名をそろえる */
     T.swap({ ...fx, muscleData: {}, weightData: [] });
     return ok;
   });
@@ -1703,17 +1703,17 @@ async function main() {
     const body = W.document.getElementById('analysisBody');
     T.renderAnalysis();
     if (T.getAnPeriod() !== 'week') body.querySelector('[data-an="period"][data-p="week"]').click();
-    ok = ok && body.querySelectorAll('#musBlock [data-an="musgraph"]').length === 0;
+    ok = ok && body.querySelectorAll('#musBlock button[data-an="musgraph"]').length === 0;
     body.querySelector('[data-an="period"][data-p="month"]').click();
-    const btns = body.querySelectorAll('#musBlock [data-an="musgraph"]');
+    const btns = body.querySelectorAll('#musBlock button[data-an="musgraph"]');
     ok = ok && btns.length === 20
-      && body.querySelectorAll('#musBlock [data-kind="mus"]').length === 16
-      && body.querySelectorAll('#musBlock [data-kind="grp"]').length === 4;
+      && body.querySelectorAll('#musBlock button[data-kind="mus"]').length === 16
+      && body.querySelectorAll('#musBlock button[data-kind="grp"]').length === 4;
     /* 同時に開くグラフは1つだけ：グループ→部位の順に開くとグループは閉じる */
-    body.querySelector('[data-kind="grp"][data-mid="PUSH"]').click();
+    body.querySelector('button[data-kind="grp"][data-mid="PUSH"]').click();
     ok = ok && body.querySelectorAll('#musBlock .mus-g:not([hidden])').length === 1
       && body.querySelector('#musBlock .mus-g:not([hidden])').textContent.includes('PUSH 総負荷量（' + mo + '月）');
-    body.querySelector('[data-kind="mus"][data-mid="chest"]').click();
+    body.querySelector('button[data-kind="mus"][data-mid="chest"]').click();
     const openBox = body.querySelector('#musBlock .mus-g:not([hidden])');
     ok = ok && body.querySelectorAll('#musBlock .mus-g:not([hidden])').length === 1
       && openBox.textContent.includes('胸 総負荷量（' + mo + '月）')
@@ -1731,6 +1731,38 @@ async function main() {
     ok = ok && eq(grpOrder, ['PUSH', 'PULL', 'LEGS', 'OTHER'])
       && eq(rowOrder, ['chest', 'upperChest', 'deltFront', 'deltSide', 'triceps', 'deltRear', 'lats', 'upperBack', 'erector', 'biceps', 'forearm', 'quads', 'hams', 'glutes', 'calves', 'abs']);
     T.swap({ ...fx, muscleData: {}, weightData: [] });
+    return ok;
+  });
+  test('部位ブロック全体タップと仕切り線（v411）', () => {
+    /* 月間：見出し塊タップで開閉、グラフタップでは閉じない、詳細ボタンは二重発火しない。
+       週間：見出し塊に開閉部品が無く無反応。仕切り線はグループ先頭だけ無し */
+    const body = W.document.getElementById('analysisBody');
+    T.renderAnalysis();
+    if (T.getAnPeriod() !== 'month') body.querySelector('[data-an="period"][data-p="month"]').click();
+    const row = body.querySelector('#musBlock [data-musrow="chest"]');
+    const hw = row.querySelector(':scope > .mus-hdwrap');
+    const btn = row.querySelector('button[data-an="musgraph"]');
+    let ok = !!hw && !!btn;
+    hw.click();
+    ok = ok && row.classList.contains('mus-open') && btn.getAttribute('aria-expanded') === 'true'
+      && !row.querySelector('.mus-g').hidden;
+    row.querySelector('.mus-g').click(); /* グラフ部分のタップでは閉じない */
+    ok = ok && row.classList.contains('mus-open');
+    btn.click(); /* ボタンで閉じる（全体タップと二重に発火しない） */
+    ok = ok && !row.classList.contains('mus-open') && btn.getAttribute('aria-expanded') === 'false';
+    btn.click();
+    ok = ok && row.classList.contains('mus-open');
+    hw.click();
+    ok = ok && !row.classList.contains('mus-open');
+    const rows = body.querySelectorAll('#musBlock .mus-grid > [data-musrow]');
+    ok = ok && W.getComputedStyle(rows[0]).borderTopWidth === '0px'
+      && W.getComputedStyle(rows[1]).borderTopWidth === '1px';
+    body.querySelector('[data-an="period"][data-p="week"]').click();
+    const wrow = body.querySelector('#musBlock [data-musrow="chest"]');
+    const whw = wrow.querySelector(':scope > .mus-hdwrap');
+    ok = ok && !!whw && !whw.hasAttribute('data-an') && !wrow.querySelector('.mus-g');
+    whw.click();
+    ok = ok && !wrow.classList.contains('mus-open');
     return ok;
   });
   test('修行履歴は日付・分割・部位のみ', () => {
@@ -1923,7 +1955,7 @@ async function main() {
     const mb = body.querySelector('#musBlock');
     const rows = mb.querySelectorAll('.mus-grid > [data-musrow]'); /* グループ見出しは部位行に数えない */
     let ok = rows.length === 16;
-    rows.forEach(r => { ok = ok && r.children.length === 3 && r.children[1].classList.contains('mv-row') && !r.querySelector('[data-an="musgraph"]'); });
+    rows.forEach(r => { const hw = r.querySelector(':scope > .mus-hdwrap'); ok = ok && !!hw && hw.children.length === 3 && hw.children[1].classList.contains('mv-row') && !r.querySelector('[data-an="musgraph"]'); }); /* v411：見出し塊の包み */
     ['down', 'up', 'same'].forEach(cls => {
       const chip = mb.querySelector('.an-bd.' + cls);
       ok = ok && !!chip && chipStyle(chip) === ref[cls];
