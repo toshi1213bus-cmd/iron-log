@@ -1799,7 +1799,7 @@ body.at-top { overflow: visible; padding-bottom: calc(84px + env(safe-area-inset
 .mr-fing { flex: none; } /* 名前の横の総量グラム表示（v405。大きさ・色は品目行のグラム表示 .ml-fa と同じ） */
 .mr-per { font-size: 11px; color: var(--text); }
 .mr-gramrow { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
-.mr-gunit { width: 110px; }
+.mr-gunit { width: 116px; } /* 完成後の総量（6文字）が切れない幅（v406） */
 .mr-gramrow .mr-prev { margin-top: 0; }
 .mr-acts { grid-template-columns: 1fr; } /* ホームの記録ボタン／開いた中の保存ボタンは全幅 */
 /* マイレシピのグラム入力用：テンキーを削除・記録ボタンの下に差し込む（v325） */
