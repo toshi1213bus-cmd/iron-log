@@ -522,8 +522,9 @@ function sanitizeRecipes(raw, stat) {
     const kcal = per ? num(per.kcal) : null, pp = per ? num(per.p) : null, ff = per ? num(per.f) : null, cc = per ? num(per.c) : null;
     /* 材料にPFC・グラム未入力が混ざるレシピは、100gあたりの値が嘘になるため残さない（v381） */
     const itemsComplete = items.every(it => it.p !== null && it.f !== null && it.c !== null && it.g > 0);
-    if (!name || !items.length || !itemsComplete || !mi || kcal === null || pp === null || ff === null || cc === null || pp > 999 || ff > 999 || cc > 999 || seen[name]) { if (stat) stat.skipped++; return; }
-    seen[name] = 1;
+    /* 名前なしも残す（v402：完了で一覧に入り、名前は後から付ける）。同名の重複判定は名前がある時だけ */
+    if (!items.length || !itemsComplete || !mi || kcal === null || pp === null || ff === null || cc === null || pp > 999 || ff > 999 || cc > 999 || (name && seen[name])) { if (stat) stat.skipped++; return; }
+    if (name) seen[name] = 1;
     const fg = Math.round(Number(m.finishedG));
     out.push({ name: name, items: items, finishedG: (m.finishedG !== null && m.finishedG !== undefined && isFinite(fg) && fg >= 1 && fg <= 10000) ? fg : null,
       per100: { kcal: kcal, p: pp, f: ff, c: cc, mi: mi, miPartial: per.miPartial === true } });

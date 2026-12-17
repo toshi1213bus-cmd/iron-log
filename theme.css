@@ -1791,21 +1791,24 @@ body.at-top { overflow: visible; padding-bottom: calc(84px + env(safe-area-inset
 #navSave .ns-ok { color: #ece8dd; font-size: 11px; }
 #navSave .ns-warn { color: #c0605a; font-weight: 700; }
 
-/* ===== マイレシピ（v324、v401でタブ化＋ホーム一覧） ===== */
-.mr-panel { margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,.06); }
-.mr-regpanel { margin-top: 0; padding: 12px 0; border-top: none; border-bottom: 1px solid var(--line); } /* フォームの下に出る登録の段 */
-.mr-h { font-size: 14px; font-weight: 700; letter-spacing: .14em; color: var(--fuji); }
-.mr-namein { text-align: left; }
-.mr-finunit { width: 110px; } /* 完成重量の文字が切れない幅（グラム欄と同じ） */
-.mr-cap { margin: 6px 0 0; } /* 完成重量の補助文字（.ml-cap の作法） */
+/* ===== マイレシピ（v324、v401でタブ化＋ホーム一覧、v402で一覧の名前・完成重量・保存） ===== */
+.mr-rowhd { gap: 6px; } /* 部品が増えるので行の間隔だけ少し詰める（右寄せは従来どおり） */
+.mr-listname { flex: 0 1 84px; min-width: 0; background: none; border: none; border-bottom: 1px solid var(--gold-line); border-radius: 0; color: var(--text); font-size: 14px; font-weight: 500; letter-spacing: .02em; padding: 4px 0; outline: none; }
+.mr-listname::placeholder { font-size: 12px; color: var(--gold); letter-spacing: .02em; }
+.mr-listname:focus { border-bottom-color: var(--gold); }
+.mr-finunit { width: 68px; flex: none; } /* ホームの体重入力（.bd-input）と同じ金枠。幅は行に収まる実測値 */
+.mr-finunit .mr-fin { width: 100%; height: 34px; padding: 6px 18px 6px 6px; text-align: center; font-variant-numeric: tabular-nums; }
+.mr-finunit i { right: 6px; }
+.mr-savebtn { flex: none; }
+.mr-savebtn[hidden] { display: none; }
+.mr-mk { margin-left: auto; } /* kcalから右は右寄せ（従来の位置） */
 .mr-prev { font-size: 14px; color: var(--text); margin-top: 6px; }
-.mr-name { flex: 1; min-width: 0; font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mr-hname { overflow: hidden; text-overflow: ellipsis; } /* ホームの行：長い料理名でもkcal・記録・シェブロンを押し出さない */
 .mr-per { font-size: 11px; color: var(--text); }
 .mr-gramrow { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
 .mr-gunit { width: 110px; }
 .mr-gramrow .mr-prev { margin-top: 0; }
-.mr-acts { grid-template-columns: 1fr; } /* 削除は赤✕に一本化したので、記録ボタンだけ全幅 */
+.mr-acts { grid-template-columns: 1fr; } /* ホームの記録ボタンだけ全幅 */
 /* マイレシピのグラム入力用：テンキーを削除・記録ボタンの下に差し込む（v325） */
 #numpad.np-inline { position: static; transform: none; width: 100%; max-width: none; margin-top: 8px; border-top: none; }
 .mr-padslot:has(#numpad) { padding-bottom: 104px; } /* 下タブに最後の行が隠れないよう、差し込み中だけ下に余白 */

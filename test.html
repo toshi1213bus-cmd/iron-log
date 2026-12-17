@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v401';
+const APP_VER = 'v402';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 21365, hash: '2149014f1839' },
-  { name: 'app-core.js', size: 102121, hash: 'f916364ca507' },
+  { name: 'app-core.js', size: 102282, hash: '83b44d4734f3' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras.js', size: 662298, hash: '699d8cef8b86' },
-  { name: 'theme.css', size: 205896, hash: '35d9829eeab2' },
+  { name: 'extras.js', size: 658780, hash: '6f68a0c28b9f' },
+  { name: 'theme.css', size: 206191, hash: 'db53ad778437' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: '4b1059236d5b' }
+  { name: 'sw.js', size: 7799, hash: 'b221d8c15c8f' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -365,12 +365,15 @@ async function main() {
     const out = T.sanitizeMeals({ presets: [], recipes: [
       { name: ' うちのカレー ', items: [{ name: '鶏', kcal: 100, p: 20, f: 2, c: 0, g: 100 }], finishedG: 800, per100: { kcal: 150, p: 10, f: 5, c: 8, mi: mi9, miPartial: true } },
       { name: 'うちのカレー', items: [{ name: 'x', kcal: 1, p: 0, f: 0, c: 0, g: 1 }], finishedG: null, per100: { kcal: 1, p: 0, f: 0, c: 0, mi: mi9 } },
-      { name: '壊れた', items: [{ name: 'x', kcal: 1, p: 0, f: 0, c: 0, g: 1 }], finishedG: 0, per100: { kcal: 1, p: 0, f: 0, c: 0, mi: [1, 2] } }
+      { name: '壊れた', items: [{ name: 'x', kcal: 1, p: 0, f: 0, c: 0, g: 1 }], finishedG: 0, per100: { kcal: 1, p: 0, f: 0, c: 0, mi: [1, 2] } },
+      { name: '', items: [{ name: '鶏', kcal: 100, p: 20, f: 2, c: 0, g: 100 }], finishedG: null, per100: { kcal: 100, p: 20, f: 2, c: 0, mi: mi9, miPartial: false } },
+      { name: '', items: [{ name: '豚', kcal: 200, p: 20, f: 10, c: 0, g: 100 }], finishedG: null, per100: { kcal: 200, p: 20, f: 10, c: 0, mi: mi9, miPartial: false } }
     ], days: { '2026-01-01': [{ items: [
       { name: 'うちのカレー', kcal: 450, p: 30, f: 15, c: 24, g: 300, mi: mi9.map(v => v * 3), miPartial: true },
       { name: '旧記録', kcal: 80, p: 6, f: 5, c: 0, g: 50 }
     ] }] } });
-    return out.recipes.length === 1 && out.recipes[0].name === 'うちのカレー' && out.recipes[0].finishedG === 800 &&
+    return out.recipes.length === 3 && out.recipes[0].name === 'うちのカレー' && out.recipes[0].finishedG === 800 &&
+      out.recipes[1].name === '' && out.recipes[1].finishedG === null && out.recipes[2].name === '' && /* 名前なしも複数残る（v402） */
       eq(out.days['2026-01-01'][0].items[0].mi, mi9.map(v => v * 3)) && out.days['2026-01-01'][0].items[0].miPartial === true &&
       !('mi' in out.days['2026-01-01'][0].items[1]);
   });
@@ -386,11 +389,12 @@ async function main() {
     return byTotal.totalG === 800 && byTotal.kcal === 150 && byTotal.p === 7.5 && byTotal.miPartial === true &&
       heavier.kcal === 120 && lighter.kcal === 200 &&
       portion.kcal === 450 && portion.p === 22.5 && portion.g === 300 && portion.miPartial === true &&
+      T.recipePortionItem({ name: '', per100: byTotal }, 100).name === '名前なし' && /* 名前なし記録も検証で消えない */
       T.recipeParseFinished('').value === null && !T.recipeParseFinished('0').ok &&
       !T.recipeParseFinished('-5').ok && !T.recipeParseFinished('10001').ok && T.recipeParseFinished('10000').value === 10000;
   });
   test('バックアップにマイレシピが含まれる', () => {
-    const recipe = { name: 'うちのカレー', items: [{ name: '鶏', kcal: 100, p: 20, f: 2, c: 0, g: 100 }], finishedG: null,
+    const recipe = { name: '', items: [{ name: '鶏', kcal: 100, p: 20, f: 2, c: 0, g: 100 }], finishedG: null, /* 名前なし・完成重量なしでもバックアップ往復（v402） */
       per100: { kcal: 100, p: 20, f: 2, c: 0, mi: [1, 2, 3, 4, 5, 6, 7, 8, 9], miPartial: false } };
     T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {}, mealStore: { presets: [], recipes: [recipe], days: {} } });
     const b = T.buildBackupData();
@@ -3086,12 +3090,11 @@ async function main() {
     r = T.mealReadFormItem();
     return ok && r.item && !r.confirm;
   });
-  test('マイレシピは未入力材料で登録できない（プレビュー・換算・完全材料は可）', () => {
+  test('マイレシピは未入力材料で登録できない（換算・完全材料は可）', () => {
     const bad = [{ name: '外食', kcal: 800, p: null, f: null, c: null, g: 0, label: '' }];
     const badG = [{ name: '鶏', kcal: 100, p: 20, f: 2, c: 0, g: 0, label: '' }];
     const good = [{ name: '鶏', kcal: 100, p: 20, f: 2, c: 0, g: 100, label: '100g' }];
     return T.recipePer100(bad, null) === null && T.recipePer100(badG, null) === null &&
-      T.recipePreviewText(bad, '').includes('登録できません') &&
       T.recipePer100(good, null).kcal === 100 && !T.recipeItemsComplete(bad) && T.recipeItemsComplete(good);
   });
   test('未入力の表示（トップ注記・日シートのダッシュ・履歴・品目行の小印）', () => {
@@ -3402,8 +3405,8 @@ async function main() {
       txt.includes('同じ品目をまた記録すると候補に戻ります') && !txt.includes('約440品目');
   });
 
-  /* ===== マイレシピタブ化＋ホーム一覧（v401） ===== */
-  test('マイレシピタブ化（タブ3つ・登録→一覧・セット側の撤去・登録直後は閉じたまま）', async () => {
+  /* ===== マイレシピタブ化＋ホーム一覧（v401）／一覧で名前と完成重量を保存（v402） ===== */
+  test('マイレシピタブ化（完了で一覧に入り名前なしでもホーム記録可・保存ボタンの出没・パネルなし）', async () => {
     const recipe = { name: '既存カレー', items: [{ name: '鶏', kcal: 1200, p: 60, f: 40, c: 120, g: 800, label: '800g' }],
       finishedG: 1000, per100: { kcal: 120, p: 6, f: 4, c: 12, mi: [0,0,0,0,0,0,0,0,0,0], miPartial: false } };
     const meals = { presets: [{ name: '朝', items: [{ name: 'ごはん', kcal: 156, p: 2.5, f: 0.3, c: 37.1, g: 150, label: '150g' }] }],
@@ -3426,7 +3429,8 @@ async function main() {
       W.mealTabMode('recipe');
       txt = doc.getElementById('mealBody').textContent;
       ok = ok && doc.querySelector('#mealBody .hm-ord button.cur').textContent.trim() === 'マイレシピ' &&
-        txt.includes('新規マイレシピ') && txt.includes('マイレシピ一覧') && txt.includes('既存カレー') &&
+        txt.includes('新規マイレシピ') && txt.includes('マイレシピ一覧') &&
+        doc.querySelector('#mealBody .ml-rcard[data-ri="0"] .mr-listname').value === '既存カレー' &&
         !!doc.querySelector('#mealBody .ml-rcard .ml-icobtn');
       /* 材料を集めて完了→名前・完成重量の段→登録 */
       doc.getElementById('mealName').value = 'テスト材料';
@@ -3437,20 +3441,51 @@ async function main() {
       doc.getElementById('mealC').value = '40';
       await W.mealAddManual();
       await W.mealFormDone();
-      ok = ok && !!doc.querySelector('#mealBody .mr-regpanel') &&
-        doc.getElementById('mealBody').textContent.includes('完成重量は任意です。空なら材料合計で換算します') &&
-        doc.getElementById('recipeRegPrev').textContent.includes('材料合計 200g／100gあたり 200kcal');
-      const nameEl = doc.getElementById('recipeRegName');
-      nameEl.value = '新レシピ'; W.mealRecipeRegNameInput(nameEl);
-      await W.mealRecipeRegister();
+      /* 完了でそのまま一覧に入って登録済み。登録パネルはなく、閉じたまま、保存ボタンが出る */
       txt = doc.getElementById('mealBody').textContent;
-      ok = ok && meals.recipes.length === 2 && meals.recipes[1].name === '新レシピ' &&
+      const card = doc.querySelector('#mealBody .ml-rcard[data-ri="1"]');
+      const saveBtn = card && card.querySelector('.mr-savebtn');
+      ok = ok && meals.recipes.length === 2 && meals.recipes[1].name === '' &&
         meals.recipes[1].finishedG === null && meals.recipes[1].per100.kcal === 200 &&
-        txt.includes('新レシピ') && !doc.querySelector('#mealBody .ml-rcard.open'); /* 登録直後は開かない */
+        !doc.querySelector('#mealBody .mr-regpanel') && !txt.includes('マイレシピに登録') &&
+        !doc.querySelector('#mealBody .ml-rcard.open') && !!saveBtn && !saveBtn.hidden &&
+        card.querySelector('.mr-listname').placeholder === '名前をつける' &&
+        !!card.querySelector('.bd-input.mr-fin');
+      /* 名前も完成重量も空のまま、ホームから記録できる */
+      ok = ok && T.hubRecipesHtml().includes('名前なし');
+      W.mealTab('home');
+      W.hubRecipeRecordStart(1);
+      doc.getElementById('hubRecipeGram').value = '100'; W.mealRecipeGramInput(1);
+      W.hubRecipeRecord(1);
+      const todayItems = (meals.days[iso(0)] || []).flatMap(e => e.items);
+      ok = ok && todayItems.length === 1 && todayItems[0].name === '名前なし' && todayItems[0].kcal === 200;
+      W.mealTab('record'); W.mealTabMode('recipe');
+      /* 一覧で名前と完成重量を入れて保存→ボタンが消え、換算が完成重量基準になる */
+      const card2 = doc.querySelector('#mealBody .ml-rcard[data-ri="1"]');
+      const nameEl = card2.querySelector('.mr-listname');
+      nameEl.value = '新レシピ'; W.mealRecipeNameInput(1, nameEl);
+      const finEl = card2.querySelector('.mr-fin');
+      finEl.value = '250'; W.mealRecipeFinInput(1, finEl);
+      W.mealRecipeSave(1);
+      ok = ok && meals.recipes[1].name === '新レシピ' && meals.recipes[1].finishedG === 250 &&
+        meals.recipes[1].per100.kcal === 160 &&
+        doc.querySelector('#mealBody .ml-rcard[data-ri="1"] .mr-savebtn').hidden;
+      /* 完成重量を空に変えると保存ボタンがまた出て、空でも保存できて消える */
+      const finEl2 = doc.querySelector('#mealBody .ml-rcard[data-ri="1"] .mr-fin');
+      finEl2.value = ''; W.mealRecipeFinInput(1, finEl2);
+      ok = ok && !doc.querySelector('#mealBody .ml-rcard[data-ri="1"] .mr-savebtn').hidden;
+      W.mealRecipeSave(1);
+      ok = ok && meals.recipes[1].finishedG === null && meals.recipes[1].per100.kcal === 200 &&
+        doc.querySelector('#mealBody .ml-rcard[data-ri="1"] .mr-savebtn').hidden;
+      /* 一覧を開いてもグラム入力と記録ボタンはない（記録はホームだけ） */
+      W.mealToggleRecipe(1);
+      txt = doc.getElementById('mealBody').textContent;
+      ok = ok && txt.includes('総量 200g') && !doc.getElementById('recipeGram') &&
+        !Array.from(doc.querySelectorAll('#mealBody .ml-rcard[data-ri="1"] button')).some(b => b.textContent.trim() === '記録');
       return ok;
     } finally {
       W.alert = origAlert;
-      W.mealTabMode('item');
+      W.mealTab('record'); W.mealTabMode('item');
       T.swap({ ...fx, mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
     }
   });
@@ -3501,7 +3536,7 @@ async function main() {
       T.swap({ ...fx, mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
     }
   });
-  test('既存形式のマイレシピ（完成重量なし・一部不明）の表示・記録と赤✕削除の確認', async () => {
+  test('既存形式のマイレシピ（完成重量なし・一部不明）の表示と赤✕削除の確認（一覧では記録しない）', async () => {
     const recipe = { name: '旧レシピ', items: [{ name: '材料', kcal: 1200, p: 60, f: 40, c: 120, g: 800, label: '800g' }],
       finishedG: null, per100: { kcal: 150, p: 7.5, f: 5, c: 15, mi: [2,0,0,0,0,0,0,0,0,0], miPartial: true } };
     const meals = { presets: [], recipes: [recipe], days: {} };
@@ -3518,11 +3553,8 @@ async function main() {
       let txt = doc.getElementById('mealBody').textContent;
       let ok = txt.includes('総量 800g') && txt.includes('総1,200kcal') && txt.includes('100gあたり 150kcal') &&
         txt.includes('微量栄養素は一部不明');
-      const gramEl = doc.getElementById('recipeGram');
-      gramEl.value = '250'; W.mealRecipeGramInput(0, 'meal');
-      W.mealRecipeRecord(0);
-      const items = (meals.days[iso(0)] || []).flatMap(e => e.items);
-      ok = ok && items.length === 1 && items[0].kcal === 375 && items[0].miPartial === true;
+      ok = ok && !doc.getElementById('recipeGram') &&
+        !Array.from(doc.querySelectorAll('#mealBody .ml-rcard button')).some(b => b.textContent.trim() === '記録');
       await W.mealRecipeDelete(0);
       ok = ok && asked.includes('旧レシピ') && asked.includes('削除しますか') && meals.recipes.length === 0 &&
         doc.getElementById('mealBody').textContent.includes('マイレシピなし');
