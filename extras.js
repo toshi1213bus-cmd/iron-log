@@ -2080,6 +2080,7 @@ function renderTop() {
 }
 function enterTop() {
   calResetWeek(); /* トップを開き直したら必ず1週間表示から（v319） */
+  homeOpen = null; /* トップへ出たらホームの種目アコーディオンも閉じる（v413。別ページ経由と揃える） */
   exitMealMode();
   override = null; /* トップへ戻ったら部位の閲覧切替を今日に戻す */
   closePad();
@@ -2800,6 +2801,7 @@ function renderHub() {
     '<div class="hub-sec"><div class="hub-h">サプリセット一覧</div>' + hubSuppPresetsHtml() + hubSuppHistoryHtml() + '</div>';
 }
 window.enterMealMode = function (tab, d0) {
+  homeOpen = null; /* 食事モードへ入ったらホームの種目アコーディオンも閉じる（v413） */
   override = null;
   closePad();
   const tp = document.getElementById('topPage'); if (tp) tp.classList.add('hidden');

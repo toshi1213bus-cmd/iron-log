@@ -1924,14 +1924,16 @@ body .p-3\.5 { padding-top: 8px; padding-bottom: 8px; }
   padding-left: 10px;
 }
 /* トレーニング種目行：種目名＋前回の2行。上の余白まで膜を広げ、2行の間の8pxは
-   margin から padding に移して膜を切らさない（文字位置・高さは現行のまま） */
+   margin から padding に移して膜を切らさない（文字位置・高さは現行のまま）。
+   下は過去日行との間の余白（.hm-past の margin-top:8px）分まで膜と線を伸ばして
+   過去日の帯の上端に届かせる（v413。margin-bottom:-8px で中身の位置は現行のまま） */
 .hm-ex.open > .hm-exh {
   margin: -8px -14px 0 -6px;
   padding: 8px 14px 0 6px;
 }
 .hm-ex.open > .hm-mini {
-  margin: 0 -14px 0 -6px;
-  padding: 8px 14px 0 36px;
+  margin: 0 -14px -8px -6px;
+  padding: 8px 14px 8px 36px;
 }
 /* 日シートの記録行：線はシート端から8px内側、上の余白（12px）まで膜に含め、
    下は中身の上余白（mt-2＝8px）分まで膜を伸ばして仕切り線に届かせる
