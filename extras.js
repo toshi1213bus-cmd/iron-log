@@ -4058,9 +4058,23 @@ function syncChev(root) {
 window.toggleExerciseAccordion = h => {
   const sb = h.closest('#daySheet .sheet-box');
   if (sb && !sb.style.height) sb.style.height = sb.offsetHeight + 'px';
+  closeSheetOthers(sb, h.closest('[data-id]')); /* v412：日シート内は区切りを跨いで1つだけ開く */
   toggle(h, '.ex-toggle-icon');
   syncChev(h.closest('[data-id]'));
 };
+/* 日シートのアコーディオン排他（v412）：開く行以外（トレーニング・食事・サプリ全部）を閉じる */
+function closeSheetOthers(sb, keep) {
+  if (!sb) return;
+  sb.querySelectorAll('[data-id], [data-mid], [data-sid]').forEach(f => {
+    if (f === keep) return;
+    const c = f.querySelector('.ex-content');
+    if (c && !c.classList.contains('hidden')) {
+      c.classList.add('hidden');
+      const ic = f.querySelector('.ex-toggle-icon');
+      if (ic) ic.classList.remove('is-open');
+    }
+  });
+}
 
 /* ===== タイマー：終了時の発光・振動／時間表示を左右ボタンのギリギリまで拡大（要素が無くても止まらない） ===== */
 const disp = document.getElementById('timerDisplay');
@@ -5669,35 +5683,17 @@ window.sheetDelHiit = async function (d, name) {
     });
   }
 };
-/* 日シートの食事枠アコーディオン：同士は1つだけ開く（再描画せずクラス切替＝シェブロンがアニメーションする） */
+/* 日シートの食事枠アコーディオン：日シート内は1つだけ開く（再描画せずクラス切替＝シェブロンがアニメーションする） */
 window.toggleMealAccordion = h => {
   const sb = h.closest('#daySheet .sheet-box');
   if (sb && !sb.style.height) sb.style.height = sb.offsetHeight + 'px';
-  const frame = h.closest('[data-mid]');
-  if (sb) sb.querySelectorAll('[data-mid]').forEach(f => {
-    if (f === frame) return;
-    const c = f.querySelector('.ex-content');
-    if (c && !c.classList.contains('hidden')) {
-      c.classList.add('hidden');
-      const ic = f.querySelector('.ex-toggle-icon');
-      if (ic) ic.classList.remove('is-open');
-    }
-  });
+  closeSheetOthers(sb, h.closest('[data-mid]')); /* v412：区切りを跨いで1つだけ開く */
   toggle(h, '.ex-toggle-icon');
 };
 window.toggleSuppAccordion = h => {
   const sb = h.closest('#daySheet .sheet-box');
   if (sb && !sb.style.height) sb.style.height = sb.offsetHeight + 'px';
-  const frame = h.closest('[data-sid]');
-  if (sb) sb.querySelectorAll('[data-sid]').forEach(f => {
-    if (f === frame) return;
-    const c = f.querySelector('.ex-content');
-    if (c && !c.classList.contains('hidden')) {
-      c.classList.add('hidden');
-      const ic = f.querySelector('.ex-toggle-icon');
-      if (ic) ic.classList.remove('is-open');
-    }
-  });
+  closeSheetOthers(sb, h.closest('[data-sid]')); /* v412：区切りを跨いで1つだけ開く */
   toggle(h, '.ex-toggle-icon');
 };
 /* 枠の編集：シートを閉じて食事ページの枠編集モードへ（入口はここだけ） */

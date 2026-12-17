@@ -1892,9 +1892,10 @@ body.at-top { overflow: visible; padding-bottom: calc(84px + env(safe-area-inset
 /* v390: 文字間隔・行間・余白をトップ基準に統一。p-3.5（14px）の器は上下だけ8px（左右14px維持、カレンダーの !important 詰めが優先） */
 body .p-3\.5 { padding-top: 8px; padding-bottom: 8px; }
 
-/* ===== 開いている見出しの縦線＋薄金膜（v411）：編集中品目行（.ml-item.editing）と同値。
+/* ===== 開いている見出しの縦線＋金膜（v411、v412で濃さと一段目の位置を調整）：
    一段目・二段目とも見出しだけに貼り、中身には敷かない。線は中身まで通さない。
-   段差は箱の左端で作り、文字位置は負マージン＋同量パディングで現行のまま ===== */
+   一段目の線・膜は画面端から8px内側、二段目は食事16px／トレーニング14pxのまま。
+   文字位置は負マージン＋同量パディングで現行のまま ===== */
 .ml-card.ml-pcard.open > .ml-hd,
 .ml-card.ml-pcard:has(> .ml-bd.show) > .ml-hd,
 .hub-hist:has(> .hub-histbd.show) > .hub-histhd,
@@ -1907,37 +1908,45 @@ body .p-3\.5 { padding-top: 8px; padding-bottom: 8px; }
 #daySheet [data-sid]:has(> .ex-content:not(.hidden)) > div:first-child,
 [data-musrow].mus-open > .mus-hdwrap,
 [data-musgrp].mus-open > .mus-grp-hd {
-  background: rgba(var(--gold-rgb), .08);
+  background: rgba(var(--gold-rgb), .20);
   box-shadow: inset 2px 0 0 var(--gold);
 }
-/* セット行・マイレシピ行：カードの左右余白（16px）まで膜を広げ、線は画面端に */
+/* セット行・マイレシピ行：膜の右端は画面端、線は画面端から8px内側に */
 .ml-card.ml-pcard.open > .ml-hd,
 .ml-card.ml-pcard:has(> .ml-bd.show) > .ml-hd {
-  margin-left: -16px; margin-right: -16px;
-  padding-left: 28px; padding-right: 28px;
+  margin-left: -8px; margin-right: -16px;
+  padding-left: 20px; padding-right: 28px;
+}
+/* 食事・サプリ履歴の日行：線は画面端から8px内側、右端は画面端のまま */
+.hub-hist:has(> .hub-histbd.show) > .hub-histhd {
+  width: calc(100% + 24px);
+  margin-left: -8px;
+  padding-left: 10px;
 }
 /* トレーニング種目行：種目名＋前回の2行。上の余白まで膜を広げ、2行の間の8pxは
    margin から padding に移して膜を切らさない（文字位置・高さは現行のまま） */
 .hm-ex.open > .hm-exh {
-  margin: -8px -14px 0;
-  padding: 8px 14px 0;
+  margin: -8px -14px 0 -6px;
+  padding: 8px 14px 0 6px;
 }
 .hm-ex.open > .hm-mini {
-  margin: 0 -14px;
-  padding: 8px 14px 0 44px;
+  margin: 0 -14px 0 -6px;
+  padding: 8px 14px 0 36px;
 }
-/* 日シートの記録行：シート端まで膜を広げ、上の余白（12px）まで含める */
+/* 日シートの記録行：線はシート端から8px内側、上の余白（12px）まで膜に含め、
+   下は中身の上余白（mt-2＝8px）分まで膜を伸ばして仕切り線に届かせる
+   （margin-bottom:-8px で中身の位置は現行のまま） */
 #daySheet [data-id]:has(> .ex-content:not(.hidden)) > div:first-child,
 #daySheet [data-mid]:has(> .ex-content:not(.hidden)) > div:first-child,
 #daySheet [data-sid]:has(> .ex-content:not(.hidden)) > div:first-child {
-  margin: -12px -14px 0;
-  padding: 12px 14px 0;
+  margin: -12px -14px -8px -6px;
+  padding: 12px 14px 8px 6px;
 }
-/* 分析の部位ブロック・グループ見出し：カード端まで膜を広げる（グラフは対象外） */
+/* 分析の部位ブロック・グループ見出し：膜の右端はカード端、線は8px内側（グラフは対象外） */
 [data-musrow].mus-open > .mus-hdwrap,
 [data-musgrp].mus-open > .mus-grp-hd {
-  margin-left: -16px; margin-right: -16px;
-  padding-left: 16px; padding-right: 16px;
+  margin-left: -8px; margin-right: -16px;
+  padding-left: 8px; padding-right: 16px;
 }
 /* 部位ブロックの仕切り線（v411）：先頭ブロック（グループ見出しの直後）は線なし、
    2つ目以降に上線。既存の16px空きの中で線を中央に置き、文字位置は変えない */

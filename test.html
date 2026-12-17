@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v411';
+const APP_VER = 'v412';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 22657, hash: '4e209f560643' },
   { name: 'app-core.js', size: 102598, hash: '05e3ea7e305e' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras.js', size: 675771, hash: '530f31003e33' },
-  { name: 'theme.css', size: 210155, hash: 'e937558dea6f' },
+  { name: 'extras.js', size: 675902, hash: '9264813ccbb5' },
+  { name: 'theme.css', size: 210651, hash: '8856ec8ddd34' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: 'c5de8c6dce09' }
+  { name: 'sw.js', size: 7799, hash: 'cea7a3a47dfb' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -1755,8 +1755,9 @@ async function main() {
     hw.click();
     ok = ok && !row.classList.contains('mus-open');
     const rows = body.querySelectorAll('#musBlock .mus-grid > [data-musrow]');
-    ok = ok && W.getComputedStyle(rows[0]).borderTopWidth === '0px'
-      && W.getComputedStyle(rows[1]).borderTopWidth === '1px';
+    const nearW = (v, n) => Math.abs(parseFloat(v) - n) < 0.6; /* v412：実機の丸めに耐える判定（v396前例の形） */
+    ok = ok && nearW(W.getComputedStyle(rows[0]).borderTopWidth, 0)
+      && nearW(W.getComputedStyle(rows[1]).borderTopWidth, 1);
     body.querySelector('[data-an="period"][data-p="week"]').click();
     const wrow = body.querySelector('#musBlock [data-musrow="chest"]');
     const whw = wrow.querySelector(':scope > .mus-hdwrap');
