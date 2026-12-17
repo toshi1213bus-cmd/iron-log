@@ -993,6 +993,26 @@ button:active { transform: scale(.95); }
 .mus-row .hm-lb { flex: 1; }
 .mus-cur { flex: none; min-width: 24px; text-align: right; color: var(--gold); font-size: 13px; }
 .mus-btns { flex: none; display: flex; gap: 12px; }
+/* ===== 効く部位の1タップ承認（v395）：未分類一覧（筋トレまとめ）と種目詳細の候補表示 =====
+   承認＝金枠金文字（.goal-chip と同じ描き方）、直す・設定＝白文字＋金下線12px（.ex-edit と同じ型）。
+   角丸は保存ボタン型の3px、押下の動きは120ms・--ease-b。タップ範囲は疑似要素で広げる */
+.mus-un-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.mus-un-head .hm-lb { color: var(--text); } /* ラベルは白（文字基準）。未分類の見出しも同じ */
+.mus-un-period { font-size: 14px; letter-spacing: .02em; color: var(--text); white-space: nowrap; }
+.mus-un-row { border: 1px solid var(--line); border-radius: 3px; padding: 8px 10px; margin-top: 8px; }
+.mus-un-name { font-size: 14px; letter-spacing: .02em; line-height: 1.2; color: var(--text); overflow-wrap: anywhere; }
+.mus-un-cand { font-size: 14px; letter-spacing: .02em; line-height: 1.6; color: var(--text); margin-top: 2px; overflow-wrap: anywhere; }
+.mus-un-none { font-size: 11px; letter-spacing: .08em; line-height: 1.6; color: var(--muted); margin-top: 2px; }
+.mus-un-btns { display: flex; align-items: center; gap: 14px; margin-top: 6px; }
+.mus-approve-btn { position: relative; flex: none; padding: 6px 14px; background: #000; border: 1px solid var(--gold-line); border-radius: 3px; color: var(--gold); font-size: 12px; font-weight: 500; line-height: 1.2; letter-spacing: .2em; text-indent: .2em; white-space: nowrap; cursor: pointer; transition: transform .12s var(--ease-b), border-color .12s var(--ease-b); }
+.mus-approve-btn::after { content: ''; position: absolute; inset: -8px -4px; }
+.mus-approve-btn:active { transform: scale(.97); border-color: var(--gold); }
+.mus-fix-btn { position: relative; flex: none; background: none; border: 0; border-bottom: 1px solid var(--gold-line); border-radius: 0; color: var(--text); font-size: 12px; font-weight: 500; line-height: 1.2; letter-spacing: .08em; padding: 4px; white-space: nowrap; cursor: pointer; transition: border-color .12s var(--ease-b), color .12s var(--ease-b); }
+.mus-fix-btn::after { content: ''; position: absolute; inset: -10px -5px; }
+.mus-fix-btn:active, .mus-fix-btn:focus-visible { border-bottom-color: var(--gold); outline: none; }
+/* 種目詳細：未設定で候補がある間の行（目標行の下）。設定済みの値は金下線で押せることを示す */
+.mus-cand-row { padding: 8px 14px; border-top: 1px solid var(--line); }
+.mus-set-val { font-size: 14px; letter-spacing: .02em; color: var(--text); border-bottom: 1px solid var(--gold-line); padding-bottom: 2px; }
 
 /* ===== 詳細ページの余白詰め（効く部位行を標準の厚さに戻した分を全体で相殺。#exDetail 内だけに効かせ、他ページ共用の素のルールは変えない） ===== */
 #exDetail .dt-sec { padding-top: 8px; padding-bottom: 6px; } /* 見出し4か所：16/8→14/7（−12px） */

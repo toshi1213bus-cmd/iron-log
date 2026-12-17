@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v394';
+const APP_VER = 'v395';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 21365, hash: '2149014f1839' },
   { name: 'app-core.js', size: 102121, hash: 'f916364ca507' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras.js', size: 642340, hash: '76a0be76410a' },
-  { name: 'theme.css', size: 202251, hash: '43b406679302' },
+  { name: 'extras.js', size: 649975, hash: 'a4962bd996cf' },
+  { name: 'theme.css', size: 204927, hash: '89270614bf97' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: '1bf0ee304763' }
+  { name: 'sw.js', size: 7799, hash: '92c5b54eab88' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -1361,14 +1361,96 @@ async function main() {
     } finally { W.askConfirm = origAsk; if (el) el.value = ''; }
   });
   test('部位別ブロックの描画（未設定のみ）', () => {
-    T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {}, muscleData: {} });
+    T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {}, muscleData: {}, tplData: T.normTpl(null) });
     let h = T.muscleBlockHtml();
     const okEmpty = h.includes('今週の部位別セット数/負荷量') && !h.includes('未分類') && !h.includes('data-an="musmode"');
-    T.swap({ workouts: [{ id: 'u1', name: '謎種目', dateStr: iso(0), setList: [{ weight: 10, reps: 10 }] }], cardios: [], dayPplMap: {}, goalsData: {}, muscleData: {} });
+    T.swap({ workouts: [{ id: 'u1', name: '謎種目', dateStr: iso(0), setList: [{ weight: 10, reps: 10 }] }], cardios: [], dayPplMap: {}, goalsData: {}, muscleData: {}, tplData: T.normTpl(null) });
     h = T.muscleBlockHtml();
     const okUn = h.includes('未分類') && h.includes('謎種目');
     T.swap({ ...fx, muscleData: {} });
     return okEmpty && okUn;
+  });
+  test('部位候補の追加と誤爆直し（v395）', () => {
+    const cases = {
+      'チェストプレス': { chest: 1, triceps: 0.4, deltFront: 0.3 },
+      'ペックデック': { chest: 1, deltFront: 0.2 },
+      'ケーブルクロスオーバー': { chest: 1, deltFront: 0.2 },
+      'プルオーバー': { lats: 1, chest: 0.4, triceps: 0.3 },
+      'バックエクステンション': { erector: 1, glutes: 0.6, hams: 0.5 },
+      'トライセプスエクステンション': { triceps: 1 },
+      'フレンチプレス': { triceps: 1 },
+      'キックバック': { triceps: 1 },
+      'グルートキックバック': { glutes: 1, hams: 0.3 },
+      'アブドミナル': { abs: 1 },
+      'シットアップ': { abs: 1 },
+      '腕立て伏せ': { chest: 1, triceps: 0.5, deltFront: 0.4, upperChest: 0.2 },
+      'プッシュアップ': { chest: 1, triceps: 0.5, deltFront: 0.4, upperChest: 0.2 },
+      'アブダクション': { glutes: 1 },
+      'アップライトロー': { deltSide: 1, upperBack: 0.6, biceps: 0.3 },
+      'デクラインベンチプレス': { chest: 1, triceps: 0.5, deltFront: 0.3 },
+      'インクラインダンベルカール': { biceps: 1, forearm: 0.3 },
+      'インクラインサイドレイズ': { deltSide: 1, deltFront: 0.2 },
+      'インクラインベンチプレス': { upperChest: 1, chest: 0.6, triceps: 0.5, deltFront: 0.6 },
+      'レッグカール': { hams: 1 },
+      'ハンマーカール': { forearm: 1, biceps: 0.8 }
+    };
+    return Object.keys(cases).every(n => eq(T.muscleSuggest(n), cases[n]))
+      && T.muscleSuggest('アダクション') === null;
+  });
+  test('未分類一覧は期間関係なく全部出す（v395）', () => {
+    const sets = n => Array.from({ length: n }, () => ({ weight: 50, reps: 10 }));
+    T.swap({
+      workouts: [
+        { id: 'u1', name: 'チェストプレス', dateStr: iso(-30), setList: sets(2) },
+        { id: 'u2', name: 'アダクション', dateStr: iso(0), setList: sets(3) },
+        { id: 'u3', name: 'ベンチプレス', dateStr: iso(0), setList: sets(4) }
+      ],
+      cardios: [], dayPplMap: {}, goalsData: {},
+      muscleData: { 'ベンチプレス': { chest: 1 } },
+      tplData: T.normTpl({ PUSH: { idx: 0, slots: [{ name: '枠1', on: ['ショルダープレス'], off: ['非表示種目'] }] } })
+    });
+    const names = T.muscleUnsetNames();
+    const h = T.muscleBlockHtml();
+    /* 最近記録した順→昔の記録→メニューのみ。設定済みと非表示（off）は出ない */
+    let ok = eq(names, ['アダクション', 'チェストプレス', 'ショルダープレス'])
+      && h.includes('未分類 3種目') && h.includes('今週') && h.includes('<span class="dt-v">3</span>')
+      && h.includes('候補：胸1.0・三頭0.4・三角筋前部0.3') && h.includes('候補なし')
+      && (h.match(/data-an="musapprove"/g) || []).length === 2
+      && (h.match(/data-an="musopen"/g) || []).length === 3
+      && !h.includes('非表示種目');
+    ok = ok && JSON.stringify(T.HELP_PAGES.summary).includes('承認するまで');
+    T.swap({ ...fx, muscleData: {} });
+    return ok;
+  });
+  test('候補の1タップ承認と取り消し（v395）', () => {
+    T.swap({
+      workouts: [{ id: 'a1', name: 'チェストプレス', dateStr: iso(0), setList: [{ weight: 50, reps: 10 }] }],
+      cardios: [], dayPplMap: {}, goalsData: {}, muscleData: {}, tplData: T.normTpl(null)
+    });
+    const origUndo = W.showUndoToast;
+    let undoFn = null;
+    W.showUndoToast = (msg, fn) => { undoFn = fn; };
+    try {
+      let ok = T.approveMuscle('チェストプレス') === true
+        && eq(T.data().muscleData, { 'チェストプレス': { chest: 1, triceps: 0.4, deltFront: 0.3 } })
+        && T.approveMuscle('チェストプレス') === false /* 連打・二重承認は無効 */
+        && T.approveMuscle('アダクション') === false; /* 候補なしは承認できない */
+      if (undoFn) undoFn();
+      ok = ok && eq(T.data().muscleData, {});
+      T.swap({ ...fx, muscleData: {} });
+      return ok;
+    } finally { W.showUndoToast = origUndo; }
+  });
+  test('種目詳細の効く部位行の3状態（v395）', () => {
+    T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {}, muscleData: { 'ベンチプレス': { chest: 1, triceps: 0.5, deltFront: 0.4 } }, tplData: T.normTpl(null) });
+    const set = T.muscleRowHtml('ベンチプレス');
+    const cand = T.muscleRowHtml('チェストプレス');
+    const none = T.muscleRowHtml('アダクション');
+    const ok = set.includes('mus-set-val') && set.includes('胸 1.0') && set.includes('data-dt="muscle"')
+      && cand.includes('候補：胸1.0・三頭0.4・三角筋前部0.3') && cand.includes('data-dt="mus-approve"') && cand.includes('>直す</button>')
+      && none.includes('未設定') && none.includes('goal-chip') && !none.includes('mus-approve');
+    T.swap({ ...fx, muscleData: {} });
+    return ok;
   });
   test('部位別負荷量の集計', () => {
     T.swap({
