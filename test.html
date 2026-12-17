@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v406';
+const APP_VER = 'v407';
 const EXPECTED_FILES = [
-  { name: 'index.html', size: 21365, hash: '2149014f1839' },
+  { name: 'index.html', size: 21385, hash: '8b687ebabe60' },
   { name: 'app-core.js', size: 102282, hash: '83b44d4734f3' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras.js', size: 661385, hash: '26e317d36818' },
-  { name: 'theme.css', size: 205701, hash: '2b967149ac14' },
+  { name: 'extras.js', size: 663999, hash: '98e7691ce039' },
+  { name: 'theme.css', size: 205848, hash: 'ce5bd861757f' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: '0823c5da32da' }
+  { name: 'sw.js', size: 7799, hash: '85aadd7ba744' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -2463,6 +2463,62 @@ async function main() {
     T.swap(Object.assign({}, empty, { mealStore: { presets: [], recipes: [], days: { [iso(0)]: [{ items: [{ name: '食事', kcal: 500 }] }] } } })); T.renderTop();
     if (doc.querySelector('#topStart .top-start')) throw new Error('食事記録があるのにカードが残っています');
     T.restore(keep); T.renderTop();
+    return true;
+  });
+  /* 初回案内拡張（v407）：3点＋空表示。記録状態から導出、既存ユーザーに出ない */
+  test('初回案内の拡張（v407）', () => {
+    const doc = W.document;
+    const empty = { workouts: [], cardios: [], dayPplMap: {}, goalsData: {}, bodyData: {}, weightData: [], muscleData: {},
+      mealStore: { presets: [], recipes: [], days: {} }, suppStore: { presets: [], days: {} } };
+    const keep = T.swap(empty);
+    const viewKeep = T.getViewSplit(); T.setViewSplit(T.splitState().id);
+    /* 1. 分割の回転：記録ゼロでホームに出る */
+    T.renderHome();
+    const home = doc.getElementById('tabContentHome');
+    if (!home.textContent.includes('部位は記録するたびに、次の部位へ進みます。休んだ日は進みません。')) throw new Error('回転案内が出ていません');
+    /* 2. フォーム説明行：記録ゼロで案内文言 */
+    T.paintWorkoutCap();
+    const cap = doc.getElementById('workoutFormCap');
+    if (!cap || !cap.textContent.includes('種目名を入れて、下の行に重量と回数を入れてください。保存するとメニューにも登録されます。')) throw new Error('フォーム案内が出ていません');
+    /* 4. 空表示：記録ゼロで案内文言 */
+    if (!T.hubMealHistoryHtml().includes('今日の食事はまだ記録がありません')) throw new Error('ハブ食事の空表示が違います');
+    if (!T.hubSuppHistoryHtml().includes('今日のサプリはまだ記録がありません')) throw new Error('ハブサプリの空表示が違います');
+    if (!T.mealHistoryHtml().includes('食事の記録はまだありません。上のフォームから記録すると、ここに残ります。')) throw new Error('食事履歴の空表示が違います');
+    if (!T.suppHistoryHtml().includes('サプリの記録はまだありません。上のフォームから記録すると、ここに残ります。')) throw new Error('サプリ履歴の空表示が違います');
+    /* 過去に記録があり今日だけ空：ハブは現行文言のまま */
+    T.swap(Object.assign({}, empty, {
+      mealStore: { presets: [], recipes: [], days: { [iso(-1)]: [{ items: [{ name: '食事', kcal: 500 }] }] } },
+      suppStore: { presets: [], days: { [iso(-1)]: [{ items: [{ name: 'サプリ' }] }] } } }));
+    if (!T.hubMealHistoryHtml().includes('今日はまだ記録がない')) throw new Error('ハブ食事が既存ユーザー向け文言に戻っていません');
+    if (!T.hubSuppHistoryHtml().includes('今日はまだ記録がない')) throw new Error('ハブサプリが既存ユーザー向け文言に戻っていません');
+    /* 3. 部位候補：詳細フル＋一覧短文。候補が出る種目名を使う */
+    const candName = ['ベンチプレス', 'スクワット', 'デッドリフト'].find(n => T.muscleSuggest(n));
+    if (!candName) throw new Error('候補の出る種目名が見つかりません');
+    T.swap(Object.assign({}, empty, { workouts: [{ id: 'g1', name: candName, dateStr: iso(0), setList: [{ weight: 60, reps: 10 }] }] }));
+    const detailHtml = T.muscleRowHtml(candName);
+    if (!detailHtml.includes('候補は種目名から出した目安です。合っていれば『承認』、違う時は『直す』から変えられます。承認するまで、この種目は部位別の集計に入りません。')) throw new Error('詳細のフル説明が出ていません');
+    const blockHtml = T.muscleBlockHtml();
+    if (!blockHtml.includes('候補は目安です。承認すると部位別の集計に入ります。')) throw new Error('未分類一覧の短い1行が出ていません');
+    /* 設定済みなら詳細に説明は出ない */
+    T.swap(Object.assign({}, empty, { muscleData: { [candName]: { chest: 1 } },
+      workouts: [{ id: 'g1', name: candName, dateStr: iso(0), setList: [{ weight: 60, reps: 10 }] }] }));
+    if (T.muscleRowHtml(candName).includes('候補は種目名から出した目安です')) throw new Error('設定済みなのに詳細説明が残っています');
+    /* 記録あり：回転案内とフォーム案内が消える／現行文言に戻る */
+    T.renderHome();
+    if (home.textContent.includes('部位は記録するたびに')) throw new Error('記録があるのに回転案内が残っています');
+    T.paintWorkoutCap();
+    if (!cap.textContent.includes('ホームで種目を選ぶと、名前と前回のセットが入ります')) throw new Error('フォーム説明が現行文言に戻っていません');
+    /* 見るモードでは回転案内を出さない（記録ゼロでも） */
+    T.swap(empty);
+    const other = T.splitState().id === 'PPL' ? 'UL' : 'PPL';
+    T.setViewSplit(other); T.renderHome();
+    if (home.textContent.includes('部位は記録するたびに')) throw new Error('見るモードで回転案内が出ています');
+    T.setViewSplit(viewKeep);
+    /* ヘルプ追随 */
+    const homeHelp = JSON.stringify(T.HELP_PAGES.home), workoutHelp = JSON.stringify(T.HELP_PAGES.workout);
+    if (!homeHelp.includes('部位は記録するたびに、次の部位へ進みます。休んだ日は進みません。')) throw new Error('homeヘルプに回転の説明がありません');
+    if (!workoutHelp.includes('種目名を直接打って保存すると、メニューにも登録されます')) throw new Error('workoutヘルプに自動登録の説明がありません');
+    T.restore(keep); T.renderTop(); T.renderHome();
     return true;
   });
   /* 共有カード（v386）：入口はプロフィールだけ。今日／今週／今月／累計をダイアログで選び、

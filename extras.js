@@ -375,13 +375,13 @@ const HELP_PAGES = {
   ] },
   home: { title: '筋トレHOME', sections: [
     ['できること', '今日のメニューと完了状況、前回の記録、PRの有無を確認できます。'],
-    ['操作方法', '種目名をタップすると過去記録が開きます。「入力」でその種目の記録画面へ、「詳細」で種目ごとの推移へ進みます。メニューの編集は右上の「編集」から行います。部位の切り替えはメニュー上部のボタンです。'],
+    ['操作方法', '種目名をタップすると過去記録が開きます。「入力」でその種目の記録画面へ、「詳細」で種目ごとの推移へ進みます。メニューの編集は右上の「編集」から行います。部位の切り替えはメニュー上部のボタンです。部位は記録するたびに、次の部位へ進みます。休んだ日は進みません。'],
     ['数字の見方', '総負荷量は重量×回数の合計です。自重だけの種目は0kgとして数えますが、セット数には数えます。'],
     ['注意', '使っていない分割を見ている間は、記録の入口（入力・アップ）は出ません。記録の修正・削除は、トップのカレンダーで日付をタップしてください。']
   ] },
   workout: { title: 'トレーニング記録', sections: [
     ['できること', '種目ごとに重量と回数をセット単位で記録できます。インターバルタイマーも使えます。'],
-    ['操作方法', 'ホームで種目を選ぶと、名前と前回のセットが入ります。種目名を直接打つこともできます。「セット追加」で行を増やし、「保存」で記録します。'],
+    ['操作方法', 'ホームで種目を選ぶと、名前と前回のセットが入ります。種目名を直接打って保存すると、メニューにも登録されます。「セット追加」で行を増やし、「保存」で記録します。'],
     ['数字の見方', '総負荷量は重量×回数の合計で、どの画面でも同じ計算です。'],
     ['注意', '履歴は閲覧専用です。記録の修正・削除は、トップのカレンダーで日付をタップしてください。']
   ] },
@@ -1043,7 +1043,8 @@ function muscleUnInnerHtml(agg, wkMode) {
     return '<div class="mus-un-row"><div class="mus-un-name">' + escapeHtml(n) + '</div>' + cand + '</div>';
   }).join('');
   return '<div class="mus-un-head"><span class="hm-lb">未分類 ' + musUnList.length + '種目</span>' +
-    '<span class="mus-un-period">' + (wkMode ? '今週' : '今月') + ' <span class="dt-v">' + agg.un + '</span><span class="dt-u">セット</span></span></div>' + rows;
+    '<span class="mus-un-period">' + (wkMode ? '今週' : '今月') + ' <span class="dt-v">' + agg.un + '</span><span class="dt-u">セット</span></span></div>' +
+    '<div class="hm-guide">候補は目安です。承認すると部位別の集計に入ります。</div>' + rows; /* 初回案内（v407）：一覧は短い1行 */
 }
 /* 部位別ブロック（切り替え式をやめ、セット数のゲージ＋負荷量と前期間比の数字を1ブロックに統合。バーだらけで見にくいという指摘への対応）。未設定の種目は末尾に「未分類」で出す */
 function muscleBlockHtml() {
@@ -2015,10 +2016,19 @@ function paintTopStart() {
       '<span class="top-start-act">開く ›</span></button>'
     : '';
 }
+/* 初回案内（v407）：トレ記録0件の間だけ、フォーム説明行を種目名と重量の案内に差し替える。記録が入れば現行文言に戻る */
+function paintWorkoutCap() {
+  const el = document.getElementById('workoutFormCap');
+  if (!el) return;
+  el.textContent = workouts.length === 0
+    ? '種目名を入れて、下の行に重量と回数を入れてください。保存するとメニューにも登録されます。'
+    : 'ホームで種目を選ぶと、名前と前回のセットが入ります';
+}
 function renderTop() {
   const sub = document.getElementById('topToday');
   if (!sub) return;
   paintTopStart(); /* 初回案内カード（v385）：記録が入ればここで消える */
+  paintWorkoutCap(); /* 初回案内（v407） */
   ensureMenu();
   /* 今日の部位は見る分割に追従させる（見る＝使うの間は従来どおり使う分割の今日）。ここは表示だけで、記録は使う分割のまま */
   const viewing = viewSplitId !== splitId;
@@ -2656,7 +2666,11 @@ window.hubSuppRegister = function (pi) {
 function hubMealHistoryHtml() {
   const t = dstr(new Date());
   const entries = mealEntriesOn(t);
-  if (!entries.length) return '<div class="ml-empty">今日はまだ記録がない</div>';
+  if (!entries.length) {
+    const ever = Object.keys(mealStore.days || {}).some(d => (mealStore.days[d] || []).length);
+    return ever ? '<div class="ml-empty">今日はまだ記録がない</div>'
+      : '<div class="ml-empty">今日の食事はまだ記録がありません。上の食事セットの『記録』か、食事ページから記録できます。</div>'; /* 初回案内（v407） */
+  }
   const dayItems = [];
   entries.forEach(e => e.items.forEach(it => dayItems.push(it)));
   const K = mealItemsKcal(dayItems), dayS = mealPfcSum(dayItems);
@@ -2676,7 +2690,11 @@ function hubMealHistoryHtml() {
 function hubSuppHistoryHtml() {
   const t = dstr(new Date());
   const entries = suppEntriesOn(t);
-  if (!entries.length) return '<div class="ml-empty">今日はまだ記録がない</div>';
+  if (!entries.length) {
+    const ever = Object.keys(suppStore.days || {}).some(d => (suppStore.days[d] || []).length);
+    return ever ? '<div class="ml-empty">今日はまだ記録がない</div>'
+      : '<div class="ml-empty">今日のサプリはまだ記録がありません。上のサプリセットの『記録』か、サプリページから記録できます。</div>'; /* 初回案内（v407） */
+  }
   const names = [];
   entries.forEach(e => e.items.forEach(it => names.push(it.name)));
   const label = names.slice(0, 3).join('、') + (names.length > 3 ? '、他' + (names.length - 3) + '件' : '');
@@ -3251,7 +3269,7 @@ let mealHistDays = 5; /* 履歴の表示日数（この画面を開いている�
 function mealHistoryHtml() {
   const dates = Object.keys(mealStore.days).filter(d => (mealStore.days[d] || []).length).sort().reverse();
   let h = '';
-  if (!dates.length) return h + '<div class="ml-empty">まだ記録がない</div>';
+  if (!dates.length) return h + '<div class="ml-empty">食事の記録はまだありません。上のフォームから記録すると、ここに残ります。</div>'; /* 初回案内（v407） */
   h += '<div class="hist-pager"><button type="button" class="hist-pbtn"' + (mealHistDays <= 5 ? ' disabled' : '') + ' onclick="mealHistStep(-5)">− 5日</button>' +
     '<button type="button" class="hist-pbtn"' + (mealHistDays >= dates.length ? ' disabled' : '') + ' onclick="mealHistStep(5)">＋ 5日</button></div>';
   h += '<div class="ml-note">記録の修正・削除は、トップのカレンダーで日付をタップ</div>';
@@ -3632,7 +3650,7 @@ let suppHistDays = 5;
 function suppHistoryHtml() {
   const dates = Object.keys(suppStore.days).filter(d => (suppStore.days[d] || []).length).sort().reverse();
   let h = '';
-  if (!dates.length) return h + '<div class="ml-empty">まだ記録がない</div>';
+  if (!dates.length) return h + '<div class="ml-empty">サプリの記録はまだありません。上のフォームから記録すると、ここに残ります。</div>'; /* 初回案内（v407） */
   h += '<div class="hist-pager"><button type="button" class="hist-pbtn"' + (suppHistDays <= 5 ? ' disabled' : '') + ' onclick="suppHistStep(-5)">− 5日</button>' +
     '<button type="button" class="hist-pbtn"' + (suppHistDays >= dates.length ? ' disabled' : '') + ' onclick="suppHistStep(5)">＋ 5日</button></div>';
   h += '<div class="ml-note">記録の修正・削除は、トップのカレンダーで日付をタップ</div>';
@@ -3921,7 +3939,7 @@ const safe = fn => { try { fn(); } catch (e) { console.log(e); } };
 const SCOPES = { w: { w: true }, c: { c: true }, menu: { menu: true }, all: { w: true, c: true, menu: true } };
 function paint(s) {
   const data = !!(s.w || s.c);
-  if (s.w) safe(drawWorkoutList);
+  if (s.w) { safe(drawWorkoutList); safe(paintWorkoutCap); } /* 初回案内（v407）：保存・削除の直後に説明行を切り替える */
   if (s.c) safe(drawCardioList);
   if (isShown('tabContentSettings')) {
     if (data || s.view === 'settings') safe(renderAnalysis);
@@ -5013,7 +5031,8 @@ function renderHome() {
   /* 完遂朱印はトップの「今日の部位」へ移動した（renderTop）。ホーム最上段には出さない */
   /* 分割変更ボタンは見るモード（使っていない分割を表示中）の時だけ左上に出す。普段は出さず、編集だけを右端に残す */
   let h = (viewing ? '' : helpBtn('home')) + '<div class="hm-util">' + (viewing ? '<button type="button" class="hm-split-btn" onclick="pickUseSplit()">分割法：' + splitDef().name + ' を変更</button>' + helpBtn('home', 'pg-help-inline') : '') + '<button type="button" class="hm-util-btn gold" onclick="openEditPage()">編集</button></div><div class="hm-card"><div class="hm-pad hm-pad-flush"><div class="hm-top"><div class="hm-big' + (type === 'SHOULDER' ? ' hm-big-long' : '') + '">' + (viewDef().labels && viewDef().labels[type] || dayLabel(type)) +
-    '</div></div><div class="hm-word"><span class="hm-word-lb">ゴリラの一言</span>' + escapeHtml(gorillaWord()) + '</div><div class="hm-ord">' + chips + '</div></div></div>';
+    '</div></div><div class="hm-word"><span class="hm-word-lb">ゴリラの一言</span>' + escapeHtml(gorillaWord()) + '</div><div class="hm-ord">' + chips + '</div>' +
+    (!viewing && workouts.length === 0 ? '<div class="hm-guide">部位は記録するたびに、次の部位へ進みます。休んだ日は進みません。</div>' : '') + '</div></div>'; /* 初回案内（v407）：分割の回転。トレ記録0件かつ見るモードでない間だけ */
   if (!names.length) {
     if (viewing) {
       /* 見るモードで空の時：記録できる旨は書かず、入力の案内だけにする（編集は見る分割の編集としてそのまま開ける） */
@@ -5855,7 +5874,8 @@ function muscleRowHtml(nameArg) {
       return '<div class="mus-cand-row"><div class="hm-lb">効く部位</div>' +
         '<div class="mus-un-cand">候補：' + muscleCandText(sug) + '</div>' +
         '<div class="mus-un-btns"><button type="button" class="mus-approve-btn" data-dt="mus-approve" aria-label="' + escapeHtml(nm) + 'の効く部位候補を承認">承認</button>' +
-        '<button type="button" class="mus-fix-btn" data-dt="muscle" aria-label="' + escapeHtml(nm) + 'の効く部位を直す">直す</button></div></div>';
+        '<button type="button" class="mus-fix-btn" data-dt="muscle" aria-label="' + escapeHtml(nm) + 'の効く部位を直す">直す</button></div>' +
+        '<div class="hm-guide">候補は種目名から出した目安です。合っていれば『承認』、違う時は『直す』から変えられます。承認するまで、この種目は部位別の集計に入りません。</div></div>'; /* 初回案内（v407）：詳細にフル説明 */
     }
     return '<div class="dt-row goal-row mus-line" data-dt="muscle" role="button"><div class="hm-lb">効く部位</div><div><span class="goal-chip">未設定</span></div></div>';
   }
@@ -7203,7 +7223,7 @@ function hiitFinish() {
 })();
 
 window.PPLTest = {
-  version: 'extras v108',
+  version: 'extras v109',
   dstr: dstr, fmtD: fmtD, trendOf: trendOf, seriesAll: seriesAll, maxWeightOf: maxWeightOf,
   volByDay: volByDay, trainIn: trainIn, cardioIn: cardioIn, cardioKcalPerMin: cardioKcalPerMin,
   achievements: achievements, profileStats: profileStats, shareCardData: shareCardData, pickShareCard: pickShareCard, /* 診断用：共有カード（v386） */
@@ -7216,7 +7236,7 @@ window.PPLTest = {
   muscleBlockHtml: muscleBlockHtml, muscleGrowthPct: muscleGrowthPct, renderAnalysis: renderAnalysis, /* 診断用：刺激量×種目成長（v398） */
   lineGraph: line, /* 診断用：グラフ下の線が1本だけか出力HTMLで確認（v397） */
   muscleUnsetNames: muscleUnsetNames, muscleCandText: muscleCandText, approveMuscle: approveMuscle, muscleRowHtml: muscleRowHtml, /* 診断用：1タップ承認（v395） */
-  HELP_PAGES: HELP_PAGES, helpBtn: helpBtn, helpIndexHtml: helpIndexHtml, startGuideOn: startGuideOn, paintTopStart: paintTopStart, /* 診断用：初回案内（v385） */ achPageHtml: achPageHtml, aiPageHtml: aiPageHtml, /* 診断用：ページ別ヘルプ（v350） */
+  HELP_PAGES: HELP_PAGES, helpBtn: helpBtn, helpIndexHtml: helpIndexHtml, startGuideOn: startGuideOn, paintTopStart: paintTopStart, paintWorkoutCap: paintWorkoutCap, muscleUnInnerHtml: muscleUnInnerHtml, hubSuppHistoryHtml: hubSuppHistoryHtml, suppHistoryHtml: suppHistoryHtml, /* 診断用：初回案内（v385） */ achPageHtml: achPageHtml, aiPageHtml: aiPageHtml, /* 診断用：ページ別ヘルプ（v350） */
   muscleSessionVolSeries: muscleSessionVolSeries, musGraphHtml: musGraphHtml, grpGraphHtml: grpGraphHtml, partSessionVolSeries: partSessionVolSeries, monthGraphHtml: monthGraphHtml,
   anWeekSeries: anWeekSeries, anWeekGraphHtml: anWeekGraphHtml, anWeekInfoHtml: anWeekInfoHtml, anSeries: anSeries,
   getAnPeriod: function () { return anPeriod; },
