@@ -642,6 +642,7 @@ input.weight-input, input.reps-input { padding-bottom: 6px; } /* 修行のkg・�
 .cd-row #saveCardioBtn { height: 48px; padding: 0; border-radius: 3px; font-size: 14px; }
 #tabContentCardio .cd-formwrap { padding-bottom: 6px; }
 #tabContentCardio .cd-formwrap + .card-sep { border-top: none; } /* フォーム直下の薄仕切り線を消す（履歴側は残す） */
+#tabContentWorkout .card-sep { border-top: none; } /* v396: タイマーと種目名入力欄の間の薄仕切り線を消す（有酸素・HIIT・履歴側は残す） */
 #cardioMinutes { transition: box-shadow .18s var(--ease-b); }
 #cardioMinutes.np-active { box-shadow: inset 0 1px 2px rgba(0,0,0,.45), 0 0 0 2px rgba(236,232,221, .9), 0 0 14px rgba(236,232,221, .25); } /* 他の欄と統一（白） */ /* 枠は有酸素の入力まとまり（div）が持つ。入力欄のglowではなく内側の金線 */
 body.np-open { padding-bottom: calc(var(--np-h, 226px) + 16px); }
@@ -879,11 +880,9 @@ button:active { transform: scale(.95); }
 /* ================= シャープ統一＋グラフ固定欄 ================= */
 .rounded-2xl { border-color: var(--line) !important; border-radius: 3px !important; }
 .empty-box { border-radius: 3px; }
-.gr-info { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; padding: 8px 12px; border: 1px solid var(--line); border-radius: 3px; background: transparent; font-size: 12px; letter-spacing: .02em; color: var(--muted); }
+.gr-info { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; padding: 4px 16px 8px; border: 0; border-bottom: 1px solid var(--line); background: transparent; font-size: 12px; letter-spacing: .02em; color: var(--muted); } /* v396 C案: 囲む枠とグラフとの間の線を消し、下の見出しとの間の下線1本だけ（画面端まで）。文字左端16pxで見出しと揃える。まとめ #anInfo・詳細 #dtInfo 共通 */
 .gr-info b { color: var(--text); font-weight: 600; }
 .gr-info .gr-d { color: var(--gold); font-family: var(--num); font-size: 13px; letter-spacing: .08em; }
-#anInfo { margin: 0 16px 14px; } /* v347: まとめの文字左端16px統一 */
-#dtInfo { margin: 0 14px; }
 .pt-sel { fill: none; stroke: var(--gold); stroke-width: 1.6; }
 .pt-sel-rm { fill: none; stroke: #d96b66; stroke-width: 1.4; }
 .an-pers { margin-top: 8px; }
@@ -1032,7 +1031,6 @@ button:active { transform: scale(.95); }
 #exDetail .dt-cell { padding-top: 10px; padding-bottom: 10px; } /* 基本サマリー＋前回比較のセル：12→10（−8px） */
 #exDetail .dt-row.pr-row { padding-top: 8px; padding-bottom: 8px; } /* 自己ベスト3行：10→9（−6px）。目標・効く部位行は対象外 */
 #exDetail .dt-graph { padding-bottom: 10px; } /* グラフ下余白：14→10（−4px）。分析側の .dt-graph は変えない */
-#exDetail .gr-info { padding-top: 6px; padding-bottom: 6px; } /* グラフ下の情報欄：9→7（−4px）。分析側の .gr-info は変えない */
 
 /* ===== ローカル分析（AI分析ページ） ===== */
 .ai-per { display: flex; gap: 8px; padding: 12px 14px 0; }

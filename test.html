@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v395';
+const APP_VER = 'v396';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 21365, hash: '2149014f1839' },
   { name: 'app-core.js', size: 102121, hash: 'f916364ca507' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
   { name: 'extras.js', size: 649975, hash: 'a4962bd996cf' },
-  { name: 'theme.css', size: 204927, hash: '89270614bf97' },
+  { name: 'theme.css', size: 205058, hash: '73103c3b1616' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: '92c5b54eab88' }
+  { name: 'sw.js', size: 7799, hash: '75b4c5a6c5ed' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -1450,6 +1450,27 @@ async function main() {
       && cand.includes('候補：胸1.0・三頭0.4・三角筋前部0.3') && cand.includes('data-dt="mus-approve"') && cand.includes('>直す</button>')
       && none.includes('未設定') && none.includes('goal-chip') && !none.includes('mus-approve');
     T.swap({ ...fx, muscleData: {} });
+    return ok;
+  });
+  test('仕切り線の整理（v396）', () => {
+    const doc = W.document, gcs = el => W.getComputedStyle(el);
+    T.renderAnalysis();
+    /* グラフ下情報欄はC案：囲む枠なし・上線なし・下線1本だけ・左端16px・上余白4px。まとめ12px／詳細11pxは現行維持 */
+    const wrap = doc.createElement('div'); wrap.id = 'exDetail';
+    const probe = doc.createElement('div'); probe.className = 'gr-info'; probe.id = 'dtInfo';
+    wrap.appendChild(probe); doc.body.appendChild(wrap);
+    const infoOk = el => { const cs = gcs(el);
+      return cs.borderTopWidth === '0px' && cs.borderLeftWidth === '0px' && cs.borderRightWidth === '0px'
+        && cs.borderBottomWidth === '1px' && cs.paddingLeft === '16px' && cs.paddingTop === '4px'
+        && cs.paddingBottom === '8px' && cs.marginLeft === '0px' && cs.marginRight === '0px'; };
+    let ok = infoOk(doc.getElementById('anInfo')) && infoOk(probe)
+      && gcs(doc.getElementById('anInfo')).fontSize === '12px' && gcs(probe).fontSize === '11px';
+    wrap.remove();
+    /* 記録ページのタイマー下の線だけ消え、有酸素側と部位別グループ見出しの線は残る */
+    const grps = doc.querySelectorAll('#analysisBody .mus-grp');
+    ok = ok && gcs(doc.querySelector('#tabContentWorkout .card-sep')).borderTopWidth === '0px'
+      && gcs(doc.getElementById('cardioListWrapper')).borderTopWidth === '1px'
+      && grps.length > 1 && gcs(grps[1]).borderTopWidth === '1px';
     return ok;
   });
   test('部位別負荷量の集計', () => {
