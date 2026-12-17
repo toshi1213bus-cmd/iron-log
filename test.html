@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v403';
+const APP_VER = 'v404';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 21365, hash: '2149014f1839' },
   { name: 'app-core.js', size: 102282, hash: '83b44d4734f3' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras.js', size: 658843, hash: 'e384d3bd2d66' },
-  { name: 'theme.css', size: 206191, hash: 'db53ad778437' },
+  { name: 'extras.js', size: 660399, hash: '0eef13050751' },
+  { name: 'theme.css', size: 205492, hash: '696be0c46f45' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: '084dcdc5b6ea' }
+  { name: 'sw.js', size: 7799, hash: '8230d7b9af05' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -3431,15 +3431,15 @@ async function main() {
       txt.includes('同じ品目をまた記録すると候補に戻ります') && !txt.includes('約440品目');
   });
 
-  /* ===== マイレシピタブ化＋ホーム一覧（v401）／一覧で名前と完成重量を保存（v402） ===== */
-  test('マイレシピタブ化（完了で一覧に入り名前なしでもホーム記録可・保存ボタンの出没・パネルなし）', async () => {
+  /* ===== マイレシピタブ化＋ホーム一覧（v401）／行タップ開閉・名前はセット一覧と同じ枠・完成重量と保存は開いた中（v404） ===== */
+  test('マイレシピタブ化（完了で一覧に入り名前なしでもホーム記録可・名前枠と行タップ・完成重量は開いた中）', async () => {
     const recipe = { name: '既存カレー', items: [{ name: '鶏', kcal: 1200, p: 60, f: 40, c: 120, g: 800, label: '800g' }],
       finishedG: 1000, per100: { kcal: 120, p: 6, f: 4, c: 12, mi: [0,0,0,0,0,0,0,0,0,0], miPartial: false } };
     const meals = { presets: [{ name: '朝', items: [{ name: 'ごはん', kcal: 156, p: 2.5, f: 0.3, c: 37.1, g: 150, label: '150g' }] }],
       recipes: [recipe], days: {} };
     T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {}, mealStore: meals, cheatDays: {} });
     const doc = W.document, origAlert = W.alert;
-    W.alert = function () {};
+    const alerts = []; W.alert = function (m) { alerts.push(String(m)); };
     try {
       W.enterMealMode('record');
       W.mealTabMode('item'); /* 前の診断が残したタブ状態を個別記録へ戻してから始める */
@@ -3451,14 +3451,16 @@ async function main() {
       let txt = doc.getElementById('mealBody').textContent;
       const btns = Array.from(doc.querySelectorAll('#mealBody button')).map(b => b.textContent.trim());
       ok = ok && txt.includes('セット一覧') && !txt.includes('マイレシピ一覧') && !btns.includes('レシピ');
-      /* マイレシピタブ：既存レシピが編集・赤✕・シェブロンの行で出る */
+      /* マイレシピタブ：既存レシピが編集・赤✕・シェブロンの行で出る。閉じた行に完成重量の金枠と保存はない */
       W.mealTabMode('recipe');
       txt = doc.getElementById('mealBody').textContent;
+      const card0 = doc.querySelector('#mealBody .ml-rcard[data-ri="0"]');
       ok = ok && doc.querySelector('#mealBody .hm-ord button.cur').textContent.trim() === 'マイレシピ' &&
         txt.includes('新規マイレシピ') && txt.includes('マイレシピ一覧') &&
-        doc.querySelector('#mealBody .ml-rcard[data-ri="0"] .mr-listname').value === '既存カレー' &&
+        card0.querySelector('.ml-nametap').textContent === '既存カレー' &&
+        !card0.querySelector('.mr-fin') && !card0.querySelector('.mr-savebtn') &&
         !!doc.querySelector('#mealBody .ml-rcard .ml-icobtn');
-      /* 材料を集めて完了→名前・完成重量の段→登録 */
+      /* 材料を集めて完了→そのまま一覧に入って登録済み */
       doc.getElementById('mealName').value = 'テスト材料';
       doc.getElementById('mealG').value = '200';
       doc.getElementById('mealKcal').value = '400';
@@ -3467,16 +3469,15 @@ async function main() {
       doc.getElementById('mealC').value = '40';
       await W.mealAddManual();
       await W.mealFormDone();
-      /* 完了でそのまま一覧に入って登録済み。登録パネルはなく、閉じたまま、保存ボタンが出る */
+      /* 登録パネルはなく、閉じたまま。「名前をつける」だけ出て金枠・保存は行にない */
       txt = doc.getElementById('mealBody').textContent;
       const card = doc.querySelector('#mealBody .ml-rcard[data-ri="1"]');
-      const saveBtn = card && card.querySelector('.mr-savebtn');
       ok = ok && meals.recipes.length === 2 && meals.recipes[1].name === '' &&
         meals.recipes[1].finishedG === null && meals.recipes[1].per100.kcal === 200 &&
         !doc.querySelector('#mealBody .mr-regpanel') && !txt.includes('マイレシピに登録') &&
-        !doc.querySelector('#mealBody .ml-rcard.open') && !!saveBtn && !saveBtn.hidden &&
-        card.querySelector('.mr-listname').placeholder === '名前をつける' &&
-        !!card.querySelector('.bd-input.mr-fin');
+        !doc.querySelector('#mealBody .ml-rcard.open') &&
+        card.querySelector('.ml-nametap.empty').textContent === '名前をつける' &&
+        !card.querySelector('.mr-fin') && !Array.from(card.querySelectorAll('button')).some(b => b.textContent.trim() === '保存');
       /* 名前も完成重量も空のまま、ホームから記録できる */
       ok = ok && T.hubRecipesHtml().includes('名前なし');
       W.mealTab('home');
@@ -3486,28 +3487,57 @@ async function main() {
       const todayItems = (meals.days[iso(0)] || []).flatMap(e => e.items);
       ok = ok && todayItems.length === 1 && todayItems[0].name === '名前なし' && todayItems[0].kcal === 200;
       W.mealTab('record'); W.mealTabMode('recipe');
-      /* 一覧で名前と完成重量を入れて保存→ボタンが消え、換算が完成重量基準になる */
-      const card2 = doc.querySelector('#mealBody .ml-rcard[data-ri="1"]');
-      const nameEl = card2.querySelector('.mr-listname');
-      nameEl.value = '新レシピ'; W.mealRecipeNameInput(1, nameEl);
+      /* 名前タップでセット一覧と同じ大きい枠（10文字まで）になり、行は開かない。離れたら保存 */
+      doc.querySelector('#mealBody .ml-rcard[data-ri="1"] .ml-nametap').click();
+      let nameIn = doc.getElementById('mealRecipeNameEditIn');
+      ok = ok && !!nameIn && nameIn.classList.contains('ml-nameedit') && nameIn.maxLength === 10 &&
+        !doc.querySelector('#mealBody .ml-rcard.open');
+      nameIn.value = '新レシピ12345678'; /* 12文字は保存時に10文字で切る */
+      nameIn.dispatchEvent(new W.Event('blur'));
+      ok = ok && meals.recipes[1].name === '新レシピ123456' && !doc.getElementById('mealRecipeNameEditIn');
+      doc.querySelector('#mealBody .ml-rcard[data-ri="1"] .ml-nametap').click();
+      nameIn = doc.getElementById('mealRecipeNameEditIn');
+      nameIn.value = '新レシピ';
+      nameIn.dispatchEvent(new W.Event('blur'));
+      ok = ok && meals.recipes[1].name === '新レシピ';
+      /* 同名は止めて知らせ、元の名前に戻る */
+      doc.querySelector('#mealBody .ml-rcard[data-ri="1"] .ml-nametap').click();
+      nameIn = doc.getElementById('mealRecipeNameEditIn');
+      nameIn.value = '既存カレー';
+      nameIn.dispatchEvent(new W.Event('blur'));
+      ok = ok && meals.recipes[1].name === '新レシピ' && alerts.includes('同じ名前のマイレシピがあります') &&
+        doc.querySelector('#mealBody .ml-rcard[data-ri="1"] .ml-nametap').textContent === '新レシピ';
+      /* 行タップで開く。開いた中に完成重量の金枠と保存ボタン（いつも出す） */
+      doc.querySelector('#mealBody .ml-rcard[data-ri="1"] .ml-hd').click();
+      let card2 = doc.querySelector('#mealBody .ml-rcard[data-ri="1"]');
+      let saveBtn = Array.from(card2.querySelectorAll('.ml-bd button')).find(b => b.textContent.trim() === '保存');
+      ok = ok && card2.classList.contains('open') && !!card2.querySelector('.ml-bd .mr-fin') && !!saveBtn &&
+        card2.querySelector('.ml-bd').textContent.includes('空なら材料合計で換算します') &&
+        !doc.getElementById('recipeGram') &&
+        !Array.from(card2.querySelectorAll('button')).some(b => b.textContent.trim() === '記録'); /* 記録はホームだけ */
+      /* 完成重量を入れて保存→換算が完成重量基準になり、開いたまま保存ボタンも残る */
       const finEl = card2.querySelector('.mr-fin');
       finEl.value = '250'; W.mealRecipeFinInput(1, finEl);
-      W.mealRecipeSave(1);
-      ok = ok && meals.recipes[1].name === '新レシピ' && meals.recipes[1].finishedG === 250 &&
-        meals.recipes[1].per100.kcal === 160 &&
-        doc.querySelector('#mealBody .ml-rcard[data-ri="1"] .mr-savebtn').hidden;
-      /* 完成重量を空に変えると保存ボタンがまた出て、空でも保存できて消える */
-      const finEl2 = doc.querySelector('#mealBody .ml-rcard[data-ri="1"] .mr-fin');
+      saveBtn.click();
+      card2 = doc.querySelector('#mealBody .ml-rcard[data-ri="1"]');
+      ok = ok && meals.recipes[1].finishedG === 250 && meals.recipes[1].per100.kcal === 160 &&
+        card2.classList.contains('open') &&
+        Array.from(card2.querySelectorAll('.ml-bd button')).some(b => b.textContent.trim() === '保存') &&
+        card2.querySelector('.mr-fin').value === '250';
+      /* 完成重量を空にして保存もできる */
+      const finEl2 = card2.querySelector('.mr-fin');
       finEl2.value = ''; W.mealRecipeFinInput(1, finEl2);
-      ok = ok && !doc.querySelector('#mealBody .ml-rcard[data-ri="1"] .mr-savebtn').hidden;
-      W.mealRecipeSave(1);
+      Array.from(card2.querySelectorAll('.ml-bd button')).find(b => b.textContent.trim() === '保存').click();
+      card2 = doc.querySelector('#mealBody .ml-rcard[data-ri="1"]');
       ok = ok && meals.recipes[1].finishedG === null && meals.recipes[1].per100.kcal === 200 &&
-        doc.querySelector('#mealBody .ml-rcard[data-ri="1"] .mr-savebtn').hidden;
-      /* 一覧を開いてもグラム入力と記録ボタンはない（記録はホームだけ） */
-      W.mealToggleRecipe(1);
-      txt = doc.getElementById('mealBody').textContent;
-      ok = ok && txt.includes('総量 200g') && !doc.getElementById('recipeGram') &&
-        !Array.from(doc.querySelectorAll('#mealBody .ml-rcard[data-ri="1"] button')).some(b => b.textContent.trim() === '記録');
+        card2.querySelector('.ml-bd').textContent.includes('総量 200g');
+      /* 行タップで閉じ、シェブロンタップでも1回だけ開閉する（行タップと二重に効かない） */
+      card2.querySelector('.ml-hd').click();
+      ok = ok && !doc.querySelector('#mealBody .ml-rcard[data-ri="1"]').classList.contains('open');
+      doc.querySelector('#mealBody .ml-rcard[data-ri="1"] .ml-chevbtn').click();
+      ok = ok && doc.querySelector('#mealBody .ml-rcard[data-ri="1"]').classList.contains('open');
+      doc.querySelector('#mealBody .ml-rcard[data-ri="1"] .ml-chevbtn').click();
+      ok = ok && !doc.querySelector('#mealBody .ml-rcard[data-ri="1"]').classList.contains('open');
       return ok;
     } finally {
       W.alert = origAlert;

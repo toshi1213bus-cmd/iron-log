@@ -1791,24 +1791,16 @@ body.at-top { overflow: visible; padding-bottom: calc(84px + env(safe-area-inset
 #navSave .ns-ok { color: #ece8dd; font-size: 11px; }
 #navSave .ns-warn { color: #c0605a; font-weight: 700; }
 
-/* ===== マイレシピ（v324、v401でタブ化＋ホーム一覧、v402で一覧の名前・完成重量・保存） ===== */
-.mr-rowhd { gap: 6px; } /* 部品が増えるので行の間隔だけ少し詰める（右寄せは従来どおり） */
-.mr-listname { flex: 0 1 84px; min-width: 0; background: none; border: none; border-bottom: 1px solid var(--gold-line); border-radius: 0; color: var(--text); font-size: 14px; font-weight: 500; letter-spacing: .02em; padding: 4px 0; outline: none; }
-.mr-listname::placeholder { font-size: 12px; color: var(--gold); letter-spacing: .02em; }
-.mr-listname:focus { border-bottom-color: var(--gold); }
-.mr-finunit { width: 68px; flex: none; } /* ホームの体重入力（.bd-input）と同じ金枠。幅は行に収まる実測値 */
-.mr-finunit .mr-fin { width: 100%; height: 34px; padding: 6px 18px 6px 6px; text-align: center; font-variant-numeric: tabular-nums; }
-.mr-finunit i { right: 6px; }
-.mr-savebtn { flex: none; }
-.mr-savebtn[hidden] { display: none; }
+/* ===== マイレシピ（v324、v401でタブ化＋ホーム一覧、v404で行タップ開閉・名前はセット一覧と同じ枠・完成重量と保存は開いた中） ===== */
+.mr-rowhd { cursor: pointer; } /* 行タップで開閉（名前・編集・赤✕はそれぞれの動き） */
 .mr-mk { margin-left: auto; } /* kcalから右は右寄せ（従来の位置） */
 .mr-prev { font-size: 14px; color: var(--text); margin-top: 6px; }
-.mr-hname { overflow: hidden; text-overflow: ellipsis; } /* ホームの行：長い料理名でもkcal・記録・シェブロンを押し出さない */
+.mr-hname { min-width: 0; overflow: hidden; text-overflow: ellipsis; } /* 長い料理名でもkcal・ボタン類を押し出さない */
 .mr-per { font-size: 11px; color: var(--text); }
 .mr-gramrow { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
 .mr-gunit { width: 110px; }
 .mr-gramrow .mr-prev { margin-top: 0; }
-.mr-acts { grid-template-columns: 1fr; } /* ホームの記録ボタンだけ全幅 */
+.mr-acts { grid-template-columns: 1fr; } /* ホームの記録ボタン／開いた中の保存ボタンは全幅 */
 /* マイレシピのグラム入力用：テンキーを削除・記録ボタンの下に差し込む（v325） */
 #numpad.np-inline { position: static; transform: none; width: 100%; max-width: none; margin-top: 8px; border-top: none; }
 .mr-padslot:has(#numpad) { padding-bottom: 104px; } /* 下タブに最後の行が隠れないよう、差し込み中だけ下に余白 */
