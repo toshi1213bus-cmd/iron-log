@@ -264,7 +264,7 @@ function cheatApply(d, m) {
   }
   const ok = transact(['cheat', 'meals'], () => {
     if (!mealStore.days[d]) mealStore.days[d] = [];
-    mealStore.days[d].push({ items: cheatEstimateItems(remain), cheat: 1 });
+    mealStore.days[d].push({ items: cheatEstimateItems(remain), cheat: 1, src: 'cheat', srcName: 'チート推定' }); /* 由来（v409） */
     cheatDays[d] = { m: m, k: remain };
   });
   return { ok: ok, added: ok ? remain : 0 };
@@ -2179,7 +2179,7 @@ function hideMealEl() {
   mealRecipeOpen = -1; mealEditRecipe = -1; mealRecipeWork = null; mealNewRecipe = null;
 }
 window.mealTab = function (tab, d0) {
-  if (tab !== 'home') { hubAcc = { meal: false, supp: false }; hubPAcc = { m: -1, s: -1 }; hubRecipeOpen = -1; hubRecipeGram = ''; } /* ホームを離れたら一覧アコーディオンは閉じる（v328） */
+  if (tab !== 'home') { hubAcc = { meal: false, supp: false }; hubMealHistOpen = ''; hubMealEntOpen = -1; hubPAcc = { m: -1, s: -1 }; hubRecipeOpen = -1; hubRecipeGram = ''; } /* ホームを離れたら一覧アコーディオンは閉じる（v328） */
   if (mealCurTab === 'record' && tab !== 'record') mealResetMode();
   if (mealCurTab === 'supp' && tab !== 'supp') { suppResetMode(); stockOpen = false; stockEdit = -1; }
   if (tab !== 'supp' && mealCurTab !== 'supp') { stockOpen = false; stockEdit = -1; } /* サプリ以外へ移ったら残量チェッカーを閉じる */
@@ -2543,9 +2543,11 @@ function renderMealHome() {
 
 /* ===== 入力ハブ（トップの下タブ「入力」から開く全画面：体重・睡眠・疲労感の入力＋食事/サプリのプリセット記録と履歴） ===== */
 let hubEl = null;
-function removeHubPage() { if (!hubEl) return; hubEl.hidden = true; hubEl = null; hubAcc = { meal: false, supp: false }; hubPAcc = { m: -1, s: -1 }; hubRecipeOpen = -1; hubRecipeGram = ''; } /* レイヤー掃除・復元ガードからの呼び出し用に残す（hubEl は常時 null で無動作） */
+function removeHubPage() { if (!hubEl) return; hubEl.hidden = true; hubEl = null; hubAcc = { meal: false, supp: false }; hubMealHistOpen = ''; hubMealEntOpen = -1; hubPAcc = { m: -1, s: -1 }; hubRecipeOpen = -1; hubRecipeGram = ''; } /* レイヤー掃除・復元ガードからの呼び出し用に残す（hubEl は常時 null で無動作） */
 let sleepDate = null;            /* 睡眠フォームの日付（開くたび今日） */
-let hubAcc = { meal: false, supp: false }; /* 履歴アコーディオンの開閉（ページを離れたら閉じる） */
+let hubAcc = { meal: false, supp: false }; /* サプリ履歴アコーディオンの開閉（ページを離れたら閉じる） */
+let hubMealHistOpen = ''; /* 食事履歴で開いている日（''＝全部閉じている。v409） */
+let hubMealEntOpen = -1; /* 開いている日の中で開いている枠番号（-1＝なし。v409） */
 let hubPAcc = { m: -1, s: -1 }; /* セットの中身アコーディオン（見るだけ。ページを離れたら閉じる） */
 let hubRecipeOpen = -1;          /* ホームで展開中のマイレシピ番号（-1 = 全部閉じている。ページを離れたら閉じる） */
 let hubRecipeGram = '';          /* ホームのマイレシピのグラム入力途中（ページを離れたら破棄） */
@@ -2654,7 +2656,7 @@ window.hubMealRegister = function (pi) {
   if (!pr || !pr.items.length) { window.alert('食品が入ってない'); return; }
   const copy = pr.items.map(it => ({ ...it }));
   const t = dstr(new Date());
-  if (mealMut(() => { if (!mealStore.days[t]) mealStore.days[t] = []; mealStore.days[t].push({ items: copy }); })) { window.alert('記録した'); renderHub(); }
+  if (mealMut(() => { if (!mealStore.days[t]) mealStore.days[t] = []; mealStore.days[t].push({ items: copy, src: 'preset', srcName: pr.name || 'セット記録' }); })) { window.alert('記録した'); renderHub(); } /* 由来は記録時点で固定（v409） */
 };
 window.hubSuppRegister = function (pi) {
   const pr = suppStore.presets[pi];
@@ -2663,29 +2665,100 @@ window.hubSuppRegister = function (pi) {
   const t = dstr(new Date());
   if (suppMut(() => { if (!suppStore.days[t]) suppStore.days[t] = []; suppStore.days[t].push({ items: copy }); })) { window.alert('記録した'); renderHub(); }
 };
+/* 食事履歴の由来ラベル（v409）：チートは印から、他は記録時点で固定した srcName。過去分（由来なし）は無印。
+   srcName はユーザー由来文字列なので必ず escapeHtml する */
+function hubMealSrcLabel(e) {
+  if (e.cheat === 1) return 'チート推定';
+  return e.srcName ? escapeHtml(e.srcName) : '';
+}
+function hubMealHistId(d, ei) { return d.replace(/-/g, '') + (ei === undefined ? '' : '_' + ei); }
+/* 過去日の枠を今日の末尾へ追加コピー（v409）：上書きしない。チート推定枠は除外。
+   上限30を超える場合は全部止めて案内する（途中まで入れて切り捨てない） */
+function hubMealHistCopy(d, ei) {
+  const t = dstr(new Date());
+  if (!isRealDate(d) || d >= t) return;
+  const src = mealEntriesOn(d).filter((e, i) => e.cheat !== 1 && (ei === undefined || i === ei));
+  if (!src.length) return;
+  if (mealEntriesOn(t).length + src.length > 30) { window.alert('今日の記録が多いため、コピーできません'); return; }
+  const copies = src.map(e => JSON.parse(JSON.stringify(e)));
+  if (mealMut(() => { if (!mealStore.days[t]) mealStore.days[t] = []; copies.forEach(c => mealStore.days[t].push(c)); })) {
+    window.alert('記録した'); renderHub();
+  }
+}
+window.hubMealHistCopyDay = function (d) { hubMealHistCopy(d); };
+window.hubMealHistCopyEntry = function (d, ei) { hubMealHistCopy(d, ei); };
+/* 日行・枠行タップでも開閉：ボタン類（記録・シェブロン）のタップは元の動作だけにする */
+window.hubMealHistRowTap = function (e, d) { if (e.target.closest('button')) return; hubMealHistToggleDay(d); };
+window.hubMealEntRowTap = function (e, d, ei) { if (e.target.closest('button')) return; hubMealHistToggleEntry(d, ei); };
+window.hubMealHistToggleDay = function (d) {
+  const cur = hubMealHistOpen;
+  if (cur && cur !== d) {
+    const ob = document.getElementById('hubMealHistBd' + hubMealHistId(cur)), oi = document.getElementById('hubMealHistIc' + hubMealHistId(cur));
+    if (ob) ob.classList.remove('show');
+    if (oi) oi.classList.remove('is-open');
+  }
+  hubMealHistOpen = cur === d ? '' : d;
+  hubMealEntOpen = -1; /* 日を切り替えたら枠の二段目は閉じる */
+  const bd = document.getElementById('hubMealHistBd' + hubMealHistId(d)), ic = document.getElementById('hubMealHistIc' + hubMealHistId(d));
+  if (bd) bd.classList.toggle('show', hubMealHistOpen === d);
+  if (ic) ic.classList.toggle('is-open', hubMealHistOpen === d);
+  if (hubMealHistOpen === d && bd) bd.querySelectorAll('.hub-entbd.show').forEach(x => x.classList.remove('show'));
+  if (hubMealHistOpen === d && bd) bd.querySelectorAll('.hub-ent .ex-toggle-icon.is-open').forEach(x => x.classList.remove('is-open'));
+};
+window.hubMealHistToggleEntry = function (d, ei) {
+  if (hubMealHistOpen !== d) return;
+  const cur = hubMealEntOpen;
+  if (cur >= 0 && cur !== ei) {
+    const ob = document.getElementById('hubMealEntBd' + hubMealHistId(d, cur)), oi = document.getElementById('hubMealEntIc' + hubMealHistId(d, cur));
+    if (ob) ob.classList.remove('show');
+    if (oi) oi.classList.remove('is-open');
+  }
+  hubMealEntOpen = cur === ei ? -1 : ei;
+  const bd = document.getElementById('hubMealEntBd' + hubMealHistId(d, ei)), ic = document.getElementById('hubMealEntIc' + hubMealHistId(d, ei));
+  if (bd) {
+    if (hubMealEntOpen === ei && !bd.innerHTML) { const e = mealEntriesOn(d)[ei]; if (e) bd.innerHTML = mealItemRows(e.items, null); }
+    bd.classList.toggle('show', hubMealEntOpen === ei);
+  }
+  if (ic) ic.classList.toggle('is-open', hubMealEntOpen === ei);
+};
 function hubMealHistoryHtml() {
   const t = dstr(new Date());
-  const entries = mealEntriesOn(t);
-  if (!entries.length) {
+  const dates = [0, -1, -2, -3].map(n => shiftDate(t, n)).filter(d => mealEntriesOn(d).length); /* 今日＋過去3日、記録のある日だけ（v409） */
+  if (!dates.length) {
     const ever = Object.keys(mealStore.days || {}).some(d => (mealStore.days[d] || []).length);
     return ever ? '<div class="ml-empty">今日はまだ記録がない</div>'
       : '<div class="ml-empty">今日の食事はまだ記録がありません。上の食事セットの『記録』か、食事ページから記録できます。</div>'; /* 初回案内（v407） */
   }
-  const dayItems = [];
-  entries.forEach(e => e.items.forEach(it => dayItems.push(it)));
-  const K = mealItemsKcal(dayItems), dayS = mealPfcSum(dayItems);
-  const body = entries.map((e, i) => {
-    const s = mealPfcSum(e.items);
-    return '<div class="hub-ent"><span class="ml-no">' + (i + 1) + '</span>' +
-      '<span class="hist-vol">総kcal: ' + mlFmt(mealItemsKcal(e.items)) + ' kcal</span>' +
-      '<span class="hist-vol">総PFC: ' + pfcTripleText(s, ' ', Math.round, '') + pfcNoteHtml(s) + '</span></div>';
+  const head = mealEntriesOn(t).length ? '' : '<div class="ml-empty">今日はまだ記録がない</div>';
+  return head + dates.map(d => {
+    const entries = mealEntriesOn(d);
+    const dayItems = [];
+    entries.forEach(e => e.items.forEach(it => dayItems.push(it)));
+    const K = mealItemsKcal(dayItems), dayS = mealPfcSum(dayItems);
+    const open = hubMealHistOpen === d;
+    const copyable = d < t && entries.some(e => e.cheat !== 1);
+    const body = entries.map((e, i) => {
+      const s = mealPfcSum(e.items);
+      const eopen = open && hubMealEntOpen === i;
+      const label = hubMealSrcLabel(e);
+      return '<div class="hub-ent hub-ment" onclick="hubMealEntRowTap(event,\'' + d + '\',' + i + ')"><span class="ml-no">' + (i + 1) + '</span>' +
+        (label ? '<span class="hist-vol hub-src">' + label + '</span>' : '') +
+        '<span class="hist-vol">' + mlFmt(mealItemsKcal(e.items)) + ' kcal</span>' +
+        '<span class="hist-vol">' + pfcTripleText(s, ' ', Math.round, '') + pfcNoteHtml(s) + '</span>' +
+        '<span class="hub-entbtns">' +
+        (d < t && e.cheat !== 1 ? '<button type="button" class="ex-edit" onclick="hubMealHistCopyEntry(\'' + d + '\',' + i + ')">記録</button>' : '') +
+        '<button type="button" class="ml-chevbtn" onclick="hubMealHistToggleEntry(\'' + d + '\',' + i + ')" aria-label="枠の中身を開く"><span class="ex-toggle-icon' + (eopen ? ' is-open' : '') + '" id="hubMealEntIc' + hubMealHistId(d, i) + '"></span></button></span></div>' +
+        '<div class="ml-bd hub-entbd' + (eopen ? ' show' : '') + '" id="hubMealEntBd' + hubMealHistId(d, i) + '">' + (eopen ? mealItemRows(e.items, null) : '') + '</div>';
+    }).join('');
+    return '<div class="hub-hist"><div class="hist-row hub-histhd" onclick="hubMealHistRowTap(event,\'' + d + '\')">' +
+      '<span class="hist-date">' + formatDate(d) + (d === t ? '（今日）' : '') + '</span>' +
+      '<span class="hist-vol">総kcal: ' + mlFmt(K) + ' kcal</span>' +
+      '<span class="hist-vol">総PFC: ' + pfcTripleText(dayS, ' ', Math.round, '') + pfcNoteHtml(dayS) + '</span>' +
+      '<span class="hub-entbtns">' +
+      (copyable ? '<button type="button" class="ex-edit" onclick="hubMealHistCopyDay(\'' + d + '\')">記録</button>' : '') +
+      '<button type="button" class="ml-chevbtn" onclick="hubMealHistToggleDay(\'' + d + '\')" aria-label="この日の記録を開く"><span class="ex-toggle-icon hub-chev' + (open ? ' is-open' : '') + '" id="hubMealHistIc' + hubMealHistId(d) + '"></span></button></span></div>' +
+      '<div class="hub-histbd' + (open ? ' show' : '') + '" id="hubMealHistBd' + hubMealHistId(d) + '">' + body + '</div></div>';
   }).join('');
-  return '<div class="hub-hist"><button type="button" class="hist-row hub-histhd" onclick="hubHistToggle(\'meal\')">' +
-    '<span class="hist-date">' + formatDate(t) + '</span>' +
-    '<span class="hist-vol">総kcal: ' + mlFmt(K) + ' kcal</span>' +
-    '<span class="hist-vol">総PFC: ' + pfcTripleText(dayS, ' ', Math.round, '') + pfcNoteHtml(dayS) + '</span>' +
-    '<span class="ex-toggle-icon hub-chev' + (hubAcc.meal ? ' is-open' : '') + '" id="hubMealHistIc"></span></button>' +
-    '<div class="hub-histbd' + (hubAcc.meal ? ' show' : '') + '" id="hubMealHistBd">' + body + '</div></div>';
 }
 function hubSuppHistoryHtml() {
   const t = dstr(new Date());
@@ -2707,10 +2780,10 @@ function hubSuppHistoryHtml() {
     '<span class="ex-toggle-icon hub-chev' + (hubAcc.supp ? ' is-open' : '') + '" id="hubSuppHistIc"></span></button>' +
     '<div class="hub-histbd' + (hubAcc.supp ? ' show' : '') + '" id="hubSuppHistBd">' + body + '</div></div>';
 }
-window.hubHistToggle = function (kind) {
+window.hubHistToggle = function (kind) { /* サプリ履歴専用（食事は hubMealHistToggleDay。v409） */
   hubAcc[kind] = !hubAcc[kind];
-  const bd = document.getElementById(kind === 'meal' ? 'hubMealHistBd' : 'hubSuppHistBd');
-  const ic = document.getElementById(kind === 'meal' ? 'hubMealHistIc' : 'hubSuppHistIc');
+  const bd = document.getElementById('hubSuppHistBd');
+  const ic = document.getElementById('hubSuppHistIc');
   if (bd) bd.classList.toggle('show', hubAcc[kind]);
   if (ic) ic.classList.toggle('is-open', hubAcc[kind]);
 };
@@ -2737,7 +2810,7 @@ window.enterMealMode = function (tab, d0) {
 };
 function exitMealMode() {
   mealResetMode(); suppResetMode();
-  hubAcc = { meal: false, supp: false }; hubPAcc = { m: -1, s: -1 }; hubRecipeOpen = -1; hubRecipeGram = ''; /* 食事モードを出たらホームの一覧アコーディオンも閉じる（v328） */
+  hubAcc = { meal: false, supp: false }; hubMealHistOpen = ''; hubMealEntOpen = -1; hubPAcc = { m: -1, s: -1 }; hubRecipeOpen = -1; hubRecipeGram = ''; /* 食事モードを出たらホームの一覧アコーディオンも閉じる（v328） */
   stockOpen = false; stockEdit = -1; /* 食事モードを出たら残量チェッカーを閉じる */
   if (!mealMode) return;
   mealMode = false;
@@ -3137,7 +3210,7 @@ window.hubRecipeRecord = function (ri) {
   const t = dstr(new Date()); /* ホームの記録は今日の分（食事セット記録と同じ） */
   if (mealMut(() => {
     if (!mealStore.days[t]) mealStore.days[t] = [];
-    mealStore.days[t].push({ items: [item] });
+    mealStore.days[t].push({ items: [item], src: 'recipe', srcName: r.name || 'マイレシピ' }); /* 由来は記録時点で固定（v409） */
   })) { closePad(); hubRecipeGram = ''; hubRecipeOpen = -1; window.alert('記録した'); renderHub(); }
 };
 window.mealRecipeDelete = async function (ri) {
@@ -3392,7 +3465,7 @@ window.mealRegister = function (pi) {
   const copy = pr.items.map(it => ({ ...it }));
   if (mealMut(() => {
     if (!mealStore.days[mealDate]) mealStore.days[mealDate] = [];
-    mealStore.days[mealDate].push({ items: copy });
+    mealStore.days[mealDate].push({ items: copy, src: 'preset', srcName: pr.name || 'セット記録' }); /* 由来は記録時点で固定（v409） */
   })) { window.alert('記録した'); renderMeal(); }
 };
 window.mealDelEntry = async function (ei) {
@@ -3554,7 +3627,7 @@ window.mealCommitDraft = function () {
   const items = mealDraft.items;
   if (mealMut(() => {
     if (!mealStore.days[mealDate]) mealStore.days[mealDate] = [];
-    mealStore.days[mealDate].push({ items: items });
+    mealStore.days[mealDate].push({ items: items, src: 'manual', srcName: '個別記録' }); /* 由来（v409） */
   })) { mealDraft = { items: [] }; window.alert('記録した'); renderMeal(); }
 };
 /* ================= サプリ（食事ページの流用。フィールドは名前＋グラムのみ、グラムはメモ専用） ================= */

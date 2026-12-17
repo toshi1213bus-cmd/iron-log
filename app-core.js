@@ -548,7 +548,9 @@ function sanitizeMeals(raw, stat) {
       arr.slice(0, 30).forEach(m => {
         if (!m || typeof m !== 'object') { if (stat) stat.skipped++; return; }
         const items = sanitizeMealItems(m.items, stat);
-        if (items.length) { const ent = { items: items }; if (m.cheat === 1) ent.cheat = 1; day.push(ent); } /* チート推定の印は記録単位で保持する（v380） */
+        if (items.length) { const ent = { items: items }; if (m.cheat === 1) ent.cheat = 1;
+          if (['preset', 'manual', 'recipe', 'cheat'].includes(m.src)) { ent.src = m.src; if (typeof m.srcName === 'string' && m.srcName) ent.srcName = Array.from(m.srcName).slice(0, 20).join(''); /* 絵文字等を途中で切らない */ }
+          day.push(ent); } /* チート推定の印（v380）と由来（v409）は記録単位で保持する。由来なしの過去分は無印のまま */
         else if (stat) stat.skipped++;
       });
       if (day.length) out.days[d] = day;

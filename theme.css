@@ -1468,13 +1468,18 @@ button.ml-item-main:focus-visible{outline:none;} /* 白枠は出さない既存�
 .hub-fat { display: flex; gap: 6px; margin-top: 6px; } /* チップ自体は .hiit-chip 共通（疲労感・有酸素種目・HIITプリセットで統一） */
 #hubBody .ml-pname { flex: 1; min-width: 0; }
 
-/* 入力ハブの履歴アコーディオン：今日のみ・番号つき登録一覧・シェブロン回転 */
+/* 入力ハブの履歴アコーディオン：食事は今日＋過去3日（v409）・サプリは今日のみ。番号つき登録一覧・シェブロン回転 */
 .hub-histhd { width: calc(100% + 32px); background: none; border: none; border-bottom: 1px solid var(--line-soft); font: inherit; color: inherit; text-align: left; cursor: pointer; }
 #hubBody .hub-chev { margin-left: auto; }
 .hub-histbd { display: none; }
 .hub-histbd.show { display: block; }
 .hub-ent { display: flex; gap: 10px; align-items: baseline; padding: 6px 2px; border-bottom: 1px solid var(--line-soft); }
 .hub-ent .ml-no { font-size: 14px; } /* ハブ履歴の番号も本文14pxに統一（セット一覧の番号は従来どおり） */
+/* 食事履歴（v409）：日行・枠行の右端に記録＋シェブロン（セット行と同じ並び）。由来ラベルは左寄せの列に入る */
+.hub-entbtns { margin-left: auto; display: flex; align-items: center; gap: 8px; flex: none; }
+.hub-ment { align-items: center; flex-wrap: wrap; cursor: pointer; }
+.hub-src { overflow-wrap: anywhere; }
+.hub-entbd { padding-left: 2px; padding-right: 2px; }
 
 /* ================= 修行・有酸素の文字サイズ統一（v292。見出し藤紫14／白14／補助11／金下線ボタン12。入力数字22と表示用大文字は例外のまま） ================= */
 #tabContentWorkout h2.uppercase,

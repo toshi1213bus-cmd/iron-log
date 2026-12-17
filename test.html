@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v408';
+const APP_VER = 'v409';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 22657, hash: '4e209f560643' },
-  { name: 'app-core.js', size: 102282, hash: '83b44d4734f3' },
+  { name: 'app-core.js', size: 102598, hash: '05e3ea7e305e' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras.js', size: 668999, hash: 'ca8dd1263f65' },
-  { name: 'theme.css', size: 205848, hash: 'ce5bd861757f' },
+  { name: 'extras.js', size: 675087, hash: 'c0c570050534' },
+  { name: 'theme.css', size: 206317, hash: 'a3bfd3c800f6' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: '742c2b55279d' }
+  { name: 'sw.js', size: 7799, hash: 'ca058f9824bd' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -2566,6 +2566,24 @@ async function main() {
     if (!workoutHelp.includes('種目名を直接打って保存すると、メニューにも登録されます')) throw new Error('workoutヘルプに自動登録の説明がありません');
     T.restore(keep); T.renderTop(); T.renderHome();
     return true;
+  });
+  test('食事履歴の過去3日と由来（v409）', () => {
+    const it = { name: 'ごはん', kcal: 252, p: 4, f: 1, c: 56, g: 150, label: '150g' };
+    const keep = T.swap({ mealStore: { presets: [], recipes: [], days: {
+      [iso(0)]: [{ items: [it], src: 'manual', srcName: '個別記録' }],
+      [iso(-1)]: [{ items: [it], src: 'preset', srcName: '<b>朝</b>' }, { items: [it], cheat: 1 }],
+      [iso(-4)]: [{ items: [it] }] } } });
+    const hub = T.hubMealHistoryHtml();
+    const sm = T.sanitizeMeals({ presets: [], recipes: [], days: { [iso(-1)]: [
+      { items: [it], src: 'recipe', srcName: '鍋' }, { items: [it], src: 'bad', srcName: 'x' }, { items: [it] }] } });
+    const ok = hub.includes('（今日）') && hub.includes('&lt;b&gt;朝&lt;/b&gt;') && !hub.includes('<b>朝</b>') &&
+      hub.includes('チート推定') && hub.includes('個別記録') &&
+      (hub.match(/hubMealHistCopyDay/g) || []).length === 1 &&
+      (hub.match(/hubMealHistCopyEntry/g) || []).length === 1 &&
+      sm.days[iso(-1)][0].src === 'recipe' && sm.days[iso(-1)][0].srcName === '鍋' &&
+      !('src' in sm.days[iso(-1)][1]) && !('src' in sm.days[iso(-1)][2]);
+    T.restore(keep);
+    return ok;
   });
   /* 共有カード（v386）：入口はプロフィールだけ。今日／今週／今月／累計をダイアログで選び、
      週・月・累計は中身共通（総負荷・トレ日数・有酸素・PR）。記録がない期間は選べない */
