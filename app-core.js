@@ -856,6 +856,154 @@ function setRowHtml(num, w, r, hideX) {
 const WARMUP_NAME = 'アップ';
 const FIRST_ROW_HTML = setRowHtml(1, '', '', true);
 (function () { const c = document.getElementById('setsContainer'); if (c) c.innerHTML = FIRST_ROW_HTML; })();
+/* ===== 入力途中の下書き（v414）：記録本体とは別のキーへ1種目分だけ退避する
+   判定は「呼び出した直後の状態（基準）」との比較。変われば下書きあり、元に戻れば下書きなし。
+   下書きは集計・分析・PR・回復に入れず、バックアップ／スナップショットにも入れない */
+const DRAFT_KEY = 'simple_workout_draft';
+let draftBase = null;   /* 呼び出した直後のフォーム状態 */
+let draftState = null;  /* 現在の下書き（無ければ null） */
+let draftWritten = '';  /* 最後に保存領域へ書けた下書きの文字列（同じ内容を何度も書かない） */
+let draftWarned = false; /* 下書きを書けなかった時の通知は1回だけ */
+let draftSuspend = 0;   /* フォームをまとめて組み立てている間の判定停止 */
+function draftSnapshot() {
+  const nameEl = byId('exerciseName'), container = byId('setsContainer');
+  const target = editingId !== null ? workouts.find(i => i.id === editingId) : null;
+  return {
+    name: nameEl ? nameEl.value : '',
+    date: target ? target.dateStr : (formDate || null),
+    editingId: editingId,
+    homeInput: !!homeInput,
+    homeInputName: homeInputName || null,
+    sets: container ? Array.from(container.querySelectorAll('.set-row')).map(row => [
+      (row.querySelector('.weight-input') || {}).value || '',
+      (row.querySelector('.reps-input') || {}).value || ''
+    ]) : [['', '']]
+  };
+}
+const draftSame = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+function sanitizeDraftSnapshot(v) {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  if (typeof v.name !== 'string' || v.name.length > LIMITS.name) return null;
+  if (!isRealDate(v.date)) return null;
+  if (!(v.editingId === null || (typeof v.editingId === 'string' && v.editingId.length > 0 && v.editingId.length <= 40))) return null;
+  if (typeof v.homeInput !== 'boolean') return null;
+  if (!(v.homeInputName === null || (typeof v.homeInputName === 'string' && v.homeInputName.length <= LIMITS.name))) return null;
+  if (!Array.isArray(v.sets) || v.sets.length < 1 || v.sets.length > 100) return null;
+  const sets = [];
+  for (const row of v.sets) {
+    if (!Array.isArray(row) || row.length !== 2) return null;
+    if (typeof row[0] !== 'string' || typeof row[1] !== 'string') return null;
+    if (row[0].length > 20 || row[1].length > 20) return null;
+    if (!/^[0-9.]*$/.test(row[0]) || !/^[0-9]*$/.test(row[1])) return null;
+    sets.push([row[0], row[1]]);
+  }
+  return { name: v.name, date: v.date, editingId: v.editingId, homeInput: v.homeInput, homeInputName: v.homeInputName, sets: sets };
+}
+function sanitizeWorkoutDraft(v) {
+  if (!v || typeof v !== 'object' || Array.isArray(v) || v.v !== 1) return null;
+  const current = sanitizeDraftSnapshot(v.current), base = sanitizeDraftSnapshot(v.base);
+  if (!current || !base || draftSame(current, base)) return null;
+  if (current.editingId !== base.editingId || current.date !== base.date) return null;
+  if (current.editingId !== null) {
+    const target = workouts.find(i => i.id === current.editingId);
+    if (!target || target.dateStr !== current.date) return null; /* 対象記録が消えた編集下書きは破棄 */
+  }
+  return { v: 1, current: current, base: base };
+}
+function clearWorkoutDraft() {
+  draftState = null;
+  draftWritten = '';
+  draftWarned = false;
+  try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
+}
+function writeWorkoutDraft() {
+  if (!draftState) return;
+  const ser = JSON.stringify(draftState);
+  if (ser === draftWritten) return;
+  if (writeJson(DRAFT_KEY, draftState)) { draftWritten = ser; draftWarned = false; }
+  else if (!draftWarned) { draftWarned = true; alert('下書きを保存できませんでした。入力はそのまま続けられます', 4000, 'err'); }
+}
+function syncWorkoutDraft() {
+  if (draftSuspend > 0 || warmupMode || schemaFuture) return;
+  if (!draftBase) draftBase = draftSnapshot();
+  const current = draftSnapshot();
+  const base = JSON.parse(JSON.stringify(draftBase));
+  if (!current.date) current.date = todayStr(); /* 日付指定なしの新規入力は、変えた日の記録として固定する */
+  if (!base.date) base.date = current.date;
+  const had = !!draftState;
+  if (draftSame(current, base)) {
+    if (had) { clearWorkoutDraft(); renderFormHeader(); }
+    return;
+  }
+  draftState = { v: 1, current: current, base: base };
+  writeWorkoutDraft(); /* 書き込みに失敗しても入力は止めない（次に変わった時にまた試す） */
+  if (!had) renderFormHeader();
+}
+function setDraftBaseline() {
+  clearWorkoutDraft();
+  draftBase = draftSnapshot();
+}
+function draftInfo() {
+  return draftState ? JSON.parse(JSON.stringify(draftState.current)) : null;
+}
+async function confirmDiscardDraft() {
+  if (!draftState) return true;
+  const d = draftState.current;
+  const label = d.name.trim() || '種目名未入力';
+  if (!(await askConfirm('「' + escapeHtml(label) + '」（' + formatDate(d.date) + '）の入力途中の下書きがあります。破棄して進みますか？', '破棄'))) return false;
+  clearWorkoutDraft();
+  return true;
+}
+function renameWorkoutDraft(oldName, newName) {
+  const renameSnap = snap => {
+    if (!snap) return;
+    if (snap.name.trim() === oldName) snap.name = newName;
+    if (snap.homeInputName && snap.homeInputName.trim() === oldName) snap.homeInputName = newName;
+  };
+  renameSnap(draftBase);
+  if (draftState) {
+    renameSnap(draftState.current);
+    renameSnap(draftState.base);
+    writeWorkoutDraft();
+  }
+  const nameEl = byId('exerciseName');
+  if (nameEl && nameEl.value.trim() === oldName) nameEl.value = newName;
+  if (homeInputName && homeInputName.trim() === oldName) homeInputName = newName;
+  renderFormHeader();
+}
+function restoreWorkoutDraft() {
+  draftBase = draftSnapshot();
+  if (schemaFuture) return; /* 未来版では下書きに触らない */
+  const raw = loadJson(DRAFT_KEY, null);
+  if (raw === null) return;
+  const draft = sanitizeWorkoutDraft(raw);
+  if (!draft) { clearWorkoutDraft(); return; }
+  const cur = draft.current;
+  draftSuspend++;
+  try {
+    editingId = cur.editingId;
+    formDate = cur.editingId !== null ? null : (cur.date === todayStr() ? null : cur.date);
+    homeInput = cur.homeInput;
+    homeInputName = cur.homeInputName;
+    hideSuggest();
+    endWarmup();
+    const nameEl = byId('exerciseName'), container = byId('setsContainer'), saveBtn = byId('saveBtn');
+    if (nameEl) nameEl.value = cur.name;
+    if (container) container.innerHTML = cur.sets.map((row, i) => setRowHtml(i + 1, escapeHtml(row[0]), escapeHtml(row[1]), cur.sets.length === 1)).join('');
+    if (saveBtn) saveBtn.textContent = cur.editingId !== null ? '更新' : '保存';
+  } finally { draftSuspend--; }
+  draftBase = draft.base;
+  draftState = draft;
+  draftWritten = JSON.stringify(draft);
+  renderFormHeader();
+}
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (!t) return;
+  if (t.id === 'exerciseName' || (t.closest && t.closest('#setsContainer') && (t.classList.contains('weight-input') || t.classList.contains('reps-input')))) syncWorkoutDraft();
+});
+
+restoreWorkoutDraft(); /* 起動時はフォームへ戻しておくだけ。画面はトップのままで、テンキーも開かない */
 /* フォーム上部（#formHeaderContainer）は状態から組み立てる
    ・編集中 → 「編集中（キャンセル）」（日付指定は裏で保持し、編集が終わると戻る）
    ・日付指定（formDate）がある → 「○/○ の記録を追加（キャンセル）」
@@ -869,7 +1017,11 @@ function renderFormHeader() {
   const h = byId('formHeaderContainer');
   if (!h) return;
   let html = '';
-  if (editingId !== null) html = hdrRow('編集中', 'cancelEdit()', 'キャンセル');
+  if (draftState) {
+    const d = draftState.current;
+    const title = (d.editingId !== null ? '編集中' : '入力中') + (d.date !== todayStr() ? '（' + formatDate(d.date) + '）' : '');
+    html = hdrRow(title, 'cancelEdit()', 'キャンセル');
+  } else if (editingId !== null) html = hdrRow('編集中', 'cancelEdit()', 'キャンセル');
   else {
     if (formDate && formDate !== todayStr()) html += hdrRow(formatDate(formDate) + ' の記録を追加', 'setFormDate(null)', 'キャンセル'); /* 日付は過去日の時だけ出す（全部共通のルール） */
     if (homeInput) html += hdrRow('入力中', 'cancelEdit()', 'キャンセル');
@@ -885,6 +1037,7 @@ function setFormDate(ds) {
     resetFormFields();
   }
   renderFormHeader();
+  if (!draftState) draftBase = draftSnapshot();
 }
 /* 「この日に有酸素を追加」 */
 function setCardioDate(ds) {
@@ -925,6 +1078,8 @@ function startWarmup(sets) {
   homeInput = true;
   homeInputName = WARMUP_NAME;
   setWarmup(true);
+  clearWorkoutDraft(); /* アップへ進む前の破棄確認は呼び出し側。ここでは古い下書きを残さない */
+  draftBase = draftSnapshot();
   renderFormHeader();
 }
 /* 入力欄だけを初期状態に戻す（状態・ヘッダーは触らない） */
@@ -945,12 +1100,15 @@ function resetForm(keep) {
   homeInputName = null;
   resetFormFields();
   padClose();
+  clearWorkoutDraft();
+  draftBase = draftSnapshot();
   renderFormHeader();
 }
 /* キャンセル：フォームをリセットし、フォーカス（とテンキー）も外してキーボードが勝手に立ち上がらないようにする */
 function cancelEdit() {
   const backToTop = !!window.__sheetEditTop; /* カレンダーから入った編集は、キャンセルでもトップへ戻る */
-  resetForm(true);
+  const crossedDraft = draftState && draftState.current.editingId === null && draftState.current.date !== todayStr();
+  resetForm(!crossedDraft); /* 日付をまたいだ下書きをやめたら、今日の空フォームへ戻す */
   blurActive();
   if (backToTop && window.enterTop) { try { window.enterTop(); } catch (e) { console.log(e); } }
 }
@@ -971,6 +1129,8 @@ function editWorkout(id) {
     container.innerHTML = '';
     target.setList.forEach(set => addSetRow(set.weight, set.reps));
   }
+  setDraftBaseline(); /* 呼び出しただけでは下書きにしない */
+  renderFormHeader();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -1031,9 +1191,10 @@ function checkExerciseSuggestion() {
   box.innerHTML = html;
 }
 /* 過去の記録から入力（編集中は対象外）。「入力中」＋「キャンセル」を出す */
-function applySuggestion(id) {
+async function applySuggestion(id) {
   const target = workouts.find(i => i.id === id);
   if (!target) return;
+  if (draftState && !(await confirmDiscardDraft())) { hideSuggest(); return; }
   const nameEl = byId('exerciseName');
   const container = byId('setsContainer');
   if (nameEl) nameEl.value = target.name;
@@ -1043,9 +1204,10 @@ function applySuggestion(id) {
     container.innerHTML = '';
     target.setList.forEach(set => addSetRow(set.weight, set.reps));
   }
-  if (editingId !== null) return;
+  if (editingId !== null) { setDraftBaseline(); renderFormHeader(); return; }
   homeInput = true;
   homeInputName = nameEl ? nameEl.value.trim() : null;
+  setDraftBaseline(); /* 前回セットを呼び出しただけでは下書きにしない */
   renderFormHeader();
 }
 /* kg・回の欄は専用テンキー（extras.js）で入力するため readonly・OSキーボードなし */
@@ -1071,6 +1233,7 @@ function addSetRowByButton() {
   const row = addSetRow();
   if (row) row.classList.add('row-in'); /* 追加した行だけ、ふわっと現れる（theme.css の rowIn） */
   if (window.Numpad) window.Numpad.followNewRow();
+  syncWorkoutDraft();
 }
 function removeSetRow(btn) {
   const container = document.getElementById('setsContainer');
@@ -1082,6 +1245,7 @@ function removeSetRow(btn) {
   if (window.Numpad) window.Numpad.release(row); /* テンキーがこの行を指していれば閉じる */
   row.remove();
   updateNums();
+  syncWorkoutDraft();
 }
 function updateNums() {
   const rows = document.querySelectorAll('.set-row');
@@ -1195,6 +1359,7 @@ async function saveWorkoutInner() {
     return false;
   }
   if (editingId && !workouts.some(i => i.id === editingId)) {
+    resetForm(); /* 対象記録が消えた編集下書きは破棄して、通常の空フォームへ戻す */
     alert('編集する記録が見つかりません', 0, 'err');
     return false;
   }
@@ -1348,7 +1513,7 @@ async function deleteWorkout(id) {
     workouts = workouts.filter(i => i.id !== id);
     if (gone && !workouts.some(i => i.dateStr === gone.dateStr)) delete dayPplMap[gone.dateStr];
   });
-  if (ok && editingId === id) resetForm(); /* 削除できたときだけ、編集中の入力を消す */
+  if (ok && (editingId === id || (draftState && draftState.current.editingId === id))) resetForm(); /* 削除できたときだけ、編集中の入力と下書きを消す */
   requestRender('w');
   if (ok && gone && window.showUndoToast) { /* 削除直後だけ「元に戻す」を出す */
     showUndoToast('記録を削除しました', () => {

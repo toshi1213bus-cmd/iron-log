@@ -375,15 +375,15 @@ const HELP_PAGES = {
   ] },
   home: { title: '筋トレHOME', sections: [
     ['できること', '今日のメニューと完了状況、前回の記録、PRの有無を確認できます。'],
-    ['操作方法', '種目名をタップすると過去記録が開きます。「入力」でその種目の記録画面へ、「詳細」で種目ごとの推移へ進みます。メニューの編集は右上の「編集」から行います。部位の切り替えはメニュー上部のボタンです。部位は記録するたびに、次の部位へ進みます。休んだ日は進みません。'],
+    ['操作方法', '種目名をタップすると過去記録が開きます。「入力」でその種目の記録画面へ、「詳細」で種目ごとの推移へ進みます。今日の記録がある種目と入力途中の種目は「続き」から、そのままセットを足したり直したりできます。メニューの編集は右上の「編集」から行います。部位の切り替えはメニュー上部のボタンです。部位は記録するたびに、次の部位へ進みます。休んだ日は進みません。'],
     ['数字の見方', '総負荷量は重量×回数の合計です。自重だけの種目は0kgとして数えますが、セット数には数えます。'],
-    ['注意', '使っていない分割を見ている間は、記録の入口（入力・アップ）は出ません。記録の修正・削除は、トップのカレンダーで日付をタップしてください。']
+    ['注意', '使っていない分割を見ている間は、記録の入口（入力・続き・アップ）は出ません。過去日の記録の修正・削除は、トップのカレンダーで日付をタップしてください。']
   ] },
   workout: { title: 'トレーニング記録', sections: [
     ['できること', '種目ごとに重量と回数をセット単位で記録できます。インターバルタイマーも使えます。'],
-    ['操作方法', 'ホームで種目を選ぶと、名前と前回のセットが入ります。種目名を直接打って保存すると、メニューにも登録されます。「セット追加」で行を増やし、「保存」で記録します。'],
+    ['操作方法', 'ホームで種目を選ぶと、名前と前回のセットが入ります。種目名を直接打って保存すると、メニューにも登録されます。「セット追加」で行を増やし、「保存」で記録します。入力途中でアプリを閉じても下書きとして残り、次に開いた時にこの画面へ戻ります。保存かキャンセルをすると下書きは消えます。'],
     ['数字の見方', '総負荷量は重量×回数の合計で、どの画面でも同じ計算です。'],
-    ['注意', '履歴は閲覧専用です。記録の修正・削除は、トップのカレンダーで日付をタップしてください。']
+    ['注意', '履歴は閲覧専用です。今日の記録はホームの「続き」から足せます。過去日の記録の修正・削除は、トップのカレンダーで日付をタップしてください。']
   ] },
   cardio: { title: '有酸素', sections: [
     ['できること', 'ウォーク／ラン／バイク／その他の時間と、HIITタイマーを記録できます。'],
@@ -5062,13 +5062,16 @@ function lastRec(name, today) {
 
 /* ===== ホーム：表示の状態（ホームの「入力」からのフォーム操作は homeFill のみ。フォームの状態は index.html） ===== */
 let homeOpen = null, homeNames = [];
-window.homeFill = function (i) {
+window.homeFill = async function (i) {
   const name = homeNames[i];
   if (name === undefined) return;
+  const d = draftInfo();
+  if (d && d.date === dstr(new Date()) && d.name.trim() === name) { switchTab('workout'); return; }
+  if (d && !(await confirmDiscardDraft())) return;
   if (editingId !== null) resetForm(true); /* 編集は中断（日付指定は維持） */
   switchTab('workout');
   const rec = lastRec(name, dstr(new Date()));
-  if (rec) applySuggestion(rec.id);
+  if (rec) await applySuggestion(rec.id);
   else {
     resetForm(true);
     const nameEl = document.getElementById('exerciseName');
@@ -5077,7 +5080,21 @@ window.homeFill = function (i) {
   homeInput = true;
   homeInputName = name;
   hideSuggest();
+  setDraftBaseline(); /* 前回セットを呼び出しただけでは下書きにしない */
   renderFormHeader();
+};
+/* ホームの「続き」：今日分の下書きがあればそれを、無ければ今日の保存済み記録を呼び出す */
+window.homeContinue = async function (i) {
+  const name = homeNames[i];
+  if (name === undefined) return;
+  const today = dstr(new Date());
+  const d = draftInfo();
+  if (d && d.date === today && d.name.trim() === name) { switchTab('workout'); return; }
+  if (d && !(await confirmDiscardDraft())) return;
+  const rec = workouts.find(w => w.dateStr === today && w.name.trim() === name);
+  if (!rec) { window.homeFill(i); return; }
+  switchTab('workout');
+  editWorkout(rec.id); /* 空セット行は自動で足さない。足す時は「＋ セット」 */
 };
 /* ===== アップ（ホームの1番上の種目の過去最大重量から 30%・60%・80% をフォームへセット）
    WARMUP … [最大重量に対する割合, 回数]。重量は一の位を四捨五入して 10kg 単位にする（0kg になる軽い種目だけ 1kg 単位に丸める）
@@ -5090,11 +5107,12 @@ function maxWeightOf(name) {
   });
   return m;
 }
-window.homeWarmup = function () {
+window.homeWarmup = async function () {
   const name = homeNames[0]; /* ホームで1番上の種目 */
   if (name === undefined) return;
   const max = maxWeightOf(name);
   if (!(max > 0)) return; /* 過去最大重量の記録がなければ何もしない */
+  if (draftInfo() && !(await confirmDiscardDraft())) return;
   if (editingId !== null) resetForm(true); /* 編集は中断（日付指定は維持） */
   switchTab('workout');
   startWarmup(WARMUP.map(p => ({ weight: Math.round(max * p[0] / 10) * 10 || Math.max(1, Math.round(max * p[0])), reps: p[1] })));
@@ -5118,6 +5136,7 @@ function renderHome() {
   const names = menuData[menuKey(viewSplitId, type)].on; /* ホームの並びは見る分割に従うので、メニューも見る分割のものを出す */
   homeNames = names;
   const todays = workouts.filter(w => w.dateStr === today);
+  const draft = draftInfo();
   const doneN = names.filter(n => todays.some(t => t.name.trim() === n)).length;
   /* 完遂朱印はトップの「今日の部位」へ移動した（renderTop）。ホーム最上段には出さない */
   /* 分割変更ボタンは見るモード（使っていない分割を表示中）の時だけ左上に出す。普段は出さず、編集だけを右端に残す */
@@ -5149,9 +5168,13 @@ function renderHome() {
     const volMark = sAll.length >= 2 ? '<span class="hm-tr">総負荷量' + (sAll[sAll.length - 1].v > sAll[sAll.length - 2].v ? '↗' : sAll[sAll.length - 1].v < sAll[sAll.length - 2].v ? '↘' : '→') + '</span>' : ''; /* 総負荷量の併記（直近2日の比較） */
     /* 「アップ」は1番上の種目の「入力」ボタンの左。過去最大重量の記録がなければ押せない状態。
        見るモードでは記録の入口（アップ・入力）は出さない */
-    const up = (!viewing && i === 0 && !t) ? '<button type="button" class="hm-in hm-up"' + (maxWeightOf(n) > 0 ? ' onclick="homeWarmup()"' : ' disabled aria-disabled="true"') + '>アップ</button>' : '';
+    const hasDraft = !!draft && draft.date === today && draft.name.trim() === n;
+    const up = (!viewing && i === 0 && !t && !hasDraft) ? '<button type="button" class="hm-in hm-up"' + (maxWeightOf(n) > 0 ? ' onclick="homeWarmup()"' : ' disabled aria-disabled="true"') + '>アップ</button>' : '';
+    const actBtn = viewing ? '' : ((t || hasDraft)
+      ? '<button type="button" class="hm-in" onclick="homeContinue(' + i + ')">続き</button>'
+      : '<button type="button" class="hm-in" onclick="homeFill(' + i + ')">入力</button>');
     h += '<div class="hm-ex' + (open ? ' open' : '') + '" data-i="' + i + '"><div class="hm-exh"><div class="hm-row2"><span class="hm-chk' + (t ? ' f' : '') + '"></span><div class="hm-en' + (t ? ' dn' : '') + '">' +
-      escapeHtml(n) + '</div>' + (pr ? prMedal(i) : '') + '</div><div class="hm-act">' + up + (!viewing && !t ? '<button type="button" class="hm-in" onclick="homeFill(' + i + ')">入力</button>' : '') +
+      escapeHtml(n) + '</div>' + (pr ? prMedal(i) : '') + '</div><div class="hm-act">' + up + actBtn +
       '<button type="button" class="hm-dt">詳細</button>' +
       '<span class="hm-chev"></span></div></div><div class="hm-mini"><div class="hm-st">' +
       (b ? (t ? '今日 ' : '前回 ') + fmtSet(b) : '') +
@@ -5649,7 +5672,7 @@ function openSheet(d) {
     sheetEl.setAttribute('aria-modal', 'true');
     sheetEl.setAttribute('aria-label', '日付の記録');
     sheetEl.innerHTML = '<div class="sheet-box"></div>';
-    sheetEl.addEventListener('click', e => {
+    sheetEl.addEventListener('click', async e => {
       if (e.target === sheetEl) { closeSheet(); return; }
       const b = e.target.closest('[data-sh]');
       if (!b) return;
@@ -5657,7 +5680,7 @@ function openSheet(d) {
       if (a === 'close') closeSheet();
       else if (a === 'rest') { toggleRestDay(day); }
       else if (a === 'cheat') { pickCheat(day); }
-      else if (a === 'addw') { closeSheet(); enterFitness(); switchTab('workout'); if (editingId !== null) resetForm(); setFormDate(day); }
+      else if (a === 'addw') { if (draftInfo() && !(await confirmDiscardDraft())) return; closeSheet(); enterFitness(); switchTab('workout'); resetForm(); setFormDate(day); }
       else if (a === 'addc') { closeSheet(); enterFitness(); switchTab('cardio'); setCardioDate(day); }
       else if (a === 'addh') { pickHiit(day); }
       else if (a === 'addm') { closeSheet(); openMealPage(day); }
@@ -5756,7 +5779,16 @@ window.sheetDelMealEntry = async function (d, ei) {
     });
   }
 };
-window.sheetEdit = function (id) {
+window.sheetEdit = async function (id) {
+  const d = draftInfo();
+  if (d && d.editingId === id) {
+    closeSheet();
+    enterFitness();
+    switchTab('workout'); /* 同じ記録の下書きは上書きせず、そのまま続きを開く */
+    window.__sheetEditTop = true;
+    return;
+  }
+  if (d && !(await confirmDiscardDraft())) return;
   closeSheet();
   enterFitness(); /* トップのカレンダーが上に残らないよう、フィットネスへ入ってから編集する */
   switchTab('workout');
@@ -5905,6 +5937,7 @@ async function renameExercise(rawName, newName) {
     applyRename(oldName, newName, goalKeys);
   }, { failMsg: '名前の変更に失敗しました。元のデータに戻しました。' });
   if (ok) {
+    renameWorkoutDraft(oldName, newName); /* 下書き側も新しい名前へ追随させる */
     detailState.name = newName;
     detailState.rename = false;
     detailState.muscleEdit = false;
@@ -7373,7 +7406,7 @@ async function exportCsv(kind) {
 window.exportCsv = exportCsv;
 
 window.PPLTest = {
-  version: 'extras v110',
+  version: 'extras v111',
   csvRows: csvRows, csvTextOf: csvTextOf, csvFileName: csvFileName, /* 診断用：CSV出力（v408） */
   dstr: dstr, fmtD: fmtD, trendOf: trendOf, seriesAll: seriesAll, maxWeightOf: maxWeightOf,
   volByDay: volByDay, trainIn: trainIn, cardioIn: cardioIn, cardioKcalPerMin: cardioKcalPerMin,
@@ -7424,7 +7457,7 @@ window.PPLTest = {
   viewDef: viewDef, getViewSplit: function () { return viewSplitId; },
   setViewSplit: function (id) { viewSplitId = SPLITS[id] ? id : 'PPL'; viewTypeSel = null; }, /* 診断用：メモリだけ差し替える（保存はしない） */
   anSummaryHtml: anSummaryHtml, partSetsHtml: partSetsHtml, recoveryHtml: recoveryHtml, renderTop: renderTop, renderCalendar: renderCalendar, renderHome: renderHome, renderMenuSummary: renderMenuSummary,
-  applyRename: applyRename,
+  applyRename: applyRename, draftInfo: draftInfo, syncWorkoutDraft: syncWorkoutDraft, sanitizeWorkoutDraft: sanitizeWorkoutDraft, clearWorkoutDraft: clearWorkoutDraft, setDraftBaseline: setDraftBaseline, restoreWorkoutDraft: restoreWorkoutDraft, /* 診断用：下書き復元・今日の続き（v414） */
   bodyCalc: bodyCalc, realTdeeCalc: realTdeeCalc, realTdeeHtml: realTdeeHtml, tdeeProposal: tdeeProposal, weeklyAvgWeight: weeklyAvgWeight, bodyAdjustCalc: bodyAdjustCalc, aiReport: aiReport, aiBody: aiBody, aiConfidence: aiConfidence, gorillaWord: gorillaWord, plateauEx: plateauEx, gorillaHeads: gorillaHeads, trendWord: trendWord, snapData: snapData, buildBackupData: (typeof buildBackupData === 'function') ? buildBackupData : null, usageWarn: usageWarn, KCAL_PER_MIN: typeof KCAL_PER_MIN !== 'undefined' ? KCAL_PER_MIN : null,
   sanitizeBody: (typeof sanitizeBody === 'function') ? sanitizeBody : null,
   sanitizeWeightLog: (typeof sanitizeWeightLog === 'function') ? sanitizeWeightLog : null,

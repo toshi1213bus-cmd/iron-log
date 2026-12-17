@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v413';
+const APP_VER = 'v414';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 22657, hash: '4e209f560643' },
-  { name: 'app-core.js', size: 102598, hash: '05e3ea7e305e' },
+  { name: 'app-core.js', size: 111226, hash: 'a20d2d067abf' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras.js', size: 676160, hash: '3b2566d49afe' },
+  { name: 'extras.js', size: 678609, hash: 'e80b54f6e271' },
   { name: 'theme.css', size: 210876, hash: '855e91a886cd' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: 'b273ef2b5a28' }
+  { name: 'sw.js', size: 7799, hash: '4f285815f287' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -3787,6 +3787,68 @@ async function main() {
       W.mealTabMode('item');
       T.swap({ ...fx, mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
     }
+  });
+
+  test('下書き判定（変えればあり・戻せばなし）', () => {
+    const doc = W.document;
+    T.swap(fx); W.resetForm();
+    const nameEl = doc.getElementById('exerciseName');
+    nameEl.value = 'ベンチプレス';
+    nameEl.dispatchEvent(new W.Event('input', { bubbles: true }));
+    const saved = JSON.parse(localStorage.getItem('simple_workout_draft') || 'null');
+    const ok1 = !!saved && saved.current.name === 'ベンチプレス' && saved.current.date === iso(0) && !!T.draftInfo();
+    nameEl.value = '';
+    nameEl.dispatchEvent(new W.Event('input', { bubbles: true }));
+    return ok1 && !T.draftInfo() && localStorage.getItem('simple_workout_draft') === null;
+  });
+  test('保存済み呼び出しは下書きにせず、変えた時だけ下書きになる', () => {
+    const doc = W.document;
+    T.swap(fx); W.resetForm(); W.editWorkout('a4');
+    const reps = doc.querySelector('#setsContainer .reps-input');
+    const ok1 = !T.draftInfo() && reps.value === '10' && doc.querySelectorAll('#setsContainer .set-row').length === 1;
+    reps.value = '11';
+    reps.dispatchEvent(new W.Event('input', { bubbles: true }));
+    const d = T.draftInfo();
+    const ok2 = !!d && d.editingId === 'a4' && d.sets[0][1] === '11';
+    reps.value = '10';
+    reps.dispatchEvent(new W.Event('input', { bubbles: true }));
+    const ok3 = !T.draftInfo() && doc.getElementById('formHeaderContainer').textContent.includes('編集中');
+    W.resetForm();
+    return ok1 && ok2 && ok3;
+  });
+  test('日付をまたいだ下書きの復元（行数と片方だけの行を保持）', () => {
+    const doc = W.document;
+    T.swap(fx); W.resetForm();
+    const draft = { v: 1,
+      current: { name: 'ベンチプレス', date: iso(-1), editingId: null, homeInput: true, homeInputName: 'ベンチプレス', sets: [['70', '10'], ['', '8'], ['', '']] },
+      base: { name: 'ベンチプレス', date: iso(-1), editingId: null, homeInput: true, homeInputName: 'ベンチプレス', sets: [['70', '10']] } };
+    localStorage.setItem('simple_workout_draft', JSON.stringify(draft));
+    T.restoreWorkoutDraft();
+    const rows = Array.from(doc.querySelectorAll('#setsContainer .set-row')).map(r => [r.querySelector('.weight-input').value, r.querySelector('.reps-input').value]);
+    const md = iso(-1).slice(5).split('-').map(x => parseInt(x, 10)).join('/');
+    const ok = eq(rows, draft.current.sets) && doc.getElementById('exerciseName').value === 'ベンチプレス' &&
+      doc.getElementById('formHeaderContainer').textContent.includes('入力中（' + md + '）');
+    W.resetForm();
+    return ok && !T.draftInfo();
+  });
+  test('壊れた下書きと対象記録が消えた編集下書きは破棄', () => {
+    T.swap(fx); W.resetForm();
+    const bad1 = T.sanitizeWorkoutDraft({ v: 1, current: { name: 'x' }, base: {} }) === null;
+    const gone = { v: 1,
+      current: { name: 'ベンチプレス', date: iso(0), editingId: 'missing', homeInput: false, homeInputName: null, sets: [['70', '11']] },
+      base: { name: 'ベンチプレス', date: iso(0), editingId: 'missing', homeInput: false, homeInputName: null, sets: [['70', '10']] } };
+    const bad2 = T.sanitizeWorkoutDraft(gone) === null;
+    localStorage.setItem('simple_workout_draft', JSON.stringify(gone));
+    T.restoreWorkoutDraft();
+    return bad1 && bad2 && !T.draftInfo() && localStorage.getItem('simple_workout_draft') === null;
+  });
+  test('ホームの続き表示（今日の記録あり）', () => {
+    const doc = W.document;
+    T.swap({ ...fx, tplData: T.normTpl({ PUSH: { idx: 0, slots: [{ name: 'A', on: ['ベンチプレス'], off: [] }] } }) });
+    W.resetForm(); T.setViewSplit('PPL'); W.homeType('PUSH'); T.renderHome();
+    const home = doc.getElementById('tabContentHome');
+    const btns = Array.from(home.querySelectorAll('.hm-in')).map(b => b.textContent.trim());
+    return btns.includes('続き') && home.innerHTML.includes('homeContinue(');
   });
 
 
