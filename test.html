@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v398';
+const APP_VER = 'v399';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 21365, hash: '2149014f1839' },
   { name: 'app-core.js', size: 102121, hash: 'f916364ca507' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras.js', size: 654045, hash: '09d68a467b3b' },
+  { name: 'extras.js', size: 654112, hash: 'f59c235f6c87' },
   { name: 'theme.css', size: 205058, hash: '73103c3b1616' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: 'b1726d4a0fcf' }
+  { name: 'sw.js', size: 7799, hash: '052e55e54d02' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -1544,7 +1544,7 @@ async function main() {
     T.swap({ ...fx, muscleData: {}, weightData: [] });
     return ok;
   });
-  test('月間行に週平均と成長、週間行には出ない（v398）', () => {
+  test('月間行に週平均と4週前比、週間行には出ない（v398・v399）', () => {
     const ex = (id, name, off, w, n) => ({ id: id, name: name, dateStr: iso(off), setList: Array.from({ length: n || 1 }, () => ({ weight: w, reps: 10 })) });
     const md = { 'ベンチプレス': { chest: 1 }, 'スクワット': { quads: 1 }, 'アームカール': { biceps: 1 } };
     T.swap({
@@ -1557,13 +1557,15 @@ async function main() {
     });
     T.setAnPeriod('month');
     const mo = T.muscleBlockHtml();
-    let ok = mo.includes('今月') && mo.includes('週平均') && mo.includes('成長')
+    let ok = mo.includes('今月') && mo.includes('週平均') && mo.includes('4週前比') && !mo.includes('>成長</span>')
       && mo.includes('+4.0%') && mo.includes('<span class="an-bd up">上昇傾向</span>')
       && mo.includes('−3.3%') && mo.includes('<span class="an-bd down">下降傾向</span>')
       && mo.includes('±0%') && mo.includes('<span class="an-bd same">停滞</span>');
     /* 週平均の数字：胸は直近28日8セット÷4＝2セット */
     const chestRow = mo.split('data-musrow="chest"')[1].split('data-musrow=')[0];
     ok = ok && chestRow.includes('週平均</span> <span class="dt-v">2</span>');
+    /* v399：週平均行は今月行より前（ゲージの下だと次の部位名と混ざるため） */
+    ok = ok && chestRow.indexOf('週平均') < chestRow.indexOf('今月');
     T.setAnPeriod('week');
     const wk = T.muscleBlockHtml();
     ok = ok && wk.includes('今週') && !wk.includes('週平均') && !wk.includes('上昇傾向');
