@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v423';
+const APP_VER = 'v424';
 const EXPECTED_FILES = [
-  { name: 'index.html', size: 22581, hash: '0a9a6637a484' },
+  { name: 'index.html', size: 22581, hash: '2d88156eb8e1' },
   { name: 'app-core.js', size: 111226, hash: 'a20d2d067abf' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
   { name: 'extras.js', size: 679648, hash: '32b6eb272150' },
-  { name: 'theme.css', size: 215826, hash: '107a8f1deffd' },
+  { name: 'theme.css', size: 216934, hash: 'd6ee8a954937' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: '0996694e0a5b' }
+  { name: 'sw.js', size: 7799, hash: '05da68ee7624' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -946,7 +946,7 @@ async function main() {
     const legends = Array.from(doc.querySelectorAll('#topPage .top-legend')).map(l => l.textContent.trim());
     const okFrames = frameMeas.every(m => Math.abs(parseFloat(m.bw) - 1) < 0.6 && Math.abs(parseFloat(m.br) - 10) < 0.6) &&
       !!calCs && Math.abs(parseFloat(calCs.borderTopWidth) - 1) < 0.6 && Math.abs(parseFloat(calCs.borderRadius) - 10) < 0.6 &&
-      legends.length === 4 && legends[0] === '回復量' && legends[1].includes('現在の分割・今日の部位') && legends[1].includes('休息日') && legends[2].includes('体重・摂取kcal推移') &&
+      legends.length === 4 && legends[0] === '回復量' && legends[1].includes('現在の分割・今日の部位') && legends[1].includes('休息日') && legends[2].includes('今日の栄養摂取') && legends[3].includes('体重・摂取kcal推移') &&
       !doc.getElementById('topPage').textContent.includes('睡眠') && !doc.getElementById('topPage').textContent.includes('疲労');
     const chev = doc.querySelector('#topMeal .ml-chev');
     const chevDisp = chev ? W.getComputedStyle(chev).display : '(なし)';

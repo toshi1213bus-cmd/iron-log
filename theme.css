@@ -1991,7 +1991,8 @@ body .p-3\.5 { padding-top: 8px; padding-bottom: 8px; }
 #topSplitToday { position: relative; margin: 12px 8px 0; padding: 0; border: 1px solid var(--gold); border-radius: 10px; background: rgba(var(--bg-rgb), .35); box-sizing: border-box; }
 #topSplitToday .ts-cells { margin-top: -12px; display: grid; grid-template-columns: minmax(0, .86fr) minmax(0, 1.14fr); align-items: stretch; }
 #topSplitToday #topViewSplit, #topSplitToday #topToday { position: relative; margin: 0; width: auto; min-height: 0; border: none; border-radius: 8px; background: transparent; padding: 18px 16px 38px; box-sizing: border-box; cursor: pointer; /* 下は回し方の行ぶん空けて枠の下辺まで光る（v423） */ -webkit-tap-highlight-color: transparent; }
-#topSplitToday #topViewSplit { border-right: 1px solid rgba(var(--gold-rgb), .35); border-radius: 8px 0 0 8px; }
+#topSplitToday #topViewSplit { position: relative; border-radius: 8px 0 0 8px; }
+#topSplitToday #topViewSplit::after { content: ''; position: absolute; right: 0; top: 22px; bottom: 40px; width: 1px; background: rgba(var(--gold-rgb),.35); } /* 縦線は見出しと回し方に被らない範囲だけ（v424） */
 #topSplitToday #topToday { border-radius: 0 8px 8px 0; }
 #topSplitToday #topViewSplit:active, #topSplitToday #topToday:active:not(.no-glow),
 #topSplitToday #topViewSplit.top-pressed, #topSplitToday #topToday.top-pressed:not(.no-glow) {
@@ -2005,7 +2006,7 @@ body .p-3\.5 { padding-top: 8px; padding-bottom: 8px; }
 #topSplitToday .vs-note { padding: 4px 0 0; font-size: 14px; color: var(--text); text-align: center; line-height: 1.4; }
 #topSplitToday .tt-grid { display: grid; grid-template-columns: 24px minmax(0, 1fr) 24px; grid-template-rows: auto auto; row-gap: 2px; column-gap: 0; margin-top: 4px; }
 #topSplitToday .tt-grid .tt-main { grid-column: 2; grid-row: 1; display: block; text-align: center; min-width: 0; }
-#topSplitToday .tt-part { font-size: 26px; letter-spacing: .06em; }
+#topSplitToday .tt-part { font-size: 26px; letter-spacing: .06em; margin-right: -.06em; } /* 字間の右余りを相殺して中心を合わせる（v424） */
 #topSplitToday .tt-sub { display: block; margin-top: 2px; font-size: 14px; color: var(--text); }
 #topSplitToday .tt-prog { display: inline-block; margin: 2px 0 0 8px; font-size: 14px; } /* 進捗は説明の横（高さを増やさない） */
 #topSplitToday .tt-prog-empty { grid-column: 2; grid-row: 2; text-align: center; }
@@ -2026,3 +2027,10 @@ body .p-3\.5 { padding-top: 8px; padding-bottom: 8px; }
 /* v422：ホームの分割変更ボタンは「編集」の左（見出しHOMEと重ならない位置） */
 .hm-util .hm-split-btn { margin-left: auto; margin-right: 14px; }
 .hm-util .hm-split-btn + .hm-util-btn { margin-left: 0; } /* 編集の左隣に寄せる（v423） */
+
+/* v424：休息日は見出し側でも切替・開くと同じ白文字＋金下線12px */
+#topSplitToday .top-legend .tt-rest { position: relative; font-size: 12px; font-weight: 500; letter-spacing: .08em; color: var(--text); border-bottom: 1px solid var(--gold-line); padding-bottom: 2px; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+#topSplitToday .top-legend .tt-rest::after { content: ''; position: absolute; inset: -14px -8px; }
+#topSplitToday .top-legend .tt-rest.on { color: var(--gold); border-bottom-color: var(--gold); }
+#topSplitToday .top-legend .tt-rest-off { opacity: .35; cursor: default; pointer-events: none; }
+#topSplitToday .tt-prog-empty { margin-left: 0; } /* 空メニュー案内は中央揃え（進捗の横並び余白を付けない、v424） */
