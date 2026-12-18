@@ -368,7 +368,7 @@ const HELP_PAGES = {
   ] },
   top: { title: 'トップ・カレンダー', sections: [
     ['できること', 'カレンダー、回復量、今日の部位、体重・摂取kcalの推移、今日の栄養を1画面で確認できます。'],
-    ['操作方法', '日付をタップすると、その日の記録の確認・修正・削除・追加ができます。年月をタップすると1週間表示と月表示が切り替わります。現在の分割は「見る分割」で、記録は使う分割で行います。『今日の部位』カードの『休息日』を押すと、今日を休息日として記録できます。休息日にしても部位は進まず、次回も同じ部位から始まります。もう一度押すと取り消せます。過去の日は、カレンダーで日付をタップして休息日にできます。カレンダーの『休』は休息日の印です。日付をタップした画面の見出しにある『チートデイ』を押すと、その日をチートデイとして記録できます。カレンダーではマス全体の赤い☓で示します（凡例には並べていません）。トレーニングやHIITの記録がある日は休息日にできません。有酸素だけの日は休息日にできます。'],
+    ['操作方法', '日付をタップすると、その日の記録の確認・修正・削除・追加ができます。年月をタップすると1週間表示と月表示が切り替わります。現在の分割は「見る分割」で、記録は使う分割で行います。『今日の部位』カードの『休息日』を押すと、今日を休息日として記録できます。休息日にしても部位は進まず、次回も同じ部位から始まります。もう一度押すと取り消せます。過去の日は、カレンダーで日付をタップして休息日にできます。カレンダーの金の斜線<span class="cal-help-diag" aria-hidden="true"></span>は、左から筋トレ・有酸素・HIIT・食事・サプリの記録です。記録した分だけ斜線が出ます。カレンダーの『休』は休息日の印です。日付をタップした画面の見出しにある『チートデイ』を押すと、その日をチートデイとして記録できます。カレンダーではマス全体の赤い☓で示します（凡例には並べていません）。トレーニングやHIITの記録がある日は休息日にできません。有酸素だけの日は休息日にできます。'],
     ['数字の見方', '回復量は、前回その部位を鍛えた日からの経過時間と、部位ごとの目安時間から出した割合です。睡眠と疲労感は記録だけして、回復量の計算にはまだ入っていません。実TDEEは昨日までの42日の食事と体重の記録から逆算した目安で、記録のない日は平均に入れません。実TDEEの「根拠」の中から、計算の起点を区切り直すこともできます。体重・摂取kcal推移の枠をタップすると、体重の傾きと実TDEEの内訳の詳細ページが開きます。目標カロリーとはまだ連動していません。'],
     ['注意', '記録は端末の中だけに保存されます。機種変更やブラウザのデータ削除に備えて、設定からJSONバックアップを残してください。'],
     ['下のアイコン', '分析／プロフィール／カレンダー（トップ）／設定。']
@@ -5557,17 +5557,34 @@ function renderCalendar() {
   const mDays = new Set(Object.keys(mealStore.days).filter(k => mealStore.days[k] && mealStore.days[k].length));
   const sDays = new Set(Object.keys(suppStore.days).filter(k => suppStore.days[k] && suppStore.days[k].length));
   const n = new Date(), today = dstr(n);
-  const marks = s => (dayKind(s) === 'rest' ? '<span class="cal-rest">休</span>' : '') + (tDays.has(s) ? '<i class="cal-dot"></i>' : '') + (cDays.has(s) ? '<i class="cal-ring"></i>' : '') + (hDays.has(s) ? '<span class="cal-fire">🔥</span>' : '') + (mDays.has(s) ? '<span class="cal-rice">🍚</span>' : '') + (sDays.has(s) ? '<span class="cal-rice">💊</span>' : ''); /* 「休」は休息日の印（v375）。食事・サプリ・有酸素の印とは併記する */
+  /* 記録の印は金の斜線（v435）：左上から筋トレ・有酸素・HIIT・食事・サプリの5本。
+     記録がある帯だけ金、ない帯は地色。帯の間は黒い細い隙間で線として読ませる。
+     判定は旧アイコンと同じ記録集合。凡例はカレンダーの下に置かずヘルプだけ */
+  const CAL_BANDS = ['筋トレ', '有酸素', 'HIIT', '食事', 'サプリ'];
+  const bandsOf = s => [tDays.has(s), cDays.has(s), hDays.has(s), mDays.has(s), sDays.has(s)];
+  const stripeBg = bands => {
+    if (!bands.some(Boolean)) return '';
+    const stops = [];
+    bands.forEach((on, i) => {
+      stops.push((on ? 'var(--gold)' : 'var(--surface)') + ' ' + (i * 20 + 2) + '% ' + ((i + 1) * 20 - 2) + '%');
+      if (i < 4) stops.push('#0a0a0b ' + ((i + 1) * 20 - 2) + '% ' + ((i + 1) * 20 + 2) + '%');
+    });
+    return ' style="background:linear-gradient(135deg,' + stops.join(',') + ')"';
+  };
   const cell = s => {
     const d = Number(s.slice(8, 10));
-    /* 今日・未来日も、記録が入った時点で部位名を記録スタンプに入れ替える（v323）。
+    const bands = bandsOf(s), rest = dayKind(s) === 'rest';
+    const hasMark = rest || bands.some(Boolean);
+    /* 今日・未来日も、記録が入った時点で部位名を斜線・「休」に入れ替える（v323）。
        記録が何もない間だけ部位名。全部消えれば描画時に自然と部位名へ戻る */
-    const mk = marks(s);
-    const sub = mk || s < today ? mk
+    const sub = hasMark || s < today
+      ? (rest ? '<span class="cal-rest">休</span>' : '')
       : '<span class="cal-part' + (s === today ? ' cal-part-today' : '') + '">' + calPartOf(s, today) + '</span>';
-    return '<div class="cal-d' + (s === today ? ' today' : '') + '" data-d="' + s + '" role="button">' +
-      (cheatDays[s] ? '<i class="cal-cheat" aria-hidden="true"></i>' : '') + /* チートデイはマス全体に真っ赤な☓。日付と印は上に残す（v380） */
-      '<span>' + d + '</span><span class="cal-m">' + sub + '</span></div>';
+    const names = CAL_BANDS.filter((_, i) => bands[i]);
+    const label = s + (rest ? ' 休息日' : '') + (names.length ? ' ' + names.join('・') : '') + (cheatDays[s] ? ' チートデイ' : '');
+    return '<div class="cal-d' + (s === today ? ' today' : '') + (bands.some(Boolean) ? ' has-stripes' : '') + '" data-d="' + s + '" data-marks="' + bands.map(b => b ? '1' : '0').join('') + '" role="button" aria-label="' + label + '"' + stripeBg(bands) + '>' +
+      (cheatDays[s] ? '<i class="cal-cheat" aria-hidden="true"></i>' : '') + /* チートデイはマス全体に真っ赤な☓。日付と「休」は上に残す（v380） */
+      '<span class="cal-date">' + d + '</span><span class="cal-m">' + sub + '</span></div>';
   };
   let g = '日月火水木金土'.split('').map(w => '<div class="cal-w">' + w + '</div>').join('');
   let title, atCur;
@@ -5588,7 +5605,7 @@ function renderCalendar() {
   el.innerHTML = '<div class="cal-head"><button type="button" onclick="calShift(-1)" aria-label="' + (calOpen ? '前の月' : '前の週') + '">‹</button>' +
     '<button type="button" class="cal-title" onclick="calToggle()" aria-expanded="' + calOpen + '">' + title + '<span class="cal-chev">' + (calOpen ? '▲' : '▼') + '</span></button>' +
     '<button type="button" onclick="calShift(1)"' + (atCur ? ' disabled' : '') + ' aria-label="' + (calOpen ? '次の月' : '次の週') + '">›</button></div><div class="cal-grid">' + g +
-    '</div><div class="cal-legend"><span><i class="cal-dot"></i>トレーニング</span><span><i class="cal-ring"></i>有酸素</span><span>🔥 HIIT</span><span>🍚 食事</span><span>💊 サプリ</span><span><span class="cal-rest">休</span>休息日</span></div>';
+    '</div>'; /* 凡例は置かない（v435）。斜線の順番はヘルプ「操作方法」だけ */
 }
 
 /* ===== 日付タップ：ボトムシート

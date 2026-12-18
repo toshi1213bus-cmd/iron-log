@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v434';
+const APP_VER = 'v435';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 22737, hash: 'e274d38f6c28' },
   { name: 'app-core.js', size: 111226, hash: 'a20d2d067abf' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras.js', size: 696743, hash: '428e823b7c63' },
-  { name: 'theme.css', size: 220681, hash: '58829b75d2bd' },
+  { name: 'extras.js', size: 697780, hash: 'e34711b002ba' },
+  { name: 'theme.css', size: 220273, hash: '3d663a2b4f74' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: 'afe2ade2fdad' }
+  { name: 'sw.js', size: 7799, hash: '7de16c57ed63' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -2422,12 +2422,13 @@ async function main() {
     const okNav = kids.length === 5 && kids[4].id === 'navSave' && !!doc.getElementById('navSave') &&
       Math.abs((cr.left + cr.right) / 2 - centerX) <= 1 && !doc.getElementById('saveMark') && !doc.getElementById('persistMark');
     const cal = doc.getElementById('calendarCard');
-    /* 今日・未来日のスタンプ入れ替え（v323）: 記録なし→部位名、食事・サプリが入ればスタンプ。
+    /* 今日・未来日の斜線入れ替え（v323/v435）: 記録なし→部位名、記録が入れば金の斜線。
+       帯の順番は左から筋トレ・有酸素・HIIT・食事・サプリ（data-marks の並びで固定）。
        実データの状態に依存しないよう、食事・サプリ・HIITも差し替えて見る */
     const keepCal = T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {}, hiitDays: [], mealStore: { days: {} }, suppStore: { days: {} } });
     T.renderCalendar();
     const cellOf = ds => cal.querySelector('.cal-d[data-d="' + ds + '"]');
-    const stampOf = c => c ? c.querySelector('.cal-dot,.cal-ring,.cal-fire,.cal-rice') : null;
+    const stampOf = c => c && c.dataset.marks && c.dataset.marks !== '00000' ? c : null;
     const todayCell0 = cellOf(iso(0)), futureCell0 = cellOf(iso(1));
     const okPart = !!todayCell0 && !!todayCell0.querySelector('.cal-part-today') && !stampOf(todayCell0) &&
       (!futureCell0 || (!!futureCell0.querySelector('.cal-part') && !stampOf(futureCell0)));
@@ -2436,15 +2437,24 @@ async function main() {
     T.renderCalendar();
     const todayCell1 = cellOf(iso(0)), futureCell1 = cellOf(iso(1));
     const okStamp = !!todayCell1 && !todayCell1.querySelector('.cal-part') &&
-      todayCell1.querySelectorAll('.cal-rice').length === 2 &&
-      (!futureCell1 || (!futureCell1.querySelector('.cal-part') && !!stampOf(futureCell1)));
+      todayCell1.dataset.marks === '00011' && todayCell1.classList.contains('has-stripes') &&
+      (!futureCell1 || (!futureCell1.querySelector('.cal-part') && futureCell1.dataset.marks === '00010'));
+    /* 筋トレ＋HIITは有酸素の分を1本開ける（10100）。凡例はカレンダー下に無く、順番はヘルプだけ */
+    T.swap({ workouts: [{ id: 'cs1', name: 'ベンチプレス', dateStr: iso(0), setList: [{ weight: 60, reps: 10 }] }],
+      cardios: [], dayPplMap: {}, goalsData: {}, hiitDays: [{ d: iso(0) }], mealStore: { days: {} }, suppStore: { days: {} } });
+    T.renderCalendar();
+    const todayCell2 = cellOf(iso(0));
+    const helpTop = JSON.stringify(T.HELP_PAGES.top || {});
+    const okStripe = !!todayCell2 && todayCell2.dataset.marks === '10100' &&
+      !cal.querySelector('.cal-legend') &&
+      helpTop.includes('左から筋トレ・有酸素・HIIT・食事・サプリ') && helpTop.includes('cal-help-diag');
     T.restore(keepCal);
-    const okCal = cal.querySelectorAll('.cal-d').length === 7 && okPart && okStamp;
+    const okCal = cal.querySelectorAll('.cal-d').length === 7 && okPart && okStamp && okStripe;
     const detail = 'duo=' + okDuo + '(dTop' + (rv.top - rt.top).toFixed(1) + '/dH' + (rv.height - rt.height).toFixed(1) + ')' +
       ' sections=' + okSections + '(円' + circs.length + ')' +
       ' circEdges=' + okCircEdges + (cFirst && recRect ? '(左差' + (cFirst.left - recRect.left - 11).toFixed(1) + '/右差' + (cLast.right - recRect.right + 11).toFixed(1) + ')' : '') +
       ' nav=' + okNav + '(子' + kids.length + '/中心差' + (((cr.left + cr.right) / 2) - centerX).toFixed(1) + ')' +
-      ' cal=' + okCal + '(マス' + cal.querySelectorAll('.cal-d').length + '/部位名' + okPart + '/スタンプ' + okStamp + ')';
+      ' cal=' + okCal + '(マス' + cal.querySelectorAll('.cal-d').length + '/部位名' + okPart + '/斜線' + okStamp + '/' + okStripe + ')';
     T.swap(fx); T.renderTop(); T.renderCalendar();
     if (!(okDuo && okSections && okCircEdges && okNav && okCal)) throw new Error(detail);
     return true;

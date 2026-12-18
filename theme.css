@@ -477,11 +477,6 @@ button:not(:disabled):active { transform: scale(.98); }
 .cal-grid > div:not(.cal-d):not(.cal-w) { min-width: 0; background: var(--surface); } /* 月初・月末の空白マス（金が透けて全面金になるのを防ぐ） */
 .cal-d.today { color: var(--gold); box-shadow: inset 0 0 0 2px rgba(236,232,221, .9), inset 0 0 14px rgba(236,232,221, .25); } /* 今日は入力欄の選択中と同じ白い輪＋光を、マスの内側に重ねる（隣のマスに被らないよう inset） */
 .cal-m { height: 8px; max-width: 100%; display: flex; gap: 1.5px; align-items: center; } /* 印5個でも列幅に収まる間隔 */
-.cal-dot, .cal-ring { display: inline-block; width: 8px; height: 8px; border-radius: 50%; box-sizing: border-box; }
-.cal-dot { background: var(--gold); }
-.cal-ring { border: 1.5px solid var(--gold); }
-.cal-legend { display: flex; gap: 16px; justify-content: center; margin-top: 8px; font-size: 11px; letter-spacing: 0.08em; color: var(--muted); }
-.cal-legend span { display: flex; align-items: center; gap: 6px; }
 
 /* ================= スクロールバー =================
    ページとスクロールする器はバーを出さない（v391）。溝（約6px）が出ると
@@ -1199,8 +1194,6 @@ body::after { content: ''; position: fixed; inset: 0; z-index: -1; pointer-event
   #hiitPage.hf-flash-work::after, #hiitPage.hf-flash-rest::after { animation: none; }
   .hf-ring-fg, .hf-vig { transition: none; }
 }
-.cal-fire { font-size: 8px; line-height: 1; } /* 印5個でも列を押し広げない大きさ */
-.cal-rice { font-size: 8px; line-height: 1; }
 
 /* ================= トップページ（玄関）と共通ページ ================= */
 body.at-top { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
@@ -1552,7 +1545,7 @@ body input::placeholder, body textarea::placeholder { font-weight: 500 !importan
 
 /* ================= 文章以外の薄灰を白文字に（v298） =================
    説明文・注意書き、未選択タブ・下ナビ、押せないボタン、未達成、入力欄の薄い文字は薄灰のまま */
-.hm-lb, .mh-stat, .cal-w, .cal-legend, .hm-leg, .bd-leg,
+.hm-lb, .mh-stat, .cal-w, .hm-leg, .bd-leg,
 .dt-u, .dt-date, .dt-d.same, .dt-sum i, .dt-sn,
 .an-bd, .gr-info, .ach-entry-n, .ach-count, .ach-sub,
 .pf-lvl, .pf-xp, .pf-exd, .combo-stat,
@@ -1619,7 +1612,6 @@ body input::placeholder, body textarea::placeholder { font-weight: 500 !importan
 #calendarCard { padding-top: 4px !important; padding-bottom: 2px !important; }
 .cal-head { margin-bottom: 2px; }
 .cal-head button { height: 28px; }
-.cal-legend { margin-top: 6px; }
 #topCond { margin-top: 6px; } /* 凡例との間は他の枠同士と同じ10px */
 .tc-sub { display: inline; margin-left: 4px; }
 .top-duo #topToday .tt-arrow { height: 60px; font-size: 30px; align-self: stretch; }
@@ -1631,7 +1623,7 @@ body input::placeholder, body textarea::placeholder { font-weight: 500 !importan
 .top-duo #topViewSplit .vs-note { font-size: 14px; color: var(--text); }
 .top-duo #topToday .tt-arrow { transform: scaleY(1.7); }
 /* 実TDEEより上の補助文字は白文字（v307、ひでぴ指示） */
-.cal-legend, .tc-date, .tc-none,
+.tc-date, .tc-none,
 .top-duo #topToday .tt-sub, .top-duo #topToday .tt-prog,
 #topMeal .mh-water, #topMeal .ml-slb, #topMeal .ml-kcal { color: var(--text); }
 
@@ -1806,9 +1798,6 @@ body.at-top { overflow: visible; padding-bottom: calc(84px + env(safe-area-inset
 .cal-m { height: 11px; }
 .cal-part { font-size: 10px; line-height: 1; letter-spacing: .02em; color: var(--muted); white-space: nowrap; }
 .cal-part-today { color: var(--text); font-weight: 700; }
-.cal-legend { color: var(--text); }
-/* 狭い画面では凡例を1行に収める（v373。412pxの見た目は不変） */
-@media (max-width: 380px) { .cal-legend { gap: 8px; letter-spacing: 0; } .cal-legend span { gap: 4px; } }
 /* 動きを減らす設定では日シートとグラフ線も止める（v373。線は描き終わった状態で出す） */
 @media (prefers-reduced-motion: reduce) { #daySheet .sheet-box, .modal-box { animation: none; } #toast, #toast.show { transition: none; } .ln, .ln-rm { animation: none; stroke-dashoffset: 0; } }
 /* 下バー：分析｜プロフ｜◯真ん中固定｜設定｜保存済み・データ永続化
@@ -1862,9 +1851,9 @@ body.at-top { overflow: visible; padding-bottom: calc(84px + env(safe-area-inset
 .top-duo #topToday .tt-rest-off { opacity: .35; cursor: default; pointer-events: none; } /* トレ・HIIT記録がある日は無効（矢印の無効表示と同じ沈め方） */
 .top-duo #topToday .tt-arrow { width: 44px; height: 44px; margin: 0 -8px; font-size: 34px; transform: scaleY(2.6); } /* 列28px・字34px・縦伸ばし2.6倍（ひでぴ決定）。当たり判定は44px以上を維持し、伸ばした見かけがカード内に収まる高さにする */
 .cal-rest { font-size: 10px; line-height: 1; font-weight: 500; color: var(--gold); } /* カレンダーの「休」印 */
-.cal-legend { flex-wrap: wrap; gap: 4px 10px; letter-spacing: .04em; } /* 凡例に「休息日」が増えた分、間隔を詰めて1行に収める（収まらなければ折り返す） */
-.cal-legend span { gap: 4px; }
-@media (max-width: 380px) { .cal-legend { gap: 4px 7px; letter-spacing: 0; } }
+/* 金の斜線（v435）：日付と「休」は黒地で斜線の上でも読めるようにする。位置と大きさは今のまま */
+.cal-d.has-stripes .cal-date, .cal-rest { background: rgba(10,10,11,.62); border-radius: 3px; padding: 0 4px; }
+.cal-help-diag { display: inline-block; width: 44px; height: 26px; border-radius: 3px; vertical-align: middle; margin: 0 6px; border: 1px solid rgba(236,232,221,.35); background: linear-gradient(135deg, var(--gold) 0 18%, #0a0a0b 18% 22%, var(--gold) 22% 38%, #0a0a0b 38% 42%, var(--gold) 42% 58%, #0a0a0b 58% 62%, var(--gold) 62% 78%, #0a0a0b 78% 82%, var(--gold) 82% 100%); } /* ヘルプの斜線の図（凡例はヘルプだけ） */
 .sh-rest { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 0 2px; } /* 日シート最上部の休息日トグル行 */
 .sh-rest-btn { position: relative; flex: none; background: none; border: 0; border-bottom: 1px solid var(--gold-line); border-radius: 0; color: var(--text); font-size: 12px; font-weight: 500; line-height: 1.2; letter-spacing: .08em; padding: 4px; white-space: nowrap; cursor: pointer; }
 .sh-rest-btn::after { content: ''; position: absolute; inset: -12px -6px; }
@@ -1983,25 +1972,25 @@ body .p-3\.5 { padding-top: 8px; padding-bottom: 8px; }
 [data-musgrp]:has(> .mus-g) > .mus-grp-hd { cursor: pointer; }
 
 /* ===== トップをまとまりごとの枠にする（v418）：
-   5まとまり全部に1px細線（金、カレンダー格子だけ白）・角10px・左右余白8px・枠の間12px。
+   5まとまり全部に1px細線（金、カレンダー格子だけ白）・角10px・左右余白8px・枠の間18px（v435）。
    見出しは fieldset の legend を枠の上辺の真ん中に食い込ませる原生の切り方で、
    背景色の patch で枠線を隠さない。操作は見出しの横に並べて中央に置く。
    分割と部位は横並びの別枠のまま（1枠化は不採用・再提案しない） ===== */
 #calendarCard { margin: 0 8px; padding: 4px 0 2px; border: none; background: transparent; }
 #topPage fieldset { min-width: 0; }
-#topRecovery { margin: 12px 8px 0; padding: 0 10px 4px; border: 1px solid var(--gold); border-radius: 10px; background: rgba(var(--bg-rgb), .35); }
-#topGraph { margin: 12px 8px 0; padding: 2px 10px 6px; border: 1px solid var(--gold); border-radius: 10px; background: rgba(var(--bg-rgb), .35); }
+#topRecovery { margin: 18px 8px 0; padding: 0 10px 4px; border: 1px solid var(--gold); border-radius: 10px; background: rgba(var(--bg-rgb), .35); }
+#topGraph { margin: 18px 8px 0; padding: 2px 10px 6px; border: 1px solid var(--gold); border-radius: 10px; background: rgba(var(--bg-rgb), .35); }
 .top-duo { margin: 12px 8px 0; }
 .top-duo #topViewSplit, .top-duo #topToday { margin: 0; min-height: 108px; box-sizing: border-box; padding-top: 4px; } /* v420：見出しが上辺へ移った分の下余白を詰めた（中身実測108px） */
-#topMeal { margin: 12px 8px 0; padding: 4px 10px; }
+#topMeal { margin: 18px 8px 0; padding: 4px 10px; }
 #topViewSplit:focus-visible, #topToday:focus-visible, #topMeal:focus-visible { outline: none; border-color: #fff; } /* 白枠は出さない既存の決まり（v374） */
 .top-legend { margin: 0 auto; padding: 0 6px; white-space: nowrap; line-height: 1.2; }
 .top-legend .mh-h, #topToday .top-legend .tt-h { display: inline; margin: 0; }
 .top-legend .top-act, .top-legend .tt-rest { margin-left: 8px; }
 .top-legend .mh-spans { display: inline-flex; gap: 8px; margin: 0 0 0 8px; vertical-align: middle; }
-#topStockWarn { margin: 12px 8px 0; }
+#topStockWarn { margin: 18px 8px 0; }
 #topStockWarn:empty { display: none; }
-#topStockWarn:empty + #topRecovery { margin-top: 10px; } /* カレンダーの凡例の下余白2pxと合わせて枠の間12px */
+#topStockWarn:empty + #topRecovery { margin-top: 16px; } /* カレンダーの下余白2pxと合わせて枠の間18px（v435：凡例を消した分を間隔に配る） */
 #topStockWarn .tc-warn { margin: 0; }
 #topRecovery .hm-sub { padding: 0 0 6px !important; } /* 見る分割の注記は枠の中の左端に揃える */
 .rc-circs { margin: 2px 0 0; } /* 円は枠の内側に収める（枠の左右端とは揃えない） */
@@ -2024,7 +2013,7 @@ body .p-3\.5 { padding-top: 8px; padding-bottom: 8px; }
 /* ===== 分割と部位を1枠にする（v422）：左＝分割、右＝今日の部位、薄い縦線で境目を見せ、
    下段に回し方1行（今日だけ金）。操作は休息日・切替・開くの順（見出しの横）。
    押下光は押した側のセルだけ内側に出す（判定範囲＝光る範囲。影アニメーションなし） ===== */
-#topSplitToday { position: relative; margin: 12px 8px 0; padding: 0; border: 1px solid var(--gold); border-radius: 10px; background: rgba(var(--bg-rgb), .35); box-sizing: border-box; }
+#topSplitToday { position: relative; margin: 18px 8px 0; padding: 0; border: 1px solid var(--gold); border-radius: 10px; background: rgba(var(--bg-rgb), .35); box-sizing: border-box; }
 #topSplitToday .ts-cells { margin-top: -12px; display: grid; grid-template-columns: minmax(0, .86fr) minmax(0, 1.14fr); align-items: stretch; }
 #topSplitToday #topViewSplit, #topSplitToday #topToday { position: relative; margin: 0; width: auto; min-height: 0; border: none; border-radius: 8px; background: transparent; padding: 18px 16px 38px; box-sizing: border-box; cursor: pointer; /* 下は回し方の行ぶん空けて枠の下辺まで光る（v423） */ -webkit-tap-highlight-color: transparent; }
 #topSplitToday #topViewSplit { position: relative; border-radius: 8px 0 0 8px; }
