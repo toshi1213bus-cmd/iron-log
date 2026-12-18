@@ -368,7 +368,7 @@ const HELP_PAGES = {
   ] },
   top: { title: 'トップ・カレンダー', sections: [
     ['できること', 'カレンダー、回復量、今日の部位、体重・摂取kcalの推移、今日の栄養を1画面で確認できます。'],
-    ['操作方法', '日付をタップすると、その日の記録の確認・修正・削除・追加ができます。年月をタップすると1週間表示と月表示が切り替わります。『今日の部位』の枠の下段にある分割名は「見る分割」で、タップすると表示する分割を切り替えられます。記録は使う分割で行います。枠の『休息日』を押すと、今日を休息日として記録できます。休息日にしても部位は進まず、次回も同じ部位から始まります。もう一度押すと取り消せます。過去の日は、カレンダーで日付をタップして休息日にできます。カレンダーの『休』は休息日の印です。日付をタップした画面の見出しにある『チートデイ』を押すと、その日をチートデイとして記録できます。カレンダーではマス全体の赤い☓で示します（凡例には並べていません）。トレーニングやHIITの記録がある日は休息日にできません。有酸素だけの日は休息日にできます。'],
+    ['操作方法', '日付をタップすると、その日の記録の確認・修正・削除・追加ができます。年月をタップすると1週間表示と月表示が切り替わります。現在の分割は「見る分割」で、記録は使う分割で行います。『今日の部位』カードの『休息日』を押すと、今日を休息日として記録できます。休息日にしても部位は進まず、次回も同じ部位から始まります。もう一度押すと取り消せます。過去の日は、カレンダーで日付をタップして休息日にできます。カレンダーの『休』は休息日の印です。日付をタップした画面の見出しにある『チートデイ』を押すと、その日をチートデイとして記録できます。カレンダーではマス全体の赤い☓で示します（凡例には並べていません）。トレーニングやHIITの記録がある日は休息日にできません。有酸素だけの日は休息日にできます。'],
     ['数字の見方', '回復量は、前回その部位を鍛えた日からの経過時間と、部位ごとの目安時間から出した割合です。睡眠と疲労感は表示だけで、回復量の計算には入っていません。実TDEEは昨日までの28日の食事と体重の記録から逆算した目安で、記録のない日は平均に入れません。実TDEEの「根拠」の中から、計算の起点を区切り直すこともできます。目標カロリーとはまだ連動していません。'],
     ['注意', '記録は端末の中だけに保存されます。機種変更やブラウザのデータ削除に備えて、設定からJSONバックアップを残してください。'],
     ['下のアイコン', '分析／プロフィール／カレンダー（トップ）／設定。']
@@ -1948,7 +1948,7 @@ function mealSumHtml(d) {
 }
 /* 完遂朱印（トップの「今日の部位」へ移動。部位の右に置き、1行目・2行目にまたがる大きさにする。出す条件は今までと同じ「今日のメニューを全完了したときだけ」） */
 const TT_MEDAL_HTML = '<span class="hm-medal tt-medal"><span class="seal" role="img" aria-label="今日のメニュー全完了"></span><span class="hm-medal-lb">完遂</span></span>';
-/* トップの枠タップ（一枠＋栄養カード）：まず白い光漏れ（.top-pressed）を見せてから、少し遅らせて本来の動作へ。
+/* トップ3カードのタップ：まず白い光漏れ（.top-pressed）を見せてから、少し遅らせて本来の動作へ。
    即座に切り替えると :active のグローが見える前に画面が消えてしまうため（v274）。
    遅延中の再タップは無視して二重遷移・二重ダイアログを防ぐ。矢印（部位切替）は対象外で即時。 */
 let topCardBusy = false;
@@ -1960,7 +1960,7 @@ window.topCardGo = function (kind, ev) {
   if (ev && ev.target && ev.target.closest && ev.target.closest('.tt-arrow, .tt-rest')) return; /* 矢印は部位切替専用、「休息日」はマーク専用（遅延・遷移・発光なし） */
   if (topCardBusy) return;
   topCardBusy = true;
-  const card = document.getElementById({ split: 'topMerge', today: 'topMerge', meal: 'topMeal' }[kind]); /* 分割行も部位部も同じ一枠を光らせる（v415） */
+  const card = document.getElementById({ split: 'topViewSplit', today: 'topToday', meal: 'topMeal' }[kind]);
   if (card) { card.classList.remove('no-glow'); card.classList.add('top-pressed'); } /* 矢印押下の no-glow が残っていてもカードタップでは光らせる */
   setTimeout(() => {
     if (card) card.classList.remove('top-pressed'); /* 遷移・ダイアログの前に外す（戻った時に光りっぱなしにしない） */
@@ -2050,23 +2050,23 @@ function renderTop() {
   const restToday = dayKind(today) === 'rest';
   const restCan = restMarked || dayKind(today) !== 'train';
   const restHtml = restCan
-    ? '<span class="tt-rest' + (restMarked ? ' on' : '') + '" role="button" aria-pressed="' + restMarked + '" aria-label="' + (restMarked ? '今日の休息日の記録を取り消す' : '今日を休息日として記録する') + '" onpointerdown="event.stopPropagation();document.getElementById(\'topMerge\').classList.add(\'no-glow\')" onpointerup="document.getElementById(\'topMerge\').classList.remove(\'no-glow\')" onpointercancel="document.getElementById(\'topMerge\').classList.remove(\'no-glow\')" onpointerleave="document.getElementById(\'topMerge\').classList.remove(\'no-glow\')" onclick="event.stopPropagation();toggleRestDay(\'' + today + '\')">休息日</span>'
+    ? '<span class="tt-rest' + (restMarked ? ' on' : '') + '" role="button" aria-pressed="' + restMarked + '" aria-label="' + (restMarked ? '今日の休息日の記録を取り消す' : '今日を休息日として記録する') + '" onpointerdown="event.stopPropagation();document.getElementById(\'topToday\').classList.add(\'no-glow\')" onpointerup="document.getElementById(\'topToday\').classList.remove(\'no-glow\')" onpointercancel="document.getElementById(\'topToday\').classList.remove(\'no-glow\')" onpointerleave="document.getElementById(\'topToday\').classList.remove(\'no-glow\')" onclick="event.stopPropagation();toggleRestDay(\'' + today + '\')">休息日</span>'
     : '<span class="tt-rest tt-rest-off" aria-hidden="true">休息日</span>';
   /* 矢印は常設（v305）。効かない時は薄表示で、押してもカード側の入口として働く */
   const arrowHtml = (dir, cls, label, glyph) => arrowsOn
-    ? '<span class="tt-arrow ' + cls + '" role="button" aria-label="' + label + '" onpointerdown="event.stopPropagation();document.getElementById(\'topMerge\').classList.add(\'no-glow\')" onpointerup="document.getElementById(\'topMerge\').classList.remove(\'no-glow\')" onpointercancel="document.getElementById(\'topMerge\').classList.remove(\'no-glow\')" onpointerleave="document.getElementById(\'topMerge\').classList.remove(\'no-glow\')" onclick="event.stopPropagation();shiftTodayType(' + dir + ')">' + glyph + '</span>'
+    ? '<span class="tt-arrow ' + cls + '" role="button" aria-label="' + label + '" onpointerdown="event.stopPropagation();document.getElementById(\'topToday\').classList.add(\'no-glow\')" onpointerup="document.getElementById(\'topToday\').classList.remove(\'no-glow\')" onpointercancel="document.getElementById(\'topToday\').classList.remove(\'no-glow\')" onpointerleave="document.getElementById(\'topToday\').classList.remove(\'no-glow\')" onclick="event.stopPropagation();shiftTodayType(' + dir + ')">' + glyph + '</span>'
     : '<span class="tt-arrow ' + cls + ' tt-arrow-off" aria-hidden="true">' + glyph + '</span>';
-  /* 部位名は単独行、説明と進捗はその下の行（v415一枠化。2行構成で高さ124px維持）。
-     メニューが空の時の入力の案内は説明の右に並べる（案内は白文字、説明は薄い色。ひでぴ決定）。
-     全部完了したら進捗は消えて、枠の中央に完遂朱印が重なる */
+  /* 進捗「○/○ 種目完了」は部位の説明文（例：胸・肩・三頭）の右に出す（見出し行の右端に進捗と完遂朱印が並ぶとゴチャゴチャするため）。
+     全部完了したら進捗は消えて、同じ場所に完遂朱印が出る。
+     メニューが空の時の入力の案内は、部位名と説明文の長さで横に付いたり折り返したりしないよう、
+     どの分割でも必ず部位＋説明の下の行（グリッドの3行目）に置く */
   sub.innerHTML = '<span class="tt-grid"><span class="tt-head"><span class="tt-h">今日の部位</span>' + restHtml + '<span class="top-act tt-act">開く ›</span></span>' +
     arrowHtml(-1, 'tt-arrow-prev', '前の部位へ', '‹') +
-    '<span class="tt-main"><span class="tt-part">' + (restToday ? '休息日' : (viewDef().labels && viewDef().labels[type] || dayLabel(type))) + '</span>' + /* 一枠は全幅なので Shoulder & Arms も1行（旧2枠の改行表示は使わない。v415） */
-    '<span class="tt-subline"><span class="tt-sub">' + (restToday ? '次は' + (viewDef().labels && viewDef().labels[type] || dayLabel(type)) : (TT_SUB[type] || '')) + '</span>' +
-    (names.length && !allDone && !restToday ? '<span class="tt-prog">' + doneN + '/' + names.length + ' 種目完了</span>' : '') +
-    (!names.length && !restToday ? '<span class="tt-prog tt-prog-empty">種目を入力してください</span>' : '') + '</span></span>' +
+    '<span class="tt-main"><span class="tt-part">' + (restToday ? '休息日' : (viewDef().labels && viewDef().labels[type] || dayLabelBr(type))) + '</span><span class="tt-sub">' + (restToday ? '次は' + (viewDef().labels && viewDef().labels[type] || dayLabel(type)) : (TT_SUB[type] || '')) + '</span>' +
+    (names.length && !allDone && !restToday ? '<span class="tt-prog">' + doneN + '/' + names.length + ' 種目完了</span>' : '') + '</span>' +
     (allDone && !restToday ? TT_MEDAL_HTML : '') +
-    arrowHtml(1, 'tt-arrow-next', '次の部位へ', '›') + '</span>';
+    arrowHtml(1, 'tt-arrow-next', '次の部位へ', '›') +
+    (names.length || restToday ? '' : '<span class="tt-prog tt-prog-empty">種目を入力してください</span>') + '</span>';
   const tr = document.getElementById('topRecovery');
   if (tr) tr.innerHTML = topRecoveryHtml();
   const tg = document.getElementById('topGraph');
@@ -4586,14 +4586,15 @@ function viewNoteHtml() {
 /* 回し方の並びに出す部位ごとの表示名（定義の daysLine と同じ表記。組み立てた並びが daysLine と一致することを診断で検証する） */
 const DAY_LINE_LABEL = { PUSH: 'PUSH', PULL: 'PULL', LEGS: 'LEGS', OTHER: 'Other', UPPER: 'Upper', LOWER: 'Lower', FULL: 'Full Body', CHEST: 'Chest', BACK: 'Back', LEG: 'Legs', SHOULDER: 'Shoulder & Arms' };
 function daysLineOf(def) { return def.days.map(t => DAY_LINE_LABEL[t] || t).join(' → '); }
-/* トップ一枠の下段（分割行）：分割名＋使用中／表示中＋切替。この行のタップで選択ダイアログを開き、
-   見る分割だけを切り替える（使う分割・保存には効かない。v415一枠化） */
+/* トップの「現在の分割」カード：「今日の部位」と同じ体裁（見出し行＋大きい分割名＋薄灰色の回し方）。
+   カード全体のタップで選択ダイアログを開き、見る分割だけを切り替える（使う分割・保存には効かない） */
 function viewSplitHtml() {
   const vd = viewDef();
   const viewing = viewSplitId !== splitId;
-  return '<span class="vs-name">' + vd.name + '</span>' +
-    '<span class="vs-note">' + (viewing ? '表示中（記録は ' + splitDef().name + '）' : '使用中') + '</span>' +
-    '<span class="top-act vs-act">切替 ⇄</span>';
+  return '<div class="vs-head"><div class="mh-h">現在の分割</div>' +
+    '<span class="top-act">切替 ⇄</span></div>' +
+    '<div class="vs-main"><span class="vs-name">' + vd.name + '</span></div>' +
+    '<div class="vs-note">' + (viewing ? '表示中（記録は ' + splitDef().name + '）' : '使用中') + '</div>';
 }
 /* 分割選択の表示順（定義の並びとは別。選択画面の2か所だけこの順で出す。将来分割が増えたら末尾に付く） */
 const SPLIT_PICK_ORDER = ['BRO', 'PPL', 'UL', 'FB'].filter(id => SPLITS[id])

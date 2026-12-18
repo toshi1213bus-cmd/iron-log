@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v416';
+const APP_VER = 'v417';
 const EXPECTED_FILES = [
-  { name: 'index.html', size: 22744, hash: '114d2f9fe799' },
+  { name: 'index.html', size: 22657, hash: '4e209f560643' },
   { name: 'app-core.js', size: 111226, hash: 'a20d2d067abf' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras.js', size: 678601, hash: '51f9de186c4b' },
-  { name: 'theme.css', size: 210312, hash: 'fbd7ab620d2b' },
+  { name: 'extras.js', size: 678609, hash: 'e80b54f6e271' },
+  { name: 'theme.css', size: 210876, hash: '855e91a886cd' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: '0b4500dc65e2' }
+  { name: 'sw.js', size: 7799, hash: 'aa70dbc58474' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -879,13 +879,12 @@ async function main() {
     const after = JSON.stringify(dumpStorage());
     return before === mid && mid === after && !Object.keys(dumpStorage()).some(k => k.toLowerCase().includes('view'));
   });
-  test('トップ一枠の分割行（v415）', () => {
+  test('トップの現在の分割セクション', () => {
     T.setViewSplit('PPL'); T.renderTop();
     const doc = W.document;
     const sec = doc.getElementById('topViewSplit');
-    const frame = doc.getElementById('topMerge');
-    const head = frame && frame.contains(sec) && frame.contains(doc.getElementById('topToday')) ? '一枠' : '';
-    const pick = sec ? sec.querySelector('.vs-act').textContent : '';
+    const head = sec ? sec.querySelector('.mh-h').textContent : '';
+    const pick = sec ? sec.querySelector('.vs-head .top-act').textContent : '';
     const nameP = sec ? sec.querySelector('.vs-name').textContent : '';
     const noteP = sec ? sec.querySelector('.vs-note').textContent : '';
     const noLine = !sec.querySelector('.vs-line'); /* 回し方は外した（v305） */
@@ -894,14 +893,11 @@ async function main() {
     const nameU = sec ? sec.querySelector('.vs-name').textContent : '';
     const noteU = sec ? sec.querySelector('.vs-note').textContent : '';
     const todayU = doc.getElementById('topToday').textContent;
-    T.setViewSplit('BRO'); T.renderTop();
-    const noBr = !doc.querySelector('#topToday .tt-part br'); /* Shoulder & Arms も一枠では1行（v415） */
     T.setViewSplit('PPL'); T.renderTop();
     const todayBack = doc.getElementById('topToday').textContent;
-    return head === '一枠' && pick === '切替 ⇄' && !sec.querySelector('button') && nameP === 'PPL' && noteP === '使用中' && noLine &&
-      Math.abs(frame.getBoundingClientRect().height - 124) <= 1 &&
+    return head === '現在の分割' && pick === '切替 ⇄' && !sec.querySelector('.vs-head button') && nameP === 'PPL' && noteP === '使用中' && noLine &&
       nameU === 'Upper / Lower' && noteU === '表示中（記録は PPL）' &&
-      noBr && todayP.includes('PUSH') && todayU.includes('UPPER') && todayP !== todayU && todayBack === todayP;
+      todayP.includes('PUSH') && todayU.includes('UPPER') && todayP !== todayU && todayBack === todayP;
   });
   test('分割選択モーダルで見る分割を切り替える', () => {
     const doc = W.document;
@@ -920,14 +916,14 @@ async function main() {
     T.setViewSplit('PPL'); T.renderTop();
     return okOpts && okSel && okCur && okCancel && JSON.stringify(dumpStorage()) === before;
   });
-  test('トップ一枠化とゲージ横グラデ（v415）', async () => {
+  test('トップ3カード化とゲージ横グラデ', async () => {
     /* 3セクションとも太い金枠カード（角3px）・右上に動作表示・分割カードタップでダイアログ（光を見せる遅延の後）・
        栄養の合計行›は非表示・全ゲージが横グラデーション（90deg）・トップ内ゲージだけ白グラデ。
        実機と手元で computed style の表記が違いうる所は数値化・含み判定にして、失敗時は実測値を出す（v274） */
     const doc = W.document;
     const sleep = ms => new Promise(r => setTimeout(r, ms));
     T.setViewSplit('PPL'); T.renderTop();
-    const cards = ['topMerge', 'topMeal'].map(id => doc.getElementById(id));
+    const cards = ['topViewSplit', 'topToday', 'topMeal'].map(id => doc.getElementById(id));
     const cardMeas = cards.map(c => { const cs = W.getComputedStyle(c); const bf = W.getComputedStyle(c, '::before');
       return { bw: cs.borderTopWidth, br: cs.borderRadius, sh: cs.boxShadow, tp: cs.transitionProperty,
         bfOp: bf.opacity, bfSh: bf.boxShadow }; });
@@ -939,12 +935,12 @@ async function main() {
       (m.sh === 'none' || !/rgba\(255,\s*255,\s*255/.test(m.sh)) &&
       parseFloat(m.bfOp) === 0 && /rgba\(255,\s*255,\s*255/.test(m.bfSh) &&
       !/(^|,)\s*box-shadow\s*(,|$)/.test(m.tp));
-    const acts = [doc.querySelector('#topViewSplit .vs-act'), doc.querySelector('#topToday .tt-act'), doc.querySelector('#topMeal .top-act')].map(a => a ? a.textContent.trim() : '');
+    const acts = cards.map(c => { const a = c.querySelector('.top-act'); return a ? a.textContent.trim() : ''; });
     const okAct = eq(acts, ['切替 ⇄', '開く ›', '開く ›']);
     const chev = doc.querySelector('#topMeal .ml-chev');
     const chevDisp = chev ? W.getComputedStyle(chev).display : '(なし)';
     const okChev = !chev || chevDisp === 'none';
-    doc.getElementById('topViewSplit').click(); /* 分割行タップ：光を見せる遅延（230ms）の後にダイアログが出る */
+    cards[0].click(); /* 光を見せる遅延（230ms）の後にダイアログが出る */
     const glowClass = cards[0].classList.contains('top-pressed');
     await sleep(120); /* 層の opacity（.14s）が上がり切る手前でも、はっきり光っていること */
     const glowOp = parseFloat(W.getComputedStyle(cards[0], '::before').opacity);
@@ -961,7 +957,7 @@ async function main() {
     /* 食事カード内ゲージだけ白グラデ（右端が純白）、カード外の ml-bar は金グラデのまま（純白で終わらない） */
     const topProbe = doc.createElement('div');
     topProbe.className = 'ml-bar'; topProbe.innerHTML = '<i></i>';
-    cards[1].appendChild(topProbe);
+    cards[2].appendChild(topProbe);
     const topBg = W.getComputedStyle(topProbe.querySelector('i')).backgroundImage;
     topProbe.remove();
     const okTopWhite = topBg.includes('linear-gradient(90deg') && /rgb\(255,\s*255,\s*255\)/.test(topBg) &&
@@ -1140,16 +1136,15 @@ async function main() {
       home.innerHTML === homeP && before === after;
   });
   test('空メニューは入力の案内になる', () => {
-    /* UL のメニューは診断環境では空：トップでは説明の右（同じ行）に、ホームの空カードにも「種目を入力してください」が出る（空の進捗・記録できる旨は出ない。v415） */
+    /* UL のメニューは診断環境では空：トップでは部位＋説明の下の行に、ホームの空カードにも「種目を入力してください」が出る（空の進捗・記録できる旨は出ない）。
+       案内の位置は分割で変わらないよう、部位名の下・左端揃えであることまで実測する */
     const doc = W.document;
     T.setViewSplit('UL'); T.renderTop(); T.renderHome();
     const prog = doc.querySelector('#topToday .tt-prog');
     const part = doc.querySelector('#topToday .tt-part');
-    const sub = doc.querySelector('#topToday .tt-sub');
     const okTop = !!prog && prog.textContent.includes('種目を入力してください') && prog.classList.contains('tt-prog-empty') &&
-      !!part && !!sub && prog.getBoundingClientRect().top >= part.getBoundingClientRect().bottom - 2 &&
-      Math.abs(prog.getBoundingClientRect().top - sub.getBoundingClientRect().top) <= 2 &&
-      prog.getBoundingClientRect().left >= sub.getBoundingClientRect().right - 1;
+      !!part && prog.getBoundingClientRect().top >= part.getBoundingClientRect().bottom - 2 &&
+      Math.abs(prog.getBoundingClientRect().left - part.getBoundingClientRect().left) <= 2;
     const home = doc.getElementById('tabContentHome');
     const okHome = home.textContent.includes('種目を入力してください') && !home.textContent.includes('そのまま記録できる');
     T.setViewSplit('PPL'); T.renderTop(); T.renderHome();
@@ -2254,7 +2249,7 @@ async function main() {
     T.swap(fx); T.renderTop();
     return okLine && okNoLine;
   });
-  test('進捗は説明文の右にあり、全完了で消えて朱印が枠中央に重なる（v415）', () => {
+  test('進捗は説明文の下にあり、全完了で消えて朱印が部位名に重なる', () => {
     const doc = W.document;
     const top = doc.getElementById('topToday');
     T.swap({ workouts: [{ id: 'k1', name: '腹筋', dateStr: iso(-1), setList: [{ weight: 0, reps: 20 }] }], cardios: [], dayPplMap: { [iso(-1)]: 'OTHER' }, goalsData: {} });
@@ -2267,8 +2262,7 @@ async function main() {
       return okEmpty;
     }
     const okProg = prog.textContent === '0/' + names.length + ' 種目完了' && !top.querySelector('.tt-medal') &&
-      Math.abs(prog.getBoundingClientRect().top - subEl.getBoundingClientRect().top) <= 2 &&
-      prog.getBoundingClientRect().left >= subEl.getBoundingClientRect().right - 1;
+      prog.getBoundingClientRect().top >= subEl.getBoundingClientRect().bottom - 2;
     T.swap({ workouts: names.map((n, i) => ({ id: 'kd' + i, name: n, dateStr: iso(0), setList: [{ weight: 10, reps: 10 }] })), cardios: [], dayPplMap: { [iso(0)]: 'PUSH' }, goalsData: {} });
     T.renderTop();
     const medal = top.querySelector('.tt-medal');
@@ -2320,9 +2314,9 @@ async function main() {
     await new Promise(r => setTimeout(r, 300)); /* 押下・表示アニメーションの完了待ち */
     T.swap({ workouts: [{ id: 'k1', name: 'ベンチプレス', dateStr: iso(-1), setList: [{ weight: 60, reps: 10 }] }], cardios: [], dayPplMap: { [iso(-1)]: 'OTHER' }, goalsData: {} });
     T.setSplit('PPL', null); T.setViewSplit('PPL'); T.renderTop();
-    const vs = doc.getElementById('topViewSplit'), top = doc.getElementById('topToday'), frame = doc.getElementById('topMerge');
-    const rv = frame.getBoundingClientRect(), rt = top.getBoundingClientRect(), rs = vs.getBoundingClientRect();
-    const okDuo = Math.abs(rv.height - 124) <= 1 && rs.top >= rt.bottom - 1 && Math.abs(rs.bottom - rv.bottom) <= 4; /* 一枠124px・分割行は下段（v415） */
+    const vs = doc.getElementById('topViewSplit'), top = doc.getElementById('topToday');
+    const rv = vs.getBoundingClientRect(), rt = top.getBoundingClientRect();
+    const okDuo = Math.abs(rv.top - rt.top) <= 1 && Math.abs(rv.height - rt.height) <= 1 && rv.right <= rt.left + 1;
     const rec = doc.getElementById('topRecovery'), graph = doc.getElementById('topGraph');
     const circs = rec ? Array.from(rec.querySelectorAll('.rc-circ')) : [];
     const okSections = !doc.getElementById('topCond') && !!rec && !!graph &&
@@ -2331,7 +2325,7 @@ async function main() {
     /* 左右の端の円が金枠カードの左右端に合っているか（v320） */
     const cFirst = circs.length ? circs[0].getBoundingClientRect() : null;
     const cLast = circs.length ? circs[circs.length - 1].getBoundingClientRect() : null;
-    const okCircEdges = !!cFirst && Math.abs(cFirst.left - rv.left) <= 1 && Math.abs(cLast.right - rv.right) <= 1; /* 円の左右端は一枠の外側の端に合う（v415） */
+    const okCircEdges = !!cFirst && Math.abs(cFirst.left - rv.left) <= 1 && Math.abs(cLast.right - rt.right) <= 1;
     const nav = doc.getElementById('topNav');
     const kids = Array.from(nav.children);
     const cr = nav.querySelector('.nav-c').getBoundingClientRect();
@@ -2362,7 +2356,7 @@ async function main() {
     const okCal = cal.querySelectorAll('.cal-d').length === 7 && okPart && okStamp;
     const detail = 'duo=' + okDuo + '(dTop' + (rv.top - rt.top).toFixed(1) + '/dH' + (rv.height - rt.height).toFixed(1) + ')' +
       ' sections=' + okSections + '(円' + circs.length + ')' +
-      ' circEdges=' + okCircEdges + (cFirst ? '(左差' + (cFirst.left - rv.left).toFixed(1) + '/右差' + (cLast.right - rv.right).toFixed(1) + ')' : '') +
+      ' circEdges=' + okCircEdges + (cFirst ? '(左差' + (cFirst.left - rv.left).toFixed(1) + '/右差' + (cLast.right - rt.right).toFixed(1) + ')' : '') +
       ' nav=' + okNav + '(子' + kids.length + '/中心差' + (((cr.left + cr.right) / 2) - centerX).toFixed(1) + ')' +
       ' cal=' + okCal + '(マス' + cal.querySelectorAll('.cal-d').length + '/部位名' + okPart + '/スタンプ' + okStamp + ')';
     T.swap(fx); T.renderTop(); T.renderCalendar();
@@ -3375,28 +3369,27 @@ async function main() {
     }
   });
 
-  /* ===== トップ一枠の見出し固定（v415。旧v383の上固定を一枠で引き継ぐ） ===== */
-  test('今日の部位の見出しは進捗が消えても下がらず枠高も変わらない', () => {
+  /* ===== 今日の部位カード上固定（v383） ===== */
+  test('今日の部位の見出しは進捗が消えても下がらず左カードと揃う', () => {
     const doc = W.document;
     const top = doc.getElementById('topToday');
-    const frame = doc.getElementById('topMerge');
-    const tp = doc.getElementById('topPage'); if (tp) tp.classList.remove('hidden'); /* 前の診断でトップが隠れていると高さが0になる */
-    doc.querySelectorAll('.top-pressed').forEach(e => e.classList.remove('top-pressed'));
-    const headTop = () => { const h = top.querySelector('.tt-h'); return h ? h.getBoundingClientRect().top - frame.getBoundingClientRect().top : 999; };
+    const cs = W.getComputedStyle(top);
+    const okStyle = cs.display === 'flex' && cs.flexDirection === 'column' && cs.justifyContent.includes('start'); /* Chromeは計算値がflow-startになる */
+    const headDiff = () => {
+      const vsH = doc.querySelector('#topViewSplit .vs-head .mh-h');
+      const ttH = top.querySelector('.tt-h');
+      return (vsH && ttH) ? Math.abs(ttH.getBoundingClientRect().top - vsH.getBoundingClientRect().top) : 999;
+    };
     T.swap({ workouts: [{ id: 'k1', name: '腹筋', dateStr: iso(-1), setList: [{ weight: 0, reps: 20 }] }], cardios: [], dayPplMap: { [iso(-1)]: 'OTHER' }, goalsData: {} });
     T.setSplit('PPL', null); T.setViewSplit('PPL'); T.renderTop(); T.renderHome();
     const names = Array.from(doc.querySelectorAll('#tabContentHome .hm-en')).map(e => e.textContent.trim());
-    const h0 = headTop();
-    const okProg = Math.abs(frame.getBoundingClientRect().height - 124) <= 1;
-    if (!names.length) { T.swap(fx); T.renderTop(); return okProg; }
+    const okProg = headDiff() <= 1;
+    if (!names.length) { T.swap(fx); T.renderTop(); return okStyle && okProg; }
     T.swap({ workouts: names.map((n, i) => ({ id: 'kd' + i, name: n, dateStr: iso(0), setList: [{ weight: 10, reps: 10 }] })), cardios: [], dayPplMap: { [iso(0)]: 'PUSH' }, goalsData: {} });
     T.renderTop();
-    const okDone = !top.querySelector('.tt-prog') && Math.abs(headTop() - h0) <= 1 &&
-      Math.abs(frame.getBoundingClientRect().height - 124) <= 1; /* 完遂で進捗が消えても見出しと枠高は動かない */
-    const detail = 'h0=' + h0.toFixed(1) + ' h1=' + headTop().toFixed(1) + ' frameH=' + frame.getBoundingClientRect().height.toFixed(1) + ' prog=' + !!top.querySelector('.tt-prog');
+    const okDone = !top.querySelector('.tt-prog') && headDiff() <= 1; /* 完遂で進捗が消えても見出しは動かない */
     T.swap(fx); T.renderTop();
-    if (!(okProg && okDone)) throw new Error(detail);
-    return true;
+    return okStyle && okProg && okDone;
   });
 
   test('動きの型（B案：減速の止まり方と速さの段）', () => {
@@ -3431,7 +3424,7 @@ async function main() {
     const nav = doc.getElementById('topNav');
     const ok = all3(probe.querySelector('.modal-box')) && all3(probe.querySelector('.hiit-chip'))
       && all3(probe.querySelector('.smi-chip')) && all3(probe.querySelector('.mc-n')) && all3(probe.querySelector('.ml-namein'))
-      && all3(doc.getElementById('topMerge')) && all3(doc.getElementById('exerciseName'))
+      && all3(doc.getElementById('topToday')) && all3(doc.getElementById('exerciseName'))
       && sheet[0] === '3px' && sheet[1] === '3px' && sheet[2] === '0px' && sheet[3] === '0px'
       && rad(nav).every(v => v === '24px');
     probe.remove();

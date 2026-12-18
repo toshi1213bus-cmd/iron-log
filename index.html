@@ -26,9 +26,9 @@
   <div id="topStart"></div> <!-- 初回案内カード（v385：記録ゼロの間だけ extras.js が描画） -->
   <div id="calendarCard" class="bg-gray-800 border border-gray-700 rounded-2xl p-3.5"></div>
   <div id="topRecovery"></div> <!-- 回復量の円グラフ＋睡眠平均・疲労（v319でトップへ移設） -->
-  <div id="topMerge"> <!-- 分割と部位の一枠（v415：高さは旧2枠と同じ124px。スクロールなし前提を守る） -->
+  <div class="top-duo">
+    <div id="topViewSplit" role="button" tabindex="0" aria-label="表示する分割を切り替える" onclick="topCardGo('split',event)" onkeydown="topCardGo('split',event)"></div> <!-- 表示する分割の切り替え（見るだけ。記録は使う分割で行う）。カード全体タップで選択ダイアログ -->
     <button type="button" id="topToday" onclick="topCardGo('today',event)"></button>
-    <div id="topViewSplit" role="button" tabindex="0" aria-label="表示する分割を切り替える" onclick="topCardGo('split',event)" onkeydown="topCardGo('split',event)"></div> <!-- 下段の分割行だけタップで選択ダイアログ（見るだけ。記録は使う分割で行う） -->
   </div>
   <div id="topGraph"></div> <!-- 体重・摂取kcal推移（v319でトップへ移設・圧縮） -->
   <div id="topMeal" role="button" tabindex="0" aria-label="食事ページを開く" onclick="topCardGo('meal',event)" onkeydown="topCardGo('meal',event)"></div>
