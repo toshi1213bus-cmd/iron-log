@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v419';
+const APP_VER = 'v420';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 22899, hash: '12af36b651a3' },
   { name: 'app-core.js', size: 111226, hash: 'a20d2d067abf' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
   { name: 'extras.js', size: 678978, hash: '9ac9ad08a326' },
-  { name: 'theme.css', size: 212929, hash: 'f482a6eed516' },
+  { name: 'theme.css', size: 211555, hash: '54792fbc00e9' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: 'a0158fb328ad' }
+  { name: 'sw.js', size: 7799, hash: 'cd05a3c0df2d' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -924,16 +924,14 @@ async function main() {
     const sleep = ms => new Promise(r => setTimeout(r, ms));
     T.setViewSplit('PPL'); T.renderTop();
     const cards = ['topViewSplit', 'topToday', 'topMeal'].map(id => doc.getElementById(id));
-    const cardMeas = cards.map(c => { const cs = W.getComputedStyle(c); const bf = W.getComputedStyle(c, '::before');
-      return { bw: cs.borderTopWidth, br: cs.borderRadius, sh: cs.boxShadow, tp: cs.transitionProperty,
-        bfOp: bf.opacity, bfSh: bf.boxShadow }; });
+    const cardMeas = cards.map(c => { const cs = W.getComputedStyle(c);
+      return { bw: cs.borderTopWidth, br: cs.borderRadius, sh: cs.boxShadow, tp: cs.transitionProperty }; });
     /* 枠1px・角10pxは端末の倍率で端数表記になりうるため数値で見る。常時無グローは「白い光の影が無い」ことで見る
        （box-shadow の表記は環境で 'none' 以外の無効値表記がありうるため決め打ちしない） */
-    /* v275：光は ::before 層が持ち opacity だけで出す。常時は層が透明で白い光の影を持ち、
-       カード本体は影をアニメーションさせない（transition 対象に box-shadow が無い）ことまで見る */
+    /* v420：光は枠自体の影で即時出す（別層は実機でずれたため廃止）。常時は白い光の影が無く、
+       影をアニメーションさせない（transition 対象に box-shadow が無い）ことまで見る */
     const okCard = cardMeas.every(m => Math.abs(parseFloat(m.bw) - 1) < 0.6 && Math.abs(parseFloat(m.br) - 10) < 0.6 &&
       (m.sh === 'none' || !/rgba\(255,\s*255,\s*255/.test(m.sh)) &&
-      parseFloat(m.bfOp) === 0 && /rgba\(255,\s*255,\s*255/.test(m.bfSh) &&
       !/(^|,)\s*box-shadow\s*(,|$)/.test(m.tp));
     const acts = cards.map(c => { const a = c.querySelector('.top-act'); return a ? a.textContent.trim() : ''; });
     const okAct = eq(acts, ['切替 ⇄', '開く ›', '開く ›']);
@@ -953,9 +951,9 @@ async function main() {
     const okChev = !chev || chevDisp === 'none';
     cards[0].click(); /* 光を見せる遅延（230ms）の後にダイアログが出る */
     const glowClass = cards[0].classList.contains('top-pressed');
-    await sleep(120); /* 層の opacity（.14s）が上がり切る手前でも、はっきり光っていること */
-    const glowOp = parseFloat(W.getComputedStyle(cards[0], '::before').opacity);
-    const glowDuring = glowClass && glowOp > 0.5;
+    await sleep(120); /* 押下中は枠自体に白い光の影が出ていること（v420） */
+    const glowSh = W.getComputedStyle(cards[0]).boxShadow;
+    const glowDuring = glowClass && /rgba\(255,\s*255,\s*255/.test(glowSh);
     await sleep(400);
     const okDlg = !!doc.getElementById('splitPicker');
     if (okDlg) doc.querySelector('#splitPicker .modal-actions button').click();
@@ -979,7 +977,7 @@ async function main() {
     if (!ok) throw new Error('okCard=' + okCard + ' ' + JSON.stringify(cardMeas) +
       ' okAct=' + okAct + ' acts=' + JSON.stringify(acts) + ' okFrames=' + okFrames + ' legends=' + JSON.stringify(legends) +
       ' okChev=' + okChev + ' chev=' + chevDisp +
-      ' glowDuring=' + glowDuring + ' glowOp=' + glowOp + ' okDlg=' + okDlg +
+      ' glowDuring=' + glowDuring + ' glowSh=' + glowSh + ' okDlg=' + okDlg +
       ' okGauge=' + okGauge + ' gauge=' + JSON.stringify(gaugeBgs) +
       ' okTopWhite=' + okTopWhite + ' topBg=' + topBg + ' okClosed=' + okClosed + ' okNoTtBar=' + okNoTtBar);
     return true;

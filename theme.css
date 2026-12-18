@@ -1222,14 +1222,10 @@ body:has(#mealPage:not([hidden])) #topNav, body:has(#setPage:not([hidden])) #top
 #mealPage .dt-body, #setPage .dt-body, #achPage .dt-body, #bodyPage .dt-body { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
 #calendarCard { border-bottom: none; }
 /* ===== トップの押せる3枠（現在の分割／今日の部位／今日の栄養摂取、v418で金の細線・角10pxに）。
-   押した瞬間だけ白い光が枠から強く漏れる（常時は光らせない）。光の層も角10pxに追随する ===== */
+   押した瞬間だけ白い光が枠から強く漏れる（常時は光らせない）。光は枠そのものから出す（v420：別層は実機でずれたため廃止） ===== */
 #topViewSplit, #topToday, #topMeal { position: relative; margin: 12px 8px 0; border: 1px solid var(--gold); border-radius: 10px; background: rgba(var(--bg-rgb), .35); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .12s var(--ease-b), border-color .12s var(--ease-b); } /* 影はアニメーションさせない（v275：大きな影の描き直しが実機でちらつくため） */
-#topViewSplit::before, #topToday::before, #topMeal::before { content: ''; position: absolute; inset: -10px 0 -8px; /* v419：fieldset の光の層は legend の高さ分だけ下にずれるため、上へ10px広げて枠に重ね直す */ border-radius: 10px; opacity: 0; pointer-events: none; box-shadow: 0 0 0 2px rgba(255,255,255,.95), 0 0 30px 10px rgba(255,255,255,.85), 0 0 78px 30px rgba(var(--gold-rgb), .55); transition: opacity .14s var(--ease-b); will-change: opacity; } /* 完成した光漏れを最初から用意した層。押下時は opacity だけ動かすので影の描き直しが起きない（v275）。will-change は3枚の小さい層だけに付け、光を事前に描いておくため */
-#topViewSplit::after, #topToday::after, #topMeal::after { content: ''; position: absolute; inset: -15px -5px -13px; /* v419：::before と同じずれ補正＋はみ出し5px */ border: 2px solid rgba(255,255,255,.95); border-radius: 15px; opacity: 0; filter: blur(5px); transition: opacity .14s var(--ease-b); pointer-events: none; will-change: opacity; } /* ぼかしは静的な層に焼き込み、opacity だけ動かす。角は枠10px＋はみ出し5px */
-#topViewSplit:active, #topToday:active:not(.no-glow), #topMeal:active, #topViewSplit.top-pressed, #topToday.top-pressed:not(.no-glow), #topMeal.top-pressed { transform: scale(.982); border-color: #fff; box-shadow: inset 0 0 26px rgba(255,240,200,.45); z-index: 2; } /* 外側グローは ::before 層が持つ。本体は内側の光だけを即時表示（アニメーションなし） */
-#topViewSplit:active::before, #topToday:active:not(.no-glow)::before, #topMeal:active::before, #topViewSplit.top-pressed::before, #topToday.top-pressed:not(.no-glow)::before, #topMeal.top-pressed::before { opacity: 1; }
-#topViewSplit:active::after, #topToday:active:not(.no-glow)::after, #topMeal:active::after, #topViewSplit.top-pressed::after, #topToday.top-pressed:not(.no-glow)::after, #topMeal.top-pressed::after { opacity: 1; }
-#topViewSplit.top-pressed, #topToday.top-pressed, #topMeal.top-pressed { transition: transform .12s var(--ease-b), border-color .12s var(--ease-b); } /* 遅延230msの間に沈み込みと枠の白化が終わるよう速める。光は層の opacity（.14s） */
+#topViewSplit:active, #topToday:active:not(.no-glow), #topMeal:active, #topViewSplit.top-pressed, #topToday.top-pressed:not(.no-glow), #topMeal.top-pressed { transform: scale(.982); border-color: #fff; box-shadow: 0 0 0 2px rgba(255,255,255,.95), 0 0 30px 10px rgba(255,255,255,.85), 0 0 78px 30px rgba(var(--gold-rgb), .55), inset 0 0 26px rgba(255,240,200,.45); z-index: 2; } /* v420：光は枠自体の影で即時表示（影はアニメーションさせない）。別層は fieldset の基準が端末で違いずれたため廃止 */
+#topViewSplit.top-pressed, #topToday.top-pressed, #topMeal.top-pressed { transition: transform .12s var(--ease-b), border-color .12s var(--ease-b); } /* 遅延230msの間に沈み込みと枠の白化が終わるよう速める。光は即時表示 */
 .top-act { font-size: 12px; font-weight: 500; letter-spacing: .08em; color: var(--text); border-bottom: 1px solid var(--gold-line); padding-bottom: 2px; white-space: nowrap; } /* 右上の動作表示（白文字＋金下線） */
 #topToday { display: block; width: calc(100% - 8px); text-align: left; padding: 8px 9px; color: var(--gold); font: inherit; }
 #topToday .tt-part { font-size: 32px; font-weight: 700; letter-spacing: 0.14em; line-height: 1.2; color: var(--text); white-space: nowrap; } /* 部位名は白＋栄養の合計数字と同じ32px */
@@ -1960,7 +1956,7 @@ body .p-3\.5 { padding-top: 8px; padding-bottom: 8px; }
 #topRecovery { margin: 12px 8px 0; padding: 0 10px 4px; border: 1px solid var(--gold); border-radius: 10px; background: rgba(var(--bg-rgb), .35); }
 #topGraph { margin: 12px 8px 0; padding: 2px 10px 6px; border: 1px solid var(--gold); border-radius: 10px; background: rgba(var(--bg-rgb), .35); }
 .top-duo { margin: 12px 8px 0; }
-.top-duo #topViewSplit, .top-duo #topToday { margin: 0; min-height: 124px; box-sizing: border-box; padding-top: 4px; } /* 高さは現行の124px級を維持 */
+.top-duo #topViewSplit, .top-duo #topToday { margin: 0; min-height: 108px; box-sizing: border-box; padding-top: 4px; } /* v420：見出しが上辺へ移った分の下余白を詰めた（中身実測108px） */
 #topMeal { margin: 12px 8px 0; padding: 4px 10px; }
 #topViewSplit:focus-visible, #topToday:focus-visible, #topMeal:focus-visible { outline: none; border-color: #fff; } /* 白枠は出さない既存の決まり（v374） */
 .top-legend { margin: 0 auto; padding: 0 6px; white-space: nowrap; line-height: 1.2; }
