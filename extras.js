@@ -369,7 +369,7 @@ const HELP_PAGES = {
   top: { title: 'トップ・カレンダー', sections: [
     ['できること', 'カレンダー、回復量、今日の部位、体重・摂取kcalの推移、今日の栄養を1画面で確認できます。'],
     ['操作方法', '日付をタップすると、その日の記録の確認・修正・削除・追加ができます。年月をタップすると1週間表示と月表示が切り替わります。現在の分割は「見る分割」で、記録は使う分割で行います。『今日の部位』カードの『休息日』を押すと、今日を休息日として記録できます。休息日にしても部位は進まず、次回も同じ部位から始まります。もう一度押すと取り消せます。過去の日は、カレンダーで日付をタップして休息日にできます。カレンダーの『休』は休息日の印です。日付をタップした画面の見出しにある『チートデイ』を押すと、その日をチートデイとして記録できます。カレンダーではマス全体の赤い☓で示します（凡例には並べていません）。トレーニングやHIITの記録がある日は休息日にできません。有酸素だけの日は休息日にできます。'],
-    ['数字の見方', '回復量は、前回その部位を鍛えた日からの経過時間と、部位ごとの目安時間から出した割合です。睡眠と疲労感は記録だけして、回復量の計算にはまだ入っていません。実TDEEは昨日までの28日の食事と体重の記録から逆算した目安で、記録のない日は平均に入れません。実TDEEの「根拠」の中から、計算の起点を区切り直すこともできます。目標カロリーとはまだ連動していません。'],
+    ['数字の見方', '回復量は、前回その部位を鍛えた日からの経過時間と、部位ごとの目安時間から出した割合です。睡眠と疲労感は記録だけして、回復量の計算にはまだ入っていません。実TDEEは昨日までの42日の食事と体重の記録から逆算した目安で、記録のない日は平均に入れません。実TDEEの「根拠」の中から、計算の起点を区切り直すこともできます。目標カロリーとはまだ連動していません。'],
     ['注意', '記録は端末の中だけに保存されます。機種変更やブラウザのデータ削除に備えて、設定からJSONバックアップを残してください。'],
     ['下のアイコン', '分析／プロフィール／カレンダー（トップ）／設定。']
   ] },
@@ -430,7 +430,7 @@ const HELP_PAGES = {
   ai: { title: 'AI分析', sections: [
     ['できること', '端末内の記録だけから、週間／月間の分析文章を自動で作ります。外部AIや通信は使っていません。'],
     ['操作方法', '上部で週間と月間を切り替えます。'],
-    ['数字の見方', 'データ量の表示は、判定のもとになった記録日数です。記録が少ない間は参考程度に見てください。実TDEEは昨日までの28日の記録から逆算した目安で、記録のない日は平均に入れません。目標カロリーとはまだ連動していません。食事の分析でいう休息日は、休息日として記録した日だけです。チートデイとして記録した日は、トレ日・休息日の平均から除きます。記録のない日を休息日として推定することはありません。'],
+    ['数字の見方', 'データ量の表示は、判定のもとになった記録日数です。記録が少ない間は参考程度に見てください。実TDEEは昨日までの42日の記録から逆算した目安で、記録のない日は平均に入れません。目標カロリーとはまだ連動していません。食事の分析でいう休息日は、休息日として記録した日だけです。チートデイとして記録した日は、トレ日・休息日の平均から除きます。記録のない日を休息日として推定することはありません。'],
     ['注意', '分析は目安です。体調や疲労感を優先してください。']
   ] },
   settings: { title: '設定', sections: [
@@ -1971,7 +1971,7 @@ function topNutritionHtml(d) {
   } else if (!r.ok && r.from) {
     note = '<div class="rt-note">' + fmtD(r.from) + 'から区切り直し済みです。記録がそろうとここに出ます。</div>';
   } else if (!r.ok) {
-    note = '<div class="rt-note">あなたの記録から出すため、昨日までの28日の記録がそろうと、ここに内訳が出ます。</div>';
+    note = '<div class="rt-note">あなたの記録から出すため、昨日までの42日の記録がそろうと、ここに内訳が出ます。</div>';
   }
   /* 根拠は出せない時も常に出す（v384）：区切り直し・取り消しの導線を根拠の中に置くため */
   return '<div class="tc-grid"><div class="tc-lb">合計</div>' +
@@ -6371,7 +6371,7 @@ function bodyCalc() {
 }
 
 /* ===== 実TDEE逆算（v304、v367で全件方式へ、v384で途切れ表示と区切り直し）：
-   昨日までの最大28日の記録から、実際の消費カロリーを逆算して表示だけする。
+   昨日までの最大42日の記録から、実際の消費カロリーを逆算して表示だけする。
    目標kcal・自動補正には連動しない。新しい入力は増やさない（区切り直しの起点日だけ身体設定に保存）。
    計算期間は体重記録の最初〜最後の日で区切り、食事平均も同じ期間にそろえる。
    体重は期間内の全件から、変な1日に引っ張られない傾き（Huber回帰）で週あたりの変化を出す。
@@ -6380,7 +6380,7 @@ function bodyCalc() {
    今日は食事が途中のため含めない ===== */
 function realTdeeCalc(endDs, mealDays, weights, fromDs) {
   const endLimit = endDs || shiftDate(dstr(new Date()), -1);
-  const winStart0 = shiftDate(endLimit, -27); /* 昨日までの最大28日（4週間で曜日を均等化） */
+  const winStart0 = shiftDate(endLimit, -41); /* 昨日までの最大42日（6週間で曜日を均等化。v426で28日から延長） */
   /* 起点日は通常呼び出し（引数なし）だけ身体設定から読む。診断が明示データを渡した時は読まない */
   let from = (fromDs !== undefined) ? fromDs
     : (endDs === undefined && mealDays === undefined && weights === undefined &&
@@ -6397,18 +6397,31 @@ function realTdeeCalc(endDs, mealDays, weights, fromDs) {
   const periodDays = ws.length ? span + 1
     : (winStart <= endLimit ? dayNo(endLimit) - dayNo(winStart) + 1 : 0);
   let mealN = 0, mealSum = 0, lowN = 0, noMealN = 0;
+  const dayKcals = [];
   for (let i = 0; i < periodDays; i++) {
     const ents = days[shiftDate(start, i)];
     if (!ents || !ents.length) { noMealN++; continue; } /* 記録のない日は平均に入れない（日数は根拠に出す） */
     let kcal = 0;
     ents.forEach(e => (e.items || []).forEach(it => { kcal += Math.round(it.kcal || 0); }));
-    if (kcal < 800) lowN++; /* 部分記録の疑い：平均から外し、日数だけ内訳に出す */
-    else { mealN++; mealSum += kcal; }
+    dayKcals.push(kcal);
   }
+  /* 部分記録の疑い（v426）：800kcal未満に加え、その人の食事中央値の半分未満も平均から外す。
+     中央値は記録のある日全部から1回だけ出す（繰り返し除外しない）。高い日はそのまま入れる */
+  const sortedK = dayKcals.slice().sort((a, b) => a - b);
+  const medK = sortedK.length ? (sortedK.length % 2 ? sortedK[sortedK.length >> 1]
+    : (sortedK[sortedK.length / 2 - 1] + sortedK[sortedK.length / 2]) / 2) : 0;
+  const lowTh = Math.max(800, medK / 2);
+  dayKcals.forEach(kcal => {
+    if (kcal < lowTh) lowN++; /* 部分記録の疑い：平均から外し、日数だけ内訳に出す */
+    else { mealN++; mealSum += kcal; }
+  });
   /* 途切れ区間（v384）：窓の中で食事記録のない連続日。7日以上の最長区間だけを出す。
      区切り直しの候補日はその区間の翌日（再開した日）。候補が無い時は今日から */
   let gap = null, runStart = null, runLen = 0;
-  for (let d = winStart; d <= endLimit; d = shiftDate(d, 1)) {
+  /* 記録が始まる前の空白は途切れに数えない（v426：42日窓で記録開始前が途切れ扱いになるのを防ぐ） */
+  let gapFrom = winStart;
+  while (gapFrom <= endLimit && !(days[gapFrom] && days[gapFrom].length)) gapFrom = shiftDate(gapFrom, 1);
+  for (let d = gapFrom; d <= endLimit; d = shiftDate(d, 1)) {
     const ents = days[d];
     if (!ents || !ents.length) {
       if (!runStart) { runStart = d; runLen = 0; }
@@ -6480,6 +6493,7 @@ function realTdeeCalc(endDs, mealDays, weights, fromDs) {
    自動では目標を書き換えず、ボタンで手入力kcalとして保存した時だけ反映する ===== */
 function tdeeProposal(rt, bc) {
   if (!rt || !rt.ok || rt.conf === '低' || !bc) return null; /* 信頼度が中以上の時だけ提案する */
+  if (rt.periodDays < 21) return null; /* 提案は記録期間21日から（v426。表示は14日から） */
   const goal = BODY_GOALS[bc.goal] ? bc.goal : 'recomp';
   const paceKey = paceOf(bc);
   const adj = goalAdj(goal, paceKey);
@@ -6562,13 +6576,13 @@ window.showRealTdeeBasis = function () {
   if (document.getElementById('modal')) return;
   const r = realTdeeCalc();
   const bc = bodyCalc();
-  const lines = [];
+  const lines = ['目標は今日食べる量の目安、実TDEEは維持カロリーの実測目安です。普段は目標までの残りを見てください。'];
   let p = null;
   if (r.ok) {
     const wk = Math.round(r.slopeWeek * 10) / 10;
     lines.push(fmtD(r.start) + '〜' + fmtD(r.end) + '（' + r.periodDays + '日）、食事' + r.mealN + '日平均 ' + nf(r.intake) + 'kcal');
     lines.push('体重' + r.weightN + '件全部から、週' + (wk > 0 ? '+' : '') + fmtKg(wk) + 'kgペース');
-    lines.push('全体のブレ目安は±' + nf(r.errKcal) + 'kcalほどです');
+    lines.push(nf(r.tdee - r.errKcal) + '〜' + nf(r.tdee + r.errKcal) + 'kcalくらいの幅で見てください');
     if (bc && !bc.manual) lines.push('仮定の維持' + nf(bc.maint) + 'kcalとの差は' +
       (r.tdee - bc.maint >= 0 ? '+' : '−') + nf(Math.abs(r.tdee - bc.maint)) + 'kcal');
     p = tdeeProposal(r, bc);
@@ -6593,6 +6607,8 @@ window.showRealTdeeBasis = function () {
         '食事の付け忘れや活動量の変化でも止まって見えます。体重が減ると消費も少しずつ下がります');
     } else if (r.conf === '低') {
       lines.push('目標の提案は、信頼度が中以上になってから出します');
+    } else if (r.periodDays < 21) {
+      lines.push('目標の提案は、記録期間が21日になってから出します');
     }
   } else {
     lines.push(r.outOfRange
@@ -6603,7 +6619,7 @@ window.showRealTdeeBasis = function () {
   /* 途切れの扱いを見せる（v384）。記録が何も無い時は途切れ扱いにしない */
   const hasRecord = !!(r.mealN || r.weightN || r.lowN);
   if (hasRecord && r.noMealN) lines.push('記録のない' + r.noMealN + '日は平均に入れていません');
-  if (r.lowN) lines.push('800kcal未満の' + r.lowN + '日は除きました');
+  if (r.lowN) lines.push('部分記録の疑いで' + r.lowN + '日除きました');
   if (hasRecord && r.gap) lines.push(fmtD(r.gap.start) + '〜' + fmtD(r.gap.end) + 'の' + r.gap.len + '日間、記録が途切れています');
   if (r.stale !== null && r.stale >= 7) lines.push('最新の体重記録は' + fmtD(r.end) + 'です。古いため信頼度は低（参考値）にしています');
   if (r.from) lines.push(fmtD(r.from) + 'から区切り直し済みです（それ前の記録は入れていません）');
@@ -6619,6 +6635,7 @@ window.showRealTdeeBasis = function () {
   if (r.from) {
     resetBtns += '<button type="button" class="rt-reset" onclick="undoRealTdeeReset()">区切り直しを取り消す</button>';
   }
+  if (resetBtns) lines.push('仕事や活動量、食事のフェーズが大きく変わったら、区切り直しがおすすめです（それ前の記録は計算に入れなくなります）');
   const o = document.createElement('div');
   o.id = 'modal';
   o.setAttribute('role', 'dialog');
@@ -7419,7 +7436,7 @@ async function exportCsv(kind) {
 window.exportCsv = exportCsv;
 
 window.PPLTest = {
-  version: 'extras v114',
+  version: 'extras v115',
   csvRows: csvRows, csvTextOf: csvTextOf, csvFileName: csvFileName, /* 診断用：CSV出力（v408） */
   dstr: dstr, fmtD: fmtD, trendOf: trendOf, seriesAll: seriesAll, maxWeightOf: maxWeightOf,
   volByDay: volByDay, trainIn: trainIn, cardioIn: cardioIn, cardioKcalPerMin: cardioKcalPerMin,

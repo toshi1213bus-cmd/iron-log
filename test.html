@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v425';
+const APP_VER = 'v426';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 22581, hash: '2d88156eb8e1' },
   { name: 'app-core.js', size: 111226, hash: 'a20d2d067abf' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras.js', size: 680285, hash: '9191d9367943' },
+  { name: 'extras.js', size: 681830, hash: '1d7d5c9947fe' },
   { name: 'theme.css', size: 217949, hash: '406465920c05' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: 'eda430801cea' }
+  { name: 'sw.js', size: 7799, hash: 'c30dd64162e0' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -2135,6 +2135,7 @@ async function main() {
     if (!p || p.proposal !== 2620 || p.diff !== 250 || p.applyKcal !== 2620 || p.same || p.capped) return false;
     if (!p.weeks || p.weeks.lo !== 6 || p.weeks.hi !== 18) return false; /* 2kg÷週+0.11〜+0.35kg */
     if (T.tdeeProposal(Object.assign({}, rt, { conf: '低' }), bc) !== null) return false;
+    if (T.tdeeProposal(Object.assign({}, rt, { periodDays: 20 }), bc) !== null) return false; /* 提案は期間21日から（v426） */
     const same = T.tdeeProposal(rt, Object.assign({}, bc, { goal: 'recomp' }));
     if (!same || !same.same || same.proposal !== 2370) return false;
     const capped = T.tdeeProposal(rt, Object.assign({}, bc, { kcal: 2000 }));
@@ -2150,31 +2151,53 @@ async function main() {
     return !!rev.nowWeeks && rev.nowWeeks.lo === 4 && rev.nowWeeks.hi === 6;
   });
   test('実TDEE途切れと区切り直し（v384）', () => {
-    /* 食事が7日途切れた28日：途切れ日数・区間・区切り直し候補日が出て、区切り直すと前が入らない */
+    /* 食事が7日途切れた42日：途切れ日数・区間・区切り直し候補日が出て、区切り直すと前が入らない */
     const days = {}, ws = [];
-    for (let i = 0; i < 28; i++) {
-      ws.push({ d: iso(-28 + i), kg: 80 });
-      if (i < 7 || i >= 14) days[iso(-28 + i)] = [{ items: [{ kcal: 2400 }] }];
+    for (let i = 0; i < 42; i++) {
+      ws.push({ d: iso(-42 + i), kg: 80 });
+      if (i < 7 || i >= 14) days[iso(-42 + i)] = [{ items: [{ kcal: 2400 }] }];
     }
     const r = T.realTdeeCalc(iso(-1), days, ws, null);
-    if (!r.ok || r.noMealN !== 7 || r.mealN !== 21) return false;
-    if (!r.gap || r.gap.len !== 7 || r.gap.start !== iso(-21) || r.gap.end !== iso(-15)) return false;
-    if (r.resetCand !== iso(-14) || r.from !== null) return false;
-    const r2 = T.realTdeeCalc(iso(-1), days, ws, iso(-14)); /* 途切れの後から区切り直し */
-    if (!r2.ok || r2.start !== iso(-14) || r2.mealN !== 14 || r2.weightN !== 14 || r2.noMealN !== 0) return false;
-    if (r2.gap !== null || r2.from !== iso(-14) || r2.tdee !== 2400) return false;
+    if (!r.ok || r.noMealN !== 7 || r.mealN !== 35) return false;
+    if (!r.gap || r.gap.len !== 7 || r.gap.start !== iso(-35) || r.gap.end !== iso(-29)) return false;
+    if (r.resetCand !== iso(-28) || r.from !== null) return false;
+    const r2 = T.realTdeeCalc(iso(-1), days, ws, iso(-28)); /* 途切れの後から区切り直し */
+    if (!r2.ok || r2.start !== iso(-28) || r2.mealN !== 28 || r2.weightN !== 28 || r2.noMealN !== 0) return false;
+    if (r2.gap !== null || r2.from !== iso(-28) || r2.tdee !== 2400) return false;
     const r3 = T.realTdeeCalc(iso(-1), days, ws, iso(0)); /* 今日から区切り直し直後はまだ出せない */
     if (r3.ok || r3.mealN !== 0 || r3.weightN !== 0) return false;
     if (!r3.missing.some(m => m === '食事記録あと10日分')) return false;
     if (!r3.missing.some(m => m === '体重記録あと10件')) return false;
     /* 起点日は身体設定の検証を通り、壊れた日付は落ちる（バックアップ・復元・設定保存で消えない土台） */
-    if (!T.sanitizeBody || T.sanitizeBody({ tdeeFrom: iso(-14) }).tdeeFrom !== iso(-14)) return false;
+    if (!T.sanitizeBody || T.sanitizeBody({ tdeeFrom: iso(-28) }).tdeeFrom !== iso(-28)) return false;
     if (T.sanitizeBody({ tdeeFrom: '2026-13-40' }).tdeeFrom !== undefined) return false;
     /* 途切れが無い通常時は候補日が今日で、数字は従来通り */
     const full = {}, fws = [];
-    for (let i = 0; i < 28; i++) { full[iso(-28 + i)] = [{ items: [{ kcal: 2400 }] }]; fws.push({ d: iso(-28 + i), kg: 80 }); }
+    for (let i = 0; i < 42; i++) { full[iso(-42 + i)] = [{ items: [{ kcal: 2400 }] }]; fws.push({ d: iso(-42 + i), kg: 80 }); }
     const rf = T.realTdeeCalc(iso(-1), full, fws, null);
     return rf.ok && rf.tdee === 2400 && rf.noMealN === 0 && rf.gap === null && rf.resetCand === iso(0);
+  });
+  test('実TDEE部分記録の中央値除外と42日境界（v426）', () => {
+    /* 普段2400kcalの人に900kcalの日（朝だけ記録）が混ざっても平均が引っ張られない */
+    const days = {}, ws = [];
+    for (let i = 0; i < 28; i++) {
+      ws.push({ d: iso(-28 + i), kg: 80 });
+      days[iso(-28 + i)] = [{ items: [{ kcal: i < 4 ? 900 : 2400 }] }];
+    }
+    const r = T.realTdeeCalc(iso(-1), days, ws, null);
+    if (!r.ok || r.lowN !== 4 || r.mealN !== 24 || r.tdee !== 2400) return false;
+    /* 本当に少食な人（中央値1000）は800未満だけ除外され、900の日は入る */
+    const d2 = {}, w2 = [];
+    for (let i = 0; i < 28; i++) { w2.push({ d: iso(-28 + i), kg: 50 }); d2[iso(-28 + i)] = [{ items: [{ kcal: 1000 }] }]; }
+    d2[iso(-1)] = [{ items: [{ kcal: 900 }] }];
+    const r2 = T.realTdeeCalc(iso(-1), d2, w2, null);
+    if (!r2.ok || r2.lowN !== 0 || r2.mealN !== 28) return false;
+    /* 42日境界：42日前の体重・食事は入り、43日前は入らない */
+    const d3 = {}, w3 = [];
+    for (let i = 0; i < 42; i++) { w3.push({ d: iso(-42 + i), kg: 80 }); d3[iso(-42 + i)] = [{ items: [{ kcal: 2400 }] }]; }
+    w3.push({ d: iso(-43), kg: 90 }); d3[iso(-43)] = [{ items: [{ kcal: 5000 }] }];
+    const r3 = T.realTdeeCalc(iso(-1), d3, w3, null);
+    return r3.ok && r3.start === iso(-42) && r3.weightN === 42 && r3.mealN === 42 && r3.tdee === 2400;
   });
   test('AI分析の身体セクション', () => {
     T.swap({ workouts: fx.workouts, cardios: fx.cardios, dayPplMap: fx.dayPplMap, goalsData: fx.goalsData,
