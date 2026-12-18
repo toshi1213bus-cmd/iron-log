@@ -1988,9 +1988,9 @@ body .p-3\.5 { padding-top: 8px; padding-bottom: 8px; }
 /* ===== 分割と部位を1枠にする（v422）：左＝分割、右＝今日の部位、薄い縦線で境目を見せ、
    下段に回し方1行（今日だけ金）。操作は休息日・切替・開くの順（見出しの横）。
    押下光は押した側のセルだけ内側に出す（判定範囲＝光る範囲。影アニメーションなし） ===== */
-#topSplitToday { margin: 12px 8px 0; padding: 0 10px 6px; border: 1px solid var(--gold); border-radius: 10px; background: rgba(var(--bg-rgb), .35); box-sizing: border-box; }
-#topSplitToday .ts-cells { display: grid; grid-template-columns: minmax(0, .86fr) minmax(0, 1.14fr); align-items: stretch; }
-#topSplitToday #topViewSplit, #topSplitToday #topToday { position: relative; margin: 0; width: auto; min-height: 0; border: none; border-radius: 8px; background: transparent; padding: 6px 6px 4px; box-sizing: border-box; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+#topSplitToday { position: relative; margin: 12px 8px 0; padding: 0; border: 1px solid var(--gold); border-radius: 10px; background: rgba(var(--bg-rgb), .35); box-sizing: border-box; }
+#topSplitToday .ts-cells { margin-top: -12px; display: grid; grid-template-columns: minmax(0, .86fr) minmax(0, 1.14fr); align-items: stretch; }
+#topSplitToday #topViewSplit, #topSplitToday #topToday { position: relative; margin: 0; width: auto; min-height: 0; border: none; border-radius: 8px; background: transparent; padding: 18px 16px 38px; box-sizing: border-box; cursor: pointer; /* 下は回し方の行ぶん空けて枠の下辺まで光る（v423） */ -webkit-tap-highlight-color: transparent; }
 #topSplitToday #topViewSplit { border-right: 1px solid rgba(var(--gold-rgb), .35); border-radius: 8px 0 0 8px; }
 #topSplitToday #topToday { border-radius: 0 8px 8px 0; }
 #topSplitToday #topViewSplit:active, #topSplitToday #topToday:active:not(.no-glow),
@@ -2015,7 +2015,7 @@ body .p-3\.5 { padding-top: 8px; padding-bottom: 8px; }
 #topSplitToday .tt-medal { position: absolute; left: calc(50% - 32px); top: calc(50% - 32px); opacity: .9; pointer-events: none; transform: rotate(-6deg); }
 #topSplitToday .tt-medal .seal { width: 64px; height: 64px; }
 #topSplitToday .tt-medal .hm-medal-lb { display: none; }
-#topSplitToday .ts-rot { margin-top: 6px; text-align: center; font-size: 14px; letter-spacing: .02em; color: rgba(255,255,255,.75); white-space: nowrap; }
+#topSplitToday .ts-rot { position: absolute; left: 10px; right: 10px; bottom: 8px; pointer-events: none; text-align: center; font-size: 14px; letter-spacing: .02em; color: rgba(255,255,255,.75); white-space: nowrap; }
 #topSplitToday .ts-rot-day.cur { color: var(--gold); }
 @media (max-width: 380px) {
   #topSplitToday { padding-left: 6px; padding-right: 6px; }
@@ -2025,3 +2025,4 @@ body .p-3\.5 { padding-top: 8px; padding-bottom: 8px; }
 }
 /* v422：ホームの分割変更ボタンは「編集」の左（見出しHOMEと重ならない位置） */
 .hm-util .hm-split-btn { margin-left: auto; margin-right: 14px; }
+.hm-util .hm-split-btn + .hm-util-btn { margin-left: 0; } /* 編集の左隣に寄せる（v423） */

@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v422';
+const APP_VER = 'v423';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 22581, hash: '0a9a6637a484' },
   { name: 'app-core.js', size: 111226, hash: 'a20d2d067abf' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
   { name: 'extras.js', size: 679648, hash: '32b6eb272150' },
-  { name: 'theme.css', size: 215551, hash: '8ecb10a26dff' },
+  { name: 'theme.css', size: 215826, hash: '107a8f1deffd' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: '2e6180fb85cd' }
+  { name: 'sw.js', size: 7799, hash: '0996694e0a5b' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -1033,7 +1033,7 @@ async function main() {
       const editV = home.querySelector('.hm-util > .hm-util-btn');
       const utilV = home.querySelector('.hm-util');
       const okView = !!btnV && btnV.textContent === '分割法：PPL を変更' && /* 見る分割ではなく使う分割の名前 */
-        !!editV && !!utilV && btnV.getBoundingClientRect().right <= editV.getBoundingClientRect().left && Math.abs(editV.getBoundingClientRect().right - utilV.getBoundingClientRect().right) <= 1 && /* 編集の左（v422：見出しHOMEと重ならない） */
+        !!editV && !!utilV && editV.getBoundingClientRect().left - btnV.getBoundingClientRect().right >= 0 && editV.getBoundingClientRect().left - btnV.getBoundingClientRect().right <= 20 && Math.abs(editV.getBoundingClientRect().right - utilV.getBoundingClientRect().right) <= 1 && /* 編集の左（v422：見出しHOMEと重ならない） */
         Math.abs(btnV.getBoundingClientRect().height - editV.getBoundingClientRect().height) <= 1; /* 高さが揃う */
       T.setViewSplit('PPL'); T.renderHome();
       const okBack = !home.querySelector('.hm-split-btn');
