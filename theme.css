@@ -1955,3 +1955,8 @@ body .p-3\.5 { padding-top: 8px; padding-bottom: 8px; }
 #topMerge .vs-act { margin-left: auto; }
 #topMerge #topToday .tt-main { display: block; } /* 旧tt-mainのflex（部位名と説明の横並び）に勝たせる */
 #topMerge .vs-note { padding: 0; } /* 旧分割カードの注記余白を消す */
+
+/* ===== トップ一枠の部位名を中央寄せ（v416）：短い部位名の日は右が空いて見えるため、
+   部位名と説明を枠の中央に置く。朱印は今まで通り中央で重なる（ひでぴ決定）。
+   最長Shoulder & Arms（214px）でも360px幅で矢印まで左右16px空くことを実測済み ===== */
+#topMerge #topToday .tt-main { text-align: center; padding-left: 0; }
