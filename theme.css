@@ -1456,7 +1456,7 @@ button.ml-item-main:focus-visible{outline:none;} /* 白枠は出さない既存�
 #hubBody { padding: 18px 16px calc(96px + env(safe-area-inset-bottom, 0px)); scrollbar-width: none; }
 #hubBody::-webkit-scrollbar { width: 0; height: 0; } /* スクロールバーの溝が右端を食うのを防ぐ＝食事ページと同方式。アコーディオン開閉で右端が縮む不具合の修正 */
 .hub-sec { margin-top: 4px; }
-.hub-sec + .hub-sec { border-top: 1px solid var(--gold-line); margin: 8px -16px 0; padding: 8px 16px 0; }
+.hub-sec + .hub-sec { margin: 8px -16px 0; padding: 8px 16px 0; } /* 食事ホームの金仕切り線廃止（v434。まとめと同じ余白だけの区切り） */
 .hub-h, .mh-h { font-size: 14px; letter-spacing: .14em; font-weight: 700; color: var(--fuji); margin-bottom: 6px; }
 /* 設定：バックアップ見出し・スナップショット見出しとも14px藤紫文字 */
 #setPage h2 { font-size: 14px; letter-spacing: .14em; font-weight: 700; color: var(--fuji) !important; } /* 再塗装 .text-orange-400 !important に対抗 */

@@ -7643,7 +7643,7 @@ async function exportCsv(kind) {
 window.exportCsv = exportCsv;
 
 window.PPLTest = {
-  version: 'extras v122',
+  version: 'extras v123',
   csvRows: csvRows, csvTextOf: csvTextOf, csvFileName: csvFileName, /* 診断用：CSV出力（v408） */
   dstr: dstr, fmtD: fmtD, trendOf: trendOf, seriesAll: seriesAll, maxWeightOf: maxWeightOf,
   volByDay: volByDay, trainIn: trainIn, cardioIn: cardioIn, cardioKcalPerMin: cardioKcalPerMin,
