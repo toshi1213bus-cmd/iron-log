@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v435';
+const APP_VER = 'v436';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 22737, hash: 'e274d38f6c28' },
   { name: 'app-core.js', size: 111226, hash: 'a20d2d067abf' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras.js', size: 697780, hash: 'e34711b002ba' },
-  { name: 'theme.css', size: 220273, hash: '3d663a2b4f74' },
+  { name: 'extras.js', size: 697951, hash: 'e32fc6311da3' },
+  { name: 'theme.css', size: 220812, hash: '49e3bd07fc91' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: '7de16c57ed63' }
+  { name: 'sw.js', size: 7799, hash: '9636a7533f17' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -2439,14 +2439,14 @@ async function main() {
     const okStamp = !!todayCell1 && !todayCell1.querySelector('.cal-part') &&
       todayCell1.dataset.marks === '00011' && todayCell1.classList.contains('has-stripes') &&
       (!futureCell1 || (!futureCell1.querySelector('.cal-part') && futureCell1.dataset.marks === '00010'));
-    /* 筋トレ＋HIITは有酸素の分を1本開ける（10100）。凡例はカレンダー下に無く、順番はヘルプだけ */
+    /* 筋トレ＋HIITは有酸素の分を1本開ける（10100）。凡例はカレンダー下に斜線の図＋順番（v436） */
     T.swap({ workouts: [{ id: 'cs1', name: 'ベンチプレス', dateStr: iso(0), setList: [{ weight: 60, reps: 10 }] }],
       cardios: [], dayPplMap: {}, goalsData: {}, hiitDays: [{ d: iso(0) }], mealStore: { days: {} }, suppStore: { days: {} } });
     T.renderCalendar();
     const todayCell2 = cellOf(iso(0));
     const helpTop = JSON.stringify(T.HELP_PAGES.top || {});
     const okStripe = !!todayCell2 && todayCell2.dataset.marks === '10100' &&
-      !cal.querySelector('.cal-legend') &&
+      !!cal.querySelector('.cal-legend-diag') && cal.querySelector('.cal-legend').textContent.includes('左から 筋トレ・有酸素・HIIT・食事・サプリ') &&
       helpTop.includes('左から筋トレ・有酸素・HIIT・食事・サプリ') && helpTop.includes('cal-help-diag');
     T.restore(keepCal);
     const okCal = cal.querySelectorAll('.cal-d').length === 7 && okPart && okStamp && okStripe;

@@ -5559,7 +5559,7 @@ function renderCalendar() {
   const n = new Date(), today = dstr(n);
   /* 記録の印は金の斜線（v435）：左上から筋トレ・有酸素・HIIT・食事・サプリの5本。
      記録がある帯だけ金、ない帯は地色。帯の間は黒い細い隙間で線として読ませる。
-     判定は旧アイコンと同じ記録集合。凡例はカレンダーの下に置かずヘルプだけ */
+     判定は旧アイコンと同じ記録集合。凡例はカレンダーの下に斜線の図＋順番（v436） */
   const CAL_BANDS = ['筋トレ', '有酸素', 'HIIT', '食事', 'サプリ'];
   const bandsOf = s => [tDays.has(s), cDays.has(s), hDays.has(s), mDays.has(s), sDays.has(s)];
   const stripeBg = bands => {
@@ -5605,7 +5605,7 @@ function renderCalendar() {
   el.innerHTML = '<div class="cal-head"><button type="button" onclick="calShift(-1)" aria-label="' + (calOpen ? '前の月' : '前の週') + '">‹</button>' +
     '<button type="button" class="cal-title" onclick="calToggle()" aria-expanded="' + calOpen + '">' + title + '<span class="cal-chev">' + (calOpen ? '▲' : '▼') + '</span></button>' +
     '<button type="button" onclick="calShift(1)"' + (atCur ? ' disabled' : '') + ' aria-label="' + (calOpen ? '次の月' : '次の週') + '">›</button></div><div class="cal-grid">' + g +
-    '</div>'; /* 凡例は置かない（v435）。斜線の順番はヘルプ「操作方法」だけ */
+    '</div><div class="cal-legend"><span class="cal-legend-diag" aria-hidden="true"></span><span>左から 筋トレ・有酸素・HIIT・食事・サプリ</span></div>'; /* 凡例は斜線の図＋順番（v436）。「休」は文字で分かるため入れない */
 }
 
 /* ===== 日付タップ：ボトムシート
