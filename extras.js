@@ -5279,7 +5279,7 @@ document.addEventListener('click', e => {
 
 /* ===== 種目の編集（画面全体。保存まで確定しない。戻る操作＝キャンセル）
    各部位で「現在オンの枠」を開く。種目リストとテンプレート名をまとめて保存 ===== */
-let draft = null, editType = 'PUSH', pastCache = [], meSug = [];
+let draft = null, editType = 'PUSH', pastCache = [], meSug = [], recCache = [];
 /* 追加フォームの検索候補：入力に部分一致する履歴の種目名（この枠に入っていないもの）を最大8件。
    空欄のときは候補なし＝候補チップは出ない（旧仕様の常時表示チップは廃止） */
 function calcMeSug(q) {
@@ -5295,6 +5295,23 @@ function paintMeSug() {
   el.innerHTML = meSugHtml();
   el.style.display = meSug.length ? '' : 'none';
 }
+/* 記録のある種目の引き継ぎ候補（v433）：部位対応の係数0.7以上の部位が、その日の部位グループに入る種目だけ。
+   微妙な種目（デッドリフト等）は複数日に出る。部位対応が未設定の種目は「その他」の日だけ */
+function recCandidates(splitId, type, names) {
+  const def = SPLITS[splitId] || viewDef();
+  const grp = def.musGroups.find(g => g[0] === type);
+  let ids = grp ? grp[1] : null;
+  if (!ids) { /* OTHER の null は残りの部位全部 */
+    const used = new Set();
+    def.musGroups.forEach(g => { if (g[1]) g[1].forEach(id => used.add(id)); });
+    ids = MUSCLE_IDS.filter(id => !used.has(id));
+  }
+  return names.filter(n => {
+    const mp = muscleData[n];
+    if (!mp || !Object.keys(mp).length) return type === 'OTHER';
+    return Object.keys(mp).some(id => mp[id] >= 0.7 && ids.includes(id));
+  });
+}
 function renderEditor() {
   const o = document.getElementById('menuEditor');
   if (!o || !draft) return;
@@ -5308,6 +5325,7 @@ function renderEditor() {
     seen.add(n);
     if (!m.on.includes(n) && !m.off.includes(n)) pastCache.push(n);
   });
+  recCache = recCandidates(viewSplitId, editType, pastCache);
   calcMeSug(keep);
   const tabs = viewDef().days.map(t => '<button type="button" data-act="type" data-t="' + t + '" class="' + (t === editType ? 'cur' : '') + '">' + dayLabelBr(t) + '</button>').join(''); /* タブは見ている分割の日のみ */
   const rows = m.on.map((n, i) => '<div class="me-row"><div class="me-name">' + escapeHtml(n) + '</div><div class="me-ops">' +
@@ -5323,6 +5341,8 @@ function renderEditor() {
     '<div class="me-sec me-gold">種目を追加</div><div class="me-add"><input type="text" id="meInput" aria-label="種目名" placeholder="種目名を入力" autocomplete="off" value="' + escapeHtml(keep) +
     '"><button type="button" data-act="add">追加</button></div>' +
     '<div class="me-chips" id="meSug"' + (past ? '' : ' style="display:none"') + '>' + past + '</div>' +
+    (recCache.length ? '<div class="me-sec">記録のある種目<div class="me-sub">タップで引き継ぐ</div></div><div class="me-chips">' +
+      recCache.map((n, i) => '<button type="button" class="me-chip" data-act="addrec" data-i="' + i + '">' + escapeHtml(n) + '</button>').join('') + '</div>' : '') +
     (offs ? '<div class="me-sec">非表示の種目</div>' + offs : '') +
     '</div><div class="me-foot"><button type="button" data-act="cancel">キャンセル</button><button type="button" data-act="save" class="primary">保存</button></div>';
 }
@@ -5475,6 +5495,7 @@ function onEditorClick(e) {
   else if (act === 'hide') m.off.push(m.on.splice(i, 1)[0]);
   else if (act === 'restore') m.on.push(m.off.splice(i, 1)[0]);
   else if (act === 'addpast') addName(meSug[i]);
+  else if (act === 'addrec') addName(recCache[i]);
   else if (act === 'add') { const inp = document.getElementById('meInput'); if (inp) { addName(inp.value); inp.value = ''; } }
   renderEditor();
 }
@@ -7622,7 +7643,7 @@ async function exportCsv(kind) {
 window.exportCsv = exportCsv;
 
 window.PPLTest = {
-  version: 'extras v121',
+  version: 'extras v122',
   csvRows: csvRows, csvTextOf: csvTextOf, csvFileName: csvFileName, /* 診断用：CSV出力（v408） */
   dstr: dstr, fmtD: fmtD, trendOf: trendOf, seriesAll: seriesAll, maxWeightOf: maxWeightOf,
   volByDay: volByDay, trainIn: trainIn, cardioIn: cardioIn, cardioKcalPerMin: cardioKcalPerMin,
@@ -7674,7 +7695,7 @@ window.PPLTest = {
   setViewSplit: function (id) { viewSplitId = SPLITS[id] ? id : 'PPL'; viewTypeSel = null; }, /* 診断用：メモリだけ差し替える（保存はしない） */
   anSummaryHtml: anSummaryHtml, partSetsHtml: partSetsHtml, recoveryHtml: recoveryHtml, renderTop: renderTop, renderCalendar: renderCalendar, renderHome: renderHome, renderMenuSummary: renderMenuSummary,
   applyRename: applyRename, draftInfo: draftInfo, syncWorkoutDraft: syncWorkoutDraft, sanitizeWorkoutDraft: sanitizeWorkoutDraft, clearWorkoutDraft: clearWorkoutDraft, setDraftBaseline: setDraftBaseline, restoreWorkoutDraft: restoreWorkoutDraft, /* 診断用：下書き復元・今日の続き（v414） */
-  bodyCalc: bodyCalc, realTdeeCalc: realTdeeCalc, graphPageHtml: graphPageHtml, weightRecordTitle: weightRecordTitle, tdeeProposal: tdeeProposal, weeklyAvgWeight: weeklyAvgWeight, bodyAdjustCalc: bodyAdjustCalc, aiReport: aiReport, aiBody: aiBody, aiConfidence: aiConfidence, gorillaWord: gorillaWord, plateauEx: plateauEx, gorillaHeads: gorillaHeads, trendWord: trendWord, snapData: snapData, buildBackupData: (typeof buildBackupData === 'function') ? buildBackupData : null, usageWarn: usageWarn, KCAL_PER_MIN: typeof KCAL_PER_MIN !== 'undefined' ? KCAL_PER_MIN : null,
+  bodyCalc: bodyCalc, realTdeeCalc: realTdeeCalc, graphPageHtml: graphPageHtml, weightRecordTitle: weightRecordTitle, recCandidates: recCandidates, tdeeProposal: tdeeProposal, weeklyAvgWeight: weeklyAvgWeight, bodyAdjustCalc: bodyAdjustCalc, aiReport: aiReport, aiBody: aiBody, aiConfidence: aiConfidence, gorillaWord: gorillaWord, plateauEx: plateauEx, gorillaHeads: gorillaHeads, trendWord: trendWord, snapData: snapData, buildBackupData: (typeof buildBackupData === 'function') ? buildBackupData : null, usageWarn: usageWarn, KCAL_PER_MIN: typeof KCAL_PER_MIN !== 'undefined' ? KCAL_PER_MIN : null,
   sanitizeBody: (typeof sanitizeBody === 'function') ? sanitizeBody : null,
   sanitizeWeightLog: (typeof sanitizeWeightLog === 'function') ? sanitizeWeightLog : null,
   data: function () { return { workouts: workouts, cardios: cardios, dayPplMap: dayPplMap, restDays: restDays, cheatDays: cheatDays, hiitDays: hiitDays, goalsData: goalsData, muscleData: muscleData, bodyData: bodyData, weightData: weightData, sleepData: sleepData }; },

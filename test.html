@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v432';
+const APP_VER = 'v433';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 22737, hash: 'e274d38f6c28' },
   { name: 'app-core.js', size: 111226, hash: 'a20d2d067abf' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras.js', size: 695371, hash: '39316265f7a7' },
+  { name: 'extras.js', size: 696743, hash: '8d5049b45291' },
   { name: 'theme.css', size: 220620, hash: '6fe73fb597c0' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: '20af69ece83d' }
+  { name: 'sw.js', size: 7799, hash: '7fe3bd2e4646' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -2238,6 +2238,13 @@ async function main() {
     if (T.weightRecordTitle(70.1, iso(0)) !== '最大体重を更新！') return false;
     T.swap({ weightData: [], bodyData: { goal: 'cut' } });
     if (T.weightRecordTitle(70, iso(0)) !== null) return false; /* 初回は出さない */
+    /* 引き継ぎ候補は部位で絞る（v433）：ベンチはUpperだけ、デッドは脚と背中の両方、未設定はその他だけ */
+    T.swap({ muscleData: { 'ベンチプレス': { chest: 1, triceps: 0.5 }, 'デッドリフト': { hams: 1, erector: 0.7 } } });
+    const candNames = ['ベンチプレス', 'デッドリフト', '未設定種目'];
+    if (T.recCandidates('UL', 'LOWER', candNames).join() !== 'デッドリフト') return false;
+    if (T.recCandidates('UL', 'UPPER', candNames).join() !== 'ベンチプレス,デッドリフト') return false;
+    if (T.recCandidates('BRO', 'SHOULDER', candNames).length !== 0) return false;
+    if (T.recCandidates('UL', 'OTHER', candNames).join() !== '未設定種目') return false;
     T.swap({ mealStore: { presets: [], recipes: [], days: d3 }, weightData: w3, bodyData: {} });
     const h3 = T.graphPageHtml();
     return h3.includes('摂取kcal（日別）') && h3.includes('まだ出せません');
