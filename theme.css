@@ -1984,9 +1984,44 @@ body .p-3\.5 { padding-top: 8px; padding-bottom: 8px; }
 }
 .top-duo #topToday .tt-medal { top: calc(50% - 21px) !important; } /* legend の分、絶対配置の基準が上がるので枠の中央へ戻す */
 
-/* v421：分割と部位の文字を枠の縦横真ん中辺りへ（右と下の余白の偏りをなくす） */
-.top-duo #topViewSplit .vs-main { margin-top: 12px; justify-content: center; text-align: center; }
-.top-duo #topViewSplit .vs-note { text-align: center; }
-.top-duo #topToday .tt-grid { margin-top: 12px; }
-.top-duo #topToday .tt-main { text-align: center; }
-.top-duo #topToday .tt-prog-empty { text-align: center; }
+
+/* ===== 分割と部位を1枠にする（v422）：左＝分割、右＝今日の部位、薄い縦線で境目を見せ、
+   下段に回し方1行（今日だけ金）。操作は休息日・切替・開くの順（見出しの横）。
+   押下光は押した側のセルだけ内側に出す（判定範囲＝光る範囲。影アニメーションなし） ===== */
+#topSplitToday { margin: 12px 8px 0; padding: 0 10px 6px; border: 1px solid var(--gold); border-radius: 10px; background: rgba(var(--bg-rgb), .35); box-sizing: border-box; }
+#topSplitToday .ts-cells { display: grid; grid-template-columns: minmax(0, .86fr) minmax(0, 1.14fr); align-items: stretch; }
+#topSplitToday #topViewSplit, #topSplitToday #topToday { position: relative; margin: 0; width: auto; min-height: 0; border: none; border-radius: 8px; background: transparent; padding: 6px 6px 4px; box-sizing: border-box; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+#topSplitToday #topViewSplit { border-right: 1px solid rgba(var(--gold-rgb), .35); border-radius: 8px 0 0 8px; }
+#topSplitToday #topToday { border-radius: 0 8px 8px 0; }
+#topSplitToday #topViewSplit:active, #topSplitToday #topToday:active:not(.no-glow),
+#topSplitToday #topViewSplit.top-pressed, #topSplitToday #topToday.top-pressed:not(.no-glow) {
+  transform: none; border-color: transparent;
+  box-shadow: inset 0 0 0 2px rgba(255,255,255,.95), inset 0 0 30px rgba(255,255,255,.55), inset 0 0 60px rgba(var(--gold-rgb), .45);
+  background: rgba(255,240,200,.10);
+}
+#topSplitToday #topViewSplit:focus-visible, #topSplitToday #topToday:focus-visible { outline: none; box-shadow: inset 0 0 0 1px #fff; }
+#topSplitToday .vs-main { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: center; column-gap: 10px; margin: 4px 0 0; text-align: center; }
+#topSplitToday .vs-name { font-size: 26px; font-weight: 700; letter-spacing: .1em; line-height: 1.2; color: var(--text); white-space: nowrap; }
+#topSplitToday .vs-note { padding: 4px 0 0; font-size: 14px; color: var(--text); text-align: center; line-height: 1.4; }
+#topSplitToday .tt-grid { display: grid; grid-template-columns: 24px minmax(0, 1fr) 24px; grid-template-rows: auto auto; row-gap: 2px; column-gap: 0; margin-top: 4px; }
+#topSplitToday .tt-grid .tt-main { grid-column: 2; grid-row: 1; display: block; text-align: center; min-width: 0; }
+#topSplitToday .tt-part { font-size: 26px; letter-spacing: .06em; }
+#topSplitToday .tt-sub { display: block; margin-top: 2px; font-size: 14px; color: var(--text); }
+#topSplitToday .tt-prog { display: inline-block; margin: 2px 0 0 8px; font-size: 14px; } /* 進捗は説明の横（高さを増やさない） */
+#topSplitToday .tt-prog-empty { grid-column: 2; grid-row: 2; text-align: center; }
+#topSplitToday .tt-arrow { width: 36px; height: 60px; margin: 0 -6px; font-size: 30px; transform: scaleY(1.7); align-self: center; justify-self: center; }
+#topSplitToday .tt-arrow-prev { grid-column: 1; grid-row: 1; }
+#topSplitToday .tt-arrow-next { grid-column: 3; grid-row: 1; }
+#topSplitToday .tt-medal { position: absolute; left: calc(50% - 32px); top: calc(50% - 32px); opacity: .9; pointer-events: none; transform: rotate(-6deg); }
+#topSplitToday .tt-medal .seal { width: 64px; height: 64px; }
+#topSplitToday .tt-medal .hm-medal-lb { display: none; }
+#topSplitToday .ts-rot { margin-top: 6px; text-align: center; font-size: 14px; letter-spacing: .02em; color: rgba(255,255,255,.75); white-space: nowrap; }
+#topSplitToday .ts-rot-day.cur { color: var(--gold); }
+@media (max-width: 380px) {
+  #topSplitToday { padding-left: 6px; padding-right: 6px; }
+  #topSplitToday .top-legend { padding: 0 2px; }
+  #topSplitToday .top-legend .top-act, #topSplitToday .top-legend .tt-rest { margin-left: 6px; }
+  #topSplitToday .ts-rot { font-size: 13px; }
+}
+/* v422：ホームの分割変更ボタンは「編集」の左（見出しHOMEと重ならない位置） */
+.hm-util .hm-split-btn { margin-left: auto; margin-right: 14px; }

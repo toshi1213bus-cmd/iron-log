@@ -2031,8 +2031,8 @@ function paintWorkoutCap() {
     : 'ホームで種目を選ぶと、名前と前回のセットが入ります';
 }
 function renderTop() {
-  const sub = document.getElementById('topToday');
-  if (!sub) return;
+  const frame = document.getElementById('topSplitToday');
+  if (!frame) return;
   paintTopStart(); /* 初回案内カード（v385）：記録が入ればここで消える */
   paintWorkoutCap(); /* 初回案内（v407） */
   ensureMenu();
@@ -2064,13 +2064,16 @@ function renderTop() {
      全部完了したら進捗は消えて、同じ場所に完遂朱印が出る。
      メニューが空の時の入力の案内は、部位名と説明文の長さで横に付いたり折り返したりしないよう、
      どの分割でも必ず部位＋説明の下の行（グリッドの3行目）に置く */
-  sub.innerHTML = topLegendHtml('今日の部位', restHtml + '<span class="top-act tt-act">開く ›</span>', 'tt-h') + '<span class="tt-grid">' +
+  frame.innerHTML = topLegendHtml('現在の分割・今日の部位', restHtml + '<span class="top-act" role="button" aria-label="表示する分割を切り替える" onclick="event.stopPropagation();topCardGo(\'split\',event)">切替 ⇄</span><span class="top-act tt-act">開く ›</span>') +
+    '<div class="ts-cells"><div id="topViewSplit" role="button" tabindex="0" aria-label="表示する分割を切り替える" onclick="topCardGo(\'split\',event)" onkeydown="topCardGo(\'split\',event)">' + viewSplitHtml() + '</div>' +
+    '<div id="topToday" role="button" tabindex="0" aria-label="トレーニングページを開く" onclick="topCardGo(\'today\',event)" onkeydown="topCardGo(\'today\',event)"><span class="tt-grid">' +
     arrowHtml(-1, 'tt-arrow-prev', '前の部位へ', '‹') +
     '<span class="tt-main"><span class="tt-part">' + (restToday ? '休息日' : (viewDef().labels && viewDef().labels[type] || dayLabelBr(type))) + '</span><span class="tt-sub">' + (restToday ? '次は' + (viewDef().labels && viewDef().labels[type] || dayLabel(type)) : (TT_SUB[type] || '')) + '</span>' +
     (names.length && !allDone && !restToday ? '<span class="tt-prog">' + doneN + '/' + names.length + ' 種目完了</span>' : '') + '</span>' +
     (allDone && !restToday ? TT_MEDAL_HTML : '') +
     arrowHtml(1, 'tt-arrow-next', '次の部位へ', '›') +
-    (names.length || restToday ? '' : '<span class="tt-prog tt-prog-empty">種目を入力してください</span>') + '</span>';
+    (names.length || restToday ? '' : '<span class="tt-prog tt-prog-empty">種目を入力してください</span>') + '</span></div></div>' +
+    '<div class="ts-rot" aria-hidden="true">' + viewDef().days.map(t => '<span class="ts-rot-day' + (t === type ? ' cur' : '') + '">' + (DAY_LINE_LABEL[t] || t) + '</span>').join('<span class="ts-rot-arrow"> → </span>') + '</div>'; /* 回し方（v422）：今日の部位だけ金。反応なし */
   const sw = document.getElementById('topStockWarn');
   if (sw) sw.innerHTML = stockWarnHtml(); /* サプリ残量の警告は回復量の枠の外・上（v418） */
   const tr = document.getElementById('topRecovery');
@@ -2081,8 +2084,6 @@ function renderTop() {
   if (pb) { const nn = achNewCount(achievements()); pb.textContent = nn > 0 ? '＋' + nn : ''; pb.style.display = nn > 0 ? '' : 'none'; }
   const tm = document.getElementById('topMeal');
   if (tm) tm.innerHTML = topLegendHtml('今日の栄養摂取', '<span class="top-act">開く ›</span>') + waterHtml() + mealSumHtml(dstr(new Date())) + realTdeeHtml(); /* 水分量はトップへ移動。実TDEEは表示のみ */
-  const vs = document.getElementById('topViewSplit');
-  if (vs) vs.innerHTML = viewSplitHtml(); /* 見る切り替え（表示だけ。記録・保存には効かない） */
 }
 function enterTop() {
   calResetWeek(); /* トップを開き直したら必ず1週間表示から（v319） */
@@ -4597,8 +4598,7 @@ function daysLineOf(def) { return def.days.map(t => DAY_LINE_LABEL[t] || t).join
 function viewSplitHtml() {
   const vd = viewDef();
   const viewing = viewSplitId !== splitId;
-  return topLegendHtml('現在の分割', '<span class="top-act">切替 ⇄</span>') +
-    '<div class="vs-main"><span class="vs-name">' + vd.name + '</span></div>' +
+  return '<div class="vs-main"><span class="vs-name">' + vd.name + '</span></div>' +
     '<div class="vs-note">' + (viewing ? '表示中（記録は ' + splitDef().name + '）' : '使用中') + '</div>';
 }
 /* 分割選択の表示順（定義の並びとは別。選択画面の2か所だけこの順で出す。将来分割が増えたら末尾に付く） */
@@ -5144,8 +5144,8 @@ function renderHome() {
   const draft = draftInfo();
   const doneN = names.filter(n => todays.some(t => t.name.trim() === n)).length;
   /* 完遂朱印はトップの「今日の部位」へ移動した（renderTop）。ホーム最上段には出さない */
-  /* 分割変更ボタンは見るモード（使っていない分割を表示中）の時だけ左上に出す。普段は出さず、編集だけを右端に残す */
-  let h = (viewing ? '' : helpBtn('home')) + '<div class="hm-util">' + (viewing ? '<button type="button" class="hm-split-btn" onclick="pickUseSplit()">分割法：' + splitDef().name + ' を変更</button>' + helpBtn('home', 'pg-help-inline') : '') + '<button type="button" class="hm-util-btn gold" onclick="openEditPage()">編集</button></div><div class="hm-card"><div class="hm-pad hm-pad-flush"><div class="hm-top"><div class="hm-big' + (type === 'SHOULDER' ? ' hm-big-long' : '') + '">' + (viewDef().labels && viewDef().labels[type] || dayLabel(type)) +
+  /* 分割変更ボタンは見るモード（使っていない分割を表示中）の時だけ「編集」の左に出す（v422：左上だと見出しHOMEと重なるため）。普段は出さず、編集だけを右端に残す */
+  let h = helpBtn('home') + '<div class="hm-util">' + (viewing ? '<button type="button" class="hm-split-btn" onclick="pickUseSplit()">分割法：' + splitDef().name + ' を変更</button>' : '') + '<button type="button" class="hm-util-btn gold" onclick="openEditPage()">編集</button></div><div class="hm-card"><div class="hm-pad hm-pad-flush"><div class="hm-top"><div class="hm-big' + (type === 'SHOULDER' ? ' hm-big-long' : '') + '">' + (viewDef().labels && viewDef().labels[type] || dayLabel(type)) +
     '</div></div><div class="hm-word"><span class="hm-word-lb">ゴリラの一言</span>' + escapeHtml(gorillaWord()) + '</div><div class="hm-ord">' + chips + '</div>' +
     (!viewing && workouts.length === 0 ? '<div class="hm-guide">部位は記録するたびに、次の部位へ進みます。休んだ日は進みません。</div>' : '') + '</div></div>'; /* 初回案内（v407）：分割の回転。トレ記録0件かつ見るモードでない間だけ */
   if (!names.length) {
@@ -7411,7 +7411,7 @@ async function exportCsv(kind) {
 window.exportCsv = exportCsv;
 
 window.PPLTest = {
-  version: 'extras v112',
+  version: 'extras v113',
   csvRows: csvRows, csvTextOf: csvTextOf, csvFileName: csvFileName, /* 診断用：CSV出力（v408） */
   dstr: dstr, fmtD: fmtD, trendOf: trendOf, seriesAll: seriesAll, maxWeightOf: maxWeightOf,
   volByDay: volByDay, trainIn: trainIn, cardioIn: cardioIn, cardioKcalPerMin: cardioKcalPerMin,

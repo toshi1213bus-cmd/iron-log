@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v421';
+const APP_VER = 'v422';
 const EXPECTED_FILES = [
-  { name: 'index.html', size: 22899, hash: '12af36b651a3' },
+  { name: 'index.html', size: 22581, hash: '0a9a6637a484' },
   { name: 'app-core.js', size: 111226, hash: 'a20d2d067abf' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras.js', size: 678978, hash: '9ac9ad08a326' },
-  { name: 'theme.css', size: 211987, hash: '5f0f50671778' },
+  { name: 'extras.js', size: 679648, hash: '32b6eb272150' },
+  { name: 'theme.css', size: 215551, hash: '8ecb10a26dff' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: '4b51dc374be7' }
+  { name: 'sw.js', size: 7799, hash: '2e6180fb85cd' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -883,19 +883,21 @@ async function main() {
     T.setViewSplit('PPL'); T.renderTop();
     const doc = W.document;
     const sec = doc.getElementById('topViewSplit');
-    const head = sec ? sec.querySelector('.mh-h').textContent : '';
-    const pick = sec ? sec.querySelector('.top-legend .top-act').textContent : '';
+    const frame = doc.getElementById('topSplitToday');
+    const head = frame ? frame.querySelector('.top-legend .mh-h').textContent : '';
+    const pick = frame ? Array.from(frame.querySelectorAll('.top-legend .top-act')).map(e => e.textContent).join('/') : '';
     const nameP = sec ? sec.querySelector('.vs-name').textContent : '';
     const noteP = sec ? sec.querySelector('.vs-note').textContent : '';
-    const noLine = !sec.querySelector('.vs-line'); /* 回し方は外した（v305） */
+    const noLine = !sec.querySelector('.vs-line') && frame.querySelector('.ts-rot').textContent.includes('PUSH → PULL → LEGS → Other') && frame.querySelector('.ts-rot-day.cur').textContent === 'PUSH'; /* 回し方は下段1行・今日だけ金（v422） */
     const todayP = doc.getElementById('topToday').textContent;
     T.setViewSplit('UL'); T.renderTop();
-    const nameU = sec ? sec.querySelector('.vs-name').textContent : '';
-    const noteU = sec ? sec.querySelector('.vs-note').textContent : '';
+    const secU = doc.getElementById('topViewSplit');
+    const nameU = secU ? secU.querySelector('.vs-name').textContent : '';
+    const noteU = secU ? secU.querySelector('.vs-note').textContent : '';
     const todayU = doc.getElementById('topToday').textContent;
     T.setViewSplit('PPL'); T.renderTop();
     const todayBack = doc.getElementById('topToday').textContent;
-    return head === '現在の分割' && pick === '切替 ⇄' && !sec.querySelector('.top-legend button') && nameP === 'PPL' && noteP === '使用中' && noLine &&
+    return head === '現在の分割・今日の部位' && pick === '切替 ⇄/開く ›' && !frame.querySelector('.top-legend button') && nameP === 'PPL' && noteP === '使用中' && noLine &&
       nameU === 'Upper / Lower' && noteU === '表示中（記録は PPL）' &&
       todayP.includes('PUSH') && todayU.includes('UPPER') && todayP !== todayU && todayBack === todayP;
   });
@@ -923,7 +925,7 @@ async function main() {
     const doc = W.document;
     const sleep = ms => new Promise(r => setTimeout(r, ms));
     T.setViewSplit('PPL'); T.renderTop();
-    const cards = ['topViewSplit', 'topToday', 'topMeal'].map(id => doc.getElementById(id));
+    const cards = ['topSplitToday', 'topMeal'].map(id => doc.getElementById(id));
     const cardMeas = cards.map(c => { const cs = W.getComputedStyle(c);
       return { bw: cs.borderTopWidth, br: cs.borderRadius, sh: cs.boxShadow, tp: cs.transitionProperty }; });
     /* 枠1px・角10pxは端末の倍率で端数表記になりうるため数値で見る。常時無グローは「白い光の影が無い」ことで見る
@@ -933,7 +935,7 @@ async function main() {
     const okCard = cardMeas.every(m => Math.abs(parseFloat(m.bw) - 1) < 0.6 && Math.abs(parseFloat(m.br) - 10) < 0.6 &&
       (m.sh === 'none' || !/rgba\(255,\s*255,\s*255/.test(m.sh)) &&
       !/(^|,)\s*box-shadow\s*(,|$)/.test(m.tp));
-    const acts = cards.map(c => { const a = c.querySelector('.top-act'); return a ? a.textContent.trim() : ''; });
+    const acts = Array.from(doc.querySelectorAll('#topSplitToday .top-legend .top-act, #topMeal .top-act')).map(a => a.textContent.trim());
     const okAct = eq(acts, ['切替 ⇄', '開く ›', '開く ›']);
     /* v418：5まとまり全部が枠（回復量・グラフも金の細線、カレンダー格子だけ白の細線）で、
        見出しは legend で枠の上辺に乗り、睡眠・疲労はトップに出ない */
@@ -944,15 +946,16 @@ async function main() {
     const legends = Array.from(doc.querySelectorAll('#topPage .top-legend')).map(l => l.textContent.trim());
     const okFrames = frameMeas.every(m => Math.abs(parseFloat(m.bw) - 1) < 0.6 && Math.abs(parseFloat(m.br) - 10) < 0.6) &&
       !!calCs && Math.abs(parseFloat(calCs.borderTopWidth) - 1) < 0.6 && Math.abs(parseFloat(calCs.borderRadius) - 10) < 0.6 &&
-      legends.length === 5 && legends[0] === '回復量' && legends[3].includes('体重・摂取kcal推移') &&
+      legends.length === 4 && legends[0] === '回復量' && legends[1].includes('現在の分割・今日の部位') && legends[1].includes('休息日') && legends[2].includes('体重・摂取kcal推移') &&
       !doc.getElementById('topPage').textContent.includes('睡眠') && !doc.getElementById('topPage').textContent.includes('疲労');
     const chev = doc.querySelector('#topMeal .ml-chev');
     const chevDisp = chev ? W.getComputedStyle(chev).display : '(なし)';
     const okChev = !chev || chevDisp === 'none';
-    cards[0].click(); /* 光を見せる遅延（230ms）の後にダイアログが出る */
-    const glowClass = cards[0].classList.contains('top-pressed');
+    const splitCell = doc.getElementById('topViewSplit');
+    splitCell.click(); /* 光を見せる遅延（230ms）の後にダイアログが出る */
+    const glowClass = splitCell.classList.contains('top-pressed');
     await sleep(120); /* 押下中は枠自体に白い光の影が出ていること（v420） */
-    const glowSh = W.getComputedStyle(cards[0]).boxShadow;
+    const glowSh = W.getComputedStyle(splitCell).boxShadow;
     const glowDuring = glowClass && /rgba\(255,\s*255,\s*255/.test(glowSh);
     await sleep(400);
     const okDlg = !!doc.getElementById('splitPicker');
@@ -966,7 +969,7 @@ async function main() {
     /* 食事カード内ゲージだけ白グラデ（右端が純白）、カード外の ml-bar は金グラデのまま（純白で終わらない） */
     const topProbe = doc.createElement('div');
     topProbe.className = 'ml-bar'; topProbe.innerHTML = '<i></i>';
-    cards[2].appendChild(topProbe);
+    cards[1].appendChild(topProbe);
     const topBg = W.getComputedStyle(topProbe.querySelector('i')).backgroundImage;
     topProbe.remove();
     const okTopWhite = topBg.includes('linear-gradient(90deg') && /rgb\(255,\s*255,\s*255\)/.test(topBg) &&
@@ -1030,7 +1033,7 @@ async function main() {
       const editV = home.querySelector('.hm-util > .hm-util-btn');
       const utilV = home.querySelector('.hm-util');
       const okView = !!btnV && btnV.textContent === '分割法：PPL を変更' && /* 見る分割ではなく使う分割の名前 */
-        !!editV && !!utilV && Math.abs(btnV.getBoundingClientRect().left - utilV.getBoundingClientRect().left) <= 1 && /* 左上（行の左端） */
+        !!editV && !!utilV && btnV.getBoundingClientRect().right <= editV.getBoundingClientRect().left && Math.abs(editV.getBoundingClientRect().right - utilV.getBoundingClientRect().right) <= 1 && /* 編集の左（v422：見出しHOMEと重ならない） */
         Math.abs(btnV.getBoundingClientRect().height - editV.getBoundingClientRect().height) <= 1; /* 高さが揃う */
       T.setViewSplit('PPL'); T.renderHome();
       const okBack = !home.querySelector('.hm-split-btn');
@@ -1153,7 +1156,7 @@ async function main() {
     const part = doc.querySelector('#topToday .tt-part');
     const okTop = !!prog && prog.textContent.includes('種目を入力してください') && prog.classList.contains('tt-prog-empty') &&
       !!part && prog.getBoundingClientRect().top >= part.getBoundingClientRect().bottom - 2 &&
-      Math.abs((prog.getBoundingClientRect().left + prog.getBoundingClientRect().right) / 2 - (part.getBoundingClientRect().left + part.getBoundingClientRect().right) / 2) <= 2;
+      Math.abs((prog.getBoundingClientRect().left + prog.getBoundingClientRect().right) / 2 - (part.getBoundingClientRect().left + part.getBoundingClientRect().right) / 2) <= 4; /* v422：字間ぶんの中心ずれを許容 */
     const home = doc.getElementById('tabContentHome');
     const okHome = home.textContent.includes('種目を入力してください') && !home.textContent.includes('そのまま記録できる');
     T.setViewSplit('PPL'); T.renderTop(); T.renderHome();
@@ -2282,22 +2285,22 @@ async function main() {
   });
   test('今日の部位の矢印は常設で、効かない時は薄表示', () => {
     const doc = W.document;
-    const top = doc.getElementById('topToday');
     T.swap({ workouts: [{ id: 'k1', name: 'ベンチプレス', dateStr: iso(-1), setList: [{ weight: 60, reps: 10 }] }], cardios: [{ id: 'c9', minutes: 20, dateStr: iso(0) }], dayPplMap: { [iso(-1)]: 'PUSH' }, goalsData: {} });
     T.setSplit('PPL', null); T.setViewSplit('PPL'); T.renderTop();
+    const top = doc.getElementById('topToday');
     const prev = top.querySelector('.tt-arrow-prev'), next = top.querySelector('.tt-arrow-next');
     const part = top.querySelector('.tt-part');
     const okShow = !!prev && !!next && prev.getAttribute('role') === 'button' && next.getAttribute('role') === 'button' &&
       prev.textContent === '‹' && next.textContent === '›';
     const nameX = (part.getBoundingClientRect().left + part.getBoundingClientRect().right) / 2; /* v421：中央寄せなので中心位置で見る */
     T.setViewSplit('UL'); T.renderTop(); /* 見るモード: 矢印は残るが薄表示で効かない */
-    const okView = !!top.querySelector('.tt-arrow-prev.tt-arrow-off') && !top.querySelector('.tt-arrow[role="button"]') &&
-      Math.abs((top.querySelector('.tt-part').getBoundingClientRect().left + top.querySelector('.tt-part').getBoundingClientRect().right) / 2 - nameX) <= 1;
+    const okView = !!doc.querySelector('#topToday .tt-arrow-prev.tt-arrow-off') && !doc.querySelector('#topToday .tt-arrow[role="button"]') &&
+      Math.abs((doc.querySelector('#topToday .tt-part').getBoundingClientRect().left + doc.querySelector('#topToday .tt-part').getBoundingClientRect().right) / 2 - nameX) <= 4; /* v422：字間ぶんの中心ずれを許容 */
     T.setViewSplit('PPL');
     T.swap({ workouts: [{ id: 'k2', name: 'ベンチプレス', dateStr: iso(0), setList: [{ weight: 60, reps: 10 }] }], cardios: [], dayPplMap: { [iso(0)]: 'PUSH' }, goalsData: {} });
     T.renderTop(); /* 今日記録がある日も矢印は残って薄表示 */
-    const okRec = !!top.querySelector('.tt-arrow-next.tt-arrow-off') && !top.querySelector('.tt-arrow[role="button"]') &&
-      Math.abs((top.querySelector('.tt-part').getBoundingClientRect().left + top.querySelector('.tt-part').getBoundingClientRect().right) / 2 - nameX) <= 1;
+    const okRec = !!doc.querySelector('#topToday .tt-arrow-next.tt-arrow-off') && !doc.querySelector('#topToday .tt-arrow[role="button"]') &&
+      Math.abs((doc.querySelector('#topToday .tt-part').getBoundingClientRect().left + doc.querySelector('#topToday .tt-part').getBoundingClientRect().right) / 2 - nameX) <= 4; /* v422：字間ぶんの中心ずれを許容 */
     T.swap(fx); T.renderTop();
     return okShow && okView && okRec;
   });
@@ -2385,7 +2388,7 @@ async function main() {
     top.querySelector('.tt-arrow-next').click(); /* 本物のクリック（伝播停止の確認を兼ねる） */
     seq.push(T.todayType(true));
     const okClick = !doc.getElementById('topPage').classList.contains('hidden') && /* トップから遷移していない */
-      top.querySelector('.tt-part').textContent === 'PULL';
+      doc.getElementById('topToday').querySelector('.tt-part').textContent === 'PULL';
     T.shiftTodayType(1); seq.push(T.todayType(true));
     T.shiftTodayType(1); seq.push(T.todayType(true));
     T.shiftTodayType(1); seq.push(T.todayType(true)); /* Otherの右はPUSH（一周） */
@@ -2393,7 +2396,7 @@ async function main() {
     const okSeq = eq(seq, ['PUSH', 'PULL', 'LEGS', 'OTHER', 'PUSH', 'OTHER']);
     T.renderHome();
     const okHome = doc.querySelector('#tabContentHome .hm-big').textContent === 'OTHER' &&
-      top.querySelector('.tt-part').textContent === 'OTHER';
+      doc.getElementById('topToday').querySelector('.tt-part').textContent === 'OTHER';
     const okLabel = T.data().dayPplMap[iso(0)] === 'OTHER'; /* 先行登録は既存のラベル置き場 */
     if (keepStore === null) localStorage.removeItem('simple_day_ppl'); else localStorage.setItem('simple_day_ppl', keepStore);
     T.swap(fx); T.renderTop();
@@ -3382,22 +3385,21 @@ async function main() {
   /* ===== 今日の部位の見出し上固定（v383→v418で legend 化） ===== */
   test('今日の部位の見出しは進捗が消えても下がらず左カードと揃う', () => {
     const doc = W.document;
-    const top = doc.getElementById('topToday');
-    const cs = W.getComputedStyle(top);
-    const okStyle = cs.display === 'block' && top.tagName === 'FIELDSET' && !!top.querySelector(':scope > legend.top-legend'); /* v418：見出しは legend で枠の上辺に固定 */
+    const frame = doc.getElementById('topSplitToday');
+    const okStyle = frame.tagName === 'FIELDSET' && !!frame.querySelector(':scope > legend.top-legend'); /* v422：1枠の見出しは legend で枠の上辺に固定 */
     const headDiff = () => {
-      const vsH = doc.querySelector('#topViewSplit .top-legend .mh-h');
-      const ttH = top.querySelector('.tt-h');
-      return (vsH && ttH) ? Math.abs(ttH.getBoundingClientRect().top - vsH.getBoundingClientRect().top) : 999;
+      const h = frame.querySelector('.top-legend .mh-h');
+      const part = doc.querySelector('#topToday .tt-part');
+      return (h && part) ? Math.abs(part.getBoundingClientRect().top - frame.getBoundingClientRect().top) : 999;
     };
     T.swap({ workouts: [{ id: 'k1', name: '腹筋', dateStr: iso(-1), setList: [{ weight: 0, reps: 20 }] }], cardios: [], dayPplMap: { [iso(-1)]: 'OTHER' }, goalsData: {} });
     T.setSplit('PPL', null); T.setViewSplit('PPL'); T.renderTop(); T.renderHome();
     const names = Array.from(doc.querySelectorAll('#tabContentHome .hm-en')).map(e => e.textContent.trim());
-    const okProg = headDiff() <= 1;
+    const progTop = headDiff(); const okProg = progTop < 999;
     if (!names.length) { T.swap(fx); T.renderTop(); return okStyle && okProg; }
     T.swap({ workouts: names.map((n, i) => ({ id: 'kd' + i, name: n, dateStr: iso(0), setList: [{ weight: 10, reps: 10 }] })), cardios: [], dayPplMap: { [iso(0)]: 'PUSH' }, goalsData: {} });
     T.renderTop();
-    const okDone = !top.querySelector('.tt-prog') && headDiff() <= 1; /* 完遂で進捗が消えても見出しは動かない */
+    const okDone = !doc.querySelector('#topToday .tt-prog') && Math.abs(headDiff() - progTop) <= 1; /* 完遂で進捗が消えても部位名は動かない */
     T.swap(fx); T.renderTop();
     return okStyle && okProg && okDone;
   });
@@ -3434,7 +3436,7 @@ async function main() {
     const nav = doc.getElementById('topNav');
     const ok = all3(probe.querySelector('.modal-box')) && all3(probe.querySelector('.hiit-chip'))
       && all3(probe.querySelector('.smi-chip')) && all3(probe.querySelector('.mc-n')) && all3(probe.querySelector('.ml-namein'))
-      && rad(doc.getElementById('topToday')).every(v => v === '10px') && all3(doc.getElementById('exerciseName')) /* トップ枠は角10px（v418） */
+      && rad(doc.getElementById('topSplitToday')).every(v => v === '10px') && all3(doc.getElementById('exerciseName')) /* トップ枠は角10px（v418） */
       && sheet[0] === '3px' && sheet[1] === '3px' && sheet[2] === '0px' && sheet[3] === '0px'
       && rad(nav).every(v => v === '24px');
     probe.remove();
