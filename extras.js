@@ -2364,11 +2364,12 @@ window.mhWSave = function () {
   const v = inp ? parseFloat(inp.value) : NaN;
   if (!isFinite(v) || v < 30 || v > 300) { alert('体重は30〜300kgで入れてください。'); return; }
   const kg = Math.round(v * 10) / 10, d = bodyState.date || dstr(new Date());
+  const recTitle = weightRecordTitle(kg, d);
   const ok = transact(['weight'], () => {
     const i = weightData.findIndex(x => x.d === d);
     if (i >= 0) weightData[i].kg = kg; else { weightData.push({ d: d, kg: kg }); weightData.sort((a, z) => a.d < z.d ? -1 : 1); }
   });
-  if (ok) { renderHub(); alert('体重を保存しました。'); }
+  if (ok) { renderHub(); if (recTitle) showPRModal(recTitle, '実測 ' + fmtKg(kg) + 'kg'); else alert('体重を保存しました。'); }
 };
 window.mhWDel = async function () {
   const d = bodyState.date || dstr(new Date());
@@ -4610,6 +4611,15 @@ window.showPRModal = function (title, msg) {
 };
 /* 有酸素の保存ご褒美：PRと同じハンコ演出、文字は「有酸素 +やった分！」だけ */
 window.showCardioModal = function (minutes) { showPRModal('有酸素 +' + minutes + '分！', null); };
+/* 体重の実測新記録（目標方向だけ。減量=最小値更新、増量=最大値更新。初回記録は出さない） */
+function weightRecordTitle(kg, date) {
+  const others = weightData.filter(x => x.d !== date);
+  if (!others.length) return null;
+  const goal = bodyData.goal || 'recomp';
+  if (goal === 'cut' && kg < Math.min.apply(null, others.map(x => x.kg))) return '最小体重を更新！';
+  if (goal === 'bulk' && kg > Math.max.apply(null, others.map(x => x.kg))) return '最大体重を更新！';
+  return null;
+}
 const fmtSet = s => (s.weight ? s.weight + 'kg × ' + s.reps + '回' : s.reps + '回');
 const bestSet = sets => sets.reduce((b, s) => (!b || s.weight > b.weight || (s.weight === b.weight && s.reps > b.reps)) ? s : b, null);
 
@@ -7105,11 +7115,12 @@ async function onBodyClick(e) {
     const v = inp ? parseFloat(inp.value) : NaN;
     if (!isFinite(v) || v < 30 || v > 300) { alert('体重は30〜300kgで入れてください。'); return; }
     const kg = Math.round(v * 10) / 10, d = bodyState.date;
+    const recTitle = weightRecordTitle(kg, d);
     const ok = transact(['weight'], () => {
       const i = weightData.findIndex(x => x.d === d);
       if (i >= 0) weightData[i].kg = kg; else { weightData.push({ d: d, kg: kg }); weightData.sort((a, z) => a.d < z.d ? -1 : 1); }
     });
-    if (ok) { stashBodyForm(); paintBodyPage(); alert('体重を保存しました。'); }
+    if (ok) { stashBodyForm(); paintBodyPage(); if (recTitle) showPRModal(recTitle, '実測 ' + fmtKg(kg) + 'kg'); else alert('体重を保存しました。'); }
     return;
   }
   if (act === 'wdel') {
@@ -7611,7 +7622,7 @@ async function exportCsv(kind) {
 window.exportCsv = exportCsv;
 
 window.PPLTest = {
-  version: 'extras v120',
+  version: 'extras v121',
   csvRows: csvRows, csvTextOf: csvTextOf, csvFileName: csvFileName, /* 診断用：CSV出力（v408） */
   dstr: dstr, fmtD: fmtD, trendOf: trendOf, seriesAll: seriesAll, maxWeightOf: maxWeightOf,
   volByDay: volByDay, trainIn: trainIn, cardioIn: cardioIn, cardioKcalPerMin: cardioKcalPerMin,
@@ -7663,7 +7674,7 @@ window.PPLTest = {
   setViewSplit: function (id) { viewSplitId = SPLITS[id] ? id : 'PPL'; viewTypeSel = null; }, /* 診断用：メモリだけ差し替える（保存はしない） */
   anSummaryHtml: anSummaryHtml, partSetsHtml: partSetsHtml, recoveryHtml: recoveryHtml, renderTop: renderTop, renderCalendar: renderCalendar, renderHome: renderHome, renderMenuSummary: renderMenuSummary,
   applyRename: applyRename, draftInfo: draftInfo, syncWorkoutDraft: syncWorkoutDraft, sanitizeWorkoutDraft: sanitizeWorkoutDraft, clearWorkoutDraft: clearWorkoutDraft, setDraftBaseline: setDraftBaseline, restoreWorkoutDraft: restoreWorkoutDraft, /* 診断用：下書き復元・今日の続き（v414） */
-  bodyCalc: bodyCalc, realTdeeCalc: realTdeeCalc, graphPageHtml: graphPageHtml, tdeeProposal: tdeeProposal, weeklyAvgWeight: weeklyAvgWeight, bodyAdjustCalc: bodyAdjustCalc, aiReport: aiReport, aiBody: aiBody, aiConfidence: aiConfidence, gorillaWord: gorillaWord, plateauEx: plateauEx, gorillaHeads: gorillaHeads, trendWord: trendWord, snapData: snapData, buildBackupData: (typeof buildBackupData === 'function') ? buildBackupData : null, usageWarn: usageWarn, KCAL_PER_MIN: typeof KCAL_PER_MIN !== 'undefined' ? KCAL_PER_MIN : null,
+  bodyCalc: bodyCalc, realTdeeCalc: realTdeeCalc, graphPageHtml: graphPageHtml, weightRecordTitle: weightRecordTitle, tdeeProposal: tdeeProposal, weeklyAvgWeight: weeklyAvgWeight, bodyAdjustCalc: bodyAdjustCalc, aiReport: aiReport, aiBody: aiBody, aiConfidence: aiConfidence, gorillaWord: gorillaWord, plateauEx: plateauEx, gorillaHeads: gorillaHeads, trendWord: trendWord, snapData: snapData, buildBackupData: (typeof buildBackupData === 'function') ? buildBackupData : null, usageWarn: usageWarn, KCAL_PER_MIN: typeof KCAL_PER_MIN !== 'undefined' ? KCAL_PER_MIN : null,
   sanitizeBody: (typeof sanitizeBody === 'function') ? sanitizeBody : null,
   sanitizeWeightLog: (typeof sanitizeWeightLog === 'function') ? sanitizeWeightLog : null,
   data: function () { return { workouts: workouts, cardios: cardios, dayPplMap: dayPplMap, restDays: restDays, cheatDays: cheatDays, hiitDays: hiitDays, goalsData: goalsData, muscleData: muscleData, bodyData: bodyData, weightData: weightData, sleepData: sleepData }; },

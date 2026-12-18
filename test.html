@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v431';
+const APP_VER = 'v432';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 22737, hash: 'e274d38f6c28' },
   { name: 'app-core.js', size: 111226, hash: 'a20d2d067abf' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras.js', size: 694555, hash: 'a9e5dc3ec57a' },
+  { name: 'extras.js', size: 695371, hash: '39316265f7a7' },
   { name: 'theme.css', size: 220620, hash: '6fe73fb597c0' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: 'd5bb78305791' }
+  { name: 'sw.js', size: 7799, hash: '20af69ece83d' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -2230,6 +2230,14 @@ async function main() {
     /* 未判定：点と棒は出て、内訳は不足分の案内 */
     const d3 = {}, w3 = [];
     for (let i = 0; i < 5; i++) { w3.push({ d: iso(-5 + i), kg: 70 }); d3[iso(-5 + i)] = [{ items: [{ kcal: 2000 }] }]; }
+    /* 実測の新記録は目標方向だけ祝う（v432） */
+    T.swap({ weightData: [{ d: iso(-2), kg: 71 }, { d: iso(-1), kg: 70.5 }], bodyData: { goal: 'cut' } });
+    if (T.weightRecordTitle(70.4, iso(0)) !== '最小体重を更新！') return false;
+    if (T.weightRecordTitle(71.5, iso(0)) !== null) return false;
+    T.swap({ weightData: [{ d: iso(-1), kg: 70 }], bodyData: { goal: 'bulk' } });
+    if (T.weightRecordTitle(70.1, iso(0)) !== '最大体重を更新！') return false;
+    T.swap({ weightData: [], bodyData: { goal: 'cut' } });
+    if (T.weightRecordTitle(70, iso(0)) !== null) return false; /* 初回は出さない */
     T.swap({ mealStore: { presets: [], recipes: [], days: d3 }, weightData: w3, bodyData: {} });
     const h3 = T.graphPageHtml();
     return h3.includes('摂取kcal（日別）') && h3.includes('まだ出せません');
