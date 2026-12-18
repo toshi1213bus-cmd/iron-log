@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v429';
+const APP_VER = 'v430';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 22737, hash: 'e274d38f6c28' },
   { name: 'app-core.js', size: 111226, hash: 'a20d2d067abf' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras.js', size: 694564, hash: 'dbbb20cc78c4' },
-  { name: 'theme.css', size: 220566, hash: 'f199e9bd93f2' },
+  { name: 'extras.js', size: 694590, hash: 'ed13269eab56' },
+  { name: 'theme.css', size: 220624, hash: 'd09d3a3f4f02' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: '8010d8f10fd6' }
+  { name: 'sw.js', size: 7799, hash: 'eaa650ecebd2' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -2214,7 +2214,8 @@ async function main() {
     if (!h.includes('食べた分 平均2,400') || !h.includes('体から 770') || !h.includes('約3,170kcal')) return false;
     if (h.includes('実TDEEの内訳') || h.includes('摂取平均の位置')) return false; /* 見出し廃止（v429） */
     if (!h.includes('信頼度の内訳') || !h.includes('食事カバー') || !h.includes('記録がそろうほど')) return false;
-    if (!h.includes('摂取平均の位置') || !h.includes('目標と維持カロリーの間で')) return false;
+    if (!h.includes('目標と維持カロリーの間で')) return false;
+    if (!h.includes('記録28日間・食事28日／体重28件')) return false; /* 見出し隣のサマリー（v430） */
     if (!(h.indexOf('信頼度の内訳') < h.indexOf('体重の傾き') &&
           h.indexOf('体重の傾き') < h.indexOf('約3,170kcal') &&
           h.indexOf('約3,170kcal') < h.indexOf('目標と維持カロリーの間で') &&
@@ -2225,7 +2226,7 @@ async function main() {
     T.swap({ mealStore: { presets: [], recipes: [], days: d2 }, weightData: w2,
       bodyData: { heightCm: 170, age: 35, sex: 'm', goal: 'bulk', life: 'mid', kcalManual: 3000, targetKg: 75 } });
     const h2 = T.graphPageHtml();
-    if (!h2.includes('実TDEE 約2,620') || !h2.includes('体へ 380') || !h2.includes('の内訳です')) return false;
+    if (!h2.includes('実TDEE 約2,620') || !h2.includes('体へ 380') || !h2.includes('約2,620kcal')) return false;
     /* 未判定：点と棒は出て、内訳は不足分の案内 */
     const d3 = {}, w3 = [];
     for (let i = 0; i < 5; i++) { w3.push({ d: iso(-5 + i), kg: 70 }); d3[iso(-5 + i)] = [{ items: [{ kcal: 2000 }] }]; }

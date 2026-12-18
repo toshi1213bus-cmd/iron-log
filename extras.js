@@ -6697,15 +6697,15 @@ function graphPageHtml() {
   const bc = bodyCalc();
   const f1 = x => Math.round(x * 10) / 10;
   const dayNo = ds => { const p = ds.split('-').map(Number); return Date.UTC(p[0], p[1] - 1, p[2]) / 86400000; };
-  let h = '<div class="dt-head"><div class="dt-ttl"><span class="gd-ttl">体重・摂取kcal推移</span></div>' +
-    '<button type="button" class="dt-x" data-graph="close" aria-label="閉じる">✕</button></div><div class="dt-body gd-body">';
   const hasMeal = r.dayMeals.some(dm => dm.kcal !== null);
+  const sub = (r.points.length || hasMeal)
+    ? '<span class="gd-sub">記録' + r.periodDays + '日間・食事' + (r.mealN + r.lowN) + '日／体重' + r.weightN + '件' +
+      (r.ok ? '・信頼度 ' + r.conf + (r.conf === '低' ? '（参考値）' : '') : '') + '</span>' : '';
+  let h = '<div class="dt-head"><div class="dt-ttl gd-head"><span class="gd-ttl">体重・摂取kcal推移</span>' + sub + '</div>' +
+    '<button type="button" class="dt-x" data-graph="close" aria-label="閉じる">✕</button></div><div class="dt-body gd-body">';
   if (!r.points.length && !hasMeal) {
     return h + '<div class="ai-card"><div class="ai-line"><span>体重・食事の記録がまだありません。記録が入ると、ここに傾きと内訳が出ます。</span></div></div></div>';
   }
-  h += '<div class="gd-sub">' + fmtD(r.start) + '〜' + fmtD(r.end) + '（' + r.periodDays + '日）・食事' +
-    (r.mealN + r.lowN) + '日／体重' + r.weightN + '件' +
-    (r.ok ? '・信頼度 ' + r.conf + (r.conf === '低' ? '（参考値）' : '') : '') + '</div>';
 
   /* 1. 実TDEEの内訳バー：向きで足し算・引き算を切り替える */
   let secBreak = '';
@@ -7611,7 +7611,7 @@ async function exportCsv(kind) {
 window.exportCsv = exportCsv;
 
 window.PPLTest = {
-  version: 'extras v118',
+  version: 'extras v119',
   csvRows: csvRows, csvTextOf: csvTextOf, csvFileName: csvFileName, /* 診断用：CSV出力（v408） */
   dstr: dstr, fmtD: fmtD, trendOf: trendOf, seriesAll: seriesAll, maxWeightOf: maxWeightOf,
   volByDay: volByDay, trainIn: trainIn, cardioIn: cardioIn, cardioKcalPerMin: cardioKcalPerMin,
