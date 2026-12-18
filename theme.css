@@ -407,7 +407,7 @@ body .hub-ent .ex-toggle-icon.is-open { margin-bottom: -2px; }
 .hm-medal { flex: none; display: flex; flex-direction: column; align-items: center; gap: 1px; animation: medalFloat 3s ease-in-out infinite; }
 @keyframes medalFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
 /* 一枚絵の上の文字：柔らかい影で浮かせる（アート上のテキスト範囲のみ。金ボタン系は除外） */
-#tabContentHome, #tabContentWorkout, #tabContentCardio, #tabContentSettings, #topPage, .full-page, #aiPage, #bodyPage, #achPage, #exDetail, #menuEditor, #daySheet, #mealHomeTab, #mealSuppTab, #mealSumTab { text-shadow: 0 1px 3px rgba(0,0,0,.55), 0 0 8px rgba(0,0,0,.30); }
+#tabContentHome, #tabContentWorkout, #tabContentCardio, #tabContentSettings, #topPage, .full-page, #aiPage, #bodyPage, #achPage, #exDetail, #menuEditor, #daySheet, #mealHomeTab, #mealSuppTab, #mealSumTab, #graphPage { text-shadow: 0 1px 3px rgba(0,0,0,.55), 0 0 8px rgba(0,0,0,.30); }
 .ai-conf-b, .goal-chip { text-shadow: none; }
 .hm-word { font-size: 12px; color: var(--text-3); margin-top: 6px; line-height: 1.6; }
 .hm-word-lb { font-size: 11px; letter-spacing: 0.08em; color: var(--gold); margin-right: 6px; }
@@ -499,7 +499,7 @@ html::-webkit-scrollbar, body::-webkit-scrollbar,
 /* ================= 種目の編集 ================= */
 .ms-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0; }
 .ms-t { flex: none; width: 52px; font-size: 11px; letter-spacing: 0.14em; color: var(--gold); font-weight: 500; }
-#menuEditor, #exDetail, #achPage, #aiPage, #bodyPage { position: fixed; inset: 0; max-width: 28rem; margin: 0 auto; background: var(--bgimg); z-index: 120; display: flex; flex-direction: column; }
+#menuEditor, #exDetail, #achPage, #aiPage, #bodyPage, #graphPage { position: fixed; inset: 0; max-width: 28rem; margin: 0 auto; background: var(--bgimg); z-index: 120; display: flex; flex-direction: column; }
 #menuEditor, #exDetail { background: var(--bgimg-cardio, var(--bgimg)); background-size: cover; background-position: center; } /* トレーニング側の詳細ページは雄叫びゴリラに統一 */
 #editPage { background: var(--bgimg-cardio, var(--bgimg)); background-size: cover; background-position: center; } /* 編集ページも咆哮ゴリラ */
 #editPage #menuEditor { position: static; background: none; z-index: auto; max-width: none; margin: 0; } /* 1ページ化：枠選択の下にそのまま置く */
@@ -1224,8 +1224,8 @@ body:has(#mealPage:not([hidden])) #topNav, body:has(#setPage:not([hidden])) #top
 /* ===== トップの押せる3枠（現在の分割／今日の部位／今日の栄養摂取、v418で金の細線・角10pxに）。
    押した瞬間だけ白い光が枠から強く漏れる（常時は光らせない）。光は枠そのものから出す（v420：別層は実機でずれたため廃止） ===== */
 #topViewSplit, #topToday, #topMeal { position: relative; margin: 12px 8px 0; border: 1px solid var(--gold); border-radius: 10px; background: rgba(var(--bg-rgb), .35); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .12s var(--ease-b), border-color .12s var(--ease-b); } /* 影はアニメーションさせない（v275：大きな影の描き直しが実機でちらつくため） */
-#topViewSplit:active, #topToday:active:not(.no-glow), #topMeal:active, #topViewSplit.top-pressed, #topToday.top-pressed:not(.no-glow), #topMeal.top-pressed { transform: scale(.982); border-color: #fff; box-shadow: 0 0 0 2px rgba(255,255,255,.95), 0 0 30px 10px rgba(255,255,255,.85), 0 0 78px 30px rgba(var(--gold-rgb), .55), inset 0 0 26px rgba(255,240,200,.45); z-index: 2; } /* v420：光は枠自体の影で即時表示（影はアニメーションさせない）。別層は fieldset の基準が端末で違いずれたため廃止 */
-#topViewSplit.top-pressed, #topToday.top-pressed, #topMeal.top-pressed { transition: transform .12s var(--ease-b), border-color .12s var(--ease-b); } /* 遅延230msの間に沈み込みと枠の白化が終わるよう速める。光は即時表示 */
+#topViewSplit:active, #topToday:active:not(.no-glow), #topMeal:active, #topGraph:active, #topViewSplit.top-pressed, #topToday.top-pressed:not(.no-glow), #topMeal.top-pressed, #topGraph.top-pressed { transform: scale(.982); border-color: #fff; box-shadow: 0 0 0 2px rgba(255,255,255,.95), 0 0 30px 10px rgba(255,255,255,.85), 0 0 78px 30px rgba(var(--gold-rgb), .55), inset 0 0 26px rgba(255,240,200,.45); z-index: 2; } /* v420：光は枠自体の影で即時表示（影はアニメーションさせない）。別層は fieldset の基準が端末で違いずれたため廃止 */
+#topViewSplit.top-pressed, #topToday.top-pressed, #topMeal.top-pressed, #topGraph.top-pressed { transition: transform .12s var(--ease-b), border-color .12s var(--ease-b); } /* 遅延230msの間に沈み込みと枠の白化が終わるよう速める。光は即時表示 */
 .top-act { font-size: 12px; font-weight: 500; letter-spacing: .08em; color: var(--text); border-bottom: 1px solid var(--gold-line); padding-bottom: 2px; white-space: nowrap; } /* 右上の動作表示（白文字＋金下線） */
 #topToday { display: block; width: calc(100% - 8px); text-align: left; padding: 8px 9px; color: var(--gold); font: inherit; }
 #topToday .tt-part { font-size: 32px; font-weight: 700; letter-spacing: 0.14em; line-height: 1.2; color: var(--text); white-space: nowrap; } /* 部位名は白＋栄養の合計数字と同じ32px */
@@ -1733,6 +1733,18 @@ body.at-top { overflow: hidden; }
 .rt-basis { flex: none; margin: -12px 0 -2px; padding: 12px 0 2px; background: none; border: none; border-bottom: 1px solid var(--gold-line); font-size: 12px; font-weight: 500; letter-spacing: .08em; color: var(--text); white-space: nowrap; cursor: pointer; }
 .rt-basis-h { font-size: 14px; font-weight: 500; color: var(--fuji); letter-spacing: .14em; margin-bottom: 12px; }
 .rt-basis-line { font-size: 14px; font-weight: 500; color: var(--text); line-height: 1.6; }
+/* グラフ詳細ページ（v427）：見出し藤紫14px・本文14px・補助11px。内訳バーは白と金のグラデーション */
+.gd-ttl { font-size: 14px; letter-spacing: .14em; font-weight: 500; color: var(--fuji); }
+.gd-body { padding-left: 16px; padding-right: 16px; }
+.gd-sub { font-size: 11px; letter-spacing: .08em; color: var(--muted); font-weight: 500; padding: 8px 0 2px; }
+.gd-h { font-size: 14px; letter-spacing: .14em; font-weight: 500; color: var(--fuji); margin: 16px 0 6px; }
+.gd-note { font-size: 11px; letter-spacing: .02em; color: var(--muted); font-weight: 500; line-height: 1.6; margin-top: 4px; }
+.gd-bar { display: flex; height: 28px; border-radius: 6px; overflow: hidden; margin-top: 8px; }
+.gd-seg { display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 500; letter-spacing: .02em; color: #111; white-space: nowrap; overflow: hidden; min-width: 0; }
+.gd-seg-w { background: linear-gradient(180deg, #ffffff, #9aa0a6); }
+.gd-seg-g { background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); }
+.gd-total { font-size: 14px; font-weight: 500; color: var(--text); line-height: 1.6; margin-top: 8px; }
+.gd-total b { color: var(--gold); }
 .rt-basis-box .modal-actions { margin-top: 18px; }
 .rt-subrow { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .rt-prop { flex: none; font-size: 14px; color: var(--text); white-space: nowrap; }

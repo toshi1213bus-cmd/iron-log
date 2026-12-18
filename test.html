@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v426';
+const APP_VER = 'v427';
 const EXPECTED_FILES = [
-  { name: 'index.html', size: 22581, hash: '2d88156eb8e1' },
+  { name: 'index.html', size: 22737, hash: 'e274d38f6c28' },
   { name: 'app-core.js', size: 111226, hash: 'a20d2d067abf' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras.js', size: 681830, hash: '1d7d5c9947fe' },
-  { name: 'theme.css', size: 217949, hash: '406465920c05' },
+  { name: 'extras.js', size: 691310, hash: '653ec9fc6f16' },
+  { name: 'theme.css', size: 219252, hash: '82fcc69ef411' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: 'c30dd64162e0' }
+  { name: 'sw.js', size: 7799, hash: '30f090a869cc' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -2198,6 +2198,33 @@ async function main() {
     w3.push({ d: iso(-43), kg: 90 }); d3[iso(-43)] = [{ items: [{ kcal: 5000 }] }];
     const r3 = T.realTdeeCalc(iso(-1), d3, w3, null);
     return r3.ok && r3.start === iso(-42) && r3.weightN === 42 && r3.mealN === 42 && r3.tdee === 2400;
+  });
+  test('グラフ詳細ページ（v427）', () => {
+    /* 減量中：傾き線・日別棒・内訳バー（食べた分＋体から）が出る */
+    const days = {}, ws = [];
+    for (let i = 0; i < 28; i++) {
+      ws.push({ d: iso(-28 + i), kg: 80 - 0.1 * i });
+      days[iso(-28 + i)] = [{ items: [{ kcal: i < 2 ? 900 : 2400 }] }];
+    }
+    T.swap({ mealStore: { presets: [], recipes: [], days: days }, weightData: ws,
+      bodyData: { heightCm: 170, age: 35, sex: 'm', goal: 'cut', life: 'mid', kcalManual: 2210, targetKg: 70 } });
+    const h = T.graphPageHtml();
+    if (!h.includes('体重の傾き') || !h.includes('傾き 週−0.7kg')) return false;
+    if (!h.includes('摂取kcal（日別）') || !h.includes('薄い棒は部分記録の疑い')) return false;
+    if (!h.includes('食べた分 平均2,400') || !h.includes('体から 770') || !h.includes('約3,170kcal')) return false;
+    /* 増量中：内訳の向きが切り替わる */
+    const d2 = {}, w2 = [];
+    for (let i = 0; i < 28; i++) { w2.push({ d: iso(-28 + i), kg: 70 + 0.05 * i }); d2[iso(-28 + i)] = [{ items: [{ kcal: 3000 }] }]; }
+    T.swap({ mealStore: { presets: [], recipes: [], days: d2 }, weightData: w2,
+      bodyData: { heightCm: 170, age: 35, sex: 'm', goal: 'bulk', life: 'mid', kcalManual: 3000, targetKg: 75 } });
+    const h2 = T.graphPageHtml();
+    if (!h2.includes('実TDEE 約2,620') || !h2.includes('体へ 380') || !h2.includes('の内訳です')) return false;
+    /* 未判定：点と棒は出て、内訳は不足分の案内 */
+    const d3 = {}, w3 = [];
+    for (let i = 0; i < 5; i++) { w3.push({ d: iso(-5 + i), kg: 70 }); d3[iso(-5 + i)] = [{ items: [{ kcal: 2000 }] }]; }
+    T.swap({ mealStore: { presets: [], recipes: [], days: d3 }, weightData: w3, bodyData: {} });
+    const h3 = T.graphPageHtml();
+    return h3.includes('摂取kcal（日別）') && h3.includes('まだ出せません');
   });
   test('AI分析の身体セクション', () => {
     T.swap({ workouts: fx.workouts, cardios: fx.cardios, dayPplMap: fx.dayPplMap, goalsData: fx.goalsData,
