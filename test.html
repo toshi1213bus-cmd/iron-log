@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v417';
+const APP_VER = 'v418';
 const EXPECTED_FILES = [
-  { name: 'index.html', size: 22657, hash: '4e209f560643' },
+  { name: 'index.html', size: 22899, hash: '12af36b651a3' },
   { name: 'app-core.js', size: 111226, hash: 'a20d2d067abf' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras.js', size: 678609, hash: 'e80b54f6e271' },
-  { name: 'theme.css', size: 210876, hash: '855e91a886cd' },
+  { name: 'extras.js', size: 678978, hash: '9ac9ad08a326' },
+  { name: 'theme.css', size: 212719, hash: '4093f439262d' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: 'aa70dbc58474' }
+  { name: 'sw.js', size: 7799, hash: '2a6b5573775d' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -884,7 +884,7 @@ async function main() {
     const doc = W.document;
     const sec = doc.getElementById('topViewSplit');
     const head = sec ? sec.querySelector('.mh-h').textContent : '';
-    const pick = sec ? sec.querySelector('.vs-head .top-act').textContent : '';
+    const pick = sec ? sec.querySelector('.top-legend .top-act').textContent : '';
     const nameP = sec ? sec.querySelector('.vs-name').textContent : '';
     const noteP = sec ? sec.querySelector('.vs-note').textContent : '';
     const noLine = !sec.querySelector('.vs-line'); /* 回し方は外した（v305） */
@@ -895,7 +895,7 @@ async function main() {
     const todayU = doc.getElementById('topToday').textContent;
     T.setViewSplit('PPL'); T.renderTop();
     const todayBack = doc.getElementById('topToday').textContent;
-    return head === '現在の分割' && pick === '切替 ⇄' && !sec.querySelector('.vs-head button') && nameP === 'PPL' && noteP === '使用中' && noLine &&
+    return head === '現在の分割' && pick === '切替 ⇄' && !sec.querySelector('.top-legend button') && nameP === 'PPL' && noteP === '使用中' && noLine &&
       nameU === 'Upper / Lower' && noteU === '表示中（記録は PPL）' &&
       todayP.includes('PUSH') && todayU.includes('UPPER') && todayP !== todayU && todayBack === todayP;
   });
@@ -916,8 +916,8 @@ async function main() {
     T.setViewSplit('PPL'); T.renderTop();
     return okOpts && okSel && okCur && okCancel && JSON.stringify(dumpStorage()) === before;
   });
-  test('トップ3カード化とゲージ横グラデ', async () => {
-    /* 3セクションとも太い金枠カード（角3px）・右上に動作表示・分割カードタップでダイアログ（光を見せる遅延の後）・
+  test('トップまとまり枠とゲージ横グラデ', async () => {
+    /* 押せる3枠とも金の細線（1px・角10px）で見出しは枠の上辺・操作は見出しの横（v418）・分割カードタップでダイアログ（光を見せる遅延の後）・
        栄養の合計行›は非表示・全ゲージが横グラデーション（90deg）・トップ内ゲージだけ白グラデ。
        実機と手元で computed style の表記が違いうる所は数値化・含み判定にして、失敗時は実測値を出す（v274） */
     const doc = W.document;
@@ -927,16 +927,27 @@ async function main() {
     const cardMeas = cards.map(c => { const cs = W.getComputedStyle(c); const bf = W.getComputedStyle(c, '::before');
       return { bw: cs.borderTopWidth, br: cs.borderRadius, sh: cs.boxShadow, tp: cs.transitionProperty,
         bfOp: bf.opacity, bfSh: bf.boxShadow }; });
-    /* 枠3px・角3pxは端末の倍率で端数表記になりうるため数値で見る。常時無グローは「白い光の影が無い」ことで見る
+    /* 枠1px・角10pxは端末の倍率で端数表記になりうるため数値で見る。常時無グローは「白い光の影が無い」ことで見る
        （box-shadow の表記は環境で 'none' 以外の無効値表記がありうるため決め打ちしない） */
     /* v275：光は ::before 層が持ち opacity だけで出す。常時は層が透明で白い光の影を持ち、
        カード本体は影をアニメーションさせない（transition 対象に box-shadow が無い）ことまで見る */
-    const okCard = cardMeas.every(m => Math.abs(parseFloat(m.bw) - 3) < 0.6 && Math.abs(parseFloat(m.br) - 3) < 0.6 &&
+    const okCard = cardMeas.every(m => Math.abs(parseFloat(m.bw) - 1) < 0.6 && Math.abs(parseFloat(m.br) - 10) < 0.6 &&
       (m.sh === 'none' || !/rgba\(255,\s*255,\s*255/.test(m.sh)) &&
       parseFloat(m.bfOp) === 0 && /rgba\(255,\s*255,\s*255/.test(m.bfSh) &&
       !/(^|,)\s*box-shadow\s*(,|$)/.test(m.tp));
     const acts = cards.map(c => { const a = c.querySelector('.top-act'); return a ? a.textContent.trim() : ''; });
     const okAct = eq(acts, ['切替 ⇄', '開く ›', '開く ›']);
+    /* v418：5まとまり全部が枠（回復量・グラフも金の細線、カレンダー格子だけ白の細線）で、
+       見出しは legend で枠の上辺に乗り、睡眠・疲労はトップに出ない */
+    const frameMeas = ['topRecovery', 'topGraph'].map(id => { const cs = W.getComputedStyle(doc.getElementById(id));
+      return { bw: cs.borderTopWidth, br: cs.borderRadius }; });
+    const calGrid = doc.querySelector('.cal-grid');
+    const calCs = calGrid ? W.getComputedStyle(calGrid) : null;
+    const legends = Array.from(doc.querySelectorAll('#topPage .top-legend')).map(l => l.textContent.trim());
+    const okFrames = frameMeas.every(m => Math.abs(parseFloat(m.bw) - 1) < 0.6 && Math.abs(parseFloat(m.br) - 10) < 0.6) &&
+      !!calCs && Math.abs(parseFloat(calCs.borderTopWidth) - 1) < 0.6 && Math.abs(parseFloat(calCs.borderRadius) - 10) < 0.6 &&
+      legends.length === 5 && legends[0] === '回復量' && legends[3].includes('体重・摂取kcal推移') &&
+      !doc.getElementById('topPage').textContent.includes('睡眠') && !doc.getElementById('topPage').textContent.includes('疲労');
     const chev = doc.querySelector('#topMeal .ml-chev');
     const chevDisp = chev ? W.getComputedStyle(chev).display : '(なし)';
     const okChev = !chev || chevDisp === 'none';
@@ -964,9 +975,9 @@ async function main() {
       !/rgb\(255,\s*255,\s*255\)/.test(gaugeBgs[0]);
     const okClosed = !doc.getElementById('splitPicker');
     const okNoTtBar = !doc.querySelector('#topToday .tt-bar, #topToday .ml-bar'); /* 今日の部位のゲージは v277 で削除（進捗の文字と朱印だけ） */
-    const ok = okCard && okAct && okChev && glowDuring && okDlg && okGauge && okTopWhite && okClosed && okNoTtBar;
+    const ok = okCard && okAct && okFrames && okChev && glowDuring && okDlg && okGauge && okTopWhite && okClosed && okNoTtBar;
     if (!ok) throw new Error('okCard=' + okCard + ' ' + JSON.stringify(cardMeas) +
-      ' okAct=' + okAct + ' acts=' + JSON.stringify(acts) +
+      ' okAct=' + okAct + ' acts=' + JSON.stringify(acts) + ' okFrames=' + okFrames + ' legends=' + JSON.stringify(legends) +
       ' okChev=' + okChev + ' chev=' + chevDisp +
       ' glowDuring=' + glowDuring + ' glowOp=' + glowOp + ' okDlg=' + okDlg +
       ' okGauge=' + okGauge + ' gauge=' + JSON.stringify(gaugeBgs) +
@@ -2322,10 +2333,11 @@ async function main() {
     const okSections = !doc.getElementById('topCond') && !!rec && !!graph &&
       circs.length === 4 && graph.textContent.includes('体重・摂取kcal推移') &&
       rec.getBoundingClientRect().bottom <= rv.top + 1 && graph.getBoundingClientRect().top >= rv.bottom - 1;
-    /* 左右の端の円が金枠カードの左右端に合っているか（v320） */
+    /* 左右の端の円が回復量枠の内側（枠線＋余白10px）に収まっているか（v418） */
     const cFirst = circs.length ? circs[0].getBoundingClientRect() : null;
     const cLast = circs.length ? circs[circs.length - 1].getBoundingClientRect() : null;
-    const okCircEdges = !!cFirst && Math.abs(cFirst.left - rv.left) <= 1 && Math.abs(cLast.right - rt.right) <= 1;
+    const recRect = rec ? rec.getBoundingClientRect() : null;
+    const okCircEdges = !!cFirst && !!recRect && Math.abs(cFirst.left - (recRect.left + 11)) <= 1 && Math.abs(cLast.right - (recRect.right - 11)) <= 1;
     const nav = doc.getElementById('topNav');
     const kids = Array.from(nav.children);
     const cr = nav.querySelector('.nav-c').getBoundingClientRect();
@@ -2356,7 +2368,7 @@ async function main() {
     const okCal = cal.querySelectorAll('.cal-d').length === 7 && okPart && okStamp;
     const detail = 'duo=' + okDuo + '(dTop' + (rv.top - rt.top).toFixed(1) + '/dH' + (rv.height - rt.height).toFixed(1) + ')' +
       ' sections=' + okSections + '(円' + circs.length + ')' +
-      ' circEdges=' + okCircEdges + (cFirst ? '(左差' + (cFirst.left - rv.left).toFixed(1) + '/右差' + (cLast.right - rt.right).toFixed(1) + ')' : '') +
+      ' circEdges=' + okCircEdges + (cFirst && recRect ? '(左差' + (cFirst.left - recRect.left - 11).toFixed(1) + '/右差' + (cLast.right - recRect.right + 11).toFixed(1) + ')' : '') +
       ' nav=' + okNav + '(子' + kids.length + '/中心差' + (((cr.left + cr.right) / 2) - centerX).toFixed(1) + ')' +
       ' cal=' + okCal + '(マス' + cal.querySelectorAll('.cal-d').length + '/部位名' + okPart + '/スタンプ' + okStamp + ')';
     T.swap(fx); T.renderTop(); T.renderCalendar();
@@ -3369,14 +3381,14 @@ async function main() {
     }
   });
 
-  /* ===== 今日の部位カード上固定（v383） ===== */
+  /* ===== 今日の部位の見出し上固定（v383→v418で legend 化） ===== */
   test('今日の部位の見出しは進捗が消えても下がらず左カードと揃う', () => {
     const doc = W.document;
     const top = doc.getElementById('topToday');
     const cs = W.getComputedStyle(top);
-    const okStyle = cs.display === 'flex' && cs.flexDirection === 'column' && cs.justifyContent.includes('start'); /* Chromeは計算値がflow-startになる */
+    const okStyle = cs.display === 'block' && top.tagName === 'FIELDSET' && !!top.querySelector(':scope > legend.top-legend'); /* v418：見出しは legend で枠の上辺に固定 */
     const headDiff = () => {
-      const vsH = doc.querySelector('#topViewSplit .vs-head .mh-h');
+      const vsH = doc.querySelector('#topViewSplit .top-legend .mh-h');
       const ttH = top.querySelector('.tt-h');
       return (vsH && ttH) ? Math.abs(ttH.getBoundingClientRect().top - vsH.getBoundingClientRect().top) : 999;
     };
@@ -3413,7 +3425,7 @@ async function main() {
     return ok;
   });
 
-  test('角は保存ボタンに統一（下バーだけ今の丸さ）', () => {
+  test('角は保存ボタンに統一（下バーとトップ枠だけ例外）', () => {
     const doc = W.document;
     const probe = doc.createElement('div');
     probe.innerHTML = '<div class="modal-box"></div><div class="sheet-box"></div><span class="hiit-chip">x</span><span class="smi-chip">y</span><span class="mc-n">1</span><input class="ml-namein">';
@@ -3424,7 +3436,7 @@ async function main() {
     const nav = doc.getElementById('topNav');
     const ok = all3(probe.querySelector('.modal-box')) && all3(probe.querySelector('.hiit-chip'))
       && all3(probe.querySelector('.smi-chip')) && all3(probe.querySelector('.mc-n')) && all3(probe.querySelector('.ml-namein'))
-      && all3(doc.getElementById('topToday')) && all3(doc.getElementById('exerciseName'))
+      && rad(doc.getElementById('topToday')).every(v => v === '10px') && all3(doc.getElementById('exerciseName')) /* トップ枠は角10px（v418） */
       && sheet[0] === '3px' && sheet[1] === '3px' && sheet[2] === '0px' && sheet[3] === '0px'
       && rad(nav).every(v => v === '24px');
     probe.remove();

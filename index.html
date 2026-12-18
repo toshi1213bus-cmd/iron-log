@@ -25,13 +25,14 @@
 <div id="topPage">
   <div id="topStart"></div> <!-- 初回案内カード（v385：記録ゼロの間だけ extras.js が描画） -->
   <div id="calendarCard" class="bg-gray-800 border border-gray-700 rounded-2xl p-3.5"></div>
-  <div id="topRecovery"></div> <!-- 回復量の円グラフ＋睡眠平均・疲労（v319でトップへ移設） -->
+  <div id="topStockWarn"></div> <!-- サプリ残量の警告（v418：回復量の枠の外・上） -->
+  <fieldset id="topRecovery"></fieldset> <!-- 回復量の円グラフ（v418：見出しは枠の上辺の legend） -->
   <div class="top-duo">
-    <div id="topViewSplit" role="button" tabindex="0" aria-label="表示する分割を切り替える" onclick="topCardGo('split',event)" onkeydown="topCardGo('split',event)"></div> <!-- 表示する分割の切り替え（見るだけ。記録は使う分割で行う）。カード全体タップで選択ダイアログ -->
-    <button type="button" id="topToday" onclick="topCardGo('today',event)"></button>
+    <fieldset id="topViewSplit" role="button" tabindex="0" aria-label="表示する分割を切り替える" onclick="topCardGo('split',event)" onkeydown="topCardGo('split',event)"></fieldset> <!-- 表示する分割の切り替え（見るだけ。記録は使う分割で行う）。カード全体タップで選択ダイアログ -->
+    <fieldset id="topToday" role="button" tabindex="0" aria-label="トレーニングページを開く" onclick="topCardGo('today',event)" onkeydown="topCardGo('today',event)"></fieldset>
   </div>
-  <div id="topGraph"></div> <!-- 体重・摂取kcal推移（v319でトップへ移設・圧縮） -->
-  <div id="topMeal" role="button" tabindex="0" aria-label="食事ページを開く" onclick="topCardGo('meal',event)" onkeydown="topCardGo('meal',event)"></div>
+  <fieldset id="topGraph"></fieldset> <!-- 体重・摂取kcal推移（v319でトップへ移設・圧縮） -->
+  <fieldset id="topMeal" role="button" tabindex="0" aria-label="食事ページを開く" onclick="topCardGo('meal',event)" onkeydown="topCardGo('meal',event)"></fieldset>
 </div>
 
 <!-- トップ用下固定バー（筋トレ側の下タブと同じ形） -->

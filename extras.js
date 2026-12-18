@@ -369,7 +369,7 @@ const HELP_PAGES = {
   top: { title: 'トップ・カレンダー', sections: [
     ['できること', 'カレンダー、回復量、今日の部位、体重・摂取kcalの推移、今日の栄養を1画面で確認できます。'],
     ['操作方法', '日付をタップすると、その日の記録の確認・修正・削除・追加ができます。年月をタップすると1週間表示と月表示が切り替わります。現在の分割は「見る分割」で、記録は使う分割で行います。『今日の部位』カードの『休息日』を押すと、今日を休息日として記録できます。休息日にしても部位は進まず、次回も同じ部位から始まります。もう一度押すと取り消せます。過去の日は、カレンダーで日付をタップして休息日にできます。カレンダーの『休』は休息日の印です。日付をタップした画面の見出しにある『チートデイ』を押すと、その日をチートデイとして記録できます。カレンダーではマス全体の赤い☓で示します（凡例には並べていません）。トレーニングやHIITの記録がある日は休息日にできません。有酸素だけの日は休息日にできます。'],
-    ['数字の見方', '回復量は、前回その部位を鍛えた日からの経過時間と、部位ごとの目安時間から出した割合です。睡眠と疲労感は表示だけで、回復量の計算には入っていません。実TDEEは昨日までの28日の食事と体重の記録から逆算した目安で、記録のない日は平均に入れません。実TDEEの「根拠」の中から、計算の起点を区切り直すこともできます。目標カロリーとはまだ連動していません。'],
+    ['数字の見方', '回復量は、前回その部位を鍛えた日からの経過時間と、部位ごとの目安時間から出した割合です。睡眠と疲労感は記録だけして、回復量の計算にはまだ入っていません。実TDEEは昨日までの28日の食事と体重の記録から逆算した目安で、記録のない日は平均に入れません。実TDEEの「根拠」の中から、計算の起点を区切り直すこともできます。目標カロリーとはまだ連動していません。'],
     ['注意', '記録は端末の中だけに保存されます。機種変更やブラウザのデータ削除に備えて、設定からJSONバックアップを残してください。'],
     ['下のアイコン', '分析／プロフィール／カレンダー（トップ）／設定。']
   ] },
@@ -400,7 +400,7 @@ const HELP_PAGES = {
   mealHome: { title: '食事HOME・入力ハブ', sections: [
     ['できること', '体重・睡眠・疲労感の入力と、食事／サプリのセット記録、マイレシピの記録ができます。'],
     ['操作方法', '体重と睡眠は数字を入れて「記録」を押します。日付は矢印で前後に動かせます。食事セット／サプリセットは「記録」で今日の分として記録できます。マイレシピは「記録」を押すと開くので、食べた量をグラムで入れて記録します。'],
-    ['数字の見方', '睡眠と疲労感はトップに表示されますが、回復量の計算にはまだ入っていません。'],
+    ['数字の見方', '睡眠と疲労感は記録だけして、回復量の計算にはまだ入っていません。'],
     ['注意', 'セットの登録・編集は、食事／サプリページ上部の「セット登録」から、マイレシピの登録・編集は食事ページ上部の「マイレシピ」から行います。']
   ] },
   meals: { title: '食事記録', sections: [
@@ -1970,7 +1970,14 @@ window.topCardGo = function (kind, ev) {
     else enterMealMode();
   }, 230);
 };
-/* サプリ残量の警告（旧・体重/睡眠/疲労度カードの最上段。v319でカード廃止に伴い回復量の上へ） */
+/* トップの枠見出し（v418）：fieldset の legend を枠の上辺の真ん中に食い込ませる原生の切り方。
+   背景色の patch で枠線を隠さないので、背景の上でも継ぎ目が出ない。
+   操作（切替・休息日・開く・週送り）は見出しの横に並べる。legend は fieldset の最初の子でないと効かない */
+function topLegendHtml(title, actsHtml, titleCls) {
+  return '<legend class="top-legend"><span class="' + (titleCls || 'mh-h') + '">' + title + '</span>' + (actsHtml || '') + '</legend>';
+}
+/* サプリ残量の警告（旧・体重/睡眠/疲労度カードの最上段。v319でカード廃止に伴い回復量の上へ。
+   v418で回復量が枠になったため、警告は枠の外・上（#topStockWarn）に出す） */
 function stockWarnHtml() {
   const warns = [];
   if (typeof stockStore !== 'undefined' && Array.isArray(stockStore)) {
@@ -1983,20 +1990,17 @@ function stockWarnHtml() {
   }
   return warns.length ? '<div class="tc-warn">' + warns.join('・') + '</div>' : '';
 }
-/* トップの回復量セクション（v319）：見出し右に睡眠平均・疲労。円グラフは recoveryHtml */
+/* トップの回復量セクション（v319、v418で枠＋legend見出し）：睡眠・疲労の表示は v418 で外した
+   （記録・保存はそのまま。年明けの分析用）。円グラフは recoveryHtml */
 function topRecoveryHtml() {
-  const st = mhStats(mhDays());
-  const sTxt = st.s === null ? '睡眠 未記録' : '睡眠 平均 ' + String(Math.round(st.s * 10) / 10) + '時間';
-  const lf = fatigueData.length ? fatigueData[fatigueData.length - 1] : null;
-  const fTxt = lf ? '疲労 ' + (['なし', '少し', '強い'][lf.f] || '') : '疲労 未記録';
-  return stockWarnHtml() + '<div class="mh-hrow top-sec-hrow"><div class="mh-h mh-h14">回復量</div>' +
-    '<div class="top-sec-sub">' + sTxt + '・' + fTxt + '</div></div>' + viewNoteHtml() + recoveryHtml();
+  return topLegendHtml('回復量') + viewNoteHtml() + recoveryHtml();
 }
-/* トップの体重・摂取kcal推移セクション（v319）：平均kcalと凡例を同じ行に */
+/* トップの体重・摂取kcal推移セクション（v319、v418で枠＋legend見出しに週送りを添える）：
+   平均kcalと凡例を同じ行に */
 function topGraphHtml() {
   const st = mhStats(mhDays()), pv = mhStats(mhPrevDays());
   const kStat = st.k === null ? '<span></span>' : '<span class="combo-stat">平均 ' + nf(st.k) + 'kcal' + mhDiff(st.k, pv.k, v => Math.round(v)) + '</span>';
-  return '<div class="mh-hrow top-sec-hrow"><div class="mh-h mh-h14">体重・摂取kcal推移</div><div class="mh-spans">' + mhPagerBtns() + '</div></div>' +
+  return topLegendHtml('体重・摂取kcal推移', '<span class="mh-spans">' + mhPagerBtns() + '</span>') +
     '<div class="combo-stats">' + kStat + comboLegendHtml() + '</div>' + comboGraphHtml();
 }
 /* 初回案内カード（v385）：トレ・有酸素・食事・体重の記録が全部ゼロの間だけトップ最上部に出す。
@@ -2060,13 +2064,15 @@ function renderTop() {
      全部完了したら進捗は消えて、同じ場所に完遂朱印が出る。
      メニューが空の時の入力の案内は、部位名と説明文の長さで横に付いたり折り返したりしないよう、
      どの分割でも必ず部位＋説明の下の行（グリッドの3行目）に置く */
-  sub.innerHTML = '<span class="tt-grid"><span class="tt-head"><span class="tt-h">今日の部位</span>' + restHtml + '<span class="top-act tt-act">開く ›</span></span>' +
+  sub.innerHTML = topLegendHtml('今日の部位', restHtml + '<span class="top-act tt-act">開く ›</span>', 'tt-h') + '<span class="tt-grid">' +
     arrowHtml(-1, 'tt-arrow-prev', '前の部位へ', '‹') +
     '<span class="tt-main"><span class="tt-part">' + (restToday ? '休息日' : (viewDef().labels && viewDef().labels[type] || dayLabelBr(type))) + '</span><span class="tt-sub">' + (restToday ? '次は' + (viewDef().labels && viewDef().labels[type] || dayLabel(type)) : (TT_SUB[type] || '')) + '</span>' +
     (names.length && !allDone && !restToday ? '<span class="tt-prog">' + doneN + '/' + names.length + ' 種目完了</span>' : '') + '</span>' +
     (allDone && !restToday ? TT_MEDAL_HTML : '') +
     arrowHtml(1, 'tt-arrow-next', '次の部位へ', '›') +
     (names.length || restToday ? '' : '<span class="tt-prog tt-prog-empty">種目を入力してください</span>') + '</span>';
+  const sw = document.getElementById('topStockWarn');
+  if (sw) sw.innerHTML = stockWarnHtml(); /* サプリ残量の警告は回復量の枠の外・上（v418） */
   const tr = document.getElementById('topRecovery');
   if (tr) tr.innerHTML = topRecoveryHtml();
   const tg = document.getElementById('topGraph');
@@ -2074,7 +2080,7 @@ function renderTop() {
   const pb = document.getElementById('topProfBadge');
   if (pb) { const nn = achNewCount(achievements()); pb.textContent = nn > 0 ? '＋' + nn : ''; pb.style.display = nn > 0 ? '' : 'none'; }
   const tm = document.getElementById('topMeal');
-  if (tm) tm.innerHTML = '<div class="mh-headrow"><div class="mh-h">今日の栄養摂取</div><span class="top-act">開く ›</span></div>' + waterHtml() + mealSumHtml(dstr(new Date())) + realTdeeHtml(); /* 水分量はトップへ移動。実TDEEは表示のみ */
+  if (tm) tm.innerHTML = topLegendHtml('今日の栄養摂取', '<span class="top-act">開く ›</span>') + waterHtml() + mealSumHtml(dstr(new Date())) + realTdeeHtml(); /* 水分量はトップへ移動。実TDEEは表示のみ */
   const vs = document.getElementById('topViewSplit');
   if (vs) vs.innerHTML = viewSplitHtml(); /* 見る切り替え（表示だけ。記録・保存には効かない） */
 }
@@ -4586,13 +4592,12 @@ function viewNoteHtml() {
 /* 回し方の並びに出す部位ごとの表示名（定義の daysLine と同じ表記。組み立てた並びが daysLine と一致することを診断で検証する） */
 const DAY_LINE_LABEL = { PUSH: 'PUSH', PULL: 'PULL', LEGS: 'LEGS', OTHER: 'Other', UPPER: 'Upper', LOWER: 'Lower', FULL: 'Full Body', CHEST: 'Chest', BACK: 'Back', LEG: 'Legs', SHOULDER: 'Shoulder & Arms' };
 function daysLineOf(def) { return def.days.map(t => DAY_LINE_LABEL[t] || t).join(' → '); }
-/* トップの「現在の分割」カード：「今日の部位」と同じ体裁（見出し行＋大きい分割名＋薄灰色の回し方）。
+/* トップの「現在の分割」カード：「今日の部位」と同じ体裁（枠の上辺の見出し＋大きい分割名＋注記）。
    カード全体のタップで選択ダイアログを開き、見る分割だけを切り替える（使う分割・保存には効かない） */
 function viewSplitHtml() {
   const vd = viewDef();
   const viewing = viewSplitId !== splitId;
-  return '<div class="vs-head"><div class="mh-h">現在の分割</div>' +
-    '<span class="top-act">切替 ⇄</span></div>' +
+  return topLegendHtml('現在の分割', '<span class="top-act">切替 ⇄</span>') +
     '<div class="vs-main"><span class="vs-name">' + vd.name + '</span></div>' +
     '<div class="vs-note">' + (viewing ? '表示中（記録は ' + splitDef().name + '）' : '使用中') + '</div>';
 }
@@ -7406,7 +7411,7 @@ async function exportCsv(kind) {
 window.exportCsv = exportCsv;
 
 window.PPLTest = {
-  version: 'extras v111',
+  version: 'extras v112',
   csvRows: csvRows, csvTextOf: csvTextOf, csvFileName: csvFileName, /* 診断用：CSV出力（v408） */
   dstr: dstr, fmtD: fmtD, trendOf: trendOf, seriesAll: seriesAll, maxWeightOf: maxWeightOf,
   volByDay: volByDay, trainIn: trainIn, cardioIn: cardioIn, cardioKcalPerMin: cardioKcalPerMin,

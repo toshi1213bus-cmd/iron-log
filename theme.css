@@ -471,7 +471,7 @@ button:not(:disabled):active { transform: scale(.98); }
 .cal-head button { width: 44px; height: 36px; font-size: 22px; line-height: 1; color: var(--gold); }
 .cal-head button:disabled { color: var(--disabled); }
 .cal-title { font-family: var(--num); font-size: 20px; font-weight: 500; letter-spacing: 0.08em; }
-.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; text-align: center; background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); margin: 0 -10px; padding: 0; border: 3px solid var(--gold); border-radius: 3px; overflow: hidden; } /* 外枠は下の3カードと同じ枠線（3px・金・角3px）で、左右端もそろえる（カード余白14pxから10px広げる）。中の格子は1pxの金グラデのまま。列は印に押し広げられないよう均等固定 */
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; text-align: center; background: rgba(236, 232, 221, .35); margin: 0; padding: 0; border: 1px solid rgba(236, 232, 221, .75); border-radius: 10px; overflow: hidden; } /* v418：マス目だけを白の細線で囲む（年月は枠の上・凡例は枠の下）。中の格子線も白系に揃える。列は印に押し広げられないよう均等固定 */
 .cal-w { min-width: 0; font-size: 11px; color: var(--muted); padding: 4px 0 6px; letter-spacing: 0.08em; background: var(--surface); }
 .cal-d { min-width: 0; padding: 5px 0 4px; background: var(--surface); display: flex; flex-direction: column; align-items: center; gap: 3px; font-family: var(--num); font-size: 16px; line-height: 1; }
 .cal-grid > div:not(.cal-d):not(.cal-w) { min-width: 0; background: var(--surface); } /* 月初・月末の空白マス（金が透けて全面金になるのを防ぐ） */
@@ -1221,12 +1221,11 @@ body:has(#mealPage:not([hidden])) #topNav, body:has(#setPage:not([hidden])) #top
       ID付きで書いてある。IDを外さない。 */
 #mealPage .dt-body, #setPage .dt-body, #achPage .dt-body, #bodyPage .dt-body { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
 #calendarCard { border-bottom: none; }
-/* ===== トップの3カード（現在の分割／今日の部位／今日の栄養摂取）：太い金枠（角3px）で「押せる入口」と分かる形に。
-   押した瞬間だけ白い光が枠から強く漏れる（常時は光らせない）。内側の左端・右端は従来の位置（左56px・右388px@412幅）に合わせ、
-   カード化で中身が跳ねないように余白を逆算している ===== */
-#topViewSplit, #topToday, #topMeal { position: relative; margin: 10px 4px 0; border: 3px solid var(--gold); border-radius: 3px; background: rgba(var(--bg-rgb), .35); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .12s var(--ease-b), border-color .12s var(--ease-b); } /* 影はアニメーションさせない（v275：大きな影の描き直しが実機でちらつくため） */
-#topViewSplit::before, #topToday::before, #topMeal::before { content: ''; position: absolute; inset: 0; border-radius: 3px; opacity: 0; pointer-events: none; box-shadow: 0 0 0 2px rgba(255,255,255,.95), 0 0 30px 10px rgba(255,255,255,.85), 0 0 78px 30px rgba(var(--gold-rgb), .55); transition: opacity .14s var(--ease-b); will-change: opacity; } /* 完成した光漏れを最初から用意した層。押下時は opacity だけ動かすので影の描き直しが起きない（v275）。will-change は3枚の小さい層だけに付け、光を事前に描いておくため */
-#topViewSplit::after, #topToday::after, #topMeal::after { content: ''; position: absolute; inset: -5px; border: 2px solid rgba(255,255,255,.95); border-radius: 3px; opacity: 0; filter: blur(5px); transition: opacity .14s var(--ease-b); pointer-events: none; will-change: opacity; } /* ぼかしは静的な層に焼き込み、opacity だけ動かす */
+/* ===== トップの押せる3枠（現在の分割／今日の部位／今日の栄養摂取、v418で金の細線・角10pxに）。
+   押した瞬間だけ白い光が枠から強く漏れる（常時は光らせない）。光の層も角10pxに追随する ===== */
+#topViewSplit, #topToday, #topMeal { position: relative; margin: 12px 8px 0; border: 1px solid var(--gold); border-radius: 10px; background: rgba(var(--bg-rgb), .35); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .12s var(--ease-b), border-color .12s var(--ease-b); } /* 影はアニメーションさせない（v275：大きな影の描き直しが実機でちらつくため） */
+#topViewSplit::before, #topToday::before, #topMeal::before { content: ''; position: absolute; inset: 0; border-radius: 10px; opacity: 0; pointer-events: none; box-shadow: 0 0 0 2px rgba(255,255,255,.95), 0 0 30px 10px rgba(255,255,255,.85), 0 0 78px 30px rgba(var(--gold-rgb), .55); transition: opacity .14s var(--ease-b); will-change: opacity; } /* 完成した光漏れを最初から用意した層。押下時は opacity だけ動かすので影の描き直しが起きない（v275）。will-change は3枚の小さい層だけに付け、光を事前に描いておくため */
+#topViewSplit::after, #topToday::after, #topMeal::after { content: ''; position: absolute; inset: -5px; border: 2px solid rgba(255,255,255,.95); border-radius: 15px; opacity: 0; filter: blur(5px); transition: opacity .14s var(--ease-b); pointer-events: none; will-change: opacity; } /* ぼかしは静的な層に焼き込み、opacity だけ動かす。角は枠10px＋はみ出し5px */
 #topViewSplit:active, #topToday:active:not(.no-glow), #topMeal:active, #topViewSplit.top-pressed, #topToday.top-pressed:not(.no-glow), #topMeal.top-pressed { transform: scale(.982); border-color: #fff; box-shadow: inset 0 0 26px rgba(255,240,200,.45); z-index: 2; } /* 外側グローは ::before 層が持つ。本体は内側の光だけを即時表示（アニメーションなし） */
 #topViewSplit:active::before, #topToday:active:not(.no-glow)::before, #topMeal:active::before, #topViewSplit.top-pressed::before, #topToday.top-pressed:not(.no-glow)::before, #topMeal.top-pressed::before { opacity: 1; }
 #topViewSplit:active::after, #topToday:active:not(.no-glow)::after, #topMeal:active::after, #topViewSplit.top-pressed::after, #topToday.top-pressed:not(.no-glow)::after, #topMeal.top-pressed::after { opacity: 1; }
@@ -1351,16 +1350,12 @@ body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 .ml-top{display:flex; align-items:baseline; gap:10px;} /* 「合計」を数字・kcal/目標と同じラインに */
 .ml-top .ml-kcal{margin-top:0;}
 .ml-chev{margin-left:auto; color:var(--gold); font-size:20px; font-weight:700; line-height:1;}
-#topMeal .mh-headrow{display:flex; align-items:center; justify-content:space-between; margin-left:32px; margin-bottom:6px;} /* 見出しの左端は「今日の部位」の部位名に揃え、右端に「開く ›」 */
-#topMeal .mh-headrow .mh-h{margin-bottom:0;}
 #topMeal .ml-chev{display:none;} /* 合計行の›は見出しの「開く ›」と二重になるのでトップでは消す */
 #topMeal .ml-top{padding-left:32px;} /* 「合計」の行の左端も部位名に揃える（バー・PFC・右端の›はそのまま） */
 #topMeal .ml-note{padding-left:32px;} /* 身体データ未入力時の注記の左端も見出し・合計に揃える */
 /* ===== トップの「現在の分割」カード（見る切り替え。「今日の部位」と同じ体裁：見出し行＋大きい分割名＋薄灰色の回し方。
    カード全体タップで選択ダイアログ。右上は「切替 ⇄」の表示だけ ===== */
 #topViewSplit{padding:8px 9px;} /* 枠・余白は3カード共通ルール */
-#topViewSplit .vs-head{display:flex; align-items:center; justify-content:space-between; margin-left:32px; margin-bottom:6px;} /* 見出しの左端は「今日の部位」の部位名に揃える */
-#topViewSplit .vs-head .mh-h{margin-bottom:0;}
 #topViewSplit .vs-main{display:flex; align-items:baseline; flex-wrap:wrap; column-gap:10px; margin-left:32px;} /* 分割名・回し方の左端も部位名に揃える */
 #topViewSplit .vs-name{font-size:32px; font-weight:700; letter-spacing:.14em; line-height:1.2; color:var(--text); white-space:nowrap;} /* 分割名は「今日の部位」の部位名と同じ大きさ */
 #topViewSplit .vs-line{font-size:13px; color:var(--muted); letter-spacing:.02em; white-space:nowrap;} /* 回し方は部位の説明文と同じ大きさ・色。入りきらない時は丸ごと下の行へ回す */
@@ -1605,7 +1600,6 @@ body input::placeholder, body textarea::placeholder { font-weight: 500 !importan
 .tc-none { color: var(--muted); }
 .top-duo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; margin: 10px 4px 0; align-items: stretch; }
 .top-duo #topViewSplit, .top-duo #topToday { margin: 0; width: auto; }
-.top-duo #topViewSplit .vs-head { margin-left: 0; }
 .top-duo #topViewSplit .vs-main { margin-left: 0; }
 .top-duo #topViewSplit .vs-name { font-size: 22px; letter-spacing: .14em; } /* v390: 最長Upper-Lowerでも138.9px<列146.3pxで入るため見出し型へ。tt-partはShoulder & Armsが列145.7pxを超えるため.06例外 */
 .top-duo #topViewSplit .vs-note { padding: 4px 0 0; font-size: 11px; color: var(--muted); }
@@ -1646,7 +1640,6 @@ body input::placeholder, body textarea::placeholder { font-weight: 500 !importan
 #topMeal .mh-water, #topMeal .ml-slb, #topMeal .ml-kcal { color: var(--text); }
 
 /* ===== 栄養カード左寄せ・実TDEEカード廃止（v308） ===== */
-#topMeal .mh-headrow { margin-left: 0; }
 #topMeal .mh-water { padding-left: 0; font-size: 14px; }
 #topMeal .ml-top { padding-left: 0; }
 #topMeal .ml-note { padding-left: 0; }
@@ -1759,8 +1752,6 @@ body.at-top { overflow: hidden; }
 body.at-top { overflow: visible; padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); } /* 普段は1画面。小さい画面・月表示では自然にスクロール */
 #topRecovery, #topGraph { margin: 6px 4px 0; padding: 0 9px; }
 .top-duo, #topMeal { margin-top: 6px; }
-.top-sec-hrow .mh-h { margin-bottom: 0; }
-.top-sec-sub { font-size: 11px; color: var(--text); white-space: nowrap; }
 .tc-warn { margin-bottom: 4px; }
 /* 回復円：直径64px固定・横1列。左右の端の円は下の金枠カードの左右端に合わせ、内側は等間隔（v320）。
    3個以下（Full Body・Upper-Lower）は中央寄せで、間隔はPPLと同じ約49px（v360） */
@@ -1833,9 +1824,6 @@ body.at-top { overflow: visible; padding-bottom: calc(84px + env(safe-area-inset
 .top-duo { grid-template-columns: minmax(0, .86fr) minmax(0, 1.14fr); } /* 分割0.86：部位1.14（ひでぴ決定）。部位カードの見出し行に「休息日」を入れる分を広げる */
 .top-duo #topViewSplit .vs-note { min-height: 49px; } /* 見るモード注記が折り返しても（2行分を常時確保）カード高さが跳ねない */
 .top-duo #topToday .tt-grid { grid-template-columns: 28px minmax(0, 1fr) 28px; } /* 矢印の列は28px */
-.top-duo #topToday .tt-head { grid-column: 1 / -1; grid-row: 1; display: flex; align-items: center; justify-content: space-between; } /* 見出し行：今日の部位／休息日／開く の左右の空きを均等にする */
-.top-duo #topToday .tt-head .tt-h { margin-bottom: 0; }
-.top-duo #topToday .tt-head .tt-act { grid-column: auto; }
 .top-duo #topToday .tt-rest { position: relative; font-size: 12px; font-weight: 500; letter-spacing: .08em; color: var(--text); border-bottom: 1px solid var(--gold-line); padding-bottom: 2px; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; } /* 白文字＋金下線12px（「開く」と同型） */
 .top-duo #topToday .tt-rest::after { content: ''; position: absolute; inset: -14px -8px; } /* 見た目はそのまま、当たり判定だけ上下に広げる */
 .top-duo #topToday .tt-rest.on { color: var(--gold); border-bottom-color: var(--gold); } /* 記録中は金（選択の色） */
@@ -1961,3 +1949,41 @@ body .p-3\.5 { padding-top: 8px; padding-bottom: 8px; }
 /* 部位ブロック全体タップ（月間だけ。週間はグラフ枠自体が無いので無反応のまま） */
 [data-musrow]:has(> .mus-g) > .mus-hdwrap,
 [data-musgrp]:has(> .mus-g) > .mus-grp-hd { cursor: pointer; }
+
+/* ===== トップをまとまりごとの枠にする（v418）：
+   5まとまり全部に1px細線（金、カレンダー格子だけ白）・角10px・左右余白8px・枠の間12px。
+   見出しは fieldset の legend を枠の上辺の真ん中に食い込ませる原生の切り方で、
+   背景色の patch で枠線を隠さない。操作は見出しの横に並べて中央に置く。
+   分割と部位は横並びの別枠のまま（1枠化は不採用・再提案しない） ===== */
+#calendarCard { margin: 0 8px; padding: 4px 0 2px; border: none; background: transparent; }
+#topPage fieldset { min-width: 0; }
+#topRecovery { margin: 12px 8px 0; padding: 0 10px 4px; border: 1px solid var(--gold); border-radius: 10px; background: rgba(var(--bg-rgb), .35); }
+#topGraph { margin: 12px 8px 0; padding: 2px 10px 6px; border: 1px solid var(--gold); border-radius: 10px; background: rgba(var(--bg-rgb), .35); }
+.top-duo { margin: 12px 8px 0; }
+.top-duo #topViewSplit, .top-duo #topToday { margin: 0; min-height: 124px; box-sizing: border-box; padding-top: 4px; } /* 高さは現行の124px級を維持 */
+#topMeal { margin: 12px 8px 0; padding: 4px 10px; }
+#topViewSplit:focus-visible, #topToday:focus-visible, #topMeal:focus-visible { outline: none; border-color: #fff; } /* 白枠は出さない既存の決まり（v374） */
+.top-legend { margin: 0 auto; padding: 0 6px; white-space: nowrap; line-height: 1.2; }
+.top-legend .mh-h, #topToday .top-legend .tt-h { display: inline; margin: 0; }
+.top-legend .top-act, .top-legend .tt-rest { margin-left: 8px; }
+.top-legend .mh-spans { display: inline-flex; gap: 8px; margin: 0 0 0 8px; vertical-align: middle; }
+#topStockWarn { margin: 12px 8px 0; }
+#topStockWarn:empty { display: none; }
+#topStockWarn:empty + #topRecovery { margin-top: 10px; } /* カレンダーの凡例の下余白2pxと合わせて枠の間12px */
+#topStockWarn .tc-warn { margin: 0; }
+#topRecovery .hm-sub { padding: 0 0 6px !important; } /* 見る分割の注記は枠の中の左端に揃える */
+.rc-circs { margin: 2px 0 0; } /* 円は枠の内側に収める（枠の左右端とは揃えない） */
+#topGraph .combo-stats { margin-top: 0; }
+/* 今日の部位：見出し行が legend へ移った分、部位の行を1行目へ上げる */
+.top-duo #topToday .tt-grid { grid-template-rows: auto auto; }
+.top-duo #topToday .tt-grid .tt-main { grid-row: 1; }
+.top-duo #topToday .tt-arrow-prev, .top-duo #topToday .tt-arrow-next { grid-row: 1; }
+.top-duo #topToday .tt-prog-empty { grid-row: 2; }
+
+.top-duo #topToday { display: block; } /* v418：legend を flex の子にすると見出しが折り返すため block に戻す（見出しは上辺に固定） */
+@media (max-width: 380px) {
+  .top-duo #topViewSplit, .top-duo #topToday { padding-left: 6px; padding-right: 6px; }
+  .top-duo .top-legend { padding: 0 2px; }
+  .top-duo .top-legend .top-act, .top-duo .top-legend .tt-rest { margin-left: 6px; }
+}
+.top-duo #topToday .tt-medal { top: calc(50% - 21px) !important; } /* legend の分、絶対配置の基準が上がるので枠の中央へ戻す */
