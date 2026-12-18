@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v420';
+const APP_VER = 'v421';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 22899, hash: '12af36b651a3' },
   { name: 'app-core.js', size: 111226, hash: 'a20d2d067abf' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
   { name: 'extras.js', size: 678978, hash: '9ac9ad08a326' },
-  { name: 'theme.css', size: 211555, hash: '54792fbc00e9' },
+  { name: 'theme.css', size: 211987, hash: '5f0f50671778' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: 'cd05a3c0df2d' }
+  { name: 'sw.js', size: 7799, hash: '4b51dc374be7' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -1146,14 +1146,14 @@ async function main() {
   });
   test('空メニューは入力の案内になる', () => {
     /* UL のメニューは診断環境では空：トップでは部位＋説明の下の行に、ホームの空カードにも「種目を入力してください」が出る（空の進捗・記録できる旨は出ない）。
-       案内の位置は分割で変わらないよう、部位名の下・左端揃えであることまで実測する */
+       案内の位置は分割で変わらないよう、部位名の下・中央揃え（v421）であることまで実測する */
     const doc = W.document;
     T.setViewSplit('UL'); T.renderTop(); T.renderHome();
     const prog = doc.querySelector('#topToday .tt-prog');
     const part = doc.querySelector('#topToday .tt-part');
     const okTop = !!prog && prog.textContent.includes('種目を入力してください') && prog.classList.contains('tt-prog-empty') &&
       !!part && prog.getBoundingClientRect().top >= part.getBoundingClientRect().bottom - 2 &&
-      Math.abs(prog.getBoundingClientRect().left - part.getBoundingClientRect().left) <= 2;
+      Math.abs((prog.getBoundingClientRect().left + prog.getBoundingClientRect().right) / 2 - (part.getBoundingClientRect().left + part.getBoundingClientRect().right) / 2) <= 2;
     const home = doc.getElementById('tabContentHome');
     const okHome = home.textContent.includes('種目を入力してください') && !home.textContent.includes('そのまま記録できる');
     T.setViewSplit('PPL'); T.renderTop(); T.renderHome();
@@ -2289,15 +2289,15 @@ async function main() {
     const part = top.querySelector('.tt-part');
     const okShow = !!prev && !!next && prev.getAttribute('role') === 'button' && next.getAttribute('role') === 'button' &&
       prev.textContent === '‹' && next.textContent === '›';
-    const nameX = part.getBoundingClientRect().left;
+    const nameX = (part.getBoundingClientRect().left + part.getBoundingClientRect().right) / 2; /* v421：中央寄せなので中心位置で見る */
     T.setViewSplit('UL'); T.renderTop(); /* 見るモード: 矢印は残るが薄表示で効かない */
     const okView = !!top.querySelector('.tt-arrow-prev.tt-arrow-off') && !top.querySelector('.tt-arrow[role="button"]') &&
-      Math.abs(top.querySelector('.tt-part').getBoundingClientRect().left - nameX) <= 1;
+      Math.abs((top.querySelector('.tt-part').getBoundingClientRect().left + top.querySelector('.tt-part').getBoundingClientRect().right) / 2 - nameX) <= 1;
     T.setViewSplit('PPL');
     T.swap({ workouts: [{ id: 'k2', name: 'ベンチプレス', dateStr: iso(0), setList: [{ weight: 60, reps: 10 }] }], cardios: [], dayPplMap: { [iso(0)]: 'PUSH' }, goalsData: {} });
     T.renderTop(); /* 今日記録がある日も矢印は残って薄表示 */
     const okRec = !!top.querySelector('.tt-arrow-next.tt-arrow-off') && !top.querySelector('.tt-arrow[role="button"]') &&
-      Math.abs(top.querySelector('.tt-part').getBoundingClientRect().left - nameX) <= 1;
+      Math.abs((top.querySelector('.tt-part').getBoundingClientRect().left + top.querySelector('.tt-part').getBoundingClientRect().right) / 2 - nameX) <= 1;
     T.swap(fx); T.renderTop();
     return okShow && okView && okRec;
   });

@@ -1983,3 +1983,10 @@ body .p-3\.5 { padding-top: 8px; padding-bottom: 8px; }
   .top-duo .top-legend .top-act, .top-duo .top-legend .tt-rest { margin-left: 6px; }
 }
 .top-duo #topToday .tt-medal { top: calc(50% - 21px) !important; } /* legend の分、絶対配置の基準が上がるので枠の中央へ戻す */
+
+/* v421：分割と部位の文字を枠の縦横真ん中辺りへ（右と下の余白の偏りをなくす） */
+.top-duo #topViewSplit .vs-main { margin-top: 12px; justify-content: center; text-align: center; }
+.top-duo #topViewSplit .vs-note { text-align: center; }
+.top-duo #topToday .tt-grid { margin-top: 12px; }
+.top-duo #topToday .tt-main { text-align: center; }
+.top-duo #topToday .tt-prog-empty { text-align: center; }
