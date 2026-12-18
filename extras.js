@@ -6708,7 +6708,7 @@ function graphPageHtml() {
     (r.ok ? '・信頼度 ' + r.conf + (r.conf === '低' ? '（参考値）' : '') : '') + '</div>';
 
   /* 1. 実TDEEの内訳バー：向きで足し算・引き算を切り替える */
-  let secBreak = '<div class="gd-h">実TDEEの内訳</div>';
+  let secBreak = '';
   if (!r.ok) {
     secBreak += '<div class="ai-card"><div class="ai-line"><span>' +
       (r.outOfRange ? '記録の確認が必要です（数字が通常の範囲を外れています）。'
@@ -6717,18 +6717,16 @@ function graphPageHtml() {
     const body = r.tdee - r.intake; /* 正＝体から出た分、負＝体に付いた分 */
     const seg = (pct, cls, label) => '<div class="gd-seg ' + cls + '" style="width:' + f1(pct) + '%">' + label + '</div>';
     if (body >= 10) {
-      secBreak += '<div class="gd-bar">' + seg(r.intake / r.tdee * 100, 'gd-seg-w', '食べた分 平均' + nf(r.intake)) +
+      secBreak += '<div class="gd-bar gd-bar-cal">' + seg(r.intake / r.tdee * 100, 'gd-seg-w', '食べた分 平均' + nf(r.intake)) +
         seg(body / r.tdee * 100, 'gd-seg-g', '体から ' + nf(body)) + '</div>' +
-        '<div class="gd-total">合わせて <b>約' + nf(r.tdee) + 'kcal</b>（' + nf(r.tdee - r.errKcal) + '〜' + nf(r.tdee + r.errKcal) + 'くらいの幅）</div>';
+        '<div class="gd-total"><b>約' + nf(r.tdee) + 'kcal</b>（' + nf(r.tdee - r.errKcal) + '〜' + nf(r.tdee + r.errKcal) + 'くらいの幅）</div>';
     } else if (body <= -10) {
-      secBreak += '<div class="gd-bar">' + seg(r.tdee / r.intake * 100, 'gd-seg-g', '実TDEE 約' + nf(r.tdee)) +
+      secBreak += '<div class="gd-bar gd-bar-cal">' + seg(r.tdee / r.intake * 100, 'gd-seg-g', '実TDEE 約' + nf(r.tdee)) +
         seg(-body / r.intake * 100, 'gd-seg-w', '体へ ' + nf(-body)) + '</div>' +
-        '<div class="gd-total">食べた分 平均<b>' + nf(r.intake) + 'kcal</b> の内訳です（実TDEEは' +
-        nf(r.tdee - r.errKcal) + '〜' + nf(r.tdee + r.errKcal) + 'くらいの幅）</div>';
+        '<div class="gd-total"><b>約' + nf(r.tdee) + 'kcal</b>（' + nf(r.tdee - r.errKcal) + '〜' + nf(r.tdee + r.errKcal) + 'くらいの幅）</div>';
     } else {
-      secBreak += '<div class="gd-bar">' + seg(100, 'gd-seg-g', '実TDEE 約' + nf(r.tdee)) + '</div>' +
-        '<div class="gd-total">食べた分 平均' + nf(r.intake) + 'kcalとほぼ同じです（' +
-        nf(r.tdee - r.errKcal) + '〜' + nf(r.tdee + r.errKcal) + 'くらいの幅）</div>';
+      secBreak += '<div class="gd-bar gd-bar-cal">' + seg(100, 'gd-seg-g', '実TDEE 約' + nf(r.tdee)) + '</div>' +
+        '<div class="gd-total"><b>約' + nf(r.tdee) + 'kcal</b>（' + nf(r.tdee - r.errKcal) + '〜' + nf(r.tdee + r.errKcal) + 'くらいの幅）</div>';
     }
   }
 
@@ -6822,14 +6820,16 @@ function graphPageHtml() {
     const vs = pts.map(p => p.v), lo = Math.min.apply(null, vs), hi = Math.max.apply(null, vs);
     const pad = Math.max(100, (hi - lo) * 0.25);
     const xOf = v => (v - (lo - pad)) / ((hi + pad) - (lo - pad)) * 100;
-    secPos = '<div class="gd-h">摂取平均の位置</div><div class="gd-scale">' +
-      pts.map(p => '<span class="gd-pt ' + p.cls + '" style="left:' + f1(xOf(p.v)) + '%"><i></i><em>' +
+    const sorted = pts.slice().sort((a, b) => a.v - b.v);
+    sorted.forEach((p, i) => { p.lo = i > 0 && xOf(p.v) - xOf(sorted[i - 1].v) < 20 && !sorted[i - 1].lo; });
+    secPos = '<div class="gd-scale">' +
+      pts.map(p => '<span class="gd-pt ' + p.cls + (p.lo ? ' gd-pt-lo' : '') + '" style="left:' + f1(xOf(p.v)) + '%"><i></i><em>' +
         p.lb + ' ' + nf(p.v) + '</em></span>').join('') + '</div>' +
       '<div class="gd-note">目標と維持カロリーの間で、今の平均がどこにあるかです。</div>';
   }
 
-  /* 並び順（2026-12-19決定）：内訳→信頼度→傾き→進捗→日別棒→位置 */
-  return h + secBreak + secConf + secTrend + secProg + secBars + secPos + '</div>';
+  /* 並び順（2026-12-19決定）：信頼度→傾き→進捗→内訳→位置→日別棒（カロリー情報をまとめる） */
+  return h + secConf + secTrend + secProg + secBreak + secPos + secBars + '</div>';
 }
 /* ===== 自動補正（第2弾）：体重の週平均の動きが目標の想定とずれたら、目標カロリーを少しずつ寄せる。
    「目標通りに食べている」前提の目安補正。1回 ±150kcal まで・週1回まで・累積 ±600kcal まで。
@@ -7611,7 +7611,7 @@ async function exportCsv(kind) {
 window.exportCsv = exportCsv;
 
 window.PPLTest = {
-  version: 'extras v117',
+  version: 'extras v118',
   csvRows: csvRows, csvTextOf: csvTextOf, csvFileName: csvFileName, /* 診断用：CSV出力（v408） */
   dstr: dstr, fmtD: fmtD, trendOf: trendOf, seriesAll: seriesAll, maxWeightOf: maxWeightOf,
   volByDay: volByDay, trainIn: trainIn, cardioIn: cardioIn, cardioKcalPerMin: cardioKcalPerMin,
