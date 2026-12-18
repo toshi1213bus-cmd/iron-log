@@ -61,15 +61,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v424';
+const APP_VER = 'v425';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 22581, hash: '2d88156eb8e1' },
   { name: 'app-core.js', size: 111226, hash: 'a20d2d067abf' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras.js', size: 679648, hash: '32b6eb272150' },
-  { name: 'theme.css', size: 216934, hash: 'd6ee8a954937' },
+  { name: 'extras.js', size: 680285, hash: '9191d9367943' },
+  { name: 'theme.css', size: 217949, hash: '406465920c05' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: '05da68ee7624' }
+  { name: 'sw.js', size: 7799, hash: 'eda430801cea' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -3270,7 +3270,7 @@ async function main() {
     ] }] } };
     T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {}, mealStore: meals, cheatDays: {},
              bodyData: { heightCm: 170, age: 35, sex: 'm', kcalManual: 2300 }, weightData: [{ d: iso(0), kg: 70 }] });
-    const top = T.mealSumHtml(iso(0));
+    const top = T.topNutritionHtml(iso(0));
     const sheet = T.sheetHtml(iso(0));
     const hist = T.mealHistoryHtml();
     const hub = T.hubMealHistoryHtml();
@@ -3279,6 +3279,26 @@ async function main() {
       sheet.includes('F—/C—') && sheet.includes('F・C未入力あり') && !sheet.includes('外食ラーメン（') &&
       hist.includes('F・C未入力あり') && hub.includes('F・C未入力あり') &&
       rows.includes('未入力あり') && !rows.includes('外食ラーメン</span><span class="ml-fa">');
+    T.swap({ ...fx, mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
+    return ok;
+  });
+  test('トップ対比表示（結論は目標までの残り・超過は多い・実TDEE未判定）', () => {
+    /* v425：合計と実TDEEを横並びにし、結論行は目標までの残り。計算は従来のまま */
+    const mk = (todayKcal, past) => {
+      const days = {}, ws = [];
+      if (past) for (let i = 24; i >= 1; i--) { days[iso(-i)] = [{ items: [{ name: 'x', kcal: 2410, p: 150, f: 70, c: 280, g: 0, label: '' }] }]; ws.push({ d: iso(-i), kg: 70 }); }
+      days[iso(0)] = [{ items: [{ name: 'x', kcal: todayKcal, p: 120, f: 50, c: 200, g: 0, label: '' }] }];
+      if (!past) ws.push({ d: iso(0), kg: 70 });
+      T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {}, mealStore: { presets: [], recipes: [], days: days }, cheatDays: {},
+               bodyData: { heightCm: 170, age: 35, sex: 'm', kcalManual: 2210 }, weightData: ws });
+      return T.topNutritionHtml(iso(0));
+    };
+    const under = mk(1800, true), over = mk(2400, true), exact = mk(2210, true), none = mk(1800, false);
+    const ok = under.includes('目標2,210kcalまであと410kcal') && under.includes('約') && under.includes('2,410') &&
+      over.includes('目標2,210kcalより190kcal多い') && !over.includes('あと-') &&
+      exact.includes('目標2,210kcalちょうど') &&
+      none.includes('まだ出せません') && none.includes('食事記録あと') && none.includes('根拠 ›') &&
+      under.includes('tc-grid') && under.includes('信頼度 高');
     T.swap({ ...fx, mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
     return ok;
   });

@@ -1744,6 +1744,16 @@ body.at-top { overflow: hidden; }
 .rt-reset { display: block; margin-top: 8px; padding: 12px 0; background: none; border: none; border-bottom: 1px solid var(--gold-line); font-size: 12px; font-weight: 500; letter-spacing: .08em; color: var(--text); text-align: left; cursor: pointer; }
 .rt-reset:active { border-bottom-color: var(--gold); }
 
+/* トップ対比表示（v425）：合計と実TDEEを等分の2列で横並び（数字はどちらも既存の32px・700）、
+   見出しはどちらも藤紫14px・字間.14em。結論行は14px白で、PFC未入力の赤注記だけ右端。
+   根拠›は既存 .rt-basis の負マージン方式のまま右列見出しの右端に置く */
+.tc-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 12px; margin-top: 4px; }
+.tc-lb { display: flex; align-items: center; justify-content: space-between; min-width: 0; font-size: 14px; font-weight: 500; line-height: 1.2; letter-spacing: .14em; color: var(--fuji); white-space: nowrap; }
+.tc-num { min-width: 0; margin-top: 2px; white-space: nowrap; }
+.tc-num .rt-num { margin-top: 0; }
+.tc-concl { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 2px; font-size: 14px; font-weight: 500; line-height: 1.2; letter-spacing: .02em; color: var(--text); white-space: nowrap; }
+.tc-sub { margin-top: 6px; }
+
 /* ===== トップ再配置（v319）：1週間カレンダー＋回復円＋圧縮グラフ＋下バー保存済み ===== */
 body.at-top { overflow: visible; padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); } /* 普段は1画面。小さい画面・月表示では自然にスクロール */
 #topRecovery, #topGraph { margin: 6px 4px 0; padding: 0 9px; }

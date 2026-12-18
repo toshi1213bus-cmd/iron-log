@@ -1935,16 +1935,53 @@ function onAchClick(e) {
    起動はトップ（カレンダー＋筋トレ・食事・設定の入口）。筋トレ側は今まで通り下タブで動き、
    トップへは下タブの「トップ」で戻る。共通ページは他の全画面ページと同じ履歴レイヤー（戻るで閉じる） */
 let setEl = null, mealEl = null, editEl = null, fitEntered = false;
-function mealSumHtml(d) {
+/* トップの栄養枠の中身（v425で対比表示に）：合計と実TDEEを同じ32pxで横並びにし、
+   結論行は目標までの残り（超過時は「○kcal多い」、赤くしない）。水分行は呼び出し側。
+   実TDEEが出せない時・信頼度が低い時・提案が無い時は従来の文言と扱いのまま。
+   計算は mealDayKcal／mealDayPfc／bodyCalc／realTdeeCalc／tdeeProposal のままで変えない */
+function topNutritionHtml(d) {
   const tk = mealDayKcal(d);
   const s = mealDayPfc(d); /* PFCは入力済み分だけ合計し、未入力は赤注記で示す（v381） */
   const bc = bodyCalc();
+  const r = realTdeeCalc();
+  const prop = r.ok ? tdeeProposal(r, bc) : null;
   const bar = (v, t) => '<div class="ml-bar"><i style="width:' + (t > 0 ? Math.min(100, v / t * 100) : 0) + '%"></i></div>';
   const pf1 = (lb, has, v, t) => '<div class="ml-pf1"><span>' + lb + '</span>' + bar(v, t) + '<b>' + (has ? mlFmt1(v) : '—') + '/' + t + 'g</b></div>';
-  return '<div class="ml-sum"><div class="ml-top"><div class="ml-slb">合計</div><div class="ml-kcal"><b>' + mlFmt(tk) + '</b> kcal' +
-    (bc ? ' <span>/ 目標 ' + mlFmt(bc.kcal) + ' kcal</span>' : '') + pfcNoteHtml(s) + '</div><span class="ml-chev">›</span></div>' + (bc ? bar(tk, bc.kcal) : '') +
-    (bc ? '<div class="ml-pfc1">' + pf1('P', s.hasP, s.p, bc.pG) + pf1('F', s.hasF, s.f, bc.fG) + pf1('C', s.hasC, s.c, bc.cG) + '</div>'
-      : '<div class="ml-note">身体データ（プロフィール内）で体重を入れると、目標と比べて表示します</div>') + '</div>';
+  const diff = bc ? bc.kcal - tk : 0;
+  const concl = !bc ? '' : diff > 0 ? '目標' + mlFmt(bc.kcal) + 'kcalまであと' + mlFmt(diff) + 'kcal'
+    : diff < 0 ? '目標' + mlFmt(bc.kcal) + 'kcalより' + mlFmt(-diff) + 'kcal多い'
+    : '目標' + mlFmt(bc.kcal) + 'kcalちょうど';
+  const propHtml = !prop ? '' : prop.same
+    ? '<span class="rt-prop">今の目標のままでOK</span>'
+    : '<span class="rt-prop">提案 <b>' + nf(prop.proposal) + 'kcal</b></span>';
+  const rightNum = r.ok
+    ? '<div class="rt-num"><span class="rt-approx">約</span> <b>' + nf(r.tdee) + '</b> <span>kcal</span></div>'
+    : '<div class="rt-num rt-none">まだ出せません</div>';
+  const sub = r.ok
+    ? '<div class="rt-sub rt-subrow tc-sub"><span>信頼度 ' + r.conf + (r.conf === '低' ? '（参考値）' : '') +
+      '・食事' + r.mealN + '日／体重' + r.weightN + '件</span>' + propHtml + '</div>'
+    : '<div class="rt-sub tc-sub">' + (r.outOfRange ? '記録の確認が必要です' : r.missing.join('・')) + '</div>';
+  /* 案内は必要な時だけ（v384）：途切れ・古さがある時は区切り直しの場所を教え、
+     区切り直し済みでまだ出せない時はその理由を出す */
+  let note = '';
+  if (r.ok && (r.gap || (r.stale !== null && r.stale >= 7))) {
+    note = '<div class="rt-note">' + (r.gap
+      ? '記録が途切れています。根拠から区切り直せます。'
+      : '記録が古くなっています。根拠から区切り直せます。') + '</div>';
+  } else if (!r.ok && r.from) {
+    note = '<div class="rt-note">' + fmtD(r.from) + 'から区切り直し済みです。記録がそろうとここに出ます。</div>';
+  } else if (!r.ok) {
+    note = '<div class="rt-note">あなたの記録から出すため、昨日までの28日の記録がそろうと、ここに内訳が出ます。</div>';
+  }
+  /* 根拠は出せない時も常に出す（v384）：区切り直し・取り消しの導線を根拠の中に置くため */
+  return '<div class="tc-grid"><div class="tc-lb">合計</div>' +
+    '<div class="tc-lb"><span>実TDEE</span><button type="button" class="rt-basis" onclick="event.stopPropagation();showRealTdeeBasis()">根拠 ›</button></div>' +
+    '<div class="tc-num ml-kcal"><b>' + mlFmt(tk) + '</b> kcal</div>' +
+    '<div class="tc-num">' + rightNum + '</div></div>' +
+    (bc ? '<div class="tc-concl"><span>' + concl + '</span>' + pfcNoteHtml(s, '') + '</div>' + bar(tk, bc.kcal) +
+      '<div class="ml-pfc1">' + pf1('P', s.hasP, s.p, bc.pG) + pf1('F', s.hasF, s.f, bc.fG) + pf1('C', s.hasC, s.c, bc.cG) + '</div>'
+      : '<div class="ml-note">身体データ（プロフィール内）で体重を入れると、目標と比べて表示します' + pfcNoteHtml(s) + '</div>') +
+    sub + note;
 }
 /* 完遂朱印（トップの「今日の部位」へ移動。部位の右に置き、1行目・2行目にまたがる大きさにする。出す条件は今までと同じ「今日のメニューを全完了したときだけ」） */
 const TT_MEDAL_HTML = '<span class="hm-medal tt-medal"><span class="seal" role="img" aria-label="今日のメニュー全完了"></span><span class="hm-medal-lb">完遂</span></span>';
@@ -2083,7 +2120,7 @@ function renderTop() {
   const pb = document.getElementById('topProfBadge');
   if (pb) { const nn = achNewCount(achievements()); pb.textContent = nn > 0 ? '＋' + nn : ''; pb.style.display = nn > 0 ? '' : 'none'; }
   const tm = document.getElementById('topMeal');
-  if (tm) tm.innerHTML = topLegendHtml('今日の栄養摂取', '<span class="top-act">開く ›</span>') + waterHtml() + mealSumHtml(dstr(new Date())) + realTdeeHtml(); /* 水分量はトップへ移動。実TDEEは表示のみ */
+  if (tm) tm.innerHTML = topLegendHtml('今日の栄養摂取', '<span class="top-act">開く ›</span>') + waterHtml() + topNutritionHtml(dstr(new Date())); /* 水分量はトップへ移動。合計と実TDEEは対比表示（v425） */
 }
 function enterTop() {
   calResetWeek(); /* トップを開き直したら必ず1週間表示から（v319） */
@@ -6484,35 +6521,6 @@ window.applyTdeeProposal = function () {
   renderTop();
   alert('目標を' + nf(p.applyKcal) + 'kcalにしました');
 };
-function realTdeeHtml() {
-  const r = realTdeeCalc();
-  const prop = r.ok ? tdeeProposal(r, bodyCalc()) : null;
-  const propHtml = !prop ? '' : prop.same
-    ? '<span class="rt-prop">今の目標のままでOK</span>'
-    : '<span class="rt-prop">提案 <b>' + nf(prop.proposal) + 'kcal</b></span>';
-  const main = r.ok
-    ? '<div class="rt-num"><span class="rt-approx">約</span> <b>' + nf(r.tdee) + '</b> <span>kcal</span></div>' +
-      '<div class="rt-sub rt-subrow"><span>信頼度 ' + r.conf + (r.conf === '低' ? '（参考値）' : '') +
-      '・食事' + r.mealN + '日／体重' + r.weightN + '件</span>' + propHtml + '</div>'
-    : '<div class="rt-num rt-none">まだ出せません</div>' +
-      '<div class="rt-sub">' + (r.outOfRange ? '記録の確認が必要です' : r.missing.join('・')) + '</div>';
-  /* 案内は必要な時だけ（v384）：途切れ・古さがある時は区切り直しの場所を教え、
-     区切り直し済みでまだ出せない時はその理由を出す */
-  let note = '';
-  if (r.ok && (r.gap || (r.stale !== null && r.stale >= 7))) {
-    note = '<div class="rt-note">' + (r.gap
-      ? '記録が途切れています。根拠から区切り直せます。'
-      : '記録が古くなっています。根拠から区切り直せます。') + '</div>';
-  } else if (!r.ok && r.from) {
-    note = '<div class="rt-note">' + fmtD(r.from) + 'から区切り直し済みです。記録がそろうとここに出ます。</div>';
-  } else if (!r.ok) {
-    note = '<div class="rt-note">あなたの記録から出すため、昨日までの28日の記録がそろうと、ここに内訳が出ます。</div>';
-  }
-  /* 根拠は出せない時も常に出す（v384）：区切り直し・取り消しの導線を根拠の中に置くため */
-  const head = '<div class="rt-headrow"><div class="rt-h">実TDEE</div>' +
-    '<button type="button" class="rt-basis" onclick="event.stopPropagation();showRealTdeeBasis()">根拠 ›</button></div>';
-  return '<div class="rt-wrap"><div class="rt-box">' + head + main + '</div>' + note + '</div>';
-}
 /* 実TDEEの根拠（v315、v316で見出しの右へ、v384で出せない時も開けて区切り直しを置く）：
    トップには出さず、見出しの右の「根拠 ›」からいつものダイアログで出す */
 function closeRealTdeeBasis() {
@@ -7411,7 +7419,7 @@ async function exportCsv(kind) {
 window.exportCsv = exportCsv;
 
 window.PPLTest = {
-  version: 'extras v113',
+  version: 'extras v114',
   csvRows: csvRows, csvTextOf: csvTextOf, csvFileName: csvFileName, /* 診断用：CSV出力（v408） */
   dstr: dstr, fmtD: fmtD, trendOf: trendOf, seriesAll: seriesAll, maxWeightOf: maxWeightOf,
   volByDay: volByDay, trainIn: trainIn, cardioIn: cardioIn, cardioKcalPerMin: cardioKcalPerMin,
@@ -7435,7 +7443,7 @@ window.PPLTest = {
   sanitizeHiitDays: (typeof sanitizeHiitDays === 'function') ? sanitizeHiitDays : null,
   sanitizeMeals: (typeof sanitizeMeals === 'function') ? sanitizeMeals : null,
   recipePer100: recipePer100, recipePortionItem: recipePortionItem, recipeParseFinished: recipeParseFinished, recipeItemsComplete: recipeItemsComplete, mealRecipesHtml: mealRecipesHtml, hubRecipesHtml: hubRecipesHtml, /* 診断用：マイレシピタブ化（v401）・一覧で名前と完成重量を保存（v402） */ microHtml: microHtml, setMicroMode: function (m) { miMode = (m === 'avg') ? 'avg' : 'today'; },
-  mealPfcSum: mealPfcSum, mealDayPfc: mealDayPfc, pfcNoteText: pfcNoteText, mealSumHtml: mealSumHtml, mealItemRows: mealItemRows,
+  mealPfcSum: mealPfcSum, mealDayPfc: mealDayPfc, pfcNoteText: pfcNoteText, topNutritionHtml: topNutritionHtml, mealItemRows: mealItemRows,
   mealHistoryHtml: mealHistoryHtml, hubMealHistoryHtml: hubMealHistoryHtml, mealReadFormItem: mealReadFormItem, /* 診断用：PFC未入力（v381） */
   mealItemEditState: function () { return mealItemEdit ? { mode: mealItemEdit.mode, idx: mealItemEdit.idx } : null; }, /* 診断用：品目編集（v382） */
   mealDayKcal: (typeof mealDayKcal === 'function') ? mealDayKcal : null,
@@ -7463,7 +7471,7 @@ window.PPLTest = {
   setViewSplit: function (id) { viewSplitId = SPLITS[id] ? id : 'PPL'; viewTypeSel = null; }, /* 診断用：メモリだけ差し替える（保存はしない） */
   anSummaryHtml: anSummaryHtml, partSetsHtml: partSetsHtml, recoveryHtml: recoveryHtml, renderTop: renderTop, renderCalendar: renderCalendar, renderHome: renderHome, renderMenuSummary: renderMenuSummary,
   applyRename: applyRename, draftInfo: draftInfo, syncWorkoutDraft: syncWorkoutDraft, sanitizeWorkoutDraft: sanitizeWorkoutDraft, clearWorkoutDraft: clearWorkoutDraft, setDraftBaseline: setDraftBaseline, restoreWorkoutDraft: restoreWorkoutDraft, /* 診断用：下書き復元・今日の続き（v414） */
-  bodyCalc: bodyCalc, realTdeeCalc: realTdeeCalc, realTdeeHtml: realTdeeHtml, tdeeProposal: tdeeProposal, weeklyAvgWeight: weeklyAvgWeight, bodyAdjustCalc: bodyAdjustCalc, aiReport: aiReport, aiBody: aiBody, aiConfidence: aiConfidence, gorillaWord: gorillaWord, plateauEx: plateauEx, gorillaHeads: gorillaHeads, trendWord: trendWord, snapData: snapData, buildBackupData: (typeof buildBackupData === 'function') ? buildBackupData : null, usageWarn: usageWarn, KCAL_PER_MIN: typeof KCAL_PER_MIN !== 'undefined' ? KCAL_PER_MIN : null,
+  bodyCalc: bodyCalc, realTdeeCalc: realTdeeCalc, tdeeProposal: tdeeProposal, weeklyAvgWeight: weeklyAvgWeight, bodyAdjustCalc: bodyAdjustCalc, aiReport: aiReport, aiBody: aiBody, aiConfidence: aiConfidence, gorillaWord: gorillaWord, plateauEx: plateauEx, gorillaHeads: gorillaHeads, trendWord: trendWord, snapData: snapData, buildBackupData: (typeof buildBackupData === 'function') ? buildBackupData : null, usageWarn: usageWarn, KCAL_PER_MIN: typeof KCAL_PER_MIN !== 'undefined' ? KCAL_PER_MIN : null,
   sanitizeBody: (typeof sanitizeBody === 'function') ? sanitizeBody : null,
   sanitizeWeightLog: (typeof sanitizeWeightLog === 'function') ? sanitizeWeightLog : null,
   data: function () { return { workouts: workouts, cardios: cardios, dayPplMap: dayPplMap, restDays: restDays, cheatDays: cheatDays, hiitDays: hiitDays, goalsData: goalsData, muscleData: muscleData, bodyData: bodyData, weightData: weightData, sleepData: sleepData }; },
