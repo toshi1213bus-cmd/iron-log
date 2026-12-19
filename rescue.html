@@ -82,11 +82,7 @@
     keys.forEach(function (k) { data[k] = localStorage.getItem(k); });
     var payload = JSON.stringify({ exportedAt: new Date().toISOString(), keys: data });
     var name = 'gorilla_rescue_' + new Date().toISOString().slice(0, 10) + '.json';
-    var file = new File([payload], name, { type: 'application/json' });
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      navigator.share({ files: [file] }).catch(function () {});
-      return;
-    }
+    document.getElementById('dl').textContent = '書き出しています…';
     var url = URL.createObjectURL(new Blob([payload], { type: 'application/json' }));
     var a = document.createElement('a');
     a.href = url; a.download = name;
