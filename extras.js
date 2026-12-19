@@ -6294,7 +6294,7 @@ function loadSnaps() {
   return Array.isArray(s) ? s.filter(x => x && typeof x.date === 'string' && x.data && typeof x.data === 'object') : [];
 }
 function ensureDailySnapshot() {
-  try { if (localStorage.getItem('iron_test_guard')) return; } catch (e) {} /* 診断の退避コピーが残っている間は、ダミー状態の世代を作らない */
+  try { if (localStorage.getItem('iron_test_guard') && sessionStorage.getItem('iron_diag_running') !== '1') return; } catch (e) {} /* 診断中断の退避コピーが残っている間は、ダミー状態の世代を作らない（診断実行中は除く） */
   if (schemaFuture) return; /* 未来版では、未知項目が落ちた状態を世代に残さない */
   try {
     if (!workouts.length && !cardios.length) return; /* 空データの日は世代を作らない */
@@ -7757,7 +7757,7 @@ step(() => { ensureDailySnapshot(); requestPersist(); paintSnapshots(); paintHel
 step(() => fitTimer(true));
 step(() => { if (storageWarn) window.alert('保存データの一部を読み込めませんでした。バックアップから復元してください。', 7000); });
 step(() => { if (schemaWarnMsg) window.alert(schemaWarnMsg, 7000); }); /* 保存形式の警告（未来版／壊れた番号／変換失敗） */
-step(() => { try { if (localStorage.getItem('iron_test_guard')) window.alert('自己診断の退避コピーが残っています。今の記録がダミーデータの可能性があります。記録救出ページ（rescue.html）で控えを書き出してから復旧してください。', 10000); } catch (e) {} }); /* 診断中断の警告 */
+step(() => { try { if (localStorage.getItem('iron_test_guard') && sessionStorage.getItem('iron_diag_running') !== '1') window.alert('自己診断の退避コピーが残っています。今の記録がダミーデータの可能性があります。記録救出ページ（rescue.html）で控えを書き出してから復旧してください。', 10000); } catch (e) {} }); /* 診断中断の警告 */
 })();
 
 /* ================= 食品候補（food試作の検索を食事フォームへ、2026-12-07） =================

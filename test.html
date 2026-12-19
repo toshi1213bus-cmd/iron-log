@@ -71,15 +71,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v439';
+const APP_VER = 'v440';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 22737, hash: 'e274d38f6c28' },
   { name: 'app-core.js', size: 111226, hash: 'a20d2d067abf' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras.js', size: 698475, hash: '865830166346' },
+  { name: 'extras.js', size: 698621, hash: '67448b902572' },
   { name: 'theme.css', size: 220812, hash: '49e3bd07fc91' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: '74ce13a15587' }
+  { name: 'sw.js', size: 7799, hash: 'b66fc8d43ef0' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -148,6 +148,7 @@ async function main() {
   let leftover = null;
   try { leftover = localStorage.getItem(GUARD_KEY); } catch (e) {}
   if (leftover) { showRecovery(leftover); return; }
+  try { sessionStorage.setItem('iron_diag_running', '1'); } catch (e) {} /* 診断実行中の目印（このタブだけ。途中で止まれば消える） */
   frame.src = 'index.html';
   let W = null;
   for (let i = 0; i < 50; i++) {
@@ -3981,7 +3982,9 @@ async function main() {
   test('診断中断の安全装置（退避コピー残存時はスナップショットを作らない／書き戻し検証）', () => {
     if (!localStorage.getItem(GUARD_KEY)) return false; /* 診断中は退避コピーがあるはず */
     const before = localStorage.getItem('simple_snapshots');
+    try { sessionStorage.removeItem('iron_diag_running'); } catch (e) {} /* 診断中断の状態を再現 */
     W.ensureDailySnapshot();
+    try { sessionStorage.setItem('iron_diag_running', '1'); } catch (e) {}
     if (localStorage.getItem('simple_snapshots') !== before) return false;
     const dump = dumpStorage();
     if (!storageMatches(dump)) return false;
@@ -4023,6 +4026,7 @@ async function main() {
       if (storageMatches(backup)) localStorage.removeItem(GUARD_KEY); /* 検証できた場合だけ退避コピーを消す */
       else restoreFailed = true;
     } catch (e) { restoreFailed = true; }
+    try { sessionStorage.removeItem('iron_diag_running'); } catch (e) {}
   }
 
   const pass = results.filter(r => r.ok).length;
