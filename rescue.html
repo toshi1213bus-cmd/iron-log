@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ゴリラフィットネス 記録救出</title>
+<style>
+  body { background:#0a0a0a; color:#fff; font-family:sans-serif; font-size:14px; line-height:1.6; margin:0; padding:16px; }
+  h1 { color:#a59aca; font-size:20px; letter-spacing:.14em; margin:8px 0 6px; }
+  h2 { color:#a59aca; font-size:14px; letter-spacing:.14em; margin:16px 0 6px; }
+  .note { color:#9a9a9a; font-size:11px; }
+  .row { border-bottom:1px solid #333; padding:8px 0; word-break:break-all; }
+  .gold { color:#d4af37; }
+  button { display:block; width:100%; padding:14px; margin:16px 0 8px; background:#111; color:#d4af37;
+           border:1px solid #d4af37; border-radius:6px; font-size:14px; letter-spacing:.2em; }
+</style>
+</head>
+<body>
+<h1>記録救出</h1>
+<div class="note">このページは端末内の控えを読むだけです。記録の書き換え・消去は一切しません。</div>
+<div id="summary"></div>
+<button type="button" id="dl">控えをファイルに書き出す</button>
+<div class="note">書き出したファイルには記録が入っています。ゆちにだけ送ってください。</div>
+<h2>控えの一覧</h2>
+<div id="list"></div>
+<script>
+(function () {
+  'use strict';
+  function parse(raw) { try { return JSON.parse(raw); } catch (e) { return null; } }
+  function datesOf(arr, key) {
+    if (!Array.isArray(arr)) return '';
+    var ds = arr.map(function (x) { return x && x[key]; }).filter(Boolean).sort();
+    return ds.length ? '（' + ds[0] + '〜' + ds[ds.length - 1] + '）' : '';
+  }
+  function countLine(label, v) {
+    if (!v || typeof v !== 'object') return '';
+    var s = '';
+    if (Array.isArray(v.workouts)) s += 'トレ' + v.workouts.length + '件' + datesOf(v.workouts, 'dateStr') + ' ';
+    if (Array.isArray(v.cardios)) s += '有酸素' + v.cardios.length + '件' + datesOf(v.cardios, 'dateStr') + ' ';
+    if (Array.isArray(v.weight)) s += '体重' + v.weight.length + '件' + datesOf(v.weight, 'd') + ' ';
+    if (v.meals && v.meals.days) s += '食事' + Object.keys(v.meals.days).length + '日分 ';
+    return s ? '<div>' + label + '：<span class="gold">' + s + '</span></div>' : '';
+  }
+  function describe(key, raw) {
+    var v = parse(raw), out = '';
+    if (key === 'iron_test_guard' && v && v.data) {
+      out += '<div>診断前の退避コピー（' + String(v.ts || '日時不明').replace('T', ' ').slice(0, 16) + '）</div>';
+      out += countLine('中の筋トレ記録', parse(v.data.simple_workouts) ? { workouts: parse(v.data.simple_workouts) } : null);
+      out += countLine('中の有酸素記録', parse(v.data.simple_cardios) ? { cardios: parse(v.data.simple_cardios) } : null);
+      out += countLine('中の体重記録', parse(v.data.simple_weight) ? { weight: parse(v.data.simple_weight) } : null);
+      var snaps = parse(v.data.simple_snapshots);
+      if (Array.isArray(snaps)) out += '<div>中のスナップショット：<span class="gold">' + snaps.length + '世代</span></div>';
+    } else if (key === 'simple_snapshots' && Array.isArray(v)) {
+      v.forEach(function (s) {
+        if (s && s.data) out += countLine('世代 ' + s.date, s.data);
+      });
+    } else if (Array.isArray(v)) {
+      out += countLine('中身', { workouts: key.indexOf('workouts') >= 0 ? v : undefined,
+                              cardios: key.indexOf('cardios') >= 0 ? v : undefined,
+                              weight: key.indexOf('weight') >= 0 ? v : undefined });
+    } else if (v && typeof v === 'object') {
+      out += countLine('中身', v);
+    }
+    return out;
+  }
+  var keys = [];
+  for (var i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i));
+  keys.sort();
+  var total = 0, html = '';
+  keys.forEach(function (k) {
+    var raw = localStorage.getItem(k) || '';
+    total += raw.length;
+    html += '<div class="row"><div>' + k + ' <span class="note">' + raw.length.toLocaleString() + '文字</span></div>' +
+            describe(k, raw) + '</div>';
+  });
+  document.getElementById('summary').innerHTML =
+    '<div class="row">控えは全部で <span class="gold">' + keys.length + '個</span>、合計 ' +
+    total.toLocaleString() + '文字あります。</div>';
+  document.getElementById('list').innerHTML = html || '<div class="row">控えが見つかりませんでした。</div>';
+  document.getElementById('dl').onclick = function () {
+    var data = {};
+    keys.forEach(function (k) { data[k] = localStorage.getItem(k); });
+    var payload = JSON.stringify({ exportedAt: new Date().toISOString(), keys: data });
+    var name = 'gorilla_rescue_' + new Date().toISOString().slice(0, 10) + '.json';
+    var file = new File([payload], name, { type: 'application/json' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      navigator.share({ files: [file] }).catch(function () {});
+      return;
+    }
+    var url = URL.createObjectURL(new Blob([payload], { type: 'application/json' }));
+    var a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
+  };
+})();
+</script>
+</body>
+</html>
