@@ -1497,8 +1497,8 @@ function achievements() {
 }
 /* 新着メダルの目印：最後にプロフィールを開いた時点の達成数を、数字1個だけ端末内に保存する（バックアップ・スナップショットには入れない） */
 const ACH_SEEN_KEY = 'iron_ach_seen';
-function achSeenGet() { try { const v = localStorage.getItem(ACH_SEEN_KEY); return v === null ? null : (parseInt(v, 10) || 0); } catch (e) { return null; } }
-function achSeenSet(n) { try { localStorage.setItem(ACH_SEEN_KEY, String(n)); } catch (e) {} }
+function achSeenGet() { try { const v = storeGet(ACH_SEEN_KEY); return v === null ? null : (parseInt(v, 10) || 0); } catch (e) { return null; } }
+function achSeenSet(n) { try { storeSet(ACH_SEEN_KEY, String(n)); } catch (e) {} }
 function achGotCount(cats) { let n = 0; cats.forEach(c => c.items.forEach(x => { if (x.got) n++; })); return n; }
 /* 未見の新着数。初回（未保存）は今の数を保存して0。復元などで減っていたら合わせ直す */
 function achNewCount(cats) {
@@ -7209,14 +7209,14 @@ const HIIT_PREP_SEC = 10;
 const HIIT_MOVES_MAX = 8; /* 動きリストの上限（hiitCfg 読み込みより前に置く：読み込み時の検証で使うため） */
 let hiitCfg = { name: 'タバタ', work: 20, rest: 10, rounds: 8, moves: [] };
 try {
-  const sv = JSON.parse(localStorage.getItem('iron_hiit_cfg') || 'null');
+  const sv = JSON.parse(storeGet('iron_hiit_cfg') || 'null');
   if (sv && isFinite(sv.work) && isFinite(sv.rest) && isFinite(sv.rounds)) {
     hiitCfg = { name: typeof sv.name === 'string' ? sv.name : 'カスタム', work: sv.work | 0, rest: sv.rest | 0, rounds: sv.rounds | 0, moves: hiitCleanMoves(sv.moves) };
   }
 } catch (e) {}
 let hiitState = null; /* 実行中：{ cfg, phases, i, endAt, timer, paused, remainMs, totalSec, dateStr, wake } */
 
-function hiitSaveCfg() { try { localStorage.setItem('iron_hiit_cfg', JSON.stringify(hiitCfg)); } catch (e) {} }
+function hiitSaveCfg() { try { storeSet('iron_hiit_cfg', JSON.stringify(hiitCfg)); } catch (e) {} }
 /* 動きリスト：最大8件・各16字・前後空白を除き、空欄は詰める。実行中はラウンドがこのリストを順に繰り返す */
 function hiitCleanMoves(raw) {
   if (!Array.isArray(raw)) return [];
@@ -7667,6 +7667,9 @@ window.PPLTest = {
   volByDay: volByDay, trainIn: trainIn, cardioIn: cardioIn, cardioKcalPerMin: cardioKcalPerMin,
   achievements: achievements, profileStats: profileStats, shareCardData: shareCardData, pickShareCard: pickShareCard, /* 診断用：共有カード（v386） */
   loadSnaps: loadSnaps, ensureDailySnapshot: ensureDailySnapshot,
+  beginVirtual: beginVirtualStore, endVirtual: endVirtualStore, /* 診断用：仮想保存の開始／終了（v441） */
+  setVirtualFail: function (b) { virtualFail = !!b; },
+  store: { get: storeGet, set: storeSet, remove: storeRemove },
   migrateStorage: migrateStorage, schemaState: function () { return { version: SCHEMA_VERSION, future: schemaFuture, warn: schemaWarnMsg }; },
   sanitizeGoals: (typeof sanitizeGoals === 'function') ? sanitizeGoals : null,
   sanitizeMuscle: (typeof sanitizeMuscle === 'function') ? sanitizeMuscle : null,

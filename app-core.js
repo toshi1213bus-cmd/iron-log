@@ -119,24 +119,53 @@ const padClose = () => { if (window.Numpad) window.Numpad.close(); };
 /* ===================== 保存領域（localStorage） ===================== */
 /* 保存キーの名前ルール：既存キー（simple_* / iron_*）は互換のため変更しない。新規キーは simple_ で始め、
    集計対象（extras.js の USAGE_PREFIXES）に入っている接頭辞だけを使う。キャッシュ名は sw.js の ppl-cache-v数字 の形を維持する */
+/* 保存・読み取りの窓口：通常は実localStorage、自己診断中だけメモリ上の仮想保存へ切り替える。
+   診断が途中で止まっても実データに触れないための根本対策（v441）。
+   アプリ内の保存・読み取りは必ずこの窓口を通すこと（直接localStorageを触らない） */
+let virtualStore = null; /* Map。null＝実localStorage */
+let virtualFail = false; /* 容量不足テスト用の失敗注入 */
+function storeGet(key) {
+  if (virtualStore) return virtualStore.has(key) ? virtualStore.get(key) : null;
+  return localStorage.getItem(key);
+}
+function storeSet(key, value) {
+  if (virtualStore) {
+    if (virtualFail) throw new Error('quota');
+    virtualStore.set(key, String(value));
+    return;
+  }
+  localStorage.setItem(key, value);
+}
+function storeRemove(key) {
+  if (virtualStore) { virtualStore.delete(key); return; }
+  localStorage.removeItem(key);
+}
+function beginVirtualStore() {
+  virtualStore = new Map();
+  try {
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); virtualStore.set(k, localStorage.getItem(k)); }
+  } catch (e) {}
+}
+function endVirtualStore() { virtualStore = null; virtualFail = false; }
+
 /* 保存データの読み込み：壊れていても起動できる（壊れた中身は「キー名_broken」に退避） */
 function loadJson(key, fallback) {
   let raw;
-  try { raw = localStorage.getItem(key); } catch (e) { return fallback; } /* 保存領域が使えない環境（プライベートモード等）でも起動できる */
+  try { raw = storeGet(key); } catch (e) { return fallback; } /* 保存領域が使えない環境（プライベートモード等）でも起動できる */
   if (raw === null) return fallback;
   try {
     const v = JSON.parse(raw);
     return v === null ? fallback : v;
   } catch (e) {
     storageWarn = true;
-    try { localStorage.setItem(key + '_broken', raw); } catch (e2) {}
+    try { storeSet(key + '_broken', raw); } catch (e2) {}
     return fallback;
   }
 }
 /* 書き込み。通知は出さず、成否だけ返す（通知は transact がまとめて1回出す） */
 function writeJson(key, value) {
   try {
-    localStorage.setItem(key, JSON.stringify(value));
+    storeSet(key, JSON.stringify(value));
     return true;
   } catch (e) {
     return false;
@@ -144,13 +173,13 @@ function writeJson(key, value) {
 }
 /* 保存領域の生の値の退避／復元。読めなかったときは undefined（復元しない） */
 function readRaw(key) {
-  try { return localStorage.getItem(key); } catch (e) { return undefined; }
+  try { return storeGet(key); } catch (e) { return undefined; }
 }
 function restoreRaw(key, raw) {
   if (raw === undefined) return;
   try {
-    if (raw === null) localStorage.removeItem(key);
-    else localStorage.setItem(key, raw);
+    if (raw === null) storeRemove(key);
+    else storeSet(key, raw);
   } catch (e) {}
 }
 
@@ -188,7 +217,7 @@ function migrateStorage() {
   }
   if (broken) {
     /* 壊れた番号は元の生値を退避してから版1として付け直す（警告が毎回出続けるのを防ぐ） */
-    try { localStorage.setItem(SCHEMA_KEY + '_broken', raw); } catch (e) {}
+    try { storeSet(SCHEMA_KEY + '_broken', raw); } catch (e) {}
     v = 1;
   }
   if (v > SCHEMA_VERSION) {
@@ -629,7 +658,7 @@ function sanitizeStocks(raw, stat) {
 /* 検証で捨てた分があるときの退避：元の中身を「キー名_broken」に残して、起動時の警告を立てる */
 function keepBroken(key, raw) {
   storageWarn = true;
-  try { localStorage.setItem(key + '_broken', JSON.stringify(raw)); } catch (e) {}
+  try { storeSet(key + '_broken', JSON.stringify(raw)); } catch (e) {}
 }
 /* 起動時の読み込み：除外があれば元の中身を「キー名_broken」に退避して警告 */
 function loadChecked(key, sanitizer) {
@@ -914,7 +943,7 @@ function clearWorkoutDraft() {
   draftState = null;
   draftWritten = '';
   draftWarned = false;
-  try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
+  try { storeRemove(DRAFT_KEY); } catch (e) {}
 }
 function writeWorkoutDraft() {
   if (!draftState) return;
@@ -1749,7 +1778,7 @@ async function exportData() {
   /* 注意：共有シートは「ボタンを押した直後」にしか開けないため、saveBackupFile の前に await を置かない */
   const saved = await saveBackupFile(fileName, JSON.stringify(exportObj));
   if (!saved) return; /* 取りやめ・失敗のときは「最終バックアップ日」を更新しない */
-  try { localStorage.setItem('iron_last_backup', new Date().toISOString()); } catch (e) {}
+  try { storeSet('iron_last_backup', new Date().toISOString()); } catch (e) {}
   paintLastBackup();
   if (window.paintDataUsage) window.paintDataUsage(); /* 最終バックアップ日の保存でも使用量が変わる */
 }
@@ -1759,7 +1788,7 @@ function paintLastBackup() {
   const el = document.getElementById('lastBackupInfo');
   if (!el) return;
   let iso = null;
-  try { iso = localStorage.getItem('iron_last_backup'); } catch (e) {}
+  try { iso = storeGet('iron_last_backup'); } catch (e) {}
   if (!iso) {
     el.textContent = '最終バックアップ：まだありません。記録を守るため、JSON出力をおすすめします。';
     el.style.color = '#f87171';

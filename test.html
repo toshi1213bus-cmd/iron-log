@@ -71,15 +71,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v440';
+const APP_VER = 'v441';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 22737, hash: 'e274d38f6c28' },
-  { name: 'app-core.js', size: 111226, hash: 'a20d2d067abf' },
+  { name: 'app-core.js', size: 112326, hash: 'ebc4b5400224' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras.js', size: 698621, hash: '67448b902572' },
+  { name: 'extras.js', size: 698815, hash: 'c0d770d933f0' },
   { name: 'theme.css', size: 220812, hash: '49e3bd07fc91' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: 'b66fc8d43ef0' }
+  { name: 'sw.js', size: 7799, hash: 'b9152047cea4' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -236,11 +236,11 @@ async function main() {
     return parsed.workouts.length === 6 && eq(parsed.goals, { 'ベンチプレス': 80 });
   });
   test('バックアップ出力（取りやめ時は最終バックアップ日を更新しない）', async () => {
-    localStorage.removeItem('iron_last_backup');
+    T.store.remove('iron_last_backup');
     const origSave = W.saveBackupFile;
     W.saveBackupFile = function () { return Promise.resolve(false); };
     try { await W.exportData(); } finally { W.saveBackupFile = origSave; }
-    return localStorage.getItem('iron_last_backup') === null;
+    return T.store.get('iron_last_backup') === null;
   });
   test('バックアップのファイル保存（通常ダウンロード）', async () => {
     /* 共有シートを使わない経路で、ダウンロード用リンクが作られて押されることを確認 */
@@ -258,7 +258,7 @@ async function main() {
     return ok === true && typeof href === 'string' && href.indexOf('blob:') === 0 && dl === 't.json';
   });
   test('スナップショット作成', () => {
-    localStorage.removeItem('simple_snapshots');
+    T.store.remove('simple_snapshots');
     T.ensureDailySnapshot();
     const s = T.loadSnaps();
     if (!(s.length === 1 && s[0].date === iso(0) && s[0].data.workouts.length === 6)) return false;
@@ -266,11 +266,11 @@ async function main() {
     return T.loadSnaps().length === 1;
   });
   test('保存形式の番号付け（キー無し→2、既存キーは不変）', () => {
-    localStorage.removeItem('simple_schema_version');
-    localStorage.removeItem('simple_schema_version_broken');
+    T.store.remove('simple_schema_version');
+    T.store.remove('simple_schema_version_broken');
     const before = dumpStorage();
     T.migrateStorage();
-    if (localStorage.getItem('simple_schema_version') !== '2') return false;
+    if (T.store.get('simple_schema_version') !== '2') return false;
     if (T.schemaState().future) return false;
     const after = dumpStorage();
     return Object.keys(before).every(k => after[k] === before[k]) &&
@@ -282,7 +282,7 @@ async function main() {
     return JSON.stringify(dumpStorage()) === before && T.schemaState().warn === '';
   });
   test('保存形式の未来版（保存・スナップショット停止、既存キーは不変）', () => {
-    localStorage.setItem('simple_schema_version', '99');
+    T.store.set('simple_schema_version', '99');
     T.migrateStorage();
     const before = JSON.stringify(dumpStorage());
     const origAlert = W.alert;
@@ -293,29 +293,29 @@ async function main() {
     T.ensureDailySnapshot();
     const stopped = T.schemaState().future === true && ok === false && !called && alerted === 1 &&
       JSON.stringify(dumpStorage()) === before;
-    localStorage.setItem('simple_schema_version', '2');
+    T.store.set('simple_schema_version', '2');
     T.migrateStorage(); /* 後続の診断のために通常状態へ戻す */
     return stopped && T.schemaState().future === false;
   });
   test('保存形式の壊れた番号（退避して付け直し）', () => {
-    localStorage.removeItem('simple_schema_version_broken');
-    localStorage.setItem('simple_schema_version', 'abc{');
+    T.store.remove('simple_schema_version_broken');
+    T.store.set('simple_schema_version', 'abc{');
     T.migrateStorage();
-    const ok = localStorage.getItem('simple_schema_version') === '2' &&
-      localStorage.getItem('simple_schema_version_broken') === 'abc{' &&
+    const ok = T.store.get('simple_schema_version') === '2' &&
+      T.store.get('simple_schema_version_broken') === 'abc{' &&
       T.schemaState().warn !== '' && T.schemaState().future === false;
     T.migrateStorage();
     return ok && T.schemaState().warn === '';
   });
   test('旧バックアップ復元後に保存形式の番号が2になる', async () => {
-    localStorage.removeItem('simple_schema_version');
+    T.store.remove('simple_schema_version');
     const origAsk = W.askConfirm;
     W.askConfirm = () => Promise.resolve(true);
     const el = W.document.getElementById('importText');
     try {
       el.value = JSON.stringify([{ id: 'q9', name: 'スクワット', dateStr: iso(0), setList: [{ weight: 60, reps: 5 }] }]); /* 版番号なしの旧形式（配列のみ） */
       await W.importFromJsonText();
-      const ok = localStorage.getItem('simple_schema_version') === '2' &&
+      const ok = T.store.get('simple_schema_version') === '2' &&
         T.data().workouts.length === 1 && T.data().workouts[0].name === 'スクワット';
       T.swap(fx);
       return ok;
@@ -1103,8 +1103,8 @@ async function main() {
     T.setSplit('PPL', iso(-10)); /* PPL の anchor を立てておく */
     const okSave = T.applyUseSplit('UL') === true;
     const st = T.splitState();
-    const savedId = JSON.parse(localStorage.getItem('simple_split') || 'null');
-    const savedAnchors = JSON.parse(localStorage.getItem('simple_split_anchors') || 'null');
+    const savedId = JSON.parse(T.store.get('simple_split') || 'null');
+    const savedAnchors = JSON.parse(T.store.get('simple_split_anchors') || 'null');
     const okState = st.id === 'UL' && st.anchor === iso(0) && st.anchors.UL === iso(0) && st.anchors.PPL === iso(-10);
     const okStore = savedId === 'UL' && !!savedAnchors && savedAnchors.UL === iso(0) && savedAnchors.PPL === iso(-10);
     const okBack = T.applyUseSplit('PPL') === true && T.splitState().id === 'PPL' && T.splitState().anchors.UL === iso(0); /* 戻しても UL の anchor は残る */
@@ -1137,7 +1137,7 @@ async function main() {
     T.swap({ workouts: [{ id: 'o1', name: '腹筋ローラー', dateStr: iso(0), setList: [{ weight: 0, reps: 10 }] }], cardios: [], dayPplMap: { [iso(0)]: 'OTHER' }, goalsData: {} });
     T.setSplit('PPL', null); T.setViewSplit('PPL');
     const okUl = T.applyUseSplit('UL') === true && T.todayType(true) === 'UPPER' &&
-      T.data().dayPplMap[iso(0)] === 'UPPER' && JSON.parse(localStorage.getItem('simple_day_ppl') || '{}')[iso(0)] === 'UPPER';
+      T.data().dayPplMap[iso(0)] === 'UPPER' && JSON.parse(T.store.get('simple_day_ppl') || '{}')[iso(0)] === 'UPPER';
     const okFb = T.applyUseSplit('FB') === true && T.todayType(true) === 'FULL' && T.data().dayPplMap[iso(0)] === 'FULL';
     const okPpl = T.applyUseSplit('PPL') === true && T.todayType(true) === 'PUSH' && T.data().dayPplMap[iso(0)] === 'PUSH';
     const okRec = T.data().workouts.length === 1 && T.data().workouts[0].name === '腹筋ローラー';
@@ -1201,7 +1201,7 @@ async function main() {
        編集画面の開閉は「戻る」完了待ちで非同期なので、各操作の間に少し待つ */
     const doc = W.document;
     const snap = W.tplExport();
-    const storeSnap = { tpl: localStorage.getItem('simple_menu_tpl'), menu: localStorage.getItem('simple_menu') };
+    const storeSnap = { tpl: T.store.get('simple_menu_tpl'), menu: T.store.get('simple_menu') };
     const wait = ms => new Promise(r => setTimeout(r, ms));
     const rowsOther = () => Array.from(doc.querySelectorAll('#menuEditor .me-name')).map(e => e.textContent);
     const openOther = async view => {
@@ -1224,19 +1224,19 @@ async function main() {
     await openOther('PPL');
     const pAfter = rowsOther();
     await closeEd('cancel');
-    const tpl = JSON.parse(localStorage.getItem('simple_menu_tpl'));
-    const menu = JSON.parse(localStorage.getItem('simple_menu'));
+    const tpl = JSON.parse(T.store.get('simple_menu_tpl'));
+    const menu = JSON.parse(T.store.get('simple_menu'));
     const okStore = tpl.OTHER.slots[tpl.OTHER.idx].on.includes('分離テストA') && !tpl.OTHER.slots[tpl.OTHER.idx].on.includes('分離テストB') &&
       tpl.OTHER_UL.slots[tpl.OTHER_UL.idx].on.includes('分離テストB') && !tpl.OTHER_UL.slots[tpl.OTHER_UL.idx].on.includes('分離テストA') &&
       menu.OTHER.on.includes('分離テストA') && !menu.OTHER.on.includes('分離テストB') && menu.OTHER_UL.on.includes('分離テストB');
     /* 元に戻す：テンプレートは tplImport でメモリへ戻し、保存領域は退避しておいた2キーへ直接戻す
        （transact は「変わった部分だけ保存」するので、先にメモリを戻すと保存では保存領域まで戻らない） */
     W.tplImport(snap, null);
-    if (storeSnap.tpl === null) localStorage.removeItem('simple_menu_tpl'); else localStorage.setItem('simple_menu_tpl', storeSnap.tpl);
-    if (storeSnap.menu === null) localStorage.removeItem('simple_menu'); else localStorage.setItem('simple_menu', storeSnap.menu);
+    if (storeSnap.tpl === null) T.store.remove('simple_menu_tpl'); else T.store.set('simple_menu_tpl', storeSnap.tpl);
+    if (storeSnap.menu === null) T.store.remove('simple_menu'); else T.store.set('simple_menu', storeSnap.menu);
     T.setViewSplit('PPL');
-    const okClean = !JSON.stringify(localStorage.getItem('simple_menu_tpl')).includes('分離テスト') &&
-      !JSON.stringify(localStorage.getItem('simple_menu')).includes('分離テスト');
+    const okClean = !JSON.stringify(T.store.get('simple_menu_tpl')).includes('分離テスト') &&
+      !JSON.stringify(T.store.get('simple_menu')).includes('分離テスト');
     return !pBefore.includes('分離テストA') && !uBefore.includes('分離テストA') && !uBefore.includes('分離テストB') &&
       pAfter.includes('分離テストA') && !pAfter.includes('分離テストB') && okStore && okClean;
   });
@@ -1349,16 +1349,15 @@ async function main() {
   test('部位対応の保存失敗時の巻き戻し', () => {
     T.swap({ ...fx, muscleData: { 'ベンチプレス': { chest: 1 } } });
     const beforeMem = JSON.stringify(T.data().muscleData);
-    const beforeRaw = localStorage.getItem('simple_muscle');
-    const proto = W.Storage.prototype;
-    const origSet = proto.setItem, origAlert = W.alert;
+    const beforeRaw = T.store.get('simple_muscle');
+    const origAlert = W.alert;
     let ok = null;
-    proto.setItem = function () { throw new Error('quota'); };
+    T.setVirtualFail(true);
     W.alert = function () {};
     try {
       ok = W.transact(['muscle'], () => { T.data().muscleData['ベンチプレス'] = { lats: 1 }; });
-    } finally { proto.setItem = origSet; W.alert = origAlert; }
-    const res = ok === false && JSON.stringify(T.data().muscleData) === beforeMem && localStorage.getItem('simple_muscle') === beforeRaw;
+    } finally { T.setVirtualFail(false); W.alert = origAlert; }
+    const res = ok === false && JSON.stringify(T.data().muscleData) === beforeMem && T.store.get('simple_muscle') === beforeRaw;
     T.swap({ ...fx, muscleData: {} });
     return res;
   });
@@ -2039,7 +2038,7 @@ async function main() {
       workouts: [{ id: 's1', name: 'デッドリフト', dateStr: iso(-3), setList: [{ weight: 100, reps: 5 }] }],
       cardios: [], dayPplMap: {}, goalsData: {}
     });
-    localStorage.removeItem('simple_snapshots');
+    T.store.remove('simple_snapshots');
     T.ensureDailySnapshot();
     T.swap({
       workouts: [{ id: 's2', name: 'ベンチプレス', dateStr: iso(0), setList: [{ weight: 40, reps: 10 }] }],
@@ -2314,27 +2313,26 @@ async function main() {
   test('保存失敗時の巻き戻し（transact）', () => {
     /* 保存領域への書き込みをわざと失敗させ、メモリも保存領域も変更前のままか確認する */
     const beforeMem = JSON.stringify(T.data().workouts);
-    const beforeRaw = localStorage.getItem('simple_workouts');
-    const proto = W.Storage.prototype;
-    const origSet = proto.setItem, origAlert = W.alert;
+    const beforeRaw = T.store.get('simple_workouts');
+    const origAlert = W.alert;
     let alerted = 0, ok = null;
-    proto.setItem = function () { throw new Error('quota'); };
+    T.setVirtualFail(true);
     W.alert = function () { alerted++; };
     try {
       ok = W.transact(['workouts'], () => {
         T.data().workouts.push({ id: 'zz9', name: '巻き戻しテスト', dateStr: iso(0), setList: [{ weight: 1, reps: 1 }] });
       });
-    } finally { proto.setItem = origSet; W.alert = origAlert; }
+    } finally { T.setVirtualFail(false); W.alert = origAlert; }
     return ok === false && alerted === 1 &&
       JSON.stringify(T.data().workouts) === beforeMem &&
-      localStorage.getItem('simple_workouts') === beforeRaw;
+      T.store.get('simple_workouts') === beforeRaw;
   });
   test('保存成功時は保存される（transact）', () => {
     const n = T.data().workouts.length;
     const ok = W.transact(['workouts'], () => {
       T.data().workouts.push({ id: 'zz8', name: '保存テスト', dateStr: iso(0), setList: [{ weight: 1, reps: 1 }] });
     });
-    const saved = JSON.parse(localStorage.getItem('simple_workouts') || '[]');
+    const saved = JSON.parse(T.store.get('simple_workouts') || '[]');
     return ok === true && T.data().workouts.length === n + 1 && saved.some(w => w.id === 'zz8');
   });
 
@@ -2475,7 +2473,7 @@ async function main() {
     /* 右で次へ・左で前へ、一周する（PUSHの左はOther）。実際のクリックでもセクション遷移（enterFitness）に
        巻き込まれず、トップの部位名・目印・ホーム見出しが切り替えた部位に揃う */
     const doc = W.document;
-    const keepStore = localStorage.getItem('simple_day_ppl');
+    const keepStore = T.store.get('simple_day_ppl');
     T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {} });
     T.setSplit('PPL', null); T.setViewSplit('PPL'); T.renderTop();
     const seq = [T.todayType(true)];
@@ -2493,14 +2491,14 @@ async function main() {
     const okHome = doc.querySelector('#tabContentHome .hm-big').textContent === 'OTHER' &&
       doc.getElementById('topToday').querySelector('.tt-part').textContent === 'OTHER';
     const okLabel = T.data().dayPplMap[iso(0)] === 'OTHER'; /* 先行登録は既存のラベル置き場 */
-    if (keepStore === null) localStorage.removeItem('simple_day_ppl'); else localStorage.setItem('simple_day_ppl', keepStore);
+    if (keepStore === null) T.store.remove('simple_day_ppl'); else T.store.set('simple_day_ppl', keepStore);
     T.swap(fx); T.renderTop();
     return okClick && okSeq && okHome && okLabel;
   });
   test('先行登録は記録しなければ翌日と集計に効かない', () => {
     /* 昨日PUSH記録・今日はOtherを先行登録しただけ：今日の部位はOtherになるが、集計は昨日分だけを数え、
        記録のある日として扱われない。昨日Otherを記録した場合は今日がPUSH（記録すれば明日はその次） */
-    const keepStore = localStorage.getItem('simple_day_ppl');
+    const keepStore = T.store.get('simple_day_ppl');
     T.swap({ workouts: [{ id: 'k1', name: 'ベンチプレス', dateStr: iso(-1), setList: [{ weight: 60, reps: 10 }] }], cardios: [], dayPplMap: { [iso(-1)]: 'PUSH' }, goalsData: {} });
     T.setSplit('PPL', null); T.setViewSplit('PPL');
     T.shiftTodayType(1); T.shiftTodayType(1); /* 今日の導出PULL→LEGS→OTHER */
@@ -2510,20 +2508,20 @@ async function main() {
     const okAgg = !(iso(0) in vol) && r.days === 1 && r.by.PUSH.days === 1 && r.by.OTHER.days === 0; /* 今日は集計に出ない */
     T.swap({ workouts: [{ id: 'k3', name: '腹筋', dateStr: iso(-1), setList: [{ weight: 0, reps: 20 }] }], cardios: [], dayPplMap: { [iso(-1)]: 'OTHER' }, goalsData: {} });
     const okNext = T.todayType(true) === 'PUSH'; /* Otherを記録したら明日はPUSH */
-    if (keepStore === null) localStorage.removeItem('simple_day_ppl'); else localStorage.setItem('simple_day_ppl', keepStore);
+    if (keepStore === null) T.store.remove('simple_day_ppl'); else T.store.set('simple_day_ppl', keepStore);
     T.swap(fx); T.renderTop();
     return okToday && okAgg && okNext;
   });
   test('日シートの先行指定がホーム・トップに効き、並びに無いラベルは無視される', () => {
     const doc = W.document;
-    const keepStore = localStorage.getItem('simple_day_ppl');
+    const keepStore = T.store.get('simple_day_ppl');
     T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {} });
     T.setSplit('PPL', null); T.setViewSplit('PPL');
     W.updateDayPpl(iso(0), 'LEGS'); /* 日シートの部位選択と同じ経路 */
     const okSheet = T.todayType(true) === 'LEGS' && doc.getElementById('topToday').querySelector('.tt-part').textContent === 'LEGS';
     W.updateDayPpl(iso(0), 'UPPER'); /* PPLの並びに無いラベル（別分割の時代のもの）は無視して初日から導出 */
     const okGuard = T.todayType(true) === 'PUSH';
-    if (keepStore === null) localStorage.removeItem('simple_day_ppl'); else localStorage.setItem('simple_day_ppl', keepStore);
+    if (keepStore === null) T.store.remove('simple_day_ppl'); else T.store.set('simple_day_ppl', keepStore);
     T.swap(fx); T.renderTop();
     return okSheet && okGuard;
   });
@@ -3285,9 +3283,9 @@ async function main() {
       items[2].p === 2.5 && items[2].g === 150 && items[3].p === 0;
   });
   test('保存形式の版1→2（変換なしで番号だけ進む）', () => {
-    localStorage.setItem('simple_schema_version', '1');
+    T.store.set('simple_schema_version', '1');
     T.migrateStorage();
-    return localStorage.getItem('simple_schema_version') === '2' && T.schemaState().version === 2 && !T.schemaState().future;
+    return T.store.get('simple_schema_version') === '2' && T.schemaState().version === 2 && !T.schemaState().future;
   });
   test('バックアップ版2と未入力品目の往復（未来版は拒否）', async () => {
     const meals = { presets: [], recipes: [], days: { [iso(-1)]: [{ items: [{ name: '外食', kcal: 800, p: null, f: null, c: null, g: 0, label: '' }] }] } };
@@ -3922,11 +3920,11 @@ async function main() {
     const nameEl = doc.getElementById('exerciseName');
     nameEl.value = 'ベンチプレス';
     nameEl.dispatchEvent(new W.Event('input', { bubbles: true }));
-    const saved = JSON.parse(localStorage.getItem('simple_workout_draft') || 'null');
+    const saved = JSON.parse(T.store.get('simple_workout_draft') || 'null');
     const ok1 = !!saved && saved.current.name === 'ベンチプレス' && saved.current.date === iso(0) && !!T.draftInfo();
     nameEl.value = '';
     nameEl.dispatchEvent(new W.Event('input', { bubbles: true }));
-    return ok1 && !T.draftInfo() && localStorage.getItem('simple_workout_draft') === null;
+    return ok1 && !T.draftInfo() && T.store.get('simple_workout_draft') === null;
   });
   test('保存済み呼び出しは下書きにせず、変えた時だけ下書きになる', () => {
     const doc = W.document;
@@ -3949,7 +3947,7 @@ async function main() {
     const draft = { v: 1,
       current: { name: 'ベンチプレス', date: iso(-1), editingId: null, homeInput: true, homeInputName: 'ベンチプレス', sets: [['70', '10'], ['', '8'], ['', '']] },
       base: { name: 'ベンチプレス', date: iso(-1), editingId: null, homeInput: true, homeInputName: 'ベンチプレス', sets: [['70', '10']] } };
-    localStorage.setItem('simple_workout_draft', JSON.stringify(draft));
+    T.store.set('simple_workout_draft', JSON.stringify(draft));
     T.restoreWorkoutDraft();
     const rows = Array.from(doc.querySelectorAll('#setsContainer .set-row')).map(r => [r.querySelector('.weight-input').value, r.querySelector('.reps-input').value]);
     const md = iso(-1).slice(5).split('-').map(x => parseInt(x, 10)).join('/');
@@ -3965,9 +3963,9 @@ async function main() {
       current: { name: 'ベンチプレス', date: iso(0), editingId: 'missing', homeInput: false, homeInputName: null, sets: [['70', '11']] },
       base: { name: 'ベンチプレス', date: iso(0), editingId: 'missing', homeInput: false, homeInputName: null, sets: [['70', '10']] } };
     const bad2 = T.sanitizeWorkoutDraft(gone) === null;
-    localStorage.setItem('simple_workout_draft', JSON.stringify(gone));
+    T.store.set('simple_workout_draft', JSON.stringify(gone));
     T.restoreWorkoutDraft();
-    return bad1 && bad2 && !T.draftInfo() && localStorage.getItem('simple_workout_draft') === null;
+    return bad1 && bad2 && !T.draftInfo() && T.store.get('simple_workout_draft') === null;
   });
   test('ホームの続き表示（今日の記録あり）', () => {
     const doc = W.document;
@@ -3979,13 +3977,21 @@ async function main() {
   });
 
 
+  test('仮想保存中は実データが変わらない', () => {
+    const realBefore = localStorage.getItem('simple_workouts');
+    const virtBefore = T.store.get('simple_workouts');
+    T.store.set('simple_workouts', '[]');
+    const ok = localStorage.getItem('simple_workouts') === realBefore && T.store.get('simple_workouts') === '[]';
+    if (virtBefore === null) T.store.remove('simple_workouts'); else T.store.set('simple_workouts', virtBefore);
+    return ok;
+  });
   test('診断中断の安全装置（退避コピー残存時はスナップショットを作らない／書き戻し検証）', () => {
     if (!localStorage.getItem(GUARD_KEY)) return false; /* 診断中は退避コピーがあるはず */
-    const before = localStorage.getItem('simple_snapshots');
+    const before = T.store.get('simple_snapshots');
     try { sessionStorage.removeItem('iron_diag_running'); } catch (e) {} /* 診断中断の状態を再現 */
     W.ensureDailySnapshot();
     try { sessionStorage.setItem('iron_diag_running', '1'); } catch (e) {}
-    if (localStorage.getItem('simple_snapshots') !== before) return false;
+    if (T.store.get('simple_snapshots') !== before) return false;
     const dump = dumpStorage();
     if (!storageMatches(dump)) return false;
     const wrong = { ...dump, simple_workouts: '[]' };
@@ -4011,6 +4017,7 @@ async function main() {
     return;
   }
   let restoreFailed = false;
+  T.beginVirtual(); /* ここから診断の保存は仮想保存へ。実データに触れない（v441） */
   const keep = T.swap(fx);
   const results = [{ name: '主要ファイルの一致（期待ハッシュ）', ok: badFiles.length === 0,
     note: badFiles.length ? '不一致: ' + badFiles.map(r => r.name).join('、') + '（古いファイルの混在か、公開反映待ちの可能性）' : '' }];
@@ -4021,6 +4028,7 @@ async function main() {
     }
   } finally {
     T.restore(keep);
+    T.endVirtual();
     try {
       restoreStorage(backup);
       if (storageMatches(backup)) localStorage.removeItem(GUARD_KEY); /* 検証できた場合だけ退避コピーを消す */
