@@ -50,8 +50,18 @@ function dumpStorage() {
   return o;
 }
 function restoreStorage(o) {
-  localStorage.clear();
-  Object.keys(o).forEach(k => localStorage.setItem(k, o[k]));
+  /* 安全な順序：先に実データを上書き保存し、次に余分なキーを消す。
+     全消去してから書くと、途中で止まったときに何も残らなくなる */
+  Object.keys(o).forEach(k => { if (k !== GUARD_KEY) localStorage.setItem(k, o[k]); });
+  const extra = [];
+  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k !== GUARD_KEY && !(k in o)) extra.push(k); }
+  extra.forEach(k => localStorage.removeItem(k));
+}
+function storageMatches(o) {
+  /* 書き戻し検証：実データの全キーが一致し、余分なキーが無いこと（退避コピー自体は除く） */
+  for (const k of Object.keys(o)) { if (k !== GUARD_KEY && localStorage.getItem(k) !== o[k]) return false; }
+  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k !== GUARD_KEY && !(k in o)) return false; }
+  return true;
 }
 /* 安全装置：診断中は実データを触るため、開始前に「退避コピー」を別のキーに置く。
    正常に終われば自動で消える。途中で止まった（アプリが落ちた等）場合は、次に開いたとき復旧を案内する */
@@ -61,15 +71,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v436';
+const APP_VER = 'v439';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 22737, hash: 'e274d38f6c28' },
   { name: 'app-core.js', size: 111226, hash: 'a20d2d067abf' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras.js', size: 697951, hash: 'e32fc6311da3' },
+  { name: 'extras.js', size: 698475, hash: '865830166346' },
   { name: 'theme.css', size: 220812, hash: '49e3bd07fc91' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: '9636a7533f17' }
+  { name: 'sw.js', size: 7799, hash: '74ce13a15587' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -122,6 +132,7 @@ function showRecovery(raw) {
     try {
       const saved = JSON.parse(raw).data;
       restoreStorage(saved);
+      if (!storageMatches(saved)) throw new Error('書き戻しの検証に失敗しました。退避コピーは残してあります');
       localStorage.removeItem(GUARD_KEY);
       location.reload();
     } catch (e) { alert('元に戻せませんでした：' + e.message); }
@@ -3967,17 +3978,36 @@ async function main() {
   });
 
 
+  test('診断中断の安全装置（退避コピー残存時はスナップショットを作らない／書き戻し検証）', () => {
+    if (!localStorage.getItem(GUARD_KEY)) return false; /* 診断中は退避コピーがあるはず */
+    const before = localStorage.getItem('simple_snapshots');
+    W.ensureDailySnapshot();
+    if (localStorage.getItem('simple_snapshots') !== before) return false;
+    const dump = dumpStorage();
+    if (!storageMatches(dump)) return false;
+    const wrong = { ...dump, simple_workouts: '[]' };
+    return storageMatches(wrong) === (dump.simple_workouts === '[]');
+  });
+
   document.getElementById('ver').textContent = '対象: アプリ ' + APP_VER + '／' + T.version + '（診断' + (tests.length + 1) + '項目）';
   const fileRows = await checkFiles(); /* 読み取りだけなので、実データの退避より先に行う */
   const badFiles = fileRows.filter(r => r.ok === false);
   const backup = dumpStorage();
+  /* 容量の事前確認：退避コピーを置くと使用量が約2倍になる。目安5MBに近ければ実データを触らず中止 */
+  const guardJson = JSON.stringify({ ts: new Date().toISOString(), data: backup });
+  const curChars = Object.keys(backup).reduce((n, k) => n + k.length + (backup[k] || '').length, 0);
+  if ((curChars + guardJson.length) * 2 > 4800000) {
+    document.getElementById('summary').textContent = '保存容量に余裕がないため、安全のため診断を中止しました（実データは変更していません）。';
+    return;
+  }
   /* 安全装置：実データの退避コピーを保存。書けなかった場合は、実データを触らずに診断を中止する */
   try {
-    localStorage.setItem(GUARD_KEY, JSON.stringify({ ts: new Date().toISOString(), data: backup }));
+    localStorage.setItem(GUARD_KEY, guardJson);
   } catch (e) {
     document.getElementById('summary').textContent = '保存容量に余裕がないため、安全のため診断を中止しました（実データは変更していません）。';
     return;
   }
+  let restoreFailed = false;
   const keep = T.swap(fx);
   const results = [{ name: '主要ファイルの一致（期待ハッシュ）', ok: badFiles.length === 0,
     note: badFiles.length ? '不一致: ' + badFiles.map(r => r.name).join('、') + '（古いファイルの混在か、公開反映待ちの可能性）' : '' }];
@@ -3988,13 +4018,17 @@ async function main() {
     }
   } finally {
     T.restore(keep);
-    restoreStorage(backup);
-    try { localStorage.removeItem(GUARD_KEY); } catch (e) {} /* 正常終了：退避コピーを消す */
+    try {
+      restoreStorage(backup);
+      if (storageMatches(backup)) localStorage.removeItem(GUARD_KEY); /* 検証できた場合だけ退避コピーを消す */
+      else restoreFailed = true;
+    } catch (e) { restoreFailed = true; }
   }
 
   const pass = results.filter(r => r.ok).length;
   const summary = pass === results.length ? 'すべて正常です（' + pass + '/' + results.length + '）' : '異常があります（' + pass + '/' + results.length + ' 合格）';
-  document.getElementById('summary').textContent = summary + (pass === results.length ? '' : '　×を上に表示しています');
+  document.getElementById('summary').textContent = summary + (pass === results.length ? '' : '　×を上に表示しています') +
+    (restoreFailed ? '　※実データの書き戻しを検証できなかったため、退避コピーを残してあります。アプリの警告に従って救出ページで控えを書き出してください' : '');
   /* 失敗を上に集める（項目数が多く、×が埋もれるため） */
   const ordered = results.filter(r => !r.ok).concat(results.filter(r => r.ok));
   document.getElementById('list').innerHTML = ordered.map(r =>
