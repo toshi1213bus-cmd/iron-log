@@ -71,15 +71,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v443';
+const APP_VER = 'v444';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 22866, hash: 'a36c1249d5da' },
   { name: 'app-core.js', size: 112326, hash: 'ebc4b5400224' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras.js', size: 713147, hash: '4c8243c37bee' },
-  { name: 'theme.css', size: 224540, hash: '15656a61c0c8' },
+  { name: 'extras.js', size: 717155, hash: 'c3e73f02d1ac' },
+  { name: 'theme.css', size: 225618, hash: 'bd16949052a9' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 7850, hash: '83fc273ed61f' }
+  { name: 'sw.js', size: 7850, hash: 'b032182d9273' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -2282,6 +2282,28 @@ async function main() {
     const okEmpty = T.recConclusionHtml(T.recoveryCalc()) === '記録がまだありません';
     T.swap(fx);
     return okCalc && okConcl && okPage && okTop && okEmpty;
+  });
+  test('回復量詳細の16部位内訳（v444）', () => {
+    /* 前回入った部位を係数の最大値で集め、目安はその日の目安×係数（切り上げ）。未実施は登録種目から */
+    T.setViewSplit('PPL');
+    T.swap({ workouts: [
+      { id: 's1', name: 'ベンチプレス', dateStr: iso(-2), setList: [{ weight: 60, reps: 8 }] },
+      { id: 's2', name: 'インクラインダンベルプレス', dateStr: iso(-2), setList: [{ weight: 20, reps: 10 }] },
+      { id: 's3', name: '係数なし種目', dateStr: iso(-2), setList: [{ weight: 10, reps: 10 }] }
+    ], cardios: [], dayPplMap: { [iso(-2)]: 'PUSH' }, goalsData: {},
+      muscleData: { 'ベンチプレス': { chest: 1, triceps: 0.5, deltFront: 0.3 },
+        'インクラインダンベルプレス': { upperChest: 0.7, chest: 0.5, triceps: 0.3 } } });
+    const calc = T.recoveryCalc();
+    const push = calc.find(r => r.type === 'PUSH');
+    const subs = T.recSubMuscles(push);
+    const by = {}; subs.forEach(m => { by[m.id] = m; });
+    const okAgg = subs.length === 4 && subs[0].id === 'chest' && by.chest.coef === 1 && by.chest.target === 48 &&
+      by.upperChest.target === 34 && by.triceps.coef === 0.5 && by.triceps.target === 24 && by.deltFront.target === 15;
+    const h = T.recPageHtml();
+    const okPage = h.includes('rec-chev') && h.includes('係数 1.0') && h.includes('aria-expanded="false"') &&
+      h.includes('部位ごとの目安は、その日の目安時間に係数を掛けたものです');
+    T.swap(fx);
+    return okAgg && okPage;
   });
   test('回復量詳細の部位→日の対応', () => {
     /* v443：musGroups から引く。null（OTHER）は残り全部、FBのOTHERは属する部位なし */

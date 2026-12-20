@@ -1765,6 +1765,17 @@ body.at-top { overflow: hidden; }
 .rec-st.gold { color: var(--gold-hi); }
 .rec-st.dim { color: var(--muted); }
 .rec-r2 { display: block; font-size: 11px; font-weight: 500; letter-spacing: .02em; color: var(--text); margin-top: 4px; line-height: 1.6; }
+/* 16部位内訳（v444）：シェブロンは一番右・一段目基準（8px金）。金膜と縦線は見出し行（.rec-row.sel）だけに掛かり、内訳には通さない */
+.rec-chev { flex: none; align-self: center; width: 8px; height: 8px; margin-left: 12px; border-right: 2px solid var(--gold); border-bottom: 2px solid var(--gold);
+  transform: rotate(45deg); transition: transform .18s var(--ease-b); }
+.rec-row.open .rec-chev { transform: rotate(225deg); }
+.rec-subs { padding: 0 14px 8px 18px; animation: recSubIn .18s var(--ease-b); }
+@keyframes recSubIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+.rec-mrow { border-top: 1px solid rgba(236, 232, 221, .14); padding: 8px 0; }
+.rec-mname { font-size: 14px; font-weight: 500; letter-spacing: .02em; color: var(--text); }
+.rec-coef { font-size: 11px; font-weight: 500; letter-spacing: .08em; color: var(--muted); margin-left: 8px; }
+.rec-mpct { font-size: 14px; font-weight: 500; letter-spacing: .02em; color: var(--gold-hi); }
+.rec-mr2 { color: var(--muted); }
 .rec-note { font-size: 11px; font-weight: 500; letter-spacing: .02em; color: var(--muted); line-height: 1.6; margin-top: 14px; }
 #recPage .hm-sub { padding: 8px 0 0 !important; }
 .gd-bar { display: flex; height: 28px; border-radius: 6px; overflow: hidden; margin-top: 8px; }

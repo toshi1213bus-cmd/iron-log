@@ -369,7 +369,7 @@ const HELP_PAGES = {
   top: { title: 'トップ・カレンダー', sections: [
     ['できること', 'カレンダー、回復量、今日の部位、体重・摂取kcalの推移、今日の栄養を1画面で確認できます。'],
     ['操作方法', '日付をタップすると、その日の記録の確認・修正・削除・追加ができます。年月をタップすると1週間表示と月表示が切り替わります。現在の分割は「見る分割」で、記録は使う分割で行います。『今日の部位』カードの『休息日』を押すと、今日を休息日として記録できます。休息日にしても部位は進まず、次回も同じ部位から始まります。もう一度押すと取り消せます。過去の日は、カレンダーで日付をタップして休息日にできます。カレンダーの金の斜線<span class="cal-help-diag" aria-hidden="true"></span>は、左から筋トレ・有酸素・HIIT・食事・サプリの記録です。記録した分だけ斜線が出ます。カレンダーの『休』は休息日の印です。日付をタップした画面の見出しにある『チートデイ』を押すと、その日をチートデイとして記録できます。カレンダーではマス全体の赤い☓で示します（凡例には並べていません）。トレーニングやHIITの記録がある日は休息日にできません。有酸素だけの日は休息日にできます。'],
-    ['数字の見方', '回復量は、前回その部位を鍛えた日からの経過時間と、部位ごとの目安時間から出した割合です。睡眠と疲労感は記録だけして、回復量の計算にはまだ入っていません。回復量の枠をタップすると、ゴリラ全身と部位ごとの根拠（前回日・経過時間と目安時間・回復予定）が見られる詳細ページが開きます。記録がまだない部位は「未実施」と出ます。実TDEEは昨日までの42日の食事と体重の記録から逆算した目安で、記録のない日は平均に入れません。実TDEEの「根拠」の中から、計算の起点を区切り直すこともできます。体重・摂取kcal推移の枠をタップすると、体重の傾きと実TDEEの内訳の詳細ページが開きます。目標カロリーとはまだ連動していません。'],
+    ['数字の見方', '回復量は、前回その部位を鍛えた日からの経過時間と、部位ごとの目安時間から出した割合です。睡眠と疲労感は記録だけして、回復量の計算にはまだ入っていません。回復量の枠をタップすると、ゴリラ全身と部位ごとの根拠（前回日・経過時間と目安時間・回復予定）が見られる詳細ページが開きます。記録がまだない部位は「未実施」と出ます。詳細の行をタップすると、前回入った部位ごとの内訳が開きます。実TDEEは昨日までの42日の食事と体重の記録から逆算した目安で、記録のない日は平均に入れません。実TDEEの「根拠」の中から、計算の起点を区切り直すこともできます。体重・摂取kcal推移の枠をタップすると、体重の傾きと実TDEEの内訳の詳細ページが開きます。目標カロリーとはまだ連動していません。'],
     ['注意', '記録は端末の中だけに保存されます。機種変更やブラウザのデータ削除に備えて、設定からJSONバックアップを残してください。'],
     ['下のアイコン', '分析／プロフィール／カレンダー（トップ）／設定。']
   ] },
@@ -2327,7 +2327,7 @@ function recoveryHtml() {
 /* ===== 回復量詳細ページ（v443）：トップの回復量枠タップで開く全画面。見るだけ（導線なし）。
    結論1行→大420ゴリラ（正面／背面、部位タップと行タップが双方向同期、選んだ日の部位だけ回復色で発光）→部位ごとの一覧。
    数字は recoveryCalc（トップの円と共通）。部位→日の対応は見ている分割の musGroups から引く ===== */
-let recEl = null, recSel = null, recView = 'front';
+let recEl = null, recSel = null, recView = 'front', recOpen = null; /* recOpen＝16部位内訳を開いている行（排他。詳細を開くたび null） */
 /* 当たり判定（モックv3の座標。viewBox 400×600）と筋肉IDの対応 */
 const REC_ZONES = {
   front: [
@@ -2401,6 +2401,55 @@ function recDaysAgo(ds) {
   const diff = Math.round((Date.UTC(t[0], t[1] - 1, t[2]) - Date.UTC(p[0], p[1] - 1, p[2])) / 86400000);
   return diff <= 0 ? '今日' : (diff === 1 ? '昨日' : diff + '日前');
 }
+/* 16部位内訳（v444）：前回入った部位と係数。記録がある日は前回実施日の種目、未実施の日は登録種目（メニュー）から集め、
+   部位ごとに最大の係数を取る。係数未設定の種目はどちらも集計に入らない。並びは係数の大きい順、同点は MUSCLES の定義順 */
+function recSubMuscles(r) {
+  let names;
+  if (r.last) {
+    names = workouts.filter(w => w.dateStr === r.last && pplOf(w.dateStr) === r.type).map(w => w.name.trim());
+  } else {
+    ensureMenu();
+    const m = menuData && menuData[menuKey(viewSplitId, r.type)];
+    names = (m && Array.isArray(m.on)) ? m.on : [];
+  }
+  const best = {};
+  names.forEach(nm => {
+    const mp = muscleData[nm];
+    if (!mp) return;
+    Object.keys(mp).forEach(id => {
+      if (mp[id] > 0 && (!best[id] || mp[id] > best[id])) best[id] = mp[id];
+    });
+  });
+  return Object.keys(best).map(id => ({ id: id, coef: best[id], target: Math.ceil(r.recH * best[id]) }))
+    .sort((a, b) => b.coef - a.coef || MUSCLES.findIndex(m => m.id === a.id) - MUSCLES.findIndex(m => m.id === b.id));
+}
+function recSubHtml(r) {
+  return recSubMuscles(r).map(m => {
+    let pctTxt, stTxt, stCls, line2;
+    if (r.pct === null) {
+      pctTxt = '—'; stTxt = '未実施'; stCls = 'dim';
+      line2 = '記録がまだありません・目安' + m.target + '時間';
+    } else {
+      const pct = Math.min(100, Math.floor(r.elapsed / m.target * 100));
+      pctTxt = pct + '%';
+      if (pct >= 100) {
+        stTxt = '回復済'; stCls = 'gold';
+        line2 = '前回 ' + formatDate(r.last) + '（' + recDaysAgo(r.last) + '）・経過' + Math.floor(r.elapsed) + '／目安' + m.target + '時間';
+      } else {
+        const remain = Math.max(0, Math.ceil(m.target - r.elapsed));
+        const eta = new Date(new Date(r.last + 'T21:00:00').getTime() + m.target * 3600000);
+        stTxt = 'あと' + remain + '時間'; stCls = pct < 70 ? 'red' : (pct >= 90 ? 'gold' : '');
+        line2 = '前回 ' + formatDate(r.last) + '（' + recDaysAgo(r.last) + '）・経過' + Math.floor(r.elapsed) + '／目安' + m.target + '時間・予定 ' +
+          (eta.getMonth() + 1) + '/' + eta.getDate() + ' ' + eta.getHours() + '時ごろ';
+      }
+    }
+    return '<div class="rec-mrow"><span class="rec-r1"><span><span class="rec-mname">' + muscleName(m.id) + '</span>' +
+      '<span class="rec-coef">係数 ' + m.coef.toFixed(1) + '</span></span>' +
+      '<span><span class="rec-mpct">' + pctTxt + '</span>' +
+      '<span class="rec-st' + (stCls ? ' ' + stCls : '') + '">' + stTxt + '</span></span></span>' +
+      '<span class="rec-r2 rec-mr2">' + line2 + '</span></div>';
+  }).join('');
+}
 function recRowHtml(r, todayTypeStr) {
   const vd = viewDef();
   const sub = vd.sub[r.type] || '';
@@ -2419,13 +2468,17 @@ function recRowHtml(r, todayTypeStr) {
   }
   const aria = recLabel(r.type) + ' ' + sub + ' ' + (r.pct === null ? '未実施' : pctTxt + ' ' + stTxt) +
     (r.last ? ' 前回' + formatDate(r.last) : '') + (isToday ? ' 今日の部位' : '');
-  return '<button type="button" class="rec-row' + (recSel === r.type ? ' sel' : '') + '" data-rec-row="' + r.type + '"' +
-    ' aria-pressed="' + (recSel === r.type) + '" aria-label="' + escapeHtml(aria) + '">' +
+  const subs = recSubHtml(r);
+  const open = recOpen === r.type && !!subs;
+  return '<div class="rec-item"><button type="button" class="rec-row' + (recSel === r.type ? ' sel' : '') + (open ? ' open' : '') + '" data-rec-row="' + r.type + '"' +
+    ' aria-pressed="' + (recSel === r.type) + '"' + (subs ? ' aria-expanded="' + open + '"' : '') + ' aria-label="' + escapeHtml(aria) + '">' +
     '<span class="rec-r1"><span class="rec-l"><span class="rec-part">' + recLabel(r.type) + '</span>' +
     '<span class="rec-sub">' + sub + '</span>' + (isToday ? '<span class="rec-chip">今日</span>' : '') + '</span>' +
     '<span class="rec-r"><span class="rec-pct">' + pctTxt + '</span>' +
-    '<span class="rec-st' + (stCls ? ' ' + stCls : '') + '">' + stTxt + '</span></span></span>' +
-    '<span class="rec-r2">' + line2 + '</span></button>';
+    '<span class="rec-st' + (stCls ? ' ' + stCls : '') + '">' + stTxt + '</span></span>' +
+    (subs ? '<span class="rec-chev" aria-hidden="true"></span>' : '') + '</span>' +
+    '<span class="rec-r2">' + line2 + '</span></button>' +
+    (subs ? '<div class="rec-subs"' + (open ? '' : ' hidden') + '>' + subs + '</div>' : '') + '</div>';
 }
 function recZonesHtml(view, calc) {
   const byType = {};
@@ -2442,6 +2495,7 @@ function recPageHtml() {
   const todayT = (viewSplitId === splitId) ? todayType(true) : null;
   recSel = slow ? slow.type : (todayT && calc.some(r => r.type === todayT) ? todayT : calc[0].type);
   recView = 'front';
+  recOpen = null;
   recEnsureFace(recSel);
   const rows = calc.map(r => recRowHtml(r, todayT)).join('');
   return '<div class="dt-head"><div class="dt-ttl gd-head"><span class="gd-ttl">回復量</span>' +
@@ -2459,7 +2513,7 @@ function recPageHtml() {
     '<button type="button" data-rec-view="back" aria-pressed="' + (recView === 'back') + '" class="' + (recView === 'back' ? 'on' : '') + '">背面</button></div>' +
     '<div class="rec-rows">' + rows + '</div>' +
     viewNoteHtml() +
-    '<div class="rec-note">前回実施日の21時を起点にした固定の目安です。睡眠と疲労感はまだ入っていません。</div>' +
+    '<div class="rec-note">前回実施日の21時を起点にした固定の目安です。部位ごとの目安は、その日の目安時間に係数を掛けたものです。睡眠と疲労感はまだ入っていません。</div>' +
     '</div>';
 }
 /* 選択・面の切替は画面を作り直さずその場で更新する（発光の遷移を殺さないため） */
@@ -2491,6 +2545,18 @@ function recPaint() {
     el.setAttribute('aria-pressed', String(on));
   });
 }
+/* 16部位内訳の開閉（排他）。ゴリラの部位タップでは呼ばない（選択だけ） */
+function recToggle(type) {
+  recOpen = (recOpen === type) ? null : type;
+  if (!recEl) return;
+  recEl.querySelectorAll('[data-rec-row]').forEach(el => {
+    const open = el.dataset.recRow === recOpen;
+    el.classList.toggle('open', open);
+    if (el.hasAttribute('aria-expanded')) el.setAttribute('aria-expanded', String(open));
+    const subs = el.parentElement.querySelector('.rec-subs');
+    if (subs) subs.hidden = !open;
+  });
+}
 function recSelect(type) {
   if (!type) return;
   recSel = type;
@@ -2513,7 +2579,7 @@ function openRecPage() {
       const vb = e.target.closest('[data-rec-view]');
       if (vb) { recView = vb.dataset.recView; recPaint(); return; }
       const row = e.target.closest('[data-rec-row]');
-      if (row) { recSelect(row.dataset.recRow); return; }
+      if (row) { recSelect(row.dataset.recRow); if (row.hasAttribute('aria-expanded')) recToggle(row.dataset.recRow); return; }
       const zone = e.target.closest('[data-rec-part]');
       if (zone) {
         const z = REC_ZONES[recView].find(x => x[0] === zone.dataset.recPart);
@@ -7941,7 +8007,7 @@ window.PPLTest = {
   menuKey: menuKey, MENU_KEYS: MENU_KEYS, waterHtml: waterHtml, /* 診断用：メニューキー一般化と水分の確認 */
   viewDef: viewDef, getViewSplit: function () { return viewSplitId; },
   setViewSplit: function (id) { viewSplitId = SPLITS[id] ? id : 'PPL'; viewTypeSel = null; }, /* 診断用：メモリだけ差し替える（保存はしない） */
-  anSummaryHtml: anSummaryHtml, partSetsHtml: partSetsHtml, recoveryHtml: recoveryHtml, recoveryCalc: recoveryCalc, recPageHtml: recPageHtml, recConclusionHtml: recConclusionHtml, recSlowest: recSlowest, recMusclesOf: recMusclesOf, recTypeOfMuscle: recTypeOfMuscle, renderTop: renderTop, renderCalendar: renderCalendar, renderHome: renderHome, renderMenuSummary: renderMenuSummary,
+  anSummaryHtml: anSummaryHtml, partSetsHtml: partSetsHtml, recoveryHtml: recoveryHtml, recoveryCalc: recoveryCalc, recPageHtml: recPageHtml, recConclusionHtml: recConclusionHtml, recSlowest: recSlowest, recMusclesOf: recMusclesOf, recTypeOfMuscle: recTypeOfMuscle, recSubMuscles: recSubMuscles, renderTop: renderTop, renderCalendar: renderCalendar, renderHome: renderHome, renderMenuSummary: renderMenuSummary,
   applyRename: applyRename, draftInfo: draftInfo, syncWorkoutDraft: syncWorkoutDraft, sanitizeWorkoutDraft: sanitizeWorkoutDraft, clearWorkoutDraft: clearWorkoutDraft, setDraftBaseline: setDraftBaseline, restoreWorkoutDraft: restoreWorkoutDraft, /* 診断用：下書き復元・今日の続き（v414） */
   bodyCalc: bodyCalc, realTdeeCalc: realTdeeCalc, graphPageHtml: graphPageHtml, weightRecordTitle: weightRecordTitle, recCandidates: recCandidates, tdeeProposal: tdeeProposal, weeklyAvgWeight: weeklyAvgWeight, bodyAdjustCalc: bodyAdjustCalc, aiReport: aiReport, aiBody: aiBody, aiConfidence: aiConfidence, gorillaWord: gorillaWord, plateauEx: plateauEx, gorillaHeads: gorillaHeads, trendWord: trendWord, snapData: snapData, buildBackupData: (typeof buildBackupData === 'function') ? buildBackupData : null, usageWarn: usageWarn, KCAL_PER_MIN: typeof KCAL_PER_MIN !== 'undefined' ? KCAL_PER_MIN : null,
   sanitizeBody: (typeof sanitizeBody === 'function') ? sanitizeBody : null,
