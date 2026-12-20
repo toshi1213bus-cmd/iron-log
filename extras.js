@@ -369,7 +369,7 @@ const HELP_PAGES = {
   top: { title: 'トップ・カレンダー', sections: [
     ['できること', 'カレンダー、回復量、今日の部位、体重・摂取kcalの推移、今日の栄養を1画面で確認できます。'],
     ['操作方法', '日付をタップすると、その日の記録の確認・修正・削除・追加ができます。年月をタップすると1週間表示と月表示が切り替わります。現在の分割は「見る分割」で、記録は使う分割で行います。『今日の部位』カードの『休息日』を押すと、今日を休息日として記録できます。休息日にしても部位は進まず、次回も同じ部位から始まります。もう一度押すと取り消せます。過去の日は、カレンダーで日付をタップして休息日にできます。カレンダーの金の斜線<span class="cal-help-diag" aria-hidden="true"></span>は、左から筋トレ・有酸素・HIIT・食事・サプリの記録です。記録した分だけ斜線が出ます。カレンダーの『休』は休息日の印です。日付をタップした画面の見出しにある『チートデイ』を押すと、その日をチートデイとして記録できます。カレンダーではマス全体の赤い☓で示します（凡例には並べていません）。トレーニングやHIITの記録がある日は休息日にできません。有酸素だけの日は休息日にできます。'],
-    ['数字の見方', '回復量は、前回その部位を鍛えた日からの経過時間と、部位ごとの目安時間から出した割合です。睡眠と疲労感は記録だけして、回復量の計算にはまだ入っていません。実TDEEは昨日までの42日の食事と体重の記録から逆算した目安で、記録のない日は平均に入れません。実TDEEの「根拠」の中から、計算の起点を区切り直すこともできます。体重・摂取kcal推移の枠をタップすると、体重の傾きと実TDEEの内訳の詳細ページが開きます。目標カロリーとはまだ連動していません。'],
+    ['数字の見方', '回復量は、前回その部位を鍛えた日からの経過時間と、部位ごとの目安時間から出した割合です。睡眠と疲労感は記録だけして、回復量の計算にはまだ入っていません。回復量の枠をタップすると、ゴリラ全身と部位ごとの根拠（前回日・経過時間と目安時間・回復予定）が見られる詳細ページが開きます。記録がまだない部位は「未実施」と出ます。実TDEEは昨日までの42日の食事と体重の記録から逆算した目安で、記録のない日は平均に入れません。実TDEEの「根拠」の中から、計算の起点を区切り直すこともできます。体重・摂取kcal推移の枠をタップすると、体重の傾きと実TDEEの内訳の詳細ページが開きます。目標カロリーとはまだ連動していません。'],
     ['注意', '記録は端末の中だけに保存されます。機種変更やブラウザのデータ削除に備えて、設定からJSONバックアップを残してください。'],
     ['下のアイコン', '分析／プロフィール／カレンダー（トップ）／設定。']
   ] },
@@ -1997,7 +1997,7 @@ window.topCardGo = function (kind, ev) {
   if (ev && ev.target && ev.target.closest && ev.target.closest('.tt-arrow, .tt-rest')) return; /* 矢印は部位切替専用、「休息日」はマーク専用（遅延・遷移・発光なし） */
   if (topCardBusy) return;
   topCardBusy = true;
-  const card = document.getElementById({ split: 'topViewSplit', today: 'topToday', meal: 'topMeal', graph: 'topGraph' }[kind]);
+  const card = document.getElementById({ split: 'topViewSplit', today: 'topToday', meal: 'topMeal', graph: 'topGraph', recovery: 'topRecovery' }[kind]);
   if (card) { card.classList.remove('no-glow'); card.classList.add('top-pressed'); } /* 矢印押下の no-glow が残っていてもカードタップでは光らせる */
   setTimeout(() => {
     if (card) card.classList.remove('top-pressed'); /* 遷移・ダイアログの前に外す（戻った時に光りっぱなしにしない） */
@@ -2005,6 +2005,7 @@ window.topCardGo = function (kind, ev) {
     if (kind === 'split') pickViewSplit();
     else if (kind === 'today') enterFitness();
     else if (kind === 'graph') openGraphPage();
+    else if (kind === 'recovery') openRecPage();
     else enterMealMode();
   }, 230);
 };
@@ -2031,7 +2032,7 @@ function stockWarnHtml() {
 /* トップの回復量セクション（v319、v418で枠＋legend見出し）：睡眠・疲労の表示は v418 で外した
    （記録・保存はそのまま。年明けの分析用）。円グラフは recoveryHtml */
 function topRecoveryHtml() {
-  return topLegendHtml('回復量') + viewNoteHtml() + recoveryHtml();
+  return topLegendHtml('回復量', '<span class="top-act">開く ›</span>') + viewNoteHtml() + recoveryHtml();
 }
 /* トップの体重・摂取kcal推移セクション（v319、v418で枠＋legend見出しに週送りを添える）：
    平均kcalと凡例を同じ行に */
@@ -2276,40 +2277,265 @@ window.mealTab = function (tab, d0) {
    （従来の「PUSH/PULL/LEGS 以外は OTHER へ」振り分けは廃止。PPL を見ている時・PPL のみの記録では従来と一致する）
    形は全分割で統一（v360）：円の中は部位名＋％、ステータス（○時間／回復済）は円の下。
    円が3個以下（Full Body・Upper-Lower）は中央寄せ（.rc-center）。4個・5個は両端合わせのまま */
-function recoveryHtml() {
+const REC_LABEL = { FULL: 'FULL', UPPER: 'Upper', LOWER: 'Lower', CHEST: 'Chest', BACK: 'Back', LEG: 'Legs', SHOULDER: 'Shoulder & Arms' };
+const recLabel = t => REC_LABEL[t] || t;
+/* 回復計算の共通化（v443）：トップの円と回復量詳細は同じ結果を読む（画面で数字が食い違わないため）。
+   式は従来どおり：前回実施日の21:00起点、％＝min(100, floor(経過÷目安×100))、あと＝max(0, ceil(目安−経過))。
+   記録が無い日は last/pct/remain/elapsed が null（「未実施」。従来の100%・回復済表示は廃止） */
+function recoveryCalc() {
   const vd = viewDef();
-  const LB = { FULL: 'FULL', UPPER: 'Upper', LOWER: 'Lower', CHEST: 'Chest', BACK: 'Back', LEG: 'Legs' };
-  const C = 2 * Math.PI * 26; /* 円周（r=26） */
-  const cells = vd.days.map((t, i) => {
+  return vd.days.map(t => {
     let last = null;
     workouts.forEach(w => {
       if (pplOf(w.dateStr) === t && (!last || w.dateStr > last)) last = w.dateStr;
     });
-    let pct = 100, remain = 0;
-    if (last) {
-      const elapsed = Math.max(0, (Date.now() - new Date(last + 'T21:00:00').getTime()) / 3600000); /* 実施日の21:00起点（目安） */
-      pct = Math.min(100, Math.floor(elapsed / vd.recH[t] * 100));
-      remain = Math.max(0, Math.ceil(vd.recH[t] - elapsed));
-    }
-    const stTxt = pct >= 100 ? '回復済' : remain + '時間';
+    const recH = vd.recH[t];
+    if (!last) return { type: t, last: null, pct: null, remain: null, elapsed: null, recH: recH, eta: null };
+    const start = new Date(last + 'T21:00:00').getTime();
+    const elapsed = Math.max(0, (Date.now() - start) / 3600000); /* 実施日の21:00起点（目安） */
+    return { type: t, last: last, pct: Math.min(100, Math.floor(elapsed / recH * 100)),
+      remain: Math.max(0, Math.ceil(recH - elapsed)), elapsed: elapsed, recH: recH,
+      eta: new Date(start + recH * 3600000) };
+  });
+}
+function recoveryHtml() {
+  const vd = viewDef();
+  const LB = { FULL: 'FULL', UPPER: 'Upper', LOWER: 'Lower', CHEST: 'Chest', BACK: 'Back', LEG: 'Legs' };
+  const C = 2 * Math.PI * 26; /* 円周（r=26） */
+  const cells = recoveryCalc().map((r, i) => {
+    const t = r.type, pct = r.pct;
+    const stTxt = pct === null ? '未実施' : (pct >= 100 ? '回復済' : r.remain + '時間');
+    const pctTxt = pct === null ? '—' : pct + '%';
     const gid = 'rcg' + i;
     let inner;
     if (t === 'SHOULDER') {
       inner = '<text x="32" y="25" text-anchor="middle" font-size="9.5" font-weight="700" textLength="42" lengthAdjust="spacingAndGlyphs" fill="#dcc28a">Shoulder</text>' +
         '<text x="32" y="37" text-anchor="middle" font-size="9.5" font-weight="700" fill="#dcc28a">&amp; Arms</text>' +
-        '<text x="32" y="52" text-anchor="middle" font-size="13" fill="#dcc28a">' + pct + '%</text>';
+        '<text x="32" y="52" text-anchor="middle" font-size="13" fill="#dcc28a">' + pctTxt + '</text>';
     } else {
       inner = '<text x="32" y="29" text-anchor="middle" font-size="11" font-weight="700" fill="#dcc28a">' + (LB[t] || t) + '</text>' +
-        '<text x="32" y="46" text-anchor="middle" font-size="14" fill="#dcc28a">' + pct + '%</text>';
+        '<text x="32" y="46" text-anchor="middle" font-size="14" fill="#dcc28a">' + pctTxt + '</text>';
     }
-    return '<div class="rc-cell"><svg class="rc-circ" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="' + (LB[t] || t) + ' ' + pct + '% ' + stTxt + '">' +
+    return '<div class="rc-cell"><svg class="rc-circ" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="' + (LB[t] || t) + ' ' + (pct === null ? '未実施' : pct + '% ' + stTxt) + '">' +
       '<defs><linearGradient id="' + gid + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#8f8a7d"/></linearGradient></defs>' +
       '<circle cx="32" cy="32" r="26" fill="none" stroke="#2a2a2c" stroke-width="6"/>' +
-      '<circle cx="32" cy="32" r="26" fill="none" stroke="url(#' + gid + ')" stroke-width="6" stroke-linecap="round" stroke-dasharray="' + (C * pct / 100).toFixed(1) + ' ' + C.toFixed(1) + '" transform="rotate(-90 32 32)"/>' +
-      inner + '</svg><div class="rc-under' + (pct >= 90 ? ' done' : (pct < 70 ? ' rest' : '')) + '">' + stTxt + '</div></div>';
+      '<circle cx="32" cy="32" r="26" fill="none" stroke="url(#' + gid + ')" stroke-width="6" stroke-linecap="round" stroke-dasharray="' + (C * (pct || 0) / 100).toFixed(1) + ' ' + C.toFixed(1) + '" transform="rotate(-90 32 32)"/>' +
+      inner + '</svg><div class="rc-under' + (pct !== null && pct >= 90 ? ' done' : (pct !== null && pct < 70 ? ' rest' : '')) + '">' + stTxt + '</div></div>';
   }).join('');
   return '<div class="rc-circs' + (vd.days.length <= 3 ? ' rc-center' : '') + '">' + cells + '</div>';
 }
+/* ===== 回復量詳細ページ（v443）：トップの回復量枠タップで開く全画面。見るだけ（導線なし）。
+   結論1行→大420ゴリラ（正面／背面、部位タップと行タップが双方向同期、選んだ日の部位だけ回復色で発光）→部位ごとの一覧。
+   数字は recoveryCalc（トップの円と共通）。部位→日の対応は見ている分割の musGroups から引く ===== */
+let recEl = null, recSel = null, recView = 'front';
+/* 当たり判定（モックv3の座標。viewBox 400×600）と筋肉IDの対応 */
+const REC_ZONES = {
+  front: [
+    ['shoulder', ['deltFront', 'deltSide'], '<ellipse cx="102" cy="198" rx="42" ry="40" transform="rotate(18 102 198)"/><ellipse cx="298" cy="198" rx="42" ry="40" transform="rotate(-18 298 198)"/>'],
+    ['biceps', ['biceps'], '<ellipse cx="88" cy="262" rx="30" ry="52" transform="rotate(14 88 262)"/><ellipse cx="312" cy="262" rx="30" ry="52" transform="rotate(-14 312 262)"/>'],
+    ['forearm', ['forearm'], '<ellipse cx="66" cy="356" rx="28" ry="58" transform="rotate(10 66 356)"/><ellipse cx="334" cy="356" rx="28" ry="58" transform="rotate(-10 334 356)"/>'],
+    ['chest', ['chest', 'upperChest'], '<path d="M132,182 Q200,164 268,182 Q272,228 238,244 Q200,254 162,244 Q128,228 132,182 Z"/>'],
+    ['abs', ['abs'], '<ellipse cx="200" cy="306" rx="56" ry="62"/>'],
+    ['quad', ['quads'], '<ellipse cx="158" cy="420" rx="40" ry="62" transform="rotate(6 158 420)"/><ellipse cx="242" cy="420" rx="40" ry="62" transform="rotate(-6 242 420)"/>'],
+    ['calf', ['calves'], '<ellipse cx="156" cy="516" rx="30" ry="48"/><ellipse cx="244" cy="516" rx="30" ry="48"/>']
+  ],
+  back: [
+    ['reardelt', ['deltRear'], '<ellipse cx="104" cy="192" rx="42" ry="42" transform="rotate(16 104 192)"/><ellipse cx="296" cy="192" rx="42" ry="42" transform="rotate(-16 296 192)"/>'],
+    ['triceps', ['triceps'], '<ellipse cx="86" cy="266" rx="30" ry="54" transform="rotate(13 86 266)"/><ellipse cx="314" cy="266" rx="30" ry="54" transform="rotate(-13 314 266)"/>'],
+    ['forearm', ['forearm'], '<ellipse cx="64" cy="360" rx="28" ry="58" transform="rotate(10 64 360)"/><ellipse cx="336" cy="360" rx="28" ry="58" transform="rotate(-10 336 360)"/>'],
+    ['upperback', ['upperBack'], '<path d="M146,142 Q200,128 254,142 Q262,196 228,220 Q200,230 172,220 Q138,196 146,142 Z"/>'],
+    ['lats', ['lats'], '<path d="M128,206 Q160,196 196,214 L196,298 Q152,292 132,258 Q124,228 128,206 Z"/><path d="M272,206 Q240,196 204,214 L204,298 Q248,292 268,258 Q276,228 272,206 Z"/>'],
+    ['erector', ['erector'], '<rect x="186" y="292" width="28" height="66" rx="13"/>'],
+    ['glute', ['glutes'], '<ellipse cx="164" cy="356" rx="40" ry="46"/><ellipse cx="236" cy="356" rx="40" ry="46"/>'],
+    ['ham', ['hams'], '<ellipse cx="158" cy="440" rx="38" ry="52"/><ellipse cx="242" cy="440" rx="38" ry="52"/>'],
+    ['calf', ['calves'], '<ellipse cx="156" cy="522" rx="30" ry="46"/><ellipse cx="244" cy="522" rx="30" ry="46"/>']
+  ]
+};
+/* その日に属する筋肉ID。musGroups の null（OTHER）は「他の日に属さない残り全部」（FBでは0件） */
+function recMusclesOf(type) {
+  const vd = viewDef();
+  const g = vd.musGroups.find(x => x[0] === type);
+  if (!g) return [];
+  if (g[1]) return g[1];
+  const used = new Set();
+  vd.musGroups.forEach(x => { if (x[1]) x[1].forEach(id => used.add(id)); });
+  return MUSCLE_IDS.filter(id => !used.has(id));
+}
+function recTypeOfMuscle(mid) {
+  const vd = viewDef();
+  for (const g of vd.musGroups) if (g[1] && g[1].includes(mid)) return g[0];
+  const rest = vd.musGroups.find(x => x[1] === null);
+  return rest ? rest[0] : null;
+}
+/* 一番遅れてる部位：記録ありで回復途中のうち、あと時間が最大（同点は％が低い方、それも同点は並び順） */
+function recSlowest(calc) {
+  let best = null;
+  calc.forEach(r => {
+    if (r.pct === null || r.pct >= 100) return;
+    if (!best || r.remain > best.remain || (r.remain === best.remain && r.pct < best.pct)) best = r;
+  });
+  return best;
+}
+function recConclusionHtml(calc) {
+  const slow = recSlowest(calc);
+  if (slow) return '一番遅れてるのは <b>' + recLabel(slow.type) + '</b>、あと' + slow.remain + '時間';
+  if (calc.every(r => r.pct === null)) return '記録がまだありません';
+  if (calc.some(r => r.pct === null)) return '記録のある部位は、回復済';
+  return '全部位、回復済';
+}
+function recFaceHas(type, view) {
+  const ms = recMusclesOf(type);
+  return REC_ZONES[view].some(z => z[1].some(id => ms.includes(id)));
+}
+/* 選択した日の部位が現在の面に無く反対面にある時だけ面を切り替える（両面とも無い FB の OTHER は現状維持） */
+function recEnsureFace(type) {
+  const other = recView === 'front' ? 'back' : 'front';
+  if (!recFaceHas(type, recView) && recFaceHas(type, other)) recView = other;
+}
+function recGlowCls(r) {
+  if (!r || r.pct === null) return 'dim';
+  return r.pct < 70 ? 'red' : (r.pct < 90 ? 'white' : 'gold');
+}
+function recDaysAgo(ds) {
+  const p = ds.split('-').map(Number), t = dstr(new Date()).split('-').map(Number);
+  const diff = Math.round((Date.UTC(t[0], t[1] - 1, t[2]) - Date.UTC(p[0], p[1] - 1, p[2])) / 86400000);
+  return diff <= 0 ? '今日' : (diff === 1 ? '昨日' : diff + '日前');
+}
+function recRowHtml(r, todayTypeStr) {
+  const vd = viewDef();
+  const sub = vd.sub[r.type] || '';
+  const isToday = todayTypeStr === r.type;
+  let pctTxt, stTxt, stCls, line2;
+  if (r.pct === null) {
+    pctTxt = '—'; stTxt = '未実施'; stCls = 'dim';
+    line2 = '記録がまだありません・目安' + r.recH + '時間';
+  } else if (r.pct >= 100) {
+    pctTxt = r.pct + '%'; stTxt = '回復済'; stCls = 'gold';
+    line2 = '前回 ' + formatDate(r.last) + '（' + recDaysAgo(r.last) + '）・経過' + Math.floor(r.elapsed) + '／目安' + r.recH + '時間';
+  } else {
+    pctTxt = r.pct + '%'; stTxt = 'あと' + r.remain + '時間'; stCls = r.pct < 70 ? 'red' : '';
+    line2 = '前回 ' + formatDate(r.last) + '（' + recDaysAgo(r.last) + '）・経過' + Math.floor(r.elapsed) + '／目安' + r.recH + '時間・予定 ' +
+      (r.eta.getMonth() + 1) + '/' + r.eta.getDate() + ' ' + r.eta.getHours() + '時ごろ';
+  }
+  const aria = recLabel(r.type) + ' ' + sub + ' ' + (r.pct === null ? '未実施' : pctTxt + ' ' + stTxt) +
+    (r.last ? ' 前回' + formatDate(r.last) : '') + (isToday ? ' 今日の部位' : '');
+  return '<button type="button" class="rec-row' + (recSel === r.type ? ' sel' : '') + '" data-rec-row="' + r.type + '"' +
+    ' aria-pressed="' + (recSel === r.type) + '" aria-label="' + escapeHtml(aria) + '">' +
+    '<span class="rec-r1"><span class="rec-l"><span class="rec-part">' + recLabel(r.type) + '</span>' +
+    '<span class="rec-sub">' + sub + '</span>' + (isToday ? '<span class="rec-chip">今日</span>' : '') + '</span>' +
+    '<span class="rec-r"><span class="rec-pct">' + pctTxt + '</span>' +
+    '<span class="rec-st' + (stCls ? ' ' + stCls : '') + '">' + stTxt + '</span></span></span>' +
+    '<span class="rec-r2">' + line2 + '</span></button>';
+}
+function recZonesHtml(view, calc) {
+  const byType = {};
+  calc.forEach(r => { byType[r.type] = r; });
+  return REC_ZONES[view].map(z => {
+    const type = recTypeOfMuscle(z[1][0]);
+    const on = type !== null && type === recSel;
+    return '<g class="rec-zone' + (on ? ' sel ' + recGlowCls(byType[type]) : '') + '" data-rec-part="' + z[0] + '" filter="url(#recSoft)">' + z[2] + '</g>';
+  }).join('');
+}
+function recPageHtml() {
+  const calc = recoveryCalc();
+  const slow = recSlowest(calc);
+  const todayT = (viewSplitId === splitId) ? todayType(true) : null;
+  recSel = slow ? slow.type : (todayT && calc.some(r => r.type === todayT) ? todayT : calc[0].type);
+  recView = 'front';
+  recEnsureFace(recSel);
+  const rows = calc.map(r => recRowHtml(r, todayT)).join('');
+  return '<div class="dt-head"><div class="dt-ttl gd-head"><span class="gd-ttl">回復量</span>' +
+    '<span class="gd-sub">' + viewDef().name + '</span></div>' +
+    '<button type="button" class="dt-x" data-rec="close" aria-label="閉じる">✕</button></div>' +
+    '<div class="dt-body rec-body">' +
+    '<div class="rec-concl">' + recConclusionHtml(calc) + '</div>' +
+    '<div class="rec-stage" id="recStage" aria-hidden="true">' +
+    '<img id="recImg" alt="" src="gorilla-' + recView + '.webp" onerror="recImgFail()">' +
+    '<svg viewBox="0 0 400 600" preserveAspectRatio="none"><defs><filter id="recSoft" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="7"/></filter></defs>' +
+    '<g id="recFrontZ"' + (recView === 'front' ? '' : ' style="display:none"') + '>' + recZonesHtml('front', calc) + '</g>' +
+    '<g id="recBackZ"' + (recView === 'back' ? '' : ' style="display:none"') + '>' + recZonesHtml('back', calc) + '</g>' +
+    '</svg></div>' +
+    '<div class="rec-fb"><button type="button" data-rec-view="front" aria-pressed="' + (recView === 'front') + '" class="' + (recView === 'front' ? 'on' : '') + '">正面</button>' +
+    '<button type="button" data-rec-view="back" aria-pressed="' + (recView === 'back') + '" class="' + (recView === 'back' ? 'on' : '') + '">背面</button></div>' +
+    '<div class="rec-rows">' + rows + '</div>' +
+    viewNoteHtml() +
+    '<div class="rec-note">前回実施日の21時を起点にした固定の目安です。睡眠と疲労感はまだ入っていません。</div>' +
+    '</div>';
+}
+/* 選択・面の切替は画面を作り直さずその場で更新する（発光の遷移を殺さないため） */
+function recPaint() {
+  if (!recEl) return;
+  const calc = recoveryCalc();
+  const byType = {};
+  calc.forEach(r => { byType[r.type] = r; });
+  recEl.querySelectorAll('[data-rec-row]').forEach(el => {
+    const on = el.dataset.recRow === recSel;
+    el.classList.toggle('sel', on);
+    el.setAttribute('aria-pressed', String(on));
+  });
+  recEl.querySelectorAll('.rec-zone').forEach(el => {
+    const zone = REC_ZONES.front.concat(REC_ZONES.back).find(z => z[0] === el.dataset.recPart &&
+      recTypeOfMuscle(z[1][0]) !== null);
+    const type = zone ? recTypeOfMuscle(zone[1][0]) : null;
+    const on = type !== null && type === recSel;
+    el.setAttribute('class', 'rec-zone' + (on ? ' sel ' + recGlowCls(byType[type]) : ''));
+  });
+  const img = recEl.querySelector('#recImg');
+  if (img && !img.src.endsWith('gorilla-' + recView + '.webp')) img.src = 'gorilla-' + recView + '.webp';
+  const fz = recEl.querySelector('#recFrontZ'), bz = recEl.querySelector('#recBackZ');
+  if (fz) fz.style.display = recView === 'front' ? '' : 'none';
+  if (bz) bz.style.display = recView === 'back' ? '' : 'none';
+  recEl.querySelectorAll('[data-rec-view]').forEach(el => {
+    const on = el.dataset.recView === recView;
+    el.classList.toggle('on', on);
+    el.setAttribute('aria-pressed', String(on));
+  });
+}
+function recSelect(type) {
+  if (!type) return;
+  recSel = type;
+  recEnsureFace(type);
+  recPaint();
+}
+window.recImgFail = function () {
+  const st = document.getElementById('recStage');
+  if (st) st.style.display = 'none'; /* 絵が読めない時は枠ごと畳む（見えない当たり判定を残さない） */
+};
+function openRecPage() {
+  openLayer('rec', () => !recEl && !aiEl && !detailEl && !sheetEl && !editorOpen(), () => {
+    recEl = document.createElement('div');
+    recEl.id = 'recPage';
+    recEl.setAttribute('role', 'dialog');
+    recEl.setAttribute('aria-modal', 'true');
+    recEl.setAttribute('aria-label', '回復量の詳細');
+    recEl.addEventListener('click', e => {
+      if (e.target.closest('[data-rec="close"]') || e.target === recEl) { leaveRecPage(); return; }
+      const vb = e.target.closest('[data-rec-view]');
+      if (vb) { recView = vb.dataset.recView; recPaint(); return; }
+      const row = e.target.closest('[data-rec-row]');
+      if (row) { recSelect(row.dataset.recRow); return; }
+      const zone = e.target.closest('[data-rec-part]');
+      if (zone) {
+        const z = REC_ZONES[recView].find(x => x[0] === zone.dataset.recPart);
+        if (z) recSelect(recTypeOfMuscle(z[1][0]));
+      }
+    });
+    document.body.appendChild(recEl);
+    return () => { recEl.innerHTML = recPageHtml(); };
+  });
+}
+window.openRecPage = openRecPage;
+function removeRecPage() {
+  if (!recEl) return;
+  recEl.remove();
+  recEl = null;
+}
+function leaveRecPage() {
+  if (!recEl) return;
+  removeRecPage();
+  leaveLayer();
+}
+
 function waterHtml() {
   const today = dstr(new Date());
   const lw = weightData.length ? weightData[weightData.length - 1].kg : 0;
@@ -5386,7 +5612,7 @@ function navDone() {
   navQueue = [];
   q.forEach(f => { try { f(); } catch (e) { console.log(e); } });
 }
-function layerFlagged() { const s = history.state; return !!(s && (s.sheet || s.me || s.ex || s.ach || s.ai || s.body || s.set || s.meal || s.edit || s.hub || s.hiit || s.graph)); }
+function layerFlagged() { const s = history.state; return !!(s && (s.sheet || s.me || s.ex || s.ach || s.ai || s.body || s.set || s.meal || s.edit || s.hub || s.hiit || s.graph || s.rec)); }
 let topOpenPage = ''; /* 最後に開いたトップ側ページ（下バーの光はこれだけで決める） */
 function syncTopNav() {
   const tn = document.getElementById('topNav');
@@ -5403,8 +5629,8 @@ function enterLayer(flag) {
     else history.pushState({ [flag]: 1 }, '');
   } catch (e) {}
   if (flag === 'meal' || flag === 'ach' || flag === 'set' || flag === 'hub' || flag === 'ai') topOpenPage = flag;
-  [mealEl, achEl, setEl, bodyEl, hubEl, aiEl, graphEl].forEach(el => { if (el) el.style.zIndex = ''; });
-  const topEl = flag === 'meal' ? mealEl : flag === 'ach' ? achEl : flag === 'set' ? setEl : flag === 'body' ? bodyEl : flag === 'hub' ? hubEl : flag === 'ai' ? aiEl : flag === 'graph' ? graphEl : null;
+  [mealEl, achEl, setEl, bodyEl, hubEl, aiEl, graphEl, recEl].forEach(el => { if (el) el.style.zIndex = ''; });
+  const topEl = flag === 'meal' ? mealEl : flag === 'ach' ? achEl : flag === 'set' ? setEl : flag === 'body' ? bodyEl : flag === 'hub' ? hubEl : flag === 'ai' ? aiEl : flag === 'graph' ? graphEl : flag === 'rec' ? recEl : null;
   if (topEl) topEl.style.zIndex = '121'; /* 切替中は新しいページを必ず最前面に */
   syncTopNav();
 }
@@ -5450,6 +5676,7 @@ window.addEventListener('popstate', () => {
   if (!s.set) removeSetPage();
   if (!s.hub) removeHubPage();
   if (!s.graph) removeGraphPage();
+  if (!s.rec) removeRecPage();
   if (!s.meal) removeMealPage();
   if (!s.edit) removeEditPage();
   if (!s.hiit && hiitState) hiitBackStop(); /* HIIT全画面で戻る操作＝終了（記録しない） */
@@ -7714,7 +7941,7 @@ window.PPLTest = {
   menuKey: menuKey, MENU_KEYS: MENU_KEYS, waterHtml: waterHtml, /* 診断用：メニューキー一般化と水分の確認 */
   viewDef: viewDef, getViewSplit: function () { return viewSplitId; },
   setViewSplit: function (id) { viewSplitId = SPLITS[id] ? id : 'PPL'; viewTypeSel = null; }, /* 診断用：メモリだけ差し替える（保存はしない） */
-  anSummaryHtml: anSummaryHtml, partSetsHtml: partSetsHtml, recoveryHtml: recoveryHtml, renderTop: renderTop, renderCalendar: renderCalendar, renderHome: renderHome, renderMenuSummary: renderMenuSummary,
+  anSummaryHtml: anSummaryHtml, partSetsHtml: partSetsHtml, recoveryHtml: recoveryHtml, recoveryCalc: recoveryCalc, recPageHtml: recPageHtml, recConclusionHtml: recConclusionHtml, recSlowest: recSlowest, recMusclesOf: recMusclesOf, recTypeOfMuscle: recTypeOfMuscle, renderTop: renderTop, renderCalendar: renderCalendar, renderHome: renderHome, renderMenuSummary: renderMenuSummary,
   applyRename: applyRename, draftInfo: draftInfo, syncWorkoutDraft: syncWorkoutDraft, sanitizeWorkoutDraft: sanitizeWorkoutDraft, clearWorkoutDraft: clearWorkoutDraft, setDraftBaseline: setDraftBaseline, restoreWorkoutDraft: restoreWorkoutDraft, /* 診断用：下書き復元・今日の続き（v414） */
   bodyCalc: bodyCalc, realTdeeCalc: realTdeeCalc, graphPageHtml: graphPageHtml, weightRecordTitle: weightRecordTitle, recCandidates: recCandidates, tdeeProposal: tdeeProposal, weeklyAvgWeight: weeklyAvgWeight, bodyAdjustCalc: bodyAdjustCalc, aiReport: aiReport, aiBody: aiBody, aiConfidence: aiConfidence, gorillaWord: gorillaWord, plateauEx: plateauEx, gorillaHeads: gorillaHeads, trendWord: trendWord, snapData: snapData, buildBackupData: (typeof buildBackupData === 'function') ? buildBackupData : null, usageWarn: usageWarn, KCAL_PER_MIN: typeof KCAL_PER_MIN !== 'undefined' ? KCAL_PER_MIN : null,
   sanitizeBody: (typeof sanitizeBody === 'function') ? sanitizeBody : null,

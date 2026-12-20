@@ -407,7 +407,7 @@ body .hub-ent .ex-toggle-icon.is-open { margin-bottom: -2px; }
 .hm-medal { flex: none; display: flex; flex-direction: column; align-items: center; gap: 1px; animation: medalFloat 3s ease-in-out infinite; }
 @keyframes medalFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
 /* 一枚絵の上の文字：柔らかい影で浮かせる（アート上のテキスト範囲のみ。金ボタン系は除外） */
-#tabContentHome, #tabContentWorkout, #tabContentCardio, #tabContentSettings, #topPage, .full-page, #aiPage, #bodyPage, #achPage, #exDetail, #menuEditor, #daySheet, #mealHomeTab, #mealSuppTab, #mealSumTab, #graphPage { text-shadow: 0 1px 3px rgba(0,0,0,.55), 0 0 8px rgba(0,0,0,.30); }
+#tabContentHome, #tabContentWorkout, #tabContentCardio, #tabContentSettings, #topPage, .full-page, #aiPage, #bodyPage, #achPage, #exDetail, #menuEditor, #daySheet, #mealHomeTab, #mealSuppTab, #mealSumTab, #graphPage, #recPage { text-shadow: 0 1px 3px rgba(0,0,0,.55), 0 0 8px rgba(0,0,0,.30); }
 .ai-conf-b, .goal-chip { text-shadow: none; }
 .hm-word { font-size: 12px; color: var(--text-3); margin-top: 6px; line-height: 1.6; }
 .hm-word-lb { font-size: 11px; letter-spacing: 0.08em; color: var(--gold); margin-right: 6px; }
@@ -494,7 +494,7 @@ html::-webkit-scrollbar, body::-webkit-scrollbar,
 /* ================= 種目の編集 ================= */
 .ms-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0; }
 .ms-t { flex: none; width: 52px; font-size: 11px; letter-spacing: 0.14em; color: var(--gold); font-weight: 500; }
-#menuEditor, #exDetail, #achPage, #aiPage, #bodyPage, #graphPage { position: fixed; inset: 0; max-width: 28rem; margin: 0 auto; background: var(--bgimg); z-index: 120; display: flex; flex-direction: column; }
+#menuEditor, #exDetail, #achPage, #aiPage, #bodyPage, #graphPage, #recPage { position: fixed; inset: 0; max-width: 28rem; margin: 0 auto; background: var(--bgimg); z-index: 120; display: flex; flex-direction: column; }
 #menuEditor, #exDetail { background: var(--bgimg-cardio, var(--bgimg)); background-size: cover; background-position: center; } /* トレーニング側の詳細ページは雄叫びゴリラに統一 */
 #editPage { background: var(--bgimg-cardio, var(--bgimg)); background-size: cover; background-position: center; } /* 編集ページも咆哮ゴリラ */
 #editPage #menuEditor { position: static; background: none; z-index: auto; max-width: none; margin: 0; } /* 1ページ化：枠選択の下にそのまま置く */
@@ -863,7 +863,7 @@ body.np-open { padding-bottom: calc(var(--np-h, 226px) + 16px); }
 
 /* --- 動き：詳細・エディタはスライドイン、日付シートは下からしっかり --- */
 @keyframes pplSheetIn { from { transform: translateY(34px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
-#exDetail, #menuEditor, #achPage, #aiPage { animation: none; } /* 全ページ即表示 */
+#exDetail, #menuEditor, #achPage, #aiPage, #recPage { animation: none; } /* 全ページ即表示 */
 
 /* --- 動き：タブ切替のフェード --- */
 .view-in { animation: none; } /* 出現アニメなし・即時表示（v346） */
@@ -1217,8 +1217,8 @@ body:has(#mealPage:not([hidden])) #topNav, body:has(#setPage:not([hidden])) #top
 /* ===== トップの押せる3枠（現在の分割／今日の部位／今日の栄養摂取、v418で金の細線・角10pxに）。
    押した瞬間だけ白い光が枠から強く漏れる（常時は光らせない）。光は枠そのものから出す（v420：別層は実機でずれたため廃止） ===== */
 #topViewSplit, #topToday, #topMeal { position: relative; margin: 12px 8px 0; border: 1px solid var(--gold); border-radius: 10px; background: rgba(var(--bg-rgb), .35); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .12s var(--ease-b), border-color .12s var(--ease-b); } /* 影はアニメーションさせない（v275：大きな影の描き直しが実機でちらつくため） */
-#topViewSplit:active, #topToday:active:not(.no-glow), #topMeal:active, #topGraph:active, #topViewSplit.top-pressed, #topToday.top-pressed:not(.no-glow), #topMeal.top-pressed, #topGraph.top-pressed { transform: scale(.982); border-color: #fff; box-shadow: 0 0 0 2px rgba(255,255,255,.95), 0 0 30px 10px rgba(255,255,255,.85), 0 0 78px 30px rgba(var(--gold-rgb), .55), inset 0 0 26px rgba(255,240,200,.45); z-index: 2; } /* v420：光は枠自体の影で即時表示（影はアニメーションさせない）。別層は fieldset の基準が端末で違いずれたため廃止 */
-#topViewSplit.top-pressed, #topToday.top-pressed, #topMeal.top-pressed, #topGraph.top-pressed { transition: transform .12s var(--ease-b), border-color .12s var(--ease-b); } /* 遅延230msの間に沈み込みと枠の白化が終わるよう速める。光は即時表示 */
+#topViewSplit:active, #topToday:active:not(.no-glow), #topMeal:active, #topGraph:active, #topRecovery:active, #topViewSplit.top-pressed, #topToday.top-pressed:not(.no-glow), #topMeal.top-pressed, #topGraph.top-pressed, #topRecovery.top-pressed { transform: scale(.982); border-color: #fff; box-shadow: 0 0 0 2px rgba(255,255,255,.95), 0 0 30px 10px rgba(255,255,255,.85), 0 0 78px 30px rgba(var(--gold-rgb), .55), inset 0 0 26px rgba(255,240,200,.45); z-index: 2; } /* v420：光は枠自体の影で即時表示（影はアニメーションさせない）。別層は fieldset の基準が端末で違いずれたため廃止 */
+#topViewSplit.top-pressed, #topToday.top-pressed, #topMeal.top-pressed, #topGraph.top-pressed, #topRecovery.top-pressed { transition: transform .12s var(--ease-b), border-color .12s var(--ease-b); } /* 遅延230msの間に沈み込みと枠の白化が終わるよう速める。光は即時表示 */
 .top-act { font-size: 12px; font-weight: 500; letter-spacing: .08em; color: var(--text); border-bottom: 1px solid var(--gold-line); padding-bottom: 2px; white-space: nowrap; } /* 右上の動作表示（白文字＋金下線） */
 #topToday { display: block; width: calc(100% - 8px); text-align: left; padding: 8px 9px; color: var(--gold); font: inherit; }
 #topToday .tt-part { font-size: 32px; font-weight: 700; letter-spacing: 0.14em; line-height: 1.2; color: var(--text); white-space: nowrap; } /* 部位名は白＋栄養の合計数字と同じ32px */
@@ -1732,6 +1732,41 @@ body.at-top { overflow: hidden; }
 .gd-sub { font-size: 11px; letter-spacing: .08em; font-weight: 500; color: #9a958a; }
 .gd-h { font-size: 14px; letter-spacing: .14em; font-weight: 500; color: var(--fuji); margin: 16px 0 6px; }
 .gd-note { font-size: 11px; letter-spacing: .02em; color: var(--muted); font-weight: 500; line-height: 1.6; margin-top: 4px; }
+/* 回復量詳細ページ（v443）：背景は飛沫（ゴリラなし）。結論14px・一覧は行ボタン・補助11px */
+#recPage { background: var(--bgimg-settings, var(--bgimg)); background-size: cover; background-position: center; }
+.rec-body { padding-left: 16px; padding-right: 16px; }
+.rec-concl { font-size: 14px; font-weight: 500; letter-spacing: .02em; color: var(--text); line-height: 1.6; margin-top: 8px; }
+.rec-concl b { color: var(--gold-hi); font-weight: 500; }
+.rec-stage { position: relative; width: 280px; height: 420px; margin: 2px auto 0; }
+.rec-stage img { display: block; width: 280px; height: 420px; object-fit: cover; object-position: top center;
+  -webkit-mask-image: radial-gradient(ellipse 54% 54% at 50% 48%, #000 68%, transparent 99%);
+  mask-image: radial-gradient(ellipse 54% 54% at 50% 48%, #000 68%, transparent 99%); }
+.rec-stage svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.rec-zone { fill: rgba(255,255,255,.02); stroke: none; cursor: pointer; mix-blend-mode: screen; transition: fill .18s var(--ease-b); }
+.rec-zone.sel.gold { fill: rgba(220,194,138,.38); stroke: rgba(220,194,138,.9); stroke-width: 1.6; }
+.rec-zone.sel.white { fill: rgba(236,232,221,.32); stroke: rgba(236,232,221,.9); stroke-width: 1.6; }
+.rec-zone.sel.red { fill: rgba(192,96,90,.45); stroke: rgba(192,96,90,.95); stroke-width: 1.6; }
+.rec-zone.sel.dim { fill: rgba(236,232,221,.14); stroke: rgba(236,232,221,.5); stroke-width: 1.6; }
+.rec-fb { display: flex; gap: 16px; justify-content: center; margin-top: 2px; }
+.rec-fb button { background: none; border: none; border-bottom: 1px solid transparent; color: var(--muted); font-size: 12px; font-weight: 500; letter-spacing: .08em; padding: 4px 2px; cursor: pointer; }
+.rec-fb button.on { color: var(--text); border-bottom-color: var(--gold); }
+.rec-rows { margin-top: 6px; }
+.rec-row { display: block; width: 100%; text-align: left; background: none; border: none; border-top: 1px solid rgba(var(--gold-rgb), .35);
+  padding: 10px 14px; cursor: pointer; color: var(--text); font: inherit; }
+.rec-row:active { transform: scale(.99); }
+.rec-row.sel { background: rgba(220,194,138,.20); box-shadow: inset 2px 0 0 var(--gold-hi); }
+.rec-r1 { display: flex; justify-content: space-between; align-items: baseline; white-space: nowrap; }
+.rec-part { font-size: 14px; font-weight: 500; letter-spacing: .14em; color: var(--fuji); }
+.rec-sub { font-size: 11px; font-weight: 500; letter-spacing: .08em; color: var(--text); margin-left: 8px; }
+.rec-chip { font-size: 11px; font-weight: 500; letter-spacing: .08em; color: var(--on-gold); background: var(--gold-hi); border-radius: 4px; padding: 1px 6px; margin-left: 8px; vertical-align: 2px; }
+.rec-pct { font-size: 20px; font-weight: 500; letter-spacing: .02em; color: var(--gold-hi); }
+.rec-st { font-size: 14px; font-weight: 500; letter-spacing: .02em; color: var(--text); margin-left: 10px; }
+.rec-st.red { color: #c0605a; }
+.rec-st.gold { color: var(--gold-hi); }
+.rec-st.dim { color: var(--muted); }
+.rec-r2 { display: block; font-size: 11px; font-weight: 500; letter-spacing: .02em; color: var(--text); margin-top: 4px; line-height: 1.6; }
+.rec-note { font-size: 11px; font-weight: 500; letter-spacing: .02em; color: var(--muted); line-height: 1.6; margin-top: 14px; }
+#recPage .hm-sub { padding: 8px 0 0 !important; }
 .gd-bar { display: flex; height: 28px; border-radius: 6px; overflow: hidden; margin-top: 8px; }
 .gd-seg { display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 500; letter-spacing: .02em; color: #111; white-space: nowrap; overflow: hidden; min-width: 0; }
 .gd-seg-w { background: linear-gradient(180deg, #ffffff, #9aa0a6); }
@@ -1981,12 +2016,12 @@ body .p-3\.5 { padding-top: 8px; padding-bottom: 8px; }
    分割と部位は横並びの別枠のまま（1枠化は不採用・再提案しない） ===== */
 #calendarCard { margin: 0 8px; padding: 4px 0 2px; border: none; background: transparent; }
 #topPage fieldset { min-width: 0; }
-#topRecovery { margin: 12px 8px 0; padding: 0 10px 4px; border: 1px solid var(--gold); border-radius: 10px; background: rgba(var(--bg-rgb), .35); }
+#topRecovery { margin: 12px 8px 0; padding: 0 10px 4px; border: 1px solid var(--gold); border-radius: 10px; background: rgba(var(--bg-rgb), .35); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .12s var(--ease-b), border-color .12s var(--ease-b); } /* v443：タップで回復量詳細へ（押下グローは他の枠と同じ） */
 #topGraph { margin: 12px 8px 0; padding: 2px 10px 6px; border: 1px solid var(--gold); border-radius: 10px; background: rgba(var(--bg-rgb), .35); }
 .top-duo { margin: 12px 8px 0; }
 .top-duo #topViewSplit, .top-duo #topToday { margin: 0; min-height: 108px; box-sizing: border-box; padding-top: 4px; } /* v420：見出しが上辺へ移った分の下余白を詰めた（中身実測108px） */
 #topMeal { margin: 12px 8px 0; padding: 4px 10px; }
-#topViewSplit:focus-visible, #topToday:focus-visible, #topMeal:focus-visible { outline: none; border-color: #fff; } /* 白枠は出さない既存の決まり（v374） */
+#topViewSplit:focus-visible, #topToday:focus-visible, #topMeal:focus-visible, #topRecovery:focus-visible, #topGraph:focus-visible { outline: none; border-color: #fff; } /* 白枠は出さない既存の決まり（v374） */
 .top-legend { margin: 0 auto; padding: 0 6px; white-space: nowrap; line-height: 1.2; }
 .top-legend .mh-h, #topToday .top-legend .tt-h { display: inline; margin: 0; }
 .top-legend .top-act, .top-legend .tt-rest { margin-left: 8px; }

@@ -71,15 +71,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v442';
+const APP_VER = 'v443';
 const EXPECTED_FILES = [
-  { name: 'index.html', size: 22720, hash: '480f4e9d8e45' },
+  { name: 'index.html', size: 22866, hash: 'a36c1249d5da' },
   { name: 'app-core.js', size: 112326, hash: 'ebc4b5400224' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras.js', size: 698975, hash: 'd34537748eae' },
-  { name: 'theme.css', size: 220812, hash: '49e3bd07fc91' },
+  { name: 'extras.js', size: 713147, hash: '4c8243c37bee' },
+  { name: 'theme.css', size: 224540, hash: '15656a61c0c8' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: '864d620930ee' }
+  { name: 'sw.js', size: 7850, hash: '83fc273ed61f' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -959,7 +959,7 @@ async function main() {
     const legends = Array.from(doc.querySelectorAll('#topPage .top-legend')).map(l => l.textContent.trim());
     const okFrames = frameMeas.every(m => Math.abs(parseFloat(m.bw) - 1) < 0.6 && Math.abs(parseFloat(m.br) - 10) < 0.6) &&
       !!calCs && Math.abs(parseFloat(calCs.borderTopWidth) - 1) < 0.6 && Math.abs(parseFloat(calCs.borderRadius) - 10) < 0.6 &&
-      legends.length === 4 && legends[0] === '回復量' && legends[1].includes('現在の分割・今日の部位') && legends[1].includes('休息日') && legends[2].includes('今日の栄養摂取') && legends[3].includes('体重・摂取kcal推移') &&
+      legends.length === 4 && legends[0] === '回復量開く ›' && legends[1].includes('現在の分割・今日の部位') && legends[1].includes('休息日') && legends[2].includes('今日の栄養摂取') && legends[3].includes('体重・摂取kcal推移') &&
       !doc.getElementById('topPage').textContent.includes('睡眠') && !doc.getElementById('topPage').textContent.includes('疲労');
     const chev = doc.querySelector('#topMeal .ml-chev');
     const chevDisp = chev ? W.getComputedStyle(chev).display : '(なし)';
@@ -2260,6 +2260,42 @@ async function main() {
     T.swap({ mealStore: { presets: [], recipes: [], days: d3 }, weightData: w3, bodyData: {} });
     const h3 = T.graphPageHtml();
     return h3.includes('摂取kcal（日別）') && h3.includes('まだ出せません');
+  });
+  test('回復量詳細（計算・未実施・結論）', () => {
+    /* v443：トップの円と詳細は recoveryCalc 共通。記録なしは100%ではなく未実施（％なし） */
+    T.setViewSplit('PPL');
+    T.swap({ workouts: [
+      { id: 'r1', name: 'ベンチプレス', dateStr: iso(-4), setList: [{ weight: 60, reps: 8 }] },
+      { id: 'r2', name: 'スクワット', dateStr: iso(-2), setList: [{ weight: 100, reps: 5 }] }
+    ], cardios: [], dayPplMap: { [iso(-4)]: 'PUSH', [iso(-2)]: 'LEGS' }, goalsData: {} });
+    const calc = T.recoveryCalc();
+    const by = {}; calc.forEach(r => { by[r.type] = r; });
+    const okCalc = by.PUSH.pct === 100 && by.PULL.pct === null && by.OTHER.pct === null &&
+      by.LEGS.pct < 100 && by.LEGS.remain === Math.ceil(72 - by.LEGS.elapsed) && by.LEGS.recH === 72;
+    const okConcl = T.recConclusionHtml(calc).includes('一番遅れてるのは <b>LEGS</b>');
+    const h = T.recPageHtml();
+    const okPage = h.includes('未実施') && h.includes('gorilla-front.webp') && h.includes('一番遅れてるのは') &&
+      h.includes('21時を起点') && h.includes('睡眠と疲労感はまだ入っていません') && (h.match(/rec-row/g) || []).length >= 4;
+    const top = T.recoveryHtml();
+    const okTop = top.includes('未実施') && top.includes('>—</text>') && !top.includes('PULL 100%');
+    T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {} });
+    const okEmpty = T.recConclusionHtml(T.recoveryCalc()) === '記録がまだありません';
+    T.swap(fx);
+    return okCalc && okConcl && okPage && okTop && okEmpty;
+  });
+  test('回復量詳細の部位→日の対応', () => {
+    /* v443：musGroups から引く。null（OTHER）は残り全部、FBのOTHERは属する部位なし */
+    T.setViewSplit('PPL');
+    const okPpl = T.recTypeOfMuscle('chest') === 'PUSH' && T.recTypeOfMuscle('abs') === 'OTHER' &&
+      eq(T.recMusclesOf('OTHER'), ['abs']);
+    T.setViewSplit('UL');
+    const okUl = T.recTypeOfMuscle('forearm') === 'OTHER' && eq(T.recMusclesOf('OTHER'), ['forearm', 'abs']);
+    T.setViewSplit('FB');
+    const okFb = T.recMusclesOf('FULL').length === 16 && T.recMusclesOf('OTHER').length === 0;
+    T.setViewSplit('BRO');
+    const okBro = T.recTypeOfMuscle('abs') === 'OTHER' && eq(T.recMusclesOf('BACK'), ['lats', 'upperBack', 'erector']);
+    T.setViewSplit('PPL');
+    return okPpl && okUl && okFb && okBro;
   });
   test('AI分析の身体セクション', () => {
     T.swap({ workouts: fx.workouts, cardios: fx.cardios, dayPplMap: fx.dayPplMap, goalsData: fx.goalsData,
