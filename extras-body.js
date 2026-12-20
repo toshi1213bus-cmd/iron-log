@@ -1,0 +1,945 @@
+/* extras-body.js：下タブ、スナップショット、身体ページ、実TDEE、グラフ詳細、自動補正
+   旧extras.jsをv445で8分割したもの。読み込み順（index.htmlの並び）を変えないこと。
+   全ファイルで同じ全体スコープを共有するので、新しい宣言名は既存とぶつからないかgrepで確認すること。 */
+/* ===== 下タブ ===== */
+const TABS = { home: 'tabContentHome', workout: 'tabContentWorkout', cardio: 'tabContentCardio', settings: 'tabContentSettings' };
+/* 画面の切り替え。extra … 同時に描き直すもの（起動時の { w, c } など） */
+function showTab(name, extra) {
+  if (alarmInterval) stopTimer();
+  closePad(); /* 下タブが前面にあっても、移動先にテンキーを残さない */
+  if (name !== 'cardio' && typeof window.resetCardioKindSel === 'function') window.resetCardioKindSel(); /* 有酸素を離れたら種目選択は初期（ウォーク）に戻す */
+  if (name !== 'home') homeOpen = null;
+  if (name !== 'home') override = null; /* 別ページへ行ったら部位の閲覧切替を今日に戻す */ /* ホームの種目の展開（グラフ）も閉じる。次にホームへ戻ったときは閉じた状態で描く */
+  const paging = resetPaging(); /* 履歴の表示件数は基準に戻す（トレーニング＝5件、有酸素＝5件） */
+  Object.keys(TABS).forEach(k => {
+    const el = document.getElementById(TABS[k]);
+    if (el) el.classList.toggle('hidden', k !== name);
+  });
+  document.querySelectorAll('#bottomNav button').forEach(b => b.classList.toggle('on', b.dataset.t === name));
+  const shownEl = document.getElementById(TABS[name]);
+  if (shownEl) { shownEl.classList.remove('view-in'); void shownEl.offsetWidth; shownEl.classList.add('view-in'); }
+  if (name === 'settings') { anPeriod = 'week'; anSel = null; anWeekSel = null; anMode = 'days'; anMonths = 3; } /* 「分析」を開いたときは、分析カードは週間分析から＋推移グラフの状態（選択・モード・期間）も初期状態に戻す。ページ内のタブ切替では保持される */
+  /* 件数を戻した履歴と、見えるようになった画面（ホーム／月間・設定）を、最新の内容で1回だけ描く */
+  const e = extra || {};
+  requestRender({ w: !!e.w || paging.w, c: !!e.c || paging.c, view: name });
+  fitTimer(); /* トレーニング画面が見えるようになったとき、タイマーの文字サイズを合わせる */
+  safe(paintRing); /* 目盛りリングも最新の状態に */
+  window.scrollTo(0, 0);
+}
+window.switchTab = function (name) { showTab(name); };
+
+/* ===== スナップショット世代管理（端末内のみ・クラウドなし）
+   毎日「その日最初に触れた時点」のデータを1世代として自動保存し、最大7世代を保つ。
+   その日に作った世代は上書きしない＝当日の事故（誤削除・誤復元）の前の状態が残る。
+   復元は JSON 復元の仕組み（検証・件数確認・復元前の控え保存）をそのまま使う ===== */
+const SNAP_KEY = 'simple_snapshots', SNAP_MAX = 7;
+function snapData() { return buildBackupData(); } /* 組み立ては app-core.js の buildBackupData に一本化 */
+function loadSnaps() {
+  const s = loadJson(SNAP_KEY, []);
+  return Array.isArray(s) ? s.filter(x => x && typeof x.date === 'string' && x.data && typeof x.data === 'object') : [];
+}
+function ensureDailySnapshot() {
+  try { if (localStorage.getItem('iron_test_guard') && sessionStorage.getItem('iron_diag_running') !== '1') return; } catch (e) {} /* 診断中断の退避コピーが残っている間は、ダミー状態の世代を作らない（診断実行中は除く） */
+  if (schemaFuture) return; /* 未来版では、未知項目が落ちた状態を世代に残さない */
+  try {
+    if (!workouts.length && !cardios.length) return; /* 空データの日は世代を作らない */
+    const today = dstr(new Date());
+    let snaps = loadSnaps();
+    if (snaps.some(s => s.date === today)) return; /* 今日の分は作成済み（上書きしない） */
+    const data = snapData(), ser = JSON.stringify(data);
+    const last = snaps[snaps.length - 1];
+    if (last && JSON.stringify(last.data) === ser) return; /* 前の世代から変化なし */
+    snaps.push({ date: today, ts: new Date().toISOString(), data: data });
+    snaps.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+    while (snaps.length > SNAP_MAX) snaps.shift();
+    if (!writeJson(SNAP_KEY, snaps)) writeJson(SNAP_KEY, snaps.slice(-1)); /* 容量不足なら最新1世代だけでも残す */
+    paintSnapshots();
+  } catch (e) {}
+}
+window.ensureDailySnapshot = ensureDailySnapshot; /* index.html（app-core.js）の保存処理が「保存前にスナップショット」を呼ぶための公開 */
+/* スナップショットからの復元：JSON を取り込み欄に渡して、既存の復元処理（検証→確認→控え保存つき）に任せる */
+async function restoreSnapshot(date) {
+  const s = loadSnaps().find(x => x.date === date);
+  if (!s) return;
+  const el = document.getElementById('importText');
+  if (!el) return;
+  const keep = el.value;
+  el.value = JSON.stringify(s.data);
+  await importFromJsonText();
+  el.value = keep;
+  paintSnapshots();
+}
+window.restoreSnapshot = restoreSnapshot; /* 設定のスナップショット欄の「復元」ボタン（onclick）から呼ぶため */
+let saveState = { saved: false, capWarn: false }, persistState = null;
+function paintSaveLine() { /* 下バー右端に保存済み・データ永続化を2行で（v319）。永続化できていない時だけ赤警告 */
+  const el = document.getElementById('navSave');
+  if (!el) return;
+  if (persistState === false) {
+    el.innerHTML = '<span class="ns-warn">⚠ データ永続化</span><span class="ns-warn">されていません</span>';
+  } else if (saveState.capWarn) {
+    el.innerHTML = '<span class="ns-warn">⚠ 保存上限8割</span><span>データ永続化</span>';
+  } else {
+    el.innerHTML = '<span class="ns-ok">' + (saveState.saved ? '✓ 保存済み' : '保存なし') + '</span><span>データ永続化</span>';
+  }
+}
+function paintSaveMark() {
+  const snaps = loadSnaps();
+  let capWarn = false;
+  try { const lim = Math.floor(730 * 0.8); if (Object.keys(mealStore.days).length >= lim || Object.keys(suppStore.days).length >= lim) capWarn = true; } catch (e) {}
+  saveState = { saved: snaps.length > 0, capWarn: capWarn };
+  paintSaveLine();
+}
+function paintPersist() {
+  const info = document.getElementById('snapPersistInfo');
+  const apply = p => {
+    persistState = p;
+    if (info) { info.textContent = p ? 'データ保持：永続化されています' : 'データ保持：永続化されていません（ブラウザの判断で消える場合があります）';
+      info.classList.toggle('persist-warn', !p); }
+    paintSaveLine();
+  };
+  if (navigator.storage && navigator.storage.persisted) navigator.storage.persisted().then(apply).catch(() => {});
+}
+function paintSnapshots() {
+  paintSaveMark();
+  paintPersist();
+  const list = document.getElementById('snapList');
+  if (!list) return;
+  const snaps = loadSnaps();
+  if (!snaps.length) {
+    list.innerHTML = '<div class="text-xs text-gray-500">まだスナップショットがありません。記録がある日に自動で作られます。</div>';
+    return;
+  }
+  list.innerHTML = snaps.slice().reverse().map(s =>
+    '<div class="snap-row"><span>' + s.date.replace(/-/g, '/') + '（トレ' + (Array.isArray(s.data.workouts) ? s.data.workouts.length : 0) + '件・有酸素' + (Array.isArray(s.data.cardios) ? s.data.cardios.length : 0) + '件）</span>' +
+    '<button type="button" class="snap-btn" onclick="restoreSnapshot(\'' + s.date + '\')">復元</button></div>').join('');
+}
+/* ブラウザにデータの永続化を頼む（許可されるかはブラウザの判断） */
+function requestPersist() {
+  try {
+    if (!navigator.storage || !navigator.storage.persist) return;
+    navigator.storage.persisted().then(p => { if (!p) return navigator.storage.persist(); }).catch(() => {});
+  } catch (e) {}
+}
+
+
+/* ===== 身体データ（トップの下バーから開く専用ページ）
+   simple_body … 設定 { heightCm, age, sex, goal, pace, life, targetKg, kcalManual, adjKcal, adjDate, tdeeFrom }
+   simple_weight … 体重ログ [{ d, kg }]（1日1件・日付順）
+   計算は目安：基礎代謝（ミフリン式）×活動量（日常の動き＋直近4週の運動量）→ 維持カロリー → 目標タイプで調整 → PFC配分 ===== */
+/* 目標ペース（v392）：方向は目標、幅はペースが決める。標準は従来値（減量-400／増量+250／リコンプ±0）で、未設定・不正値は標準扱い＝今まで通り */
+const BODY_PACES = { slow: { label: 'ゆっくり' }, std: { label: '標準' }, fast: { label: '速め' } };
+const BODY_GOALS = { cut: { label: '減量', adj: { slow: -250, std: -400, fast: -550 } }, bulk: { label: '増量', adj: { slow: 150, std: 250, fast: 350 } }, recomp: { label: 'リコンプ', adj: { slow: 0, std: 0, fast: 0 } } };
+function paceOf(b) { return (b && BODY_PACES[b.pace]) ? b.pace : 'std'; }
+function goalAdj(goal, pace) { return BODY_GOALS[BODY_GOALS[goal] ? goal : 'recomp'].adj[BODY_PACES[pace] ? pace : 'std']; }
+const BODY_LIFE = { low: { label: '座り中心', f: 1.2 }, mid: { label: '普通', f: 1.375 }, high: { label: 'よく動く', f: 1.55 } };
+function weightOn(ds) { const e = weightData.find(x => x.d === ds); return e ? e.kg : null; }
+function latestWeight() { return weightData.length ? weightData[weightData.length - 1] : null; }
+function weightAvg(fromDs, toDs) {
+  const xs = weightData.filter(x => x.d >= fromDs && x.d <= toDs);
+  return xs.length ? xs.reduce((a, x) => a + x.kg, 0) / xs.length : null;
+}
+function weeklyAvgWeight() { return weightAvg(dstr(new Date(Date.now() - 6 * 86400000)), dstr(new Date())); }
+function bmrOf(b, kg) { const base = 10 * kg + 6.25 * b.heightCm - 5 * b.age; return b.sex === 'f' ? base - 161 : base + 5; }
+/* 活動量：日常の動き（設定）＋運動分（直近4週のトレ日数・有酸素から自動。上限つき） */
+function activityFactor() {
+  let f = (BODY_LIFE[bodyData.life] || BODY_LIFE.mid).f;
+  const since = dstr(new Date(Date.now() - 27 * 86400000));
+  const days = new Set(workouts.filter(w => w.dateStr >= since).map(w => w.dateStr)).size;
+  const cmin = cardios.filter(c => c.dateStr >= since).reduce((a, c) => a + c.minutes, 0);
+  const bonus = Math.min(0.17, (days / 4) * 0.03 + (cmin / 4 / 60) * 0.01);
+  return { f: f + bonus, trainWk: days / 4, cardioWk: Math.round(cmin / 4) };
+}
+/* 推奨カロリー・PFCの計算。材料（身長・年齢・性別・体重）が足りなければ null */
+function bodyCalc() {
+  const b = bodyData, lw = latestWeight();
+  if (!lw || !(b.heightCm > 0) || !(b.age > 0) || (b.sex !== 'm' && b.sex !== 'f')) return null;
+  const kg = lw.kg;
+  const act = activityFactor();
+  const maint = Math.round(bmrOf(b, kg) * act.f / 10) * 10;
+  const goal = BODY_GOALS[b.goal] ? b.goal : 'recomp';
+  const pace = paceOf(b);
+  const kcal = b.kcalManual > 0 ? b.kcalManual : maint + goalAdj(goal, pace) + (b.adjKcal || 0);
+  const pG = Math.round(kg * 2), fG = Math.round(kcal * 0.25 / 9);
+  const cG = Math.max(0, Math.round((kcal - pG * 4 - fG * 9) / 4));
+  return { kg: kg, date: lw.d, avg: weeklyAvgWeight(), bmi: Math.round(kg / Math.pow(b.heightCm / 100, 2) * 10) / 10,
+    bmr: Math.round(bmrOf(b, kg)), factor: act.f, maint: maint, goal: goal, pace: pace, kcal: kcal, manual: b.kcalManual > 0, adj: b.adjKcal || 0,
+    pG: pG, fG: fG, cG: cG, trainWk: act.trainWk, cardioWk: act.cardioWk, targetKg: b.targetKg || 0 };
+}
+
+/* ===== 実TDEE逆算（v304、v367で全件方式へ、v384で途切れ表示と区切り直し）：
+   昨日までの最大42日の記録から、実際の消費カロリーを逆算して表示だけする。
+   目標kcal・自動補正には連動しない。新しい入力は増やさない（区切り直しの起点日だけ身体設定に保存）。
+   計算期間は体重記録の最初〜最後の日で区切り、食事平均も同じ期間にそろえる。
+   体重は期間内の全件から、変な1日に引っ張られない傾き（Huber回帰）で週あたりの変化を出す。
+   記録のない日は平均に入れず、その日数と7日以上の途切れ区間を根拠に出す。
+   区切り直し（tdeeFrom）がある時は、その日より前の記録を計算に入れない。記録自体は消さない。
+   今日は食事が途中のため含めない ===== */
+function realTdeeCalc(endDs, mealDays, weights, fromDs) {
+  const endLimit = endDs || shiftDate(dstr(new Date()), -1);
+  const winStart0 = shiftDate(endLimit, -41); /* 昨日までの最大42日（6週間で曜日を均等化。v426で28日から延長） */
+  /* 起点日は通常呼び出し（引数なし）だけ身体設定から読む。診断が明示データを渡した時は読まない */
+  let from = (fromDs !== undefined) ? fromDs
+    : (endDs === undefined && mealDays === undefined && weights === undefined &&
+       typeof bodyData !== 'undefined' && bodyData) ? bodyData.tdeeFrom : null;
+  if (!from || !/^\d{4}-\d{2}-\d{2}$/.test(from)) from = null;
+  const winStart = (from && from > winStart0) ? from : winStart0;
+  const days = mealDays || ((typeof mealStore !== 'undefined' && mealStore && mealStore.days) || {});
+  const ws = (weights || weightData || []).filter(x => x && x.d >= winStart && x.d <= endLimit && x.kg > 0)
+    .slice().sort((a, b) => a.d < b.d ? -1 : 1);
+  const dayNo = ds => { const p = ds.split('-').map(Number); return Date.UTC(p[0], p[1] - 1, p[2]) / 86400000; };
+  const start = ws.length ? ws[0].d : winStart;
+  const end = ws.length ? ws[ws.length - 1].d : endLimit;
+  const span = ws.length ? dayNo(end) - dayNo(start) : 0;
+  const periodDays = ws.length ? span + 1
+    : (winStart <= endLimit ? dayNo(endLimit) - dayNo(winStart) + 1 : 0);
+  let mealN = 0, mealSum = 0, lowN = 0, noMealN = 0;
+  const dayKcals = [], dayMeals = [];
+  for (let i = 0; i < periodDays; i++) {
+    const ds = shiftDate(start, i), ents = days[ds];
+    if (!ents || !ents.length) { noMealN++; dayMeals.push({ d: ds, kcal: null, excluded: false }); continue; } /* 記録のない日は平均に入れない（日数は根拠に出す） */
+    let kcal = 0;
+    ents.forEach(e => (e.items || []).forEach(it => { kcal += Math.round(it.kcal || 0); }));
+    dayKcals.push(kcal);
+    dayMeals.push({ d: ds, kcal: kcal, excluded: false });
+  }
+  /* 部分記録の疑い（v426）：800kcal未満に加え、その人の食事中央値の半分未満も平均から外す。
+     中央値は記録のある日全部から1回だけ出す（繰り返し除外しない）。高い日はそのまま入れる */
+  const sortedK = dayKcals.slice().sort((a, b) => a - b);
+  const medK = sortedK.length ? (sortedK.length % 2 ? sortedK[sortedK.length >> 1]
+    : (sortedK[sortedK.length / 2 - 1] + sortedK[sortedK.length / 2]) / 2) : 0;
+  const lowTh = Math.max(800, medK / 2);
+  dayMeals.forEach(dm => {
+    if (dm.kcal === null) return;
+    if (dm.kcal < lowTh) { lowN++; dm.excluded = true; } /* 部分記録の疑い：平均から外し、日数だけ内訳に出す */
+    else { mealN++; mealSum += dm.kcal; }
+  });
+  /* 途切れ区間（v384）：窓の中で食事記録のない連続日。7日以上の最長区間だけを出す。
+     区切り直しの候補日はその区間の翌日（再開した日）。候補が無い時は今日から */
+  let gap = null, runStart = null, runLen = 0;
+  /* 記録が始まる前の空白は途切れに数えない（v426：42日窓で記録開始前が途切れ扱いになるのを防ぐ） */
+  let gapFrom = winStart;
+  while (gapFrom <= endLimit && !(days[gapFrom] && days[gapFrom].length)) gapFrom = shiftDate(gapFrom, 1);
+  for (let d = gapFrom; d <= endLimit; d = shiftDate(d, 1)) {
+    const ents = days[d];
+    if (!ents || !ents.length) {
+      if (!runStart) { runStart = d; runLen = 0; }
+      runLen++;
+      if (!gap || runLen > gap.len) gap = { start: runStart, end: d, len: runLen };
+    } else { runStart = null; runLen = 0; }
+  }
+  if (gap && gap.len < 7) gap = null;
+  const gapInPeriod = (gap && gap.end >= start && gap.start <= end) ? gap : null;
+  let resetCand = shiftDate(endLimit, 1); /* 今日 */
+  if (gap) {
+    const cand = shiftDate(gap.end, 1);
+    if (cand > winStart && (!from || cand > from)) resetCand = cand;
+  }
+  const stale = ws.length ? dayNo(endLimit) - dayNo(end) : null; /* 最新の体重記録が昨日から何日前か */
+  /* 全件の傾き（Huber回帰）：外れ値の日の重みを下げて、暴飲暴食翌日などの1日に引っ張られないようにする */
+  let slope = null, weightErrKcal = null, slopeInter = null;
+  if (ws.length >= 3 && span > 0) {
+    const xs = ws.map(x => dayNo(x.d) - dayNo(start)), ys = ws.map(x => x.kg);
+    const med = a => { const s = a.slice().sort((p, q) => p - q), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+    let w = xs.map(() => 1), inter = ys[0], sigma = 0, sxx = 0;
+    slopeInter = inter;
+    slope = 0;
+    for (let it = 0; it < 10; it++) {
+      const sw = w.reduce((a, v) => a + v, 0);
+      const mx = xs.reduce((a, x, i) => a + w[i] * x, 0) / sw;
+      const my = ys.reduce((a, y, i) => a + w[i] * y, 0) / sw;
+      sxx = xs.reduce((a, x, i) => a + w[i] * (x - mx) * (x - mx), 0);
+      if (!(sxx > 0)) { slope = null; break; }
+      slope = xs.reduce((a, x, i) => a + w[i] * (x - mx) * (ys[i] - my), 0) / sxx;
+      inter = my - slope * mx; slopeInter = inter;
+      const resid = ys.map((y, i) => y - (inter + slope * xs[i]));
+      const rMed = med(resid);
+      sigma = 1.4826 * med(resid.map(r => Math.abs(r - rMed)));
+      const c = 1.345 * Math.max(sigma, 0.05);
+      w = resid.map(r => Math.abs(r) <= c ? 1 : c / Math.abs(r));
+    }
+    if (slope !== null && sxx > 0) {
+      /* 体重ブレ分の誤差：ブレ幅（下限0.1kg）から傾きの標準誤差をkcal換算する（全体誤差は下で合算） */
+      weightErrKcal = 7700 * Math.max(sigma, 0.1) / Math.sqrt(sxx);
+    }
+  }
+  const base = { ok: false, start: start, end: end, mealN: mealN, lowN: lowN, noMealN: noMealN,
+    weightN: ws.length, periodDays: periodDays, missing: [],
+    gap: gapInPeriod, stale: stale, from: from, resetCand: resetCand,
+    points: ws.map(x => ({ d: x.d, kg: x.kg })), dayMeals: dayMeals,
+    slope: slope, slopeInter: slopeInter };
+  if (mealN < 10) base.missing.push('食事記録あと' + (10 - mealN) + '日分');
+  if (ws.length < 10) base.missing.push('体重記録あと' + (10 - ws.length) + '件');
+  else if (periodDays < 14) base.missing.push('記録期間あと' + (14 - periodDays) + '日');
+  if (base.missing.length || slope === null) return base;
+  const intake = mealSum / mealN;
+  const tdee = Math.round((intake - slope * 7700) / 10) * 10;
+  if (!(tdee >= 800 && tdee <= 6000)) { base.outOfRange = true; return base; }
+  /* 全体誤差（v368）：体重ブレ×1.5（水分が数日定着する分）・食事記録のずれ（平均摂取の4%）・
+     1kg=7700kcal仮定のずれ（体重変化分の10%）を二乗和で合算する。体重ブレだけだと小さく出過ぎるため */
+  const errKcal = Math.round(Math.sqrt(
+    Math.pow(1.5 * (weightErrKcal || 0), 2) +
+    Math.pow(0.04 * intake, 2) +
+    Math.pow(0.10 * Math.abs(slope * 7700), 2)) / 10) * 10;
+  const mealCover = mealN / periodDays;
+  /* 最新の体重が7日以上古い時は、古い数字で提案しないよう信頼度を低に落とす（v384） */
+  const conf = (stale !== null && stale >= 7) ? '低'
+    : (mealCover >= 0.8 && ws.length >= 20 && periodDays >= 21 && errKcal <= 150 && stale <= 3) ? '高'
+    : (mealCover >= 0.6 && ws.length >= 14 && periodDays >= 14 && errKcal <= 250) ? '中' : '低';
+  return Object.assign(base, { ok: true, tdee: tdee, conf: conf,
+    intake: Math.round(intake), slopeWeek: slope * 7, errKcal: errKcal });
+}
+
+/* ===== 目標提案・ペース予測・停滞の説明（v369、ロードマップ3）：
+   提案kcal＝実TDEE＋目標調整（身体データの設定の減量/増量/リコンプ）。
+   自動では目標を書き換えず、ボタンで手入力kcalとして保存した時だけ反映する ===== */
+function tdeeProposal(rt, bc) {
+  if (!rt || !rt.ok || rt.conf === '低' || !bc) return null; /* 信頼度が中以上の時だけ提案する */
+  if (rt.periodDays < 21) return null; /* 提案は記録期間21日から（v426。表示は14日から） */
+  const goal = BODY_GOALS[bc.goal] ? bc.goal : 'recomp';
+  const paceKey = paceOf(bc);
+  const adj = goalAdj(goal, paceKey);
+  let proposal = rt.tdee + adj, floored = false;
+  if (goal === 'cut' && proposal < bc.bmr) { proposal = Math.ceil(bc.bmr / 10) * 10; floored = true; /* 切り上げて基礎代謝を下回らない */ } /* 基礎代謝を下回らない */
+  const diff = proposal - bc.kcal;
+  const same = Math.abs(diff) < 50;
+  const applyKcal = Math.round((bc.kcal + Math.max(-300, Math.min(300, diff))) / 10) * 10; /* 一度に±300まで */
+  const pace = adj * 7 / 7700, paceHalf = (rt.errKcal || 0) * 7 / 7700;
+  let weeks = null;
+  const diffKg = (bc.targetKg > 0) ? bc.targetKg - bc.kg : 0;
+  if (pace !== 0 && Math.abs(diffKg) >= 0.1 && (diffKg > 0) === (pace > 0)) {
+    const magHi = Math.abs(pace) + paceHalf, magLo = Math.abs(pace) - paceHalf;
+    weeks = { lo: Math.max(1, Math.round(Math.abs(diffKg) / magHi)),
+              hi: magLo > 0 ? Math.max(1, Math.round(Math.abs(diffKg) / magLo)) : null };
+  }
+  /* 今の実績ペースのままなら、の到達目安（提案のペースとは別。リコンプでも出せる） */
+  let nowWeeks = null;
+  if (Math.abs(rt.slopeWeek) >= 0.05 && Math.abs(diffKg) >= 0.1 && (diffKg > 0) === (rt.slopeWeek > 0)) {
+    const mag = Math.abs(rt.slopeWeek);
+    nowWeeks = { lo: Math.max(1, Math.round(Math.abs(diffKg) / (mag + paceHalf))),
+                 hi: mag - paceHalf > 0 ? Math.max(1, Math.round(Math.abs(diffKg) / (mag - paceHalf))) : null };
+  }
+  const plateau = goal !== 'recomp' && rt.periodDays >= 14 && Math.abs(rt.slopeWeek) < 0.1;
+  return { goal: goal, pace: paceKey, adj: adj, proposal: proposal, floored: floored, diff: diff, same: same,
+    applyKcal: applyKcal, capped: Math.abs(diff) > 300,
+    paceLo: pace - paceHalf, paceHi: pace + paceHalf, weeks: weeks, nowWeeks: nowWeeks, plateau: plateau };
+}
+window.applyTdeeProposal = function () {
+  const p = tdeeProposal(realTdeeCalc(), bodyCalc());
+  if (!p || p.same) return;
+  const today = dstr(new Date());
+  /* 手入力kcalとして保存。自動補正の累積は0に戻して二重補正を防ぎ、基準日を今日にする */
+  const ok = transact(['body'], () => {
+    bodyData = Object.assign({}, bodyData, { kcalManual: p.applyKcal, adjKcal: 0, adjDate: today });
+  });
+  if (!ok) return;
+  const m = document.getElementById('modal'); if (m) m.remove();
+  renderTop();
+  alert('目標を' + nf(p.applyKcal) + 'kcalにしました');
+};
+/* 実TDEEの根拠（v315、v316で見出しの右へ、v384で出せない時も開けて区切り直しを置く）：
+   トップには出さず、見出しの右の「根拠 ›」からいつものダイアログで出す */
+function closeRealTdeeBasis() {
+  const m = document.getElementById('modal');
+  if (m) { m.remove(); restoreModalFocus(); }
+}
+window.resetRealTdee = async function () {
+  const cand = realTdeeCalc().resetCand;
+  closeRealTdeeBasis();
+  const after = realTdeeCalc(null, null, null, cand);
+  const msg = fmtD(cand) + 'から計算し直します。<br>' +
+    'それ前の記録は実TDEEに入れません（記録自体は消えません）。<br>' +
+    (after.ok ? '記録はそろっているので、すぐに新しい数字が出ます。'
+      : after.outOfRange ? '記録の確認が必要な状態です。'
+      : '実TDEEが出るまで、' + after.missing.join('・') + 'が必要です。');
+  if (!(await askConfirm(msg, '区切り直す'))) { showRealTdeeBasis(); return; }
+  const ok = transact(['body'], () => {
+    bodyData = Object.assign({}, bodyData, { tdeeFrom: cand });
+  });
+  if (!ok) return;
+  renderTop();
+  showRealTdeeBasis(); /* 区切り直し後の状態（起点日・足りない分）をそのまま見せる */
+};
+window.undoRealTdeeReset = async function () {
+  closeRealTdeeBasis();
+  const msg = '区切り直しを取り消します。<br>' +
+    'それ前の記録も実TDEEの計算に戻ります。数字が大きく変わることがあります。';
+  if (!(await askConfirm(msg, '取り消す'))) { showRealTdeeBasis(); return; }
+  const ok = transact(['body'], () => {
+    const nb = Object.assign({}, bodyData);
+    delete nb.tdeeFrom;
+    bodyData = nb;
+  });
+  if (!ok) return;
+  renderTop();
+  showRealTdeeBasis();
+};
+window.showRealTdeeBasis = function () {
+  if (document.getElementById('modal')) return;
+  const r = realTdeeCalc();
+  const bc = bodyCalc();
+  const lines = ['目標は今日食べる量の目安、実TDEEは維持カロリーの実測目安です。普段は目標までの残りを見てください。'];
+  let p = null;
+  if (r.ok) {
+    const wk = Math.round(r.slopeWeek * 10) / 10;
+    lines.push(fmtD(r.start) + '〜' + fmtD(r.end) + '（' + r.periodDays + '日）、食事' + r.mealN + '日平均 ' + nf(r.intake) + 'kcal');
+    lines.push('体重' + r.weightN + '件全部から、週' + (wk > 0 ? '+' : '') + fmtKg(wk) + 'kgペース');
+    lines.push(nf(r.tdee - r.errKcal) + '〜' + nf(r.tdee + r.errKcal) + 'kcalくらいの幅で見てください');
+    if (bc && !bc.manual) lines.push('仮定の維持' + nf(bc.maint) + 'kcalとの差は' +
+      (r.tdee - bc.maint >= 0 ? '+' : '−') + nf(Math.abs(r.tdee - bc.maint)) + 'kcal');
+    p = tdeeProposal(r, bc);
+    const fmtPace = v => (v > 0 ? '+' : v < 0 ? '−' : '±') + fmtKg(Math.abs(Math.round(v * 10) / 10));
+    if (p) {
+      const adjTxt = p.adj === 0 ? '実TDEEそのまま'
+        : '実TDEE' + (p.adj > 0 ? '＋' : '−') + BODY_GOALS[p.goal].label + '・' + BODY_PACES[p.pace].label + nf(Math.abs(p.adj)) + 'kcal';
+      lines.push('提案は' + nf(p.proposal) + 'kcalです（' + adjTxt + '）');
+      if (p.floored) lines.push('基礎代謝を下回らないよう、ここで止めています');
+      if (p.same) lines.push('今の目標' + nf(bc.kcal) + 'kcalとほぼ同じです。今の目標のままでOKです');
+      else {
+        lines.push('今の目標' + nf(bc.kcal) + 'kcalから' + (p.diff > 0 ? '+' : '−') + nf(Math.abs(p.diff)) + 'kcalです');
+        if (p.capped) lines.push('一度に変えず、まず' + nf(p.applyKcal) + 'kcalまで寄せるのがおすすめです');
+      }
+      lines.push('提案通りに食べると週' + fmtPace(p.paceLo) + '〜' + fmtPace(p.paceHi) + 'kgペースの見込みです');
+      if (p.weeks) lines.push('目標' + fmtKg(bc.targetKg) + 'kgまで約' + p.weeks.lo +
+        (p.weeks.hi && p.weeks.hi !== p.weeks.lo ? '〜' + p.weeks.hi : '') + '週間の見込みです');
+      if (p.nowWeeks) lines.push('今のペース（週' + fmtPace(r.slopeWeek) + 'kg）のままなら、目標' +
+        fmtKg(bc.targetKg) + 'kgまで約' + p.nowWeeks.lo +
+        (p.nowWeeks.hi && p.nowWeeks.hi !== p.nowWeeks.lo ? '〜' + p.nowWeeks.hi : '') + '週間の見込みです');
+      if (p.plateau) lines.push('体重が横ばいぎみです。水分で数日〜1週間ほど横ばいに見えることがあります。' +
+        '食事の付け忘れや活動量の変化でも止まって見えます。体重が減ると消費も少しずつ下がります');
+    } else if (r.conf === '低') {
+      lines.push('目標の提案は、信頼度が中以上になってから出します');
+    } else if (r.periodDays < 21) {
+      lines.push('目標の提案は、記録期間が21日になってから出します');
+    }
+  } else {
+    lines.push(r.outOfRange
+      ? '記録の確認が必要です（数字が通常の範囲を外れています）'
+      : 'まだ出せません。' + r.missing.join('・') + 'が必要です');
+    if (r.mealN || r.weightN) lines.push(fmtD(r.start) + '〜' + fmtD(r.end) + '、食事' + r.mealN + '日・体重' + r.weightN + '件');
+  }
+  /* 途切れの扱いを見せる（v384）。記録が何も無い時は途切れ扱いにしない */
+  const hasRecord = !!(r.mealN || r.weightN || r.lowN);
+  if (hasRecord && r.noMealN) lines.push('記録のない' + r.noMealN + '日は平均に入れていません');
+  if (r.lowN) lines.push('部分記録の疑いで' + r.lowN + '日除きました');
+  if (hasRecord && r.gap) lines.push(fmtD(r.gap.start) + '〜' + fmtD(r.gap.end) + 'の' + r.gap.len + '日間、記録が途切れています');
+  if (r.stale !== null && r.stale >= 7) lines.push('最新の体重記録は' + fmtD(r.end) + 'です。古いため信頼度は低（参考値）にしています');
+  if (r.from) lines.push(fmtD(r.from) + 'から区切り直し済みです（それ前の記録は入れていません）');
+  else if (hasRecord && r.gap) lines.push('途切れの前を入れずに区切り直すこともできます');
+  if (r.ok) lines.push('水分でもぶれます。食事の付け忘れがあると低く出ます。活動量が変わると実TDEEはずれます。');
+  /* 区切り直し・取り消しは説明文の下の文字ボタン（v384）。下の提案・閉じるの列とは分けて誤タップを防ぐ */
+  let resetBtns = '';
+  /* 区切り直し済みの時は取り消しだけ。新しい途切れが起点より後にある時だけ再度の区切り直しも出す */
+  if ((hasRecord || r.from) && (!r.from || (r.gap && r.resetCand > r.from))) {
+    resetBtns += '<button type="button" class="rt-reset" onclick="resetRealTdee()">' +
+      fmtD(r.resetCand) + 'から区切り直す</button>';
+  }
+  if (r.from) {
+    resetBtns += '<button type="button" class="rt-reset" onclick="undoRealTdeeReset()">区切り直しを取り消す</button>';
+  }
+  if (resetBtns) lines.push('仕事や活動量、食事のフェーズが大きく変わったら、区切り直しがおすすめです（それ前の記録は計算に入れなくなります）');
+  const o = document.createElement('div');
+  o.id = 'modal';
+  o.setAttribute('role', 'dialog');
+  o.setAttribute('aria-modal', 'true');
+  o.setAttribute('aria-label', '実TDEEの根拠');
+  o.innerHTML = '<div class="modal-box rt-basis-box"><div class="rt-basis-h">実TDEEの根拠</div>' +
+    lines.map(l => '<div class="rt-basis-line">' + l + '</div>').join('') + resetBtns +
+    '<div class="modal-actions">' +
+    (p && !p.same ? '<button type="button" class="modal-danger rt-apply" onclick="applyTdeeProposal()">' +
+      nf(p.applyKcal) + 'kcalを目標にする</button>' : '') +
+    '<button type="button"' + (p && !p.same ? '' : ' class="modal-danger"') + '>閉じる</button></div></div>';
+  o.addEventListener('click', e => {
+    if (e.target.closest('.rt-reset')) return; /* 区切り直し・取り消しは各ボタンの処理に任せる */
+    if (e.target === o || e.target.closest('button')) { o.remove(); restoreModalFocus(); }
+  });
+  document.body.appendChild(o);
+  focusModal(o, '.modal-actions button:last-child', { preventScroll: true }); /* 安全側＝閉じる。開いた時は一番上から */
+  const rbox = o.querySelector('.rt-basis-box'); if (rbox) rbox.scrollTop = 0;
+};
+
+/* ===== グラフ詳細ページ（v427、ロードマップ8位）：トップの体重・摂取kcal推移枠タップで開く全画面。
+   グラフ中心で説明は最小限。操作（提案適用・区切り直し）は根拠ダイアログに残す。
+   期間・傾き・除外日は実TDEE計算（realTdeeCalc）の結果をそのまま使う ===== */
+let graphEl = null;
+function openGraphPage() {
+  openLayer('graph', () => !graphEl && !aiEl && !detailEl && !sheetEl && !editorOpen(), () => {
+    graphEl = document.createElement('div');
+    graphEl.id = 'graphPage';
+    graphEl.setAttribute('role', 'dialog');
+    graphEl.setAttribute('aria-modal', 'true');
+    graphEl.setAttribute('aria-label', '体重・摂取kcal推移の詳細');
+    graphEl.addEventListener('click', e => {
+      if (e.target.closest('[data-graph="close"]') || e.target === graphEl) leaveGraphPage();
+    });
+    document.body.appendChild(graphEl);
+    return () => { graphEl.innerHTML = graphPageHtml(); };
+  });
+}
+window.openGraphPage = openGraphPage;
+function removeGraphPage() {
+  if (!graphEl) return;
+  graphEl.remove();
+  graphEl = null;
+}
+function leaveGraphPage() {
+  if (!graphEl) return;
+  removeGraphPage();
+  leaveLayer();
+}
+function graphPageHtml() {
+  const r = realTdeeCalc();
+  const bc = bodyCalc();
+  const f1 = x => Math.round(x * 10) / 10;
+  const dayNo = ds => { const p = ds.split('-').map(Number); return Date.UTC(p[0], p[1] - 1, p[2]) / 86400000; };
+  const hasMeal = r.dayMeals.some(dm => dm.kcal !== null);
+  const sub = (r.points.length || hasMeal)
+    ? '<span class="gd-sub">食事' + (r.mealN + r.lowN) + '日／体重' + r.weightN + '件' +
+      (r.ok ? '・信頼度 ' + r.conf + (r.conf === '低' ? '（参考値）' : '') : '') + '</span>' : '';
+  let h = '<div class="dt-head"><div class="dt-ttl gd-head"><span class="gd-ttl">体重・摂取kcal推移</span>' + sub + '</div>' +
+    '<button type="button" class="dt-x" data-graph="close" aria-label="閉じる">✕</button></div><div class="dt-body gd-body">';
+  if (!r.points.length && !hasMeal) {
+    return h + '<div class="ai-card"><div class="ai-line"><span>体重・食事の記録がまだありません。記録が入ると、ここに傾きと内訳が出ます。</span></div></div></div>';
+  }
+
+  /* 1. 実TDEEの内訳バー：向きで足し算・引き算を切り替える */
+  let secBreak = '';
+  if (!r.ok) {
+    secBreak += '<div class="ai-card"><div class="ai-line"><span>' +
+      (r.outOfRange ? '記録の確認が必要です（数字が通常の範囲を外れています）。'
+        : 'まだ出せません。' + r.missing.join('・') + 'が必要です。') + '</span></div></div>';
+  } else {
+    const body = r.tdee - r.intake; /* 正＝体から出た分、負＝体に付いた分 */
+    const seg = (pct, cls, label) => '<div class="gd-seg ' + cls + '" style="width:' + f1(pct) + '%">' + label + '</div>';
+    if (body >= 10) {
+      secBreak += '<div class="gd-bar gd-bar-cal">' + seg(r.intake / r.tdee * 100, 'gd-seg-w', '食べた分 平均' + nf(r.intake)) +
+        seg(body / r.tdee * 100, 'gd-seg-g', '体から ' + nf(body)) + '</div>' +
+        '<div class="gd-total"><b>約' + nf(r.tdee) + 'kcal</b>（' + nf(r.tdee - r.errKcal) + '〜' + nf(r.tdee + r.errKcal) + 'くらいの幅）</div>';
+    } else if (body <= -10) {
+      secBreak += '<div class="gd-bar gd-bar-cal">' + seg(r.tdee / r.intake * 100, 'gd-seg-g', '実TDEE 約' + nf(r.tdee)) +
+        seg(-body / r.intake * 100, 'gd-seg-w', '体へ ' + nf(-body)) + '</div>' +
+        '<div class="gd-total"><b>約' + nf(r.tdee) + 'kcal</b>（' + nf(r.tdee - r.errKcal) + '〜' + nf(r.tdee + r.errKcal) + 'くらいの幅）</div>';
+    } else {
+      secBreak += '<div class="gd-bar gd-bar-cal">' + seg(100, 'gd-seg-g', '実TDEE 約' + nf(r.tdee)) + '</div>' +
+        '<div class="gd-total"><b>約' + nf(r.tdee) + 'kcal</b>（' + nf(r.tdee - r.errKcal) + '〜' + nf(r.tdee + r.errKcal) + 'くらいの幅）</div>';
+    }
+  }
+
+  /* 2. 信頼度の内訳：食事カバー率・体重件数・期間 */
+  const cover = r.periodDays ? Math.round(r.mealN / r.periodDays * 100) : 0;
+  const gauge = (label, pct, val) => '<div class="gd-gauge"><span class="gd-glb">' + label + '</span>' +
+    '<span class="gd-gtrack"><i style="width:' + f1(Math.min(100, Math.max(0, pct))) + '%"></i></span>' +
+    '<span class="gd-gval">' + val + '</span></div>';
+  const secConf = '<div class="gd-h">信頼度の内訳</div>' +
+    gauge('食事カバー', cover, cover + '%') +
+    gauge('体重記録', r.weightN / 42 * 100, r.weightN + '件') +
+    gauge('記録期間', r.periodDays / 42 * 100, r.periodDays + '日') +
+    '<div class="gd-note">記録がそろうほど、実TDEEの数字は安定します。</div>';
+
+  /* 3. 体重の傾き：実測点＋Huber回帰の直線 */
+  let secTrend = '';
+  if (r.points.length >= 2 && r.slope !== null) {
+    const W = 340, H = 150, L = 38, R = W - 6, T = 14, B = H - 24;
+    const span = Math.max(1, dayNo(r.end) - dayNo(r.start));
+    const xOf = ds => L + (dayNo(ds) - dayNo(r.start)) / span * (R - L);
+    const lineKg = ds => r.slopeInter + r.slope * (dayNo(ds) - dayNo(r.start));
+    const vals = r.points.map(p => p.kg).concat([lineKg(r.start), lineKg(r.end)]);
+    let mn = Math.min.apply(null, vals), mx = Math.max.apply(null, vals);
+    mn = Math.floor((mn - 0.3) * 10) / 10; mx = Math.ceil((mx + 0.3) * 10) / 10;
+    if (mx - mn < 1) { const mid = (mx + mn) / 2; mn = mid - 0.5; mx = mid + 0.5; }
+    const yOf = v => B - (v - mn) / (mx - mn) * (B - T);
+    const wk = Math.round(r.slope * 7 * 10) / 10;
+    secTrend = '<div class="gd-h">体重の傾き</div><svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="体重の実測点と傾きの線">' +
+      '<line x1="' + L + '" y1="' + T + '" x2="' + L + '" y2="' + B + '" stroke="#2a2a2c"/>' +
+      '<line x1="' + L + '" y1="' + B + '" x2="' + R + '" y2="' + B + '" stroke="#2a2a2c"/>' +
+      '<text x="' + (L - 4) + '" y="' + (T + 4) + '" text-anchor="end" font-size="11" fill="#ece8dd" font-family="Barlow Condensed,sans-serif">' + fmtKg(mx) + '</text>' +
+      '<text x="' + (L - 4) + '" y="' + B + '" text-anchor="end" font-size="11" fill="#ece8dd" font-family="Barlow Condensed,sans-serif">' + fmtKg(mn) + '</text>' +
+      '<line x1="' + f1(xOf(r.start)) + '" y1="' + f1(yOf(lineKg(r.start))) + '" x2="' + f1(xOf(r.end)) + '" y2="' + f1(yOf(lineKg(r.end))) + '" stroke="#a59aca" stroke-width="2"/>' +
+      r.points.map(p => '<circle cx="' + f1(xOf(p.d)) + '" cy="' + f1(yOf(p.kg)) + '" r="3" fill="#dcc28a"/>').join('') +
+      '<text x="' + L + '" y="' + (H - 6) + '" font-size="11" fill="#ece8dd" font-family="Barlow Condensed,sans-serif">' + fmtD(r.start) + '</text>' +
+      '<text x="' + R + '" y="' + (H - 6) + '" text-anchor="end" font-size="11" fill="#ece8dd" font-family="Barlow Condensed,sans-serif">' + fmtD(r.end) + '</text>' +
+      '<text x="' + R + '" y="' + (T + 2) + '" text-anchor="end" font-size="12" fill="#a59aca" font-family="Barlow Condensed,sans-serif">傾き 週' +
+      (wk > 0 ? '+' : wk < 0 ? '−' : '±') + fmtKg(Math.abs(wk)) + 'kg</text></svg>' +
+      '<div class="gd-note">点は実測の体重、線は全体の傾きです。1日の上下ではなく、この傾きで出しています。</div>';
+  }
+
+  /* 6. 目標体重までの進捗：身体データページと同じ開始体重→目標体重 */
+  let secProg = '';
+  const lw = latestWeight(), first = weightData[0];
+  if (lw && first && bodyData.targetKg > 0 && first.kg !== bodyData.targetKg) {
+    const p = Math.round((first.kg - lw.kg) / (first.kg - bodyData.targetKg) * 100);
+    const diff = Math.round((lw.kg - bodyData.targetKg) * 10) / 10;
+    let pace = '';
+    if (r.ok && Math.abs(r.slopeWeek) >= 0.05 && Math.abs(diff) >= 0.1 && (diff > 0) === (r.slopeWeek < 0)) {
+      pace = '今のペースのままだと、目標まで約' + Math.max(1, Math.round(Math.abs(diff / r.slopeWeek))) + '週間の見込みです。';
+    }
+    secProg = '<div class="gd-h">目標体重までの進捗</div>' +
+      '<div class="gd-gauge"><span class="gd-glb">' + fmtKg(first.kg) + 'kg</span>' +
+      '<span class="gd-gtrack"><i style="width:' + f1(Math.min(100, Math.max(0, p))) + '%"></i></span>' +
+      '<span class="gd-gval">目標' + fmtKg(bodyData.targetKg) + 'kg</span></div>' +
+      '<div class="gd-note">現在' + fmtKg(lw.kg) + 'kg' +
+      (diff === 0 ? '・達成！' : '・あと' + fmtKg(Math.abs(diff)) + 'kg') +
+      (pace ? '。' + pace : '。') + '</div>';
+  }
+
+  /* 4. 摂取kcalの日別棒：計算期間と同じ並び。除外日は薄く */
+  let secBars = '';
+  if (hasMeal) {
+    const W = 340, H = 116, B = H - 22, T = 20;
+    const goalK = bc ? bc.kcal : 0;
+    const mxK = Math.max.apply(null, r.dayMeals.map(dm => dm.kcal || 0).concat(goalK > 0 ? [goalK] : [])) * 1.1;
+    const bw = W / r.dayMeals.length;
+    let bars = '';
+    r.dayMeals.forEach((dm, i) => {
+      if (dm.kcal === null) return;
+      const bh = Math.max(1, dm.kcal / mxK * (B - T));
+      bars += '<rect x="' + f1(i * bw + 1) + '" y="' + f1(B - bh) + '" width="' + f1(Math.max(1, bw - 2)) +
+        '" height="' + f1(bh) + '" rx="1" fill="url(#gdBarGrad)"' + (dm.excluded ? ' opacity=".3"' : '') + '/>';
+    });
+    secBars = '<div class="gd-h">摂取kcal（日別）</div><svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="摂取kcalの日別棒グラフ">' +
+      '<defs><linearGradient id="gdBarGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".9"/><stop offset="1" stop-color="#9aa0a6" stop-opacity=".35"/></linearGradient></defs>' +
+      (goalK > 0 ? '<line x1="0" x2="' + W + '" y1="' + f1(B - goalK / mxK * (B - T)) + '" y2="' + f1(B - goalK / mxK * (B - T)) +
+        '" stroke="#d96b66" stroke-width="1" stroke-dasharray="4 3"/><text x="' + (W - 2) + '" y="' + f1(B - goalK / mxK * (B - T) - 4) +
+        '" text-anchor="end" font-size="11" fill="#e89a95" font-family="Barlow Condensed,sans-serif">目標 ' + nf(goalK) + 'kcal</text>' : '') +
+      bars + '<line x1="0" x2="' + W + '" y1="' + B + '" y2="' + B + '" stroke="#2a2a2c"/>' +
+      '<text x="0" y="' + (H - 6) + '" font-size="11" fill="#ece8dd" font-family="Barlow Condensed,sans-serif">' + fmtD(r.start) + '</text>' +
+      '<text x="' + W + '" y="' + (H - 6) + '" text-anchor="end" font-size="11" fill="#ece8dd" font-family="Barlow Condensed,sans-serif">' + fmtD(r.end) + '</text></svg>' +
+      (r.lowN ? '<div class="gd-note">薄い棒は部分記録の疑いで平均から除いた日です。</div>' : '');
+  }
+
+  /* 5. 摂取平均の位置：目標・食事平均・実TDEEの3点を1本の物差しに */
+  let secPos = '';
+  if (r.ok && bc) {
+    const pts = [{ v: bc.kcal, lb: '目標', cls: 'gd-pt-r' }, { v: r.intake, lb: '平均', cls: 'gd-pt-w' },
+      { v: r.tdee, lb: '実TDEE', cls: 'gd-pt-g' }];
+    const vs = pts.map(p => p.v), lo = Math.min.apply(null, vs), hi = Math.max.apply(null, vs);
+    const pad = Math.max(100, (hi - lo) * 0.25);
+    const xOf = v => (v - (lo - pad)) / ((hi + pad) - (lo - pad)) * 100;
+    const sorted = pts.slice().sort((a, b) => a.v - b.v);
+    sorted.forEach((p, i) => { p.lo = i > 0 && xOf(p.v) - xOf(sorted[i - 1].v) < 20 && !sorted[i - 1].lo; });
+    secPos = '<div class="gd-scale">' +
+      pts.map(p => '<span class="gd-pt ' + p.cls + (p.lo ? ' gd-pt-lo' : '') + '" style="left:' + f1(xOf(p.v)) + '%"><i></i><em>' +
+        p.lb + ' ' + nf(p.v) + '</em></span>').join('') + '</div>' +
+      '<div class="gd-note">目標と維持カロリーの間で、今の平均がどこにあるかです。</div>';
+  }
+
+  /* 並び順（2026-12-19決定）：信頼度→傾き→進捗→内訳→位置→日別棒（カロリー情報をまとめる） */
+  return h + secConf + secTrend + secProg + secBreak + secPos + secBars + '</div>';
+}
+/* ===== 自動補正（第2弾）：体重の週平均の動きが目標の想定とずれたら、目標カロリーを少しずつ寄せる。
+   「目標通りに食べている」前提の目安補正。1回 ±150kcal まで・週1回まで・累積 ±600kcal まで。
+   目標カロリーを手入力している間は止まる ===== */
+function bodyAdjustCalc() {
+  const b = bodyData;
+  if (b.kcalManual > 0) return null;
+  if (weightData.length < 2) return null;
+  const today = dstr(new Date());
+  if (weightData[0].d > shiftDate(today, -13)) return null; /* 記録が14日分に届いていない */
+  const aNow = weightAvg(shiftDate(today, -6), today);
+  const aPrev = weightAvg(shiftDate(today, -13), shiftDate(today, -7));
+  if (aNow === null || aPrev === null) return null;
+  const goal = BODY_GOALS[b.goal] ? b.goal : 'recomp';
+  const expected = goalAdj(goal, paceOf(b)) * 7 / 7700; /* 想定の週変化(kg)。ペース込み */
+  const actual = aNow - aPrev;
+  const gapKcal = (actual - expected) * 1100; /* ズレの1日あたりkcal換算（1kg＝7700kcal÷7日） */
+  let step = -Math.round(gapKcal * 0.5 / 10) * 10;
+  step = Math.max(-150, Math.min(150, step));
+  return { step: step, actual: Math.round(actual * 100) / 100, expected: Math.round(expected * 100) / 100 };
+}
+function applyBodyCorrection() {
+  try {
+    if (bodyData.kcalManual > 0) return;
+    const today = dstr(new Date());
+    if (bodyData.adjDate && bodyData.adjDate > shiftDate(today, -7)) return; /* 前回から7日たっていない */
+    const r = bodyAdjustCalc();
+    if (!r || r.step === 0) return;
+    const next = Math.max(-600, Math.min(600, (bodyData.adjKcal || 0) + r.step));
+    if (next === (bodyData.adjKcal || 0)) return;
+    transact(['body'], () => { bodyData = Object.assign({}, bodyData, { adjKcal: next, adjDate: today }); });
+  } catch (e) {}
+}
+/* AI分析の「身体・栄養」セクション。身体データが無い・途中でも落ちず、ある分だけ返す */
+function aiBody() {
+  const lines = [];
+  try {
+    applyBodyCorrection();
+    const b = bodyData, lw = latestWeight();
+    if (!lw) return lines;
+    const wn = weightData.length;
+    lines.push('体重データの信頼度：' + (wn >= 14 ? '高' : wn >= 4 ? '中' : '低') + '（記録' + wn + '件）');
+    const avg = weeklyAvgWeight();
+    lines.push('最新体重は' + fmtKg(lw.kg) + 'kg（' + fmtD(lw.d) + '）' + (avg !== null ? '、週平均は' + fmtKg(Math.round(avg * 10) / 10) + 'kg' : '') + '。');
+    const today = dstr(new Date());
+    const aPrev = weightAvg(shiftDate(today, -13), shiftDate(today, -7));
+    if (avg !== null && aPrev !== null) {
+      const d = Math.round((avg - aPrev) * 10) / 10;
+      const goal = BODY_GOALS[b.goal] ? b.goal : 'recomp';
+      let judge = '';
+      if (goal === 'cut') judge = d < 0 ? '減量の方向に進んでいます。' : d > 0 ? '減量目標とは逆方向です。' : '横ばいです。';
+      else if (goal === 'bulk') judge = d > 0 ? '増量の方向に進んでいます。' : d < 0 ? '増量目標とは逆方向です。' : '横ばいです。';
+      else judge = Math.abs(d) <= 0.5 ? 'リコンプの範囲で安定しています。' : (d > 0 ? 'やや増加傾向です。' : 'やや減少傾向です。');
+      lines.push('週平均は前週比' + (d > 0 ? '+' : '') + fmtKg(d) + 'kg。' + judge);
+    }
+    if (b.targetKg > 0) {
+      const diff = Math.round((lw.kg - b.targetKg) * 10) / 10;
+      lines.push(diff === 0 ? '目標体重' + fmtKg(b.targetKg) + 'kgに到達しています！' : '目標体重' + fmtKg(b.targetKg) + 'kgまであと' + fmtKg(Math.abs(diff)) + 'kg。');
+    }
+    const c = bodyCalc();
+    if (c) {
+      lines.push('目標カロリーは' + nf(c.kcal) + 'kcal（P' + c.pG + 'g／F' + c.fG + 'g／C' + c.cG + 'g）。');
+      if (c.manual) lines.push('目標カロリーは手入力のため、自動補正は止まっています。');
+      else if (c.adj) lines.push('体重の動きに合わせて、目標カロリーを' + (c.adj > 0 ? '+' : '') + c.adj + 'kcal補正中です。');
+    }
+    const rt = realTdeeCalc();
+    if (rt.ok) {
+      const p = tdeeProposal(rt, c);
+      lines.push('実TDEEは約' + nf(rt.tdee) + 'kcalです（信頼度' + rt.conf + '、' + fmtD(rt.start) + '〜' + fmtD(rt.end) + 'の記録から逆算' + (rt.from ? '、' + fmtD(rt.from) + 'から区切り直し済み' : '') + '）。' +
+        (!p ? '目標の提案は信頼度が中以上になってから出します。'
+          : p.same ? '提案は今の目標とほぼ同じです。'
+          : '提案は' + nf(p.proposal) + 'kcal（' + BODY_GOALS[p.goal].label + (p.goal === 'recomp' ? '' : '・' + BODY_PACES[p.pace].label) + '）で、目標への反映は手動です。'));
+    } else {
+      lines.push('実TDEEはまだ出せません（' + (rt.outOfRange ? '記録の確認が必要です' : rt.missing.join('・')) + '）。');
+    }
+  } catch (e) { return []; }
+  return lines;
+}
+let bodyEl = null; /* 身体データページ（全画面） */
+let bodyState = { date: null, form: null };
+function shiftDate(ds, n) { const p = ds.split('-').map(Number); return dstr(new Date(p[0], p[1] - 1, p[2] + n)); }
+window.openBodyPage = openBodyPage; /* v445分割で宣言側へ移動（旧extras.js 2208行目） */
+function openBodyPage() {
+  applyBodyCorrection();
+  openLayer('body', () => !bodyEl && !aiEl && !detailEl && !sheetEl && !editorOpen(), () => {
+    if (achEl) removeAch();
+    bodyState = { date: dstr(new Date()),
+      form: { height: bodyData.heightCm || '', age: bodyData.age || '', sex: bodyData.sex || '',
+        goal: bodyData.goal || 'recomp', pace: paceOf(bodyData), life: bodyData.life || 'mid',
+        target: bodyData.targetKg || '', kcal: bodyData.kcalManual || '' } };
+    bodyEl = document.createElement('div');
+    bodyEl.id = 'bodyPage';
+    bodyEl.setAttribute('role', 'dialog');
+    bodyEl.setAttribute('aria-modal', 'true');
+    bodyEl.addEventListener('click', onBodyClick);
+    document.body.appendChild(bodyEl);
+    return () => { bodyEl.innerHTML = bodyPageHtml(); };
+  });
+}
+function removeBodyPage() {
+  if (!bodyEl) return;
+  closePad();
+  bodyEl.remove();
+  bodyEl = null;
+}
+function leaveBodyPage() {
+  if (!bodyEl) return;
+  removeBodyPage();
+  leaveLayer();
+}
+function paintBodyPage() { if (bodyEl) bodyEl.innerHTML = bodyPageHtml(); }
+/* 再描画の前に、設定フォームの入力途中を下書きへ退避する（描き直しで消えないように） */
+function stashBodyForm() {
+  if (!bodyEl || !bodyState.form) return;
+  const g = id => { const e = bodyEl.querySelector(id); return e ? e.value : ''; };
+  bodyState.form.height = g('#bdHeight'); bodyState.form.age = g('#bdAge');
+  bodyState.form.target = g('#bdTarget'); bodyState.form.kcal = g('#bdKcal');
+}
+/* 体重・摂取kcalの重ねグラフ（白グラデーションの棒＝摂取kcal、金の線＝体重、赤の線＝週平均。
+   目標kcal・目標体重の破線と数字、体重目盛りは従来の2グラフのまま。記録なしの日は棒なし） */
+function comboLegendHtml() {
+  const days = mhDays();
+  const hasW = weightData.filter(x => x.d >= days[0] && x.d <= days[days.length - 1]).length >= 2;
+  const hasK = days.some(d => mealEntriesOn(d).length);
+  return '<div class="bd-leg">' + (hasW ? '<span class="lg-g">体重</span><span class="lg-r">週平均</span>' : '') +
+    (hasK ? '<span class="lg-w">摂取kcal</span>' : '') + '</div>';
+}
+/* 体重・摂取kcal推移（v319で圧縮）：体重目盛りは記録範囲の周辺だけに絞り、摂取kcal棒は下部の短い帯にし、
+   目標体重の破線は棒の下部付近に置く（目標までの距離は実寸ではなく圧縮した見え方になる） */
+function comboGraphHtml() {
+  const days = mhDays(), N = days.length, d0 = days[0];
+  const vals = days.map(d => mealEntriesOn(d).length ? mealDayKcal(d) : null);
+  const rec = vals.filter(v => v !== null);
+  const xs = weightData.filter(x => x.d >= d0 && x.d <= days[N - 1]);
+  const hasW = xs.length >= 2;
+  if (!rec.length && !hasW) return '<div class="mh-note">' + (mhWeekOff === 0 ? '体重・食事の記録がまだありません。' : 'この週の記録はありません。') + '</div>';
+  const b = bodyData, c = bodyCalc(), goalK = c ? c.kcal : 0;
+  const W = 340, H = 132, base = H - 22, top = 30, bw = W / N;
+  const f1 = x => Math.round(x * 10) / 10;
+  const cx = i => i * bw + bw / 2;
+  const halo = ' paint-order="stroke" stroke="#101012" stroke-width="3" stroke-linejoin="round"';
+  let g = '';
+  /* 摂取kcalの棒（白グラデーション・下部の短い帯。目標に届いているかの確認が役割） */
+  if (rec.length) {
+    const mxK = Math.max.apply(null, rec.concat(goalK > 0 ? [goalK] : [])) * 1.1;
+    const bandH = 46; /* v321：摂取kcal棒をさらに伸ばす（v320で30→38） */
+    vals.forEach((v, i) => {
+      if (v === null) return;
+      const bh = Math.max(1, v / mxK * bandH);
+      g += '<rect x="' + f1(i * bw + 2) + '" y="' + f1(base - bh) + '" width="' + f1(bw - 4) + '" height="' + f1(bh) + '" rx="1" fill="url(#kcalBarGrad)"/>';
+    });
+    if (goalK > 0) {
+      const gy = f1(base - goalK / mxK * bandH);
+      g += '<line x1="0" x2="' + W + '" y1="' + gy + '" y2="' + gy + '" stroke="#d96b66" stroke-width="1" stroke-dasharray="4 3"/>' +
+        '<text x="' + (W - 2) + '" y="' + f1(gy + 12) + '" text-anchor="end" font-size="10.5" fill="#c0605a" font-family="Barlow Condensed,sans-serif"' + halo + '>目標 ' + nf(goalK) + 'kcal</text>';
+    }
+  }
+  /* 体重の線・週平均・目標体重 */
+  if (hasW) {
+    const vs = xs.map(x => x.kg);
+    const av = xs.map(x => { const a = weightAvg(shiftDate(x.d, -6), x.d); return a === null ? x.kg : Math.round(a * 10) / 10; });
+    let mn = Math.min.apply(null, vs.concat(av)), mx = Math.max.apply(null, vs.concat(av));
+    mn = Math.floor((mn - 0.3) * 10) / 10; mx = Math.ceil((mx + 0.3) * 10) / 10;
+    if (mx - mn < 1) { const mid = (mx + mn) / 2; mn = mid - 0.5; mx = mid + 0.5; }
+    const yW = v => (base - 50) - (v - mn) / (mx - mn) * (base - 50 - top); /* v321：折れ線をもうちょっと上へ詰める（v320で下限を8px上） */
+    const idx = xs.map(x => Math.round((new Date(x.d) - new Date(d0)) / 864e5));
+    const P = xs.map((x, i) => [cx(idx[i]), yW(x.kg)]);
+    const P2 = xs.map((x, i) => [cx(idx[i]), yW(av[i])]);
+    g += '<path d="' + curvePath(P2) + '" fill="none" stroke="#d96b66" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '<path d="' + curvePath(P) + '" fill="none" stroke="#c9a96a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>';
+    P.forEach((q, i) => {
+      const last = i === P.length - 1;
+      if (last) g += '<circle cx="' + f1(q[0]) + '" cy="' + f1(q[1]) + '" r="9" fill="#c9a96a" opacity=".18"/>';
+      g += '<circle cx="' + f1(q[0]) + '" cy="' + f1(q[1]) + '" r="' + (last ? 3.5 : 3) + '" fill="#dcc28a"/>';
+      const lx = Math.min(Math.max(q[0], 15), W - 15);
+      g += '<text x="' + f1(lx) + '" y="' + f1(Math.max(11, q[1] - 10)) + '" text-anchor="middle" font-size="11" fill="#ece8dd" font-family="Barlow Condensed,sans-serif"' + halo + '>' + vs[i] + '</text>' +
+        '<text x="' + f1(lx) + '" y="' + f1(Math.min(base - 52, P2[i][1] + 15)) + '" text-anchor="middle" font-size="10.5" fill="#e89a95" font-family="Barlow Condensed,sans-serif"' + halo + '>' + av[i] + '</text>';
+    });
+    if (b.targetKg > 0) {
+      const gy = base - 14; /* 目標体重の破線は棒の下部付近（圧縮表示） */
+      const gtxt = '目標' + (Math.round(b.targetKg * 10) / 10) + 'kg';
+      const lw = gtxt.split('').reduce((a, ch) => a + (ch.charCodeAt(0) > 255 ? 11 : 6.2), 0) + 10;
+      g += '<line x1="0" x2="' + W + '" y1="' + gy + '" y2="' + gy + '" stroke="#ece8dd" stroke-width="1.2" stroke-dasharray="5 4" opacity=".85"/>' +
+        '<rect x="34" y="' + (gy - 8) + '" width="' + f1(lw) + '" height="15" rx="3" fill="#101012" opacity=".82"/>' +
+        '<text x="39" y="' + (gy + 3.5) + '" font-size="11" font-weight="700" fill="#dcc28a" font-family="Barlow Condensed,sans-serif">' + gtxt + '</text>';
+    }
+  }
+  g += '<line x1="0" x2="' + W + '" y1="' + base + '" y2="' + base + '" stroke="#2a2a2c"/>';
+  days.forEach((d, i) => {
+    g += '<text x="' + f1(cx(i)) + '" y="' + (H - 5) + '" text-anchor="middle" font-size="11" fill="#ece8dd" font-family="Barlow Condensed,sans-serif">' + fmtD(d) + '</text>';
+  });
+  return '<div class="bd-graph"><svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img"><defs><linearGradient id="kcalBarGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".9"/><stop offset="1" stop-color="#9aa0a6" stop-opacity=".35"/></linearGradient></defs>' + g + '</svg></div>';
+}
+function bodyPageHtml() {
+  const b = bodyData, f = bodyState.form, c = bodyCalc(), lw = latestWeight();
+  const row = (k, v) => '<div class="dt-row"><div class="hm-lb">' + k + '</div><div><span class="dt-v">' + v + '</span></div></div>';
+  let h = '<div class="dt-head"><div class="dt-ttl"><span class="pg-h">BODYDATA</span></div>' +
+    '<button type="button" class="dt-x" data-bd="close" aria-label="閉じる">✕</button></div><div class="dt-body">';
+  /* 現在 */
+  h += '<div class="dt-sec">現在</div>';
+  if (lw) {
+    h += row('最新体重', fmtKg(lw.kg) + 'kg') + '<div class="dt-row"><div class="hm-lb">記録日</div><div><span class="dt-date">' + fmtD(lw.d) + '</span></div></div>';
+    const avg = weeklyAvgWeight();
+    if (avg !== null) h += row('週平均体重', fmtKg(Math.round(avg * 10) / 10) + 'kg');
+    if (b.heightCm > 0) h += row('BMI', String(Math.round(lw.kg / Math.pow(b.heightCm / 100, 2) * 10) / 10));
+    if (b.targetKg > 0) {
+      const diff = Math.round((lw.kg - b.targetKg) * 10) / 10;
+      let prog = '';
+      const first = weightData[0];
+      if (first && first.kg !== b.targetKg) {
+        const p = Math.round((first.kg - lw.kg) / (first.kg - b.targetKg) * 100);
+        if (p > 0 && p < 100) prog = '<div class="pf-bar"><i style="width:' + p + '%"></i></div>';
+      }
+      h += row('目標体重', fmtKg(b.targetKg) + 'kg') +
+        row('目標まで', diff === 0 ? '達成！' : 'あと' + fmtKg(Math.abs(diff)) + 'kg') + prog;
+    }
+  } else {
+    h += '<div class="ai-card"><div class="ai-line"><span>まだ体重の記録がありません。入力ページから入れてください。</span></div></div>';
+  }
+  /* 体重の記録フォームと推移グラフは食事ホームへ移設 */
+  /* 設定 */
+  const chips = (key, opts, val, dis) => '<span class="bd-chips">' + opts.map(o =>
+    '<button type="button" class="gr-btn' + (val === o[0] ? ' on' : '') + '" data-bd="' + key + '" data-v="' + o[0] + '"' + (dis ? ' disabled' : '') + '>' + o[1] + '</button>').join('') + '</span>';
+  const frow = (k, inner) => '<div class="dt-row"><div class="hm-lb">' + k + '</div><div>' + inner + '</div></div>';
+  h += '<div class="dt-sec">設定</div>' +
+    frow('身長', '<span class="set-unit"><input id="bdHeight" aria-label="身長（cm）" class="bd-input reps-input" type="text" readonly inputmode="none" value="' + f.height + '"><i>cm</i></span>') +
+    frow('年齢', '<span class="set-unit"><input id="bdAge" aria-label="年齢（歳）" class="bd-input reps-input" type="text" readonly inputmode="none" value="' + f.age + '"><i>歳</i></span>') +
+    frow('性別', chips('sex', [['m', '男'], ['f', '女']], f.sex)) +
+    frow('目標', chips('goal', [['cut', '減量'], ['bulk', '増量'], ['recomp', 'リコンプ']], f.goal)) +
+    frow('目標ペース', chips('pace', [['slow', 'ゆっくり'], ['std', '標準'], ['fast', '速め']], f.pace, f.goal === 'recomp')) +
+    frow('日常の動き', chips('life', [['low', '座り中心'], ['mid', '普通'], ['high', 'よく動く']], f.life)) +
+    frow('目標体重', '<span class="set-unit"><input id="bdTarget" aria-label="目標体重（kg）" class="bd-input weight-input" type="text" readonly inputmode="none" value="' + f.target + '"><i>kg</i></span>') +
+    frow('目標カロリー', '<span class="set-unit"><input id="bdKcal" aria-label="目標カロリー（kcal）" class="bd-input reps-input" type="text" readonly inputmode="none" placeholder="自動" value="' + f.kcal + '"><i>kcal</i></span>') +
+    '<div class="bd-saverow"><button type="button" class="goal-btn" data-bd="save">設定を保存</button></div>' +
+    '<div class="ai-note">目標カロリーを空にすると自動計算になります。手入力した間は自動補正（第2弾）も止まります。リコンプでは目標ペースによらず±0です。</div>';
+  /* 推奨 */
+  h += '<div class="dt-sec">推奨</div>';
+  if (c) {
+    h += row('基礎代謝', nf(c.bmr) + 'kcal') +
+      row('維持カロリー推定', nf(c.maint) + 'kcal') +
+      '<div class="ai-card"><div class="ai-line"><span>活動量は「' + (BODY_LIFE[b.life] || BODY_LIFE.mid).label + '」＋運動分（直近4週：トレ週' + (Math.round(c.trainWk * 10) / 10) + '回・有酸素週' + c.cardioWk + '分）で計算しています。</span></div></div>' +
+      row('目標カロリー', nf(c.kcal) + 'kcal' + (c.manual ? '（手入力）' : '')) +
+      row('目標PFC', 'P ' + c.pG + 'g ／ F ' + c.fG + 'g ／ C ' + c.cG + 'g') +
+      '<div class="ai-note">P＝体重×2g、F＝目標カロリーの25%、残りをCで計算した目安です。</div>' +
+      (c.adj ? '<div class="ai-card"><div class="ai-line"><span>体重の動きに合わせて、目標カロリーを' + (c.adj > 0 ? '+' : '') + c.adj + 'kcal補正中です。</span></div></div>' : '');
+  } else {
+    h += '<div class="ai-card"><div class="ai-line"><span>身長・年齢・性別と体重がそろうと、推奨カロリーと目標PFCを計算します。</span></div></div>';
+  }
+  return h + '</div>';
+}
+async function onBodyClick(e) {
+  const btn = e.target.closest('[data-bd]');
+  if (!btn) {
+    if (e.target === bodyEl || e.target.classList.contains('dt-body') || e.target.closest('.dt-ttl')) leaveBodyPage();
+    return;
+  }
+  const act = btn.dataset.bd;
+  if (act === 'close') { leaveBodyPage(); return; }
+  if (act === 'sex' || act === 'goal' || act === 'life' || act === 'pace') {
+    bodyState.form[act] = btn.dataset.v;
+    btn.parentElement.querySelectorAll('.gr-btn').forEach(x => x.classList.toggle('on', x === btn));
+    if (act === 'goal') bodyEl.querySelectorAll('[data-bd="pace"]').forEach(x => { x.disabled = btn.dataset.v === 'recomp'; }); /* リコンプではペースは効かないので薄く押せなくする（行は残して跳ねさせない） */
+    return;
+  }
+  if (act === 'dprev' || act === 'dnext') {
+    stashBodyForm();
+    const nd = shiftDate(bodyState.date, act === 'dprev' ? -1 : 1);
+    if (nd <= dstr(new Date())) { bodyState.date = nd; paintBodyPage(); }
+    return;
+  }
+  if (act === 'wload') { stashBodyForm(); bodyState.date = btn.dataset.d; paintBodyPage(); const sc = bodyEl.querySelector('.dt-body'); if (sc) sc.scrollTop = 0; return; }
+  if (act === 'wsave') {
+    const inp = bodyEl.querySelector('#bdWeight');
+    const v = inp ? parseFloat(inp.value) : NaN;
+    if (!isFinite(v) || v < 30 || v > 300) { alert('体重は30〜300kgで入れてください。'); return; }
+    const kg = Math.round(v * 10) / 10, d = bodyState.date;
+    const recTitle = weightRecordTitle(kg, d);
+    const ok = transact(['weight'], () => {
+      const i = weightData.findIndex(x => x.d === d);
+      if (i >= 0) weightData[i].kg = kg; else { weightData.push({ d: d, kg: kg }); weightData.sort((a, z) => a.d < z.d ? -1 : 1); }
+    });
+    if (ok) { stashBodyForm(); paintBodyPage(); if (recTitle) showPRModal(recTitle, '実測 ' + fmtKg(kg) + 'kg'); else alert('体重を保存しました。'); }
+    return;
+  }
+  if (act === 'wdel') {
+    const d = bodyState.date;
+    if (!(await ask(fmtD(d) + 'の体重記録を削除しますか？', '削除'))) return;
+    const ok = transact(['weight'], () => { const i = weightData.findIndex(x => x.d === d); if (i >= 0) weightData.splice(i, 1); });
+    if (ok) { stashBodyForm(); paintBodyPage(); }
+    return;
+  }
+  if (act === 'save') {
+    stashBodyForm();
+    const f = bodyState.form;
+    const height = numVal(f.height), age = numVal(f.age), target = numVal(f.target), kcal = numVal(f.kcal);
+    if (height !== null && (height < 100 || height > 230)) { alert('身長は100〜230cmで入れてください。'); return; }
+    if (age !== null && (age < 10 || age > 100)) { alert('年齢は10〜100で入れてください。'); return; }
+    if (target !== null && (target < 30 || target > 300)) { alert('目標体重は30〜300kgで入れてください。'); return; }
+    if (kcal !== null && (kcal < 800 || kcal > 6000)) { alert('目標カロリーは800〜6000kcalで入れてください。'); return; }
+    const nb = {};
+    if (height !== null) nb.heightCm = Math.round(height);
+    if (age !== null) nb.age = Math.round(age);
+    if (f.sex === 'm' || f.sex === 'f') nb.sex = f.sex;
+    nb.goal = BODY_GOALS[f.goal] ? f.goal : 'recomp';
+    nb.pace = BODY_PACES[f.pace] ? f.pace : 'std';
+    nb.life = BODY_LIFE[f.life] ? f.life : 'mid';
+    if (target !== null) nb.targetKg = Math.round(target * 10) / 10;
+    if (kcal !== null) nb.kcalManual = Math.round(kcal);
+    if (nb.goal === bodyData.goal && nb.pace === paceOf(bodyData) && bodyData.adjKcal) { nb.adjKcal = bodyData.adjKcal; if (bodyData.adjDate) nb.adjDate = bodyData.adjDate; } /* 目標とペースが同じなら自動補正を引き継ぐ。どちらか変えたら二重補正防止でリセット */
+    if (bodyData.tdeeFrom) nb.tdeeFrom = bodyData.tdeeFrom; /* 実TDEEの区切り直し起点は設定保存で消さない（v384） */
+    const ok = transact(['body'], () => { bodyData = nb; });
+    if (ok) { bodyState.form = { height: nb.heightCm || '', age: nb.age || '', sex: nb.sex || '', goal: nb.goal, pace: nb.pace, life: nb.life, target: nb.targetKg || '', kcal: nb.kcalManual || '' }; paintBodyPage(); alert('設定を保存しました。'); }
+    return;
+  }
+}
+
+/* ===== テスト用窓口（test.html 専用。通常の画面からは使われない）
+   自己診断ページがアプリ本体の計算・集計をそのまま借りてチェックするための入口。
+   swap/restore はテスト用データへの差し替えと原状復帰（実データはテスト側で退避される） ===== */
