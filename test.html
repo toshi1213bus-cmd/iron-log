@@ -71,15 +71,15 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v441';
+const APP_VER = 'v442';
 const EXPECTED_FILES = [
-  { name: 'index.html', size: 22737, hash: 'e274d38f6c28' },
+  { name: 'index.html', size: 22720, hash: '480f4e9d8e45' },
   { name: 'app-core.js', size: 112326, hash: 'ebc4b5400224' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras.js', size: 698815, hash: 'c0d770d933f0' },
+  { name: 'extras.js', size: 698975, hash: 'd34537748eae' },
   { name: 'theme.css', size: 220812, hash: '49e3bd07fc91' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 7799, hash: 'b9152047cea4' }
+  { name: 'sw.js', size: 7799, hash: '864d620930ee' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -181,7 +181,8 @@ async function main() {
       { id: 'c2', minutes: 20, dateStr: iso(0) }
     ],
     dayPplMap: { },
-    goalsData: { 'ベンチプレス': 80 }
+    goalsData: { 'ベンチプレス': 80 },
+    cheatDays: { } /* 実データのチートデイ印を診断用データへ漏らさない（比較計算から日が外れて誤って×になるため。v442） */
   };
   fx.dayPplMap[iso(-21)] = 'PUSH'; fx.dayPplMap[iso(-14)] = 'PUSH';
   fx.dayPplMap[iso(-7)] = 'LEGS'; fx.dayPplMap[iso(0)] = 'PUSH';
@@ -2664,7 +2665,7 @@ async function main() {
     /* 2. フォーム説明行：記録ゼロで案内文言 */
     T.paintWorkoutCap();
     const cap = doc.getElementById('workoutFormCap');
-    if (!cap || !cap.textContent.includes('種目名を入れて、下の行に重量と回数を入れてください。保存するとメニューにも登録されます。')) throw new Error('フォーム案内が出ていません');
+    if (!cap || !cap.textContent.includes('種目名を入れて、下の行に重量と回数を入れてください。ダンベルは片側（1個）の重さで記録します。')) throw new Error('フォーム案内が出ていません');
     /* 4. 空表示：記録ゼロで案内文言 */
     if (!T.hubMealHistoryHtml().includes('今日の食事はまだ記録がありません')) throw new Error('ハブ食事の空表示が違います');
     if (!T.hubSuppHistoryHtml().includes('今日のサプリはまだ記録がありません')) throw new Error('ハブサプリの空表示が違います');
@@ -2688,11 +2689,11 @@ async function main() {
     T.swap(Object.assign({}, empty, { muscleData: { [candName]: { chest: 1 } },
       workouts: [{ id: 'g1', name: candName, dateStr: iso(0), setList: [{ weight: 60, reps: 10 }] }] }));
     if (T.muscleRowHtml(candName).includes('候補は種目名から出した目安です')) throw new Error('設定済みなのに詳細説明が残っています');
-    /* 記録あり：回転案内とフォーム案内が消える／現行文言に戻る */
+    /* 記録あり：回転案内は消え、フォーム説明行はダンベルの決まりだけになる（v442） */
     T.renderHome();
     if (home.textContent.includes('部位は記録するたびに')) throw new Error('記録があるのに回転案内が残っています');
     T.paintWorkoutCap();
-    if (!cap.textContent.includes('ホームで種目を選ぶと、名前と前回のセットが入ります')) throw new Error('フォーム説明が現行文言に戻っていません');
+    if (cap.textContent !== 'ダンベルは片側（1個）の重さで記録します') throw new Error('フォーム説明がダンベルの決まりになっていません: ' + cap.textContent);
     /* 見るモードでは回転案内を出さない（記録ゼロでも） */
     T.swap(empty);
     const other = T.splitState().id === 'PPL' ? 'UL' : 'PPL';
@@ -2703,6 +2704,7 @@ async function main() {
     const homeHelp = JSON.stringify(T.HELP_PAGES.home), workoutHelp = JSON.stringify(T.HELP_PAGES.workout);
     if (!homeHelp.includes('部位は記録するたびに、次の部位へ進みます。休んだ日は進みません。')) throw new Error('homeヘルプに回転の説明がありません');
     if (!workoutHelp.includes('種目名を直接打って保存すると、メニューにも登録されます')) throw new Error('workoutヘルプに自動登録の説明がありません');
+    if (!workoutHelp.includes('ダンベルは片側（1個）の重さで記録し、総負荷量や推定1RMもその重さで計算します')) throw new Error('workoutヘルプにダンベルの決まりがありません');
     T.restore(keep); T.renderTop(); T.renderHome();
     return true;
   });
