@@ -377,7 +377,8 @@ window.showRealTdeeBasis = function () {
   if (document.getElementById('modal')) return;
   const r = realTdeeCalc();
   const bc = bodyCalc();
-  const lines = ['目標は今日食べる量の目安、実TDEEは維持カロリーの実測目安です。普段は目標までの残りを見てください。'];
+  const lines = ['目標は今日食べる量の目安、実TDEEは維持カロリーの実測目安です。普段は目標までの残りを見てください。',
+    '運動消費（有酸素を含む）は、目標カロリーにも実TDEEにも足していません。実TDEEは、食べた量と体重の変化から出しています。'];
   let p = null;
   if (r.ok) {
     const wk = Math.round(r.slopeWeek * 10) / 10;
