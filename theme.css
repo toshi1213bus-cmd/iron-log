@@ -2128,5 +2128,10 @@ body .p-3\.5 { padding-top: 8px; padding-bottom: 8px; }
 .mf-nameedit { flex: 1; min-width: 0; width: auto; }
 .mf-detail { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 8px 0 4px; font-size: 14px; letter-spacing: .02em; color: var(--text); }
 .mf-detail b { color: var(--gold); font-weight: 500; }
+.mf-hubact { display: flex; justify-content: flex-end; padding: 2px 0 8px; }
+.mf-hubbtn { position: relative; background: none; border: none; border-bottom: 1px solid var(--gold-line); border-radius: 0; padding: 0 0 2px; font-size: 12px; font-weight: 500; line-height: 1.2; letter-spacing: .08em; color: var(--text); white-space: nowrap; cursor: pointer; }
+.mf-hubbtn::after { content: ''; position: absolute; inset: -14px -8px; } /* タップ範囲だけ広げる */
+.mf-hubbtn:active, .mf-hubbtn:focus-visible { border-bottom-color: var(--gold); outline: none; }
+.mf-hubbtn.done { color: var(--muted, #8a8578); border-bottom-color: transparent; cursor: default; }
 /* 開いた見出し：線は画面端から8px内側、膜は見出し行だけ（一段目の基準。名前の位置は開閉で動かさない） */
 #myFoodBody .mf-card.open > .ml-hd { margin-left: -8px; margin-right: -16px; padding-left: 8px; padding-right: 16px; }
