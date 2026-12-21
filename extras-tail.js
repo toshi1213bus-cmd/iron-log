@@ -910,5 +910,7 @@ window.PPLTest.mcMyFoodSearch = mcMyFoodSearch; /* 診断用：マイ食品候�
 window.PPLTest.mcMyFoodSelect = mcMyFoodSelect;
 window.PPLTest.mcRenderCand = mcRenderCand;
 window.PPLTest.mfSelState = function () { return mfSel; };
+window.PPLTest.mfReflectTargets = mfReflectTargets; /* 診断用：反映の内訳（v449） */
+window.PPLTest.mfUpdateWithReflect = mfUpdateWithReflect;
 window.PPLTest.mfHubState = (typeof mfHubState === 'function') ? mfHubState : null;
 window.PPLTest.hubMealEntItemsHtml = (typeof hubMealEntItemsHtml === 'function') ? hubMealEntItemsHtml : null;

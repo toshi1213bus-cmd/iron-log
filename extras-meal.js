@@ -889,9 +889,9 @@ function mealHistoryHtml() {
   }).join('');
   return h;
 }
-/* ===== マイ食品辞書（v447 段階1：土台＋辞書ページ。候補表示は段階2、反映は段階3） =====
-   登録・一覧・編集・削除・名前変更は辞書専用ページで完結する。編集は辞書だけ更新し、
-   食事記録はされない。反映ダイアログは段階3で足す（この段階では過去に mf 付き品目が無い） */
+/* ===== マイ食品辞書（v447 土台＋辞書ページ／v448 候補・連動・uses／v449 反映ダイアログ） =====
+   登録・一覧・編集・削除・名前変更は辞書専用ページで完結する。編集・名前変更の更新時は
+   反映ダイアログで過去・セット・マイレシピへの反映を聞く（食事記録はされない） */
 let myFoodEl = null;
 let mfUnit = 'serving';       /* フォームの単位 'serving'（1回分）／'per100'（100gあたり） */
 let mfEditId = null;          /* 編集中の辞書ID（null＝新規登録） */
@@ -907,6 +907,75 @@ function mfSorted() {
     .sort((a, b) => (b.e.uses - a.e.uses) || (a.i - b.i)).map(x => x.e); /* よく使う順、同数は登録順 */
 }
 function mfMut(fn) { const ok = transact(['myFoods'], fn); if (!ok) window.alert('保存できませんでした'); return ok; }
+/* ===== 反映（v449 段階3）：対象は mf が一致する品目だけ。同名の手入力は巻き込まない ===== */
+function mfReflectTargets(id) {
+  let past = 0, from = '', to = '', unknownG = 0;
+  Object.keys(mealStore.days || {}).sort().forEach(d => {
+    (mealStore.days[d] || []).forEach(en => (en.items || []).forEach(it => {
+      if (it.mf !== id) return;
+      past++; if (!from) from = d; to = d;
+      if (!(it.g > 0)) unknownG++;
+    }));
+  });
+  const sets = (mealStore.presets || []).filter(pr => (pr.items || []).some(it => it.mf === id)).length;
+  const recipes = (mealStore.recipes || []).filter(r => (r.items || []).some(it => it.mf === id)).length;
+  return { past: past, from: from, to: to, unknownG: unknownG, sets: sets, recipes: recipes,
+           total: past + sets + recipes };
+}
+function mfApplyToItem(it, entry) {
+  it.name = entry.name;
+  delete it.mi; delete it.miPartial; /* 成分・名前が変わるため、名前一致で付けた微量栄養素は古くなる */
+  if (entry.unit === 'per100') {
+    if (!(it.g > 0)) return; /* グラム不明は名前だけ（比例できない） */
+    const r = it.g / 100;
+    it.kcal = Math.round(entry.kcal * r);
+    it.p = Math.round(entry.p * r * 10) / 10;
+    it.f = Math.round(entry.f * r * 10) / 10;
+    it.c = Math.round(entry.c * r * 10) / 10;
+  } else {
+    it.kcal = entry.kcal; it.p = entry.p; it.f = entry.f; it.c = entry.c; /* 1回分はそのまま。グラムとlabelは品目のまま */
+  }
+}
+function mfReflectApply(id, entry) {
+  Object.values(mealStore.days || {}).forEach(entries =>
+    (entries || []).forEach(en => (en.items || []).forEach(it => { if (it.mf === id) mfApplyToItem(it, entry); })));
+  (mealStore.presets || []).forEach(pr =>
+    (pr.items || []).forEach(it => { if (it.mf === id) mfApplyToItem(it, entry); }));
+  (mealStore.recipes || []).forEach((r, ri) => {
+    if (!(r.items || []).some(it => it.mf === id)) return;
+    const items = JSON.parse(JSON.stringify(r.items));
+    items.forEach(it => { if (it.mf === id) mfApplyToItem(it, entry); });
+    const per = recipePer100(items, r.finishedG);
+    if (!per) return; /* 再計算できないレシピは材料も含めて一切変えない */
+    mealStore.recipes[ri] = { name: r.name, items: items, finishedG: r.finishedG,
+      per100: { kcal: per.kcal, p: per.p, f: per.f, c: per.c, mi: per.mi, miPartial: per.miPartial } };
+  });
+}
+/* 辞書の更新＋反映確認。戻り値 true＝更新した／false＝取りやめ・保存失敗。
+   対象0件ならダイアログなしで直接更新。辞書更新と反映は同一取引で、失敗したら全部戻る */
+async function mfUpdateWithReflect(id, entry) {
+  const t = mfReflectTargets(id);
+  if (!t.total) return mfMut(() => { const x = myFoodStore.find(y => y.id === id); if (x) Object.assign(x, entry); });
+  const md = d => { const p = String(d).split('-'); return Number(p[1]) + '/' + Number(p[2]); };
+  const parts = [];
+  if (t.past) parts.push('過去の記録 ' + t.past + '件（' + md(t.from) + (t.to !== t.from ? '〜' + md(t.to) : '') + '）');
+  if (t.sets) parts.push('セット ' + t.sets + '件');
+  if (t.recipes) parts.push('マイレシピ ' + t.recipes + '件');
+  let msg = '<p>「' + escapeHtml(entry.name) + '」を更新します</p>' +
+    '<div class="mf-reflect-note">' + parts.join('、') + 'がこの食品を使っています</div>';
+  if (entry.unit === 'per100' && t.unknownG) {
+    msg += '<div class="mf-reflect-note">グラム不明の記録 ' + t.unknownG + '件は名前だけ変わります</div>';
+  }
+  const reflect = await askReflect(msg);
+  if (reflect === null) return false;
+  const ok = transact(['meals', 'myFoods'], () => {
+    const x = myFoodStore.find(y => y.id === id);
+    if (x) Object.assign(x, entry);
+    if (reflect) mfReflectApply(id, entry);
+  });
+  if (!ok) window.alert('保存できませんでした');
+  return ok;
+}
 function mfCapture() {
   const v = id => { const e = document.getElementById(id); return e ? e.value : null; };
   if (v('mfName') === null) return;
@@ -982,6 +1051,7 @@ function renderMyFood() {
   if (kEl && mfVals) kEl.dataset.manual = mfVals.manual || '';
 }
 function removeMyFoodPage() {
+  document.body.classList.remove('mf-open'); /* 下タブを元の表示に戻す（v449。状態がずれても残さない） */
   if (!myFoodEl) return;
   closePad();
   myFoodEl.hidden = true; myFoodEl = null;
@@ -993,6 +1063,7 @@ function mfOpenPage(setup) {
     if (setup) setup(); /* ホーム履歴からの値入り・編集モード開始（v448） */
     myFoodEl = document.getElementById('myFoodPage');
     myFoodEl.hidden = false;
+    document.body.classList.add('mf-open'); /* 辞書ページ表示中は下タブを出さない（v449） */
     const sc = document.getElementById('myFoodBody'); if (sc) sc.scrollTop = 0;
     return () => { renderMyFood(); };
   });
@@ -1044,9 +1115,9 @@ window.mfNameEditStart = function (id) {
   renderMyFood();
   setTimeout(() => { const i = document.getElementById('mfNameEditIn'); if (i) { i.focus(); try { i.select(); } catch (e) {} } }, 30);
 };
-window.mfNameSave = function () {
+window.mfNameSave = async function () {
   const id = mfNameEditId;
-  if (!id) return;
+  if (!id || mfBusy) return;
   const e = myFoodStore.find(x => x.id === id);
   const inp = document.getElementById('mfNameEditIn');
   const v = inp ? inp.value.trim().slice(0, 60) : '';
@@ -1056,7 +1127,12 @@ window.mfNameSave = function () {
     window.alert('「' + v + '」は既に登録されています。名前は変えていません');
     renderMyFood(); return;
   }
-  if (mfMut(() => { const t = myFoodStore.find(x => x.id === id); if (t) t.name = v; })) window.alert('名前を変更した');
+  renderMyFood(); /* 入力枠を元の名前に戻してから確認を出す（取りやめたら元のまま） */
+  mfBusy = true;
+  try {
+    const entry = { name: v, unit: e.unit, g: e.g, kcal: e.kcal, p: e.p, f: e.f, c: e.c };
+    if (await mfUpdateWithReflect(id, entry)) window.alert('名前を変更した');
+  } finally { mfBusy = false; }
   renderMyFood();
 };
 window.mfDel = async function (id) {
@@ -1120,11 +1196,14 @@ window.mfSubmit = async function () {
       renderMyFood(); return;
     }
     const id = mfEditId;
-    if (mfMut(() => { const t = myFoodStore.find(x => x.id === id); if (t) Object.assign(t, entry); })) {
+    mfBusy = true;
+    let updated = false;
+    try { updated = await mfUpdateWithReflect(id, entry); } finally { mfBusy = false; }
+    if (updated) {
       mfResetForm();
       window.alert('更新した');
       renderMyFood();
-    }
+    } /* 取りやめたらフォームの入力はそのまま残す */
     return;
   }
   const same = myFoodStore.find(x => x.name === name);
@@ -1134,8 +1213,11 @@ window.mfSubmit = async function () {
     try { ok = await askConfirm('「' + escapeHtml(name) + '」は既に登録されています。上書きしますか？', '上書き'); }
     finally { mfBusy = false; }
     if (!ok) return;
-    /* 上書きはIDと使った回数を引き継ぐ（決定済み） */
-    if (mfMut(() => { const t = myFoodStore.find(x => x.id === same.id); if (t) Object.assign(t, entry); })) {
+    /* 上書きはIDと使った回数を引き継ぐ（決定済み）。更新なので反映確認も出す（v449） */
+    mfBusy = true;
+    let updated = false;
+    try { updated = await mfUpdateWithReflect(same.id, entry); } finally { mfBusy = false; }
+    if (updated) {
       mfResetForm();
       window.alert('更新した');
       renderMyFood();

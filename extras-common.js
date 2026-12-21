@@ -148,6 +148,42 @@ function ask(msg, ok) {
 }
 window.askConfirm = ask;
 
+/* チェック付き確認（v449 反映ダイアログ）：msg は ask と同じHTML前提（呼び出し側でescapeHtml）。
+   戻り値は取りやめ null／チェックOFFで更新 false／チェックONで更新 true。
+   初期フォーカスはキャンセル側、背景タップ・Escape（modal._close(false)経由）は取りやめ */
+function askReflect(msg) {
+  return new Promise(resolve => {
+    const o = document.createElement('div');
+    o.id = 'modal';
+    o.setAttribute('role', 'dialog');
+    o.setAttribute('aria-modal', 'true');
+    o.setAttribute('aria-label', '更新の確認');
+    o.innerHTML = '<div class="modal-box mf-reflect-box">' + msg +
+      '<label class="mf-reflect-check"><input type="checkbox" id="mfReflectOn">過去の記録・セット・マイレシピにも反映する</label>' +
+      '<div class="mf-reflect-note">チェックしないと辞書だけが更新され、過去の記録はそのまま残ります。これからの記録には新しい成分が使われます</div>' +
+      '<div class="mf-reflect-warn" hidden>反映すると、それらの名前・成分と合計kcalも変わります</div>' +
+      '<div class="modal-actions">' +
+      '<button type="button" data-v="cancel">キャンセル</button>' +
+      '<button type="button" data-v="ok" class="modal-danger">更新する</button></div></div>';
+    let done = false;
+    o._close = v => { if (done) return; done = true; o.remove(); restoreModalFocus(); resolve(v === 'ok' ? !!o.querySelector('#mfReflectOn').checked : null); };
+    o.addEventListener('change', e => {
+      if (e.target && e.target.id === 'mfReflectOn') {
+        const w = o.querySelector('.mf-reflect-warn');
+        if (w) w.hidden = !e.target.checked;
+      }
+    });
+    o.addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (b) o._close(b.dataset.v);
+      else if (e.target === o) o._close(null);
+    });
+    document.body.appendChild(o);
+    focusModal(o, '[data-v="cancel"]');
+  });
+}
+window.askReflect = askReflect;
+
 /* 3択の確認（v381）：okLabel＝変更する側（金）、altLabel＝そのまま側（黒＋金枠）。
    背景タップ・Escape は取りやめ（null）として、alt と区別する。初期フォーカスは alt 側 */
 function askChoice(msg, okLabel, altLabel) {
@@ -416,7 +452,7 @@ const HELP_PAGES = {
     ['できること', 'よく買う商品の名前と成分を登録しておくと、食事の記録やセット・マイレシピの材料で、食品名の候補の一番上に出ます。登録した食品は下の「登録済み」一覧に、よく使う順に並びます。行を開くと単位・成分・使った回数が見られます。食事ホームの履歴で個別記録を開くと、品目ごとに「辞書に登録」ボタンが出ます。既に同じ名前・同じ成分が登録されている品目は「登録済み」、同じ名前で成分が違う品目は「辞書を更新」と出ます。'],
     ['単位の選び方', '単位はパッケージの成分表示に合わせてください。1個・1杯あたりの表示なら「1回分」、100gあたりの表示なら「100gあたり」です。100gあたりを選ぶとグラム欄は100g固定になります。1回分のグラムは空でも登録できます。PFCは全部入れてください。kcalが空ならPFCから自動計算します。同じ名前が既にある時は、上書きするか確認が出ます。'],
     ['候補からの記録', '「マイ」と付いた候補を選ぶと、名前・グラム・成分が入力欄に入ります。100gあたりで登録した食品は、記録する時にグラムを変えると成分もその量に合わせて計算し直します。1回分で登録した食品は、グラムを変えても成分は変わりません。名前やPFC・kcalを手で直すと、その品目は辞書とのつながりが外れて手入力扱いになります。'],
-    ['編集・削除', '名前をタップすると名前を変更できます。「編集」で成分を直すと辞書だけが更新され、食事の記録はされません。成分を直すと、これからの記録に新しい成分が使われます。過去の記録は変わりません。削除しても過去の記録・セット・マイレシピはそのまま残ります。'],
+    ['編集・削除', '名前をタップすると名前を変更できます。「編集」で成分を直しても、食事の記録はされません。名前や成分を変えて更新する時は、過去の記録・セット・マイレシピにも反映するか確認が出ます。チェックしないと辞書だけが更新され、過去の記録はそのまま残ります。これからの記録には新しい成分が使われます。チェックすると、辞書から記録した品目の名前・成分と合計kcalも変わります。同名でも手入力で記録した品目は変わりません。削除しても過去の記録・セット・マイレシピはそのまま残ります。'],
     ['注意', 'マイ食品はPFCだけを登録するので、微量栄養素には反映されません。辞書はバックアップの書き出しに含まれます。']
   ] },
   supp: { title: 'サプリ', sections: [

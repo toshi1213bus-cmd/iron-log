@@ -2135,3 +2135,11 @@ body .p-3\.5 { padding-top: 8px; padding-bottom: 8px; }
 .mf-hubbtn.done { color: var(--muted, #8a8578); border-bottom-color: transparent; cursor: default; }
 /* 開いた見出し：線は画面端から8px内側、膜は見出し行だけ（一段目の基準。名前の位置は開閉で動かさない） */
 #myFoodBody .mf-card.open > .ml-hd { margin-left: -8px; margin-right: -16px; padding-left: 8px; padding-right: 16px; }
+/* v449：辞書ページ表示中は下タブを出さない（閉じたら mf-open が外れて元の表示に戻る） */
+body.mf-open #mealNav, body.mf-open #bottomNav, body.mf-open #topNav { display: none; }
+/* v449：反映ダイアログ（既存モーダルと同じ黒×金。文章は補助11px・行間1.6、チェック行は白14px） */
+.mf-reflect-box .mf-reflect-note { font-size: 11px; font-weight: 500; line-height: 1.6; letter-spacing: .02em; color: var(--muted); margin-bottom: 10px; }
+.mf-reflect-check { display: flex; align-items: flex-start; gap: 8px; font-size: 14px; font-weight: 500; line-height: 1.6; letter-spacing: .02em; color: var(--text); margin-bottom: 8px; cursor: pointer; }
+.mf-reflect-check input { flex: none; width: 18px; height: 18px; margin-top: 2px; accent-color: var(--gold); }
+.mf-reflect-warn { font-size: 11px; font-weight: 500; line-height: 1.6; letter-spacing: .02em; color: var(--np-red); margin-bottom: 10px; }
+.mf-reflect-box .modal-actions { margin-top: 4px; }

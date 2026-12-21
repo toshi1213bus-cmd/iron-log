@@ -71,22 +71,22 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v448';
+const APP_VER = 'v449';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 23744, hash: '1ee8c6b9865d' },
   { name: 'app-core.js', size: 115539, hash: 'fc1693ec8b56' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras-common.js', size: 44155, hash: '2ce63329ffad' },
+  { name: 'extras-common.js', size: 46539, hash: '6708e09ea0ec' },
   { name: 'extras-analysis.js', size: 252356, hash: '9512aba3974e' },
   { name: 'extras-top.js', size: 66402, hash: '59631b36973b' },
-  { name: 'extras-meal.js', size: 120535, hash: '17d7151e78aa' },
+  { name: 'extras-meal.js', size: 125148, hash: '206407e77b25' },
   { name: 'extras-training.js', size: 67951, hash: 'bf8dc4c45d82' },
   { name: 'extras-home.js', size: 74858, hash: '79c180d6a007' },
   { name: 'extras-body.js', size: 66383, hash: 'e1cfb9268524' },
-  { name: 'extras-tail.js', size: 55209, hash: 'dbce231f0581' },
-  { name: 'theme.css', size: 228539, hash: 'bceba69af032' },
+  { name: 'extras-tail.js', size: 55363, hash: '7648ee169d55' },
+  { name: 'theme.css', size: 229553, hash: '9176e5fd1bf9' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 8018, hash: '6807519d46d1' }
+  { name: 'sw.js', size: 8018, hash: '931f9db3ca73' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -4278,6 +4278,149 @@ async function main() {
     ok = ok && !html2.includes('mf-hubbtn') && !html3.includes('mf-hubbtn');
     T.swap({ ...fx, myFoodStore: [], mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
     return ok;
+  });
+  test('マイ食品の反映内訳とOFF（対象0件は直接更新・OFFは辞書だけ・取りやめは不変）', async () => {
+    const dict = [{ id: 'mfY', name: 'オイコス', unit: 'serving', g: 123, kcal: 96, p: 12, f: 0, c: 12, uses: 5 }];
+    const item = () => ({ name: 'オイコス', kcal: 96, p: 12, f: 0, c: 12, g: 123, label: '123g', mf: 'mfY' });
+    const meals = { presets: [{ name: '朝', items: [item()] }], recipes: [], days: {
+      [iso(-3)]: [{ items: [item()] }], [iso(-1)]: [{ items: [item(), item()] }]
+    } };
+    T.swap({ ...fx, myFoodStore: JSON.parse(JSON.stringify(dict)), mealStore: meals, cheatDays: {} });
+    const origAlert = W.alert; W.alert = function () {};
+    try {
+      const t = T.mfReflectTargets('mfY');
+      let ok = t.past === 3 && t.from === iso(-3) && t.to === iso(-1) && t.sets === 1 && t.recipes === 0 && t.total === 4;
+      ok = ok && T.mfReflectTargets('none').total === 0;
+      /* 対象0件：ダイアログなしで直接更新 */
+      T.swap({ ...fx, myFoodStore: [{ id: 'mfN', name: '新規', unit: 'serving', g: 10, kcal: 10, p: 1, f: 0, c: 1, uses: 0 }],
+               mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
+      const p0 = T.mfUpdateWithReflect('mfN', { name: '新規改', unit: 'serving', g: 10, kcal: 20, p: 2, f: 0, c: 2 });
+      ok = ok && !W.document.getElementById('modal') && await p0 && T.myFoodsData()[0].name === '新規改';
+      /* OFF：辞書だけ更新、過去・セット不変 */
+      T.swap({ ...fx, myFoodStore: JSON.parse(JSON.stringify(dict)), mealStore: meals, cheatDays: {} });
+      const entry = { name: 'オイコス改', unit: 'serving', g: 123, kcal: 100, p: 13, f: 0, c: 12 };
+      const p1 = T.mfUpdateWithReflect('mfY', entry);
+      await new Promise(r => setTimeout(r, 10));
+      const modal = W.document.getElementById('modal');
+      ok = ok && !!modal && modal.textContent.includes('過去の記録 3件') && modal.textContent.includes('セット 1件') &&
+        modal.textContent.includes('チェックしないと辞書だけが更新され') &&
+        !modal.querySelector('#mfReflectOn').checked;
+      modal.querySelector('[data-v="ok"]').click();
+      ok = ok && await p1 && T.myFoodsData()[0].name === 'オイコス改' &&
+        meals.days[iso(-1)][0].items[0].name === 'オイコス' && meals.days[iso(-1)][0].items[0].kcal === 96 &&
+        meals.presets[0].items[0].kcal === 96;
+      /* 取りやめ：辞書も不変 */
+      const p2 = T.mfUpdateWithReflect('mfY', { name: 'オイコス改2', unit: 'serving', g: 123, kcal: 110, p: 14, f: 0, c: 12 });
+      await new Promise(r => setTimeout(r, 10));
+      W.document.querySelector('#modal [data-v="cancel"]').click();
+      ok = ok && !(await p2) && T.myFoodsData()[0].name === 'オイコス改';
+      return ok;
+    } finally {
+      W.alert = origAlert;
+      T.swap({ ...fx, myFoodStore: [], mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
+    }
+  });
+  test('マイ食品の反映ON（per100比例・serving差し替え・同名手入力不変・2回でも同じ・グラム不明は名前だけ）', async () => {
+    const dict = [
+      { id: 'mfP', name: 'プロテイン', unit: 'per100', g: 100, kcal: 380, p: 75, f: 5, c: 10, uses: 3 },
+      { id: 'mfY', name: 'オイコス', unit: 'serving', g: 123, kcal: 96, p: 12, f: 0, c: 12, uses: 5 }
+    ];
+    const meals = { presets: [{ name: '朝', items: [
+        { name: 'オイコス', kcal: 96, p: 12, f: 0, c: 12, g: 60, label: '60g', mf: 'mfY' }] }],
+      recipes: [], days: { [iso(-1)]: [{ items: [
+        { name: 'プロテイン', kcal: 114, p: 22.5, f: 1.5, c: 3, g: 30, label: '30g', mf: 'mfP' },
+        { name: 'プロテイン', kcal: 50, p: 10, f: 1, c: 2, g: 0, label: '', mf: 'mfP' },
+        { name: 'プロテイン', kcal: 999, p: 1, f: 1, c: 1, g: 30, label: '30g' } /* 同名の手入力 */
+      ] }] } };
+    T.swap({ ...fx, myFoodStore: JSON.parse(JSON.stringify(dict)), mealStore: meals, cheatDays: {} });
+    const origAlert = W.alert; W.alert = function () {};
+    const runOn = async (id, entry) => {
+      const pr = T.mfUpdateWithReflect(id, entry);
+      await new Promise(r => setTimeout(r, 10));
+      const modal = W.document.getElementById('modal');
+      if (!modal) return false;
+      modal.querySelector('#mfReflectOn').click();
+      const warn = modal.querySelector('.mf-reflect-warn');
+      const warnShown = warn && !warn.hidden;
+      modal.querySelector('[data-v="ok"]').click();
+      return (await pr) && warnShown;
+    };
+    try {
+      const entryP = { name: 'プロテイン改', unit: 'per100', g: 100, kcal: 400, p: 80, f: 4, c: 8 };
+      let ok = await runOn('mfP', entryP);
+      const items = meals.days[iso(-1)][0].items;
+      ok = ok && items[0].name === 'プロテイン改' && items[0].kcal === 120 && items[0].p === 24 &&
+        items[0].f === 1.2 && items[0].c === 2.4 && items[0].g === 30;
+      ok = ok && items[1].name === 'プロテイン改' && items[1].kcal === 50 && items[1].p === 10; /* グラム不明は名前だけ */
+      ok = ok && items[2].name === 'プロテイン' && items[2].kcal === 999; /* 同名の手入力は変わらない */
+      const snap = JSON.stringify(meals);
+      ok = ok && await runOn('mfP', entryP) && JSON.stringify(meals) === snap; /* 2回目も同じ（辞書値から再計算） */
+      ok = ok && await runOn('mfY', { name: 'オイコス改', unit: 'serving', g: 123, kcal: 100, p: 13, f: 0, c: 12 });
+      const setItem = meals.presets[0].items[0];
+      ok = ok && setItem.name === 'オイコス改' && setItem.kcal === 100 && setItem.p === 13 && setItem.g === 60;
+      return ok;
+    } finally {
+      W.alert = origAlert;
+      T.swap({ ...fx, myFoodStore: [], mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
+    }
+  });
+  test('マイ食品の反映でレシピ再計算（再計算できないレシピは一切変えない）', async () => {
+    const dict = [{ id: 'mfY', name: 'オイコス', unit: 'serving', g: 123, kcal: 96, p: 12, f: 0, c: 12, uses: 5 }];
+    const good = { name: '朝食', finishedG: 200, items: [
+        { name: 'オイコス', kcal: 96, p: 12, f: 0, c: 12, g: 123, label: '123g', mf: 'mfY' },
+        { name: '米', kcal: 168, p: 2.5, f: 0.3, c: 37, g: 100, label: '100g' }],
+      per100: { kcal: 132, p: 7.25, f: 0.15, c: 24.5, mi: [], miPartial: true } };
+    const bad = { name: '未完', finishedG: null, items: [
+        { name: 'オイコス', kcal: 96, p: 12, f: 0, c: 12, g: 123, label: '123g', mf: 'mfY' },
+        { name: '不明', kcal: 10, p: null, f: null, c: null, g: 0, label: '' }],
+      per100: { kcal: 1, p: 1, f: 1, c: 1, mi: [], miPartial: true } };
+    const meals = { presets: [], recipes: [JSON.parse(JSON.stringify(good)), JSON.parse(JSON.stringify(bad))], days: {} };
+    T.swap({ ...fx, myFoodStore: JSON.parse(JSON.stringify(dict)), mealStore: meals, cheatDays: {} });
+    const origAlert = W.alert; W.alert = function () {};
+    try {
+      const t = T.mfReflectTargets('mfY');
+      let ok = t.recipes === 2 && t.total === 2;
+      const pr = T.mfUpdateWithReflect('mfY', { name: 'オイコス改', unit: 'serving', g: 123, kcal: 196, p: 22, f: 0, c: 12 });
+      await new Promise(r => setTimeout(r, 10));
+      const modal = W.document.getElementById('modal');
+      ok = ok && !!modal && modal.textContent.includes('マイレシピ 2件');
+      modal.querySelector('#mfReflectOn').click();
+      modal.querySelector('[data-v="ok"]').click();
+      ok = ok && await pr;
+      const r0 = meals.recipes[0];
+      ok = ok && r0.items[0].name === 'オイコス改' && r0.items[0].kcal === 196 &&
+        r0.per100.kcal === 182 && r0.per100.p === 12.25; /* (196+168)/200*100, (22+2.5)/200*100 */
+      ok = ok && eq(meals.recipes[1], bad); /* 再計算できないレシピは材料も含めて不変 */
+      return ok;
+    } finally {
+      W.alert = origAlert;
+      T.swap({ ...fx, myFoodStore: [], mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
+    }
+  });
+  test('マイ食品の削除後も過去・セット・レシピが残り候補に出ない', async () => {
+    const dict = [{ id: 'mfY', name: 'オイコス', unit: 'serving', g: 123, kcal: 96, p: 12, f: 0, c: 12, uses: 5 }];
+    const item = () => ({ name: 'オイコス', kcal: 96, p: 12, f: 0, c: 12, g: 123, label: '123g', mf: 'mfY' });
+    const meals = { presets: [{ name: '朝', items: [item()] }],
+      recipes: [{ name: '朝食', finishedG: null, items: [item()], per100: { kcal: 78.05, p: 9.756, f: 0, c: 9.756, mi: [], miPartial: true } }],
+      days: { [iso(-1)]: [{ items: [item()] }] } };
+    const before = JSON.stringify(meals);
+    T.swap({ ...fx, myFoodStore: JSON.parse(JSON.stringify(dict)), mealStore: meals, cheatDays: {} });
+    const origAlert = W.alert; W.alert = function () {};
+    try {
+      let ok = T.mcMyFoodSearch('オイコス').length === 1;
+      const pr = W.mfDel('mfY');
+      await new Promise(r => setTimeout(r, 10));
+      const modal = W.document.getElementById('modal');
+      ok = ok && !!modal && modal.textContent.includes('過去の記録・セット・マイレシピはそのまま残ります');
+      modal.querySelector('[data-v="1"]').click();
+      await pr;
+      ok = ok && T.myFoodsData().length === 0 && JSON.stringify(meals) === before &&
+        T.mcMyFoodSearch('オイコス').length === 0;
+      return ok;
+    } finally {
+      W.alert = origAlert;
+      T.swap({ ...fx, myFoodStore: [], mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
+    }
   });
   test('仮想保存中は実データが変わらない', () => {
     const realBefore = localStorage.getItem('simple_workouts');
