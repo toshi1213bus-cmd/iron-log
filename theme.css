@@ -2108,3 +2108,25 @@ body .p-3\.5 { padding-top: 8px; padding-bottom: 8px; }
 #topSplitToday .top-legend .tt-rest.on { color: var(--gold); border-bottom-color: var(--gold); }
 #topSplitToday .top-legend .tt-rest-off { opacity: .35; cursor: default; pointer-events: none; }
 #topSplitToday .tt-prog-empty { margin-left: 0; } /* 空メニュー案内は中央揃え（進捗の横並び余白を付けない、v424） */
+
+/* ===== マイ食品辞書（v447 段階1） ===== */
+/* 入口ボタン：食品登録ページ最上段（MEALS見出し・ヘルプと同じ行）の右端。白文字12px＋金下線（ヘルプと同じ型） */
+.mf-addbtn { position: absolute; top: 7px; right: 16px; z-index: 5; background: none; border: none; border-bottom: 1px solid var(--gold-line); border-radius: 0; padding: 0 0 2px; font-size: 12px; font-weight: 500; line-height: 1.2; letter-spacing: .08em; color: var(--text); white-space: nowrap; cursor: pointer; }
+.mf-addbtn::after { content: ''; position: absolute; inset: -14px -8px -14px -6px; } /* 見た目はそのまま、タップ範囲だけ44px四方以上に広げる */
+.mf-addbtn:active, .mf-addbtn:focus-visible { border-bottom-color: var(--gold); outline: none; }
+#myFoodPage { background: var(--bgimg-meal, var(--bgimg)); background-size: cover; background-position: center; }
+.mf-ttl { font-size: 14px; letter-spacing: .14em; font-weight: 500; color: var(--fuji); }
+#myFoodBody { padding: 8px 16px calc(96px + env(safe-area-inset-bottom, 0px)); scrollbar-width: none; }
+#myFoodBody::-webkit-scrollbar { width: 0; height: 0; }
+#myFoodBody .ml-card .ml-bd { margin-left: -16px; margin-right: -16px; padding-left: 16px; padding-right: 16px; }
+#myFoodBody .ml-hd { padding-left: 0; padding-right: 0; }
+.mf-units { display: flex; gap: 6px; margin-top: 8px; }
+.mf-gfixed { opacity: .45; }
+.mf-acts1 { grid-template-columns: 1fr; }
+.mf-namebtn { flex: 1; min-width: 0; background: none; border: none; padding: 6px 0; text-align: left; cursor: pointer; font: inherit; }
+.mf-namebtn .ml-pname { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+.mf-nameedit { flex: 1; min-width: 0; width: auto; }
+.mf-detail { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 8px 0 4px; font-size: 14px; letter-spacing: .02em; color: var(--text); }
+.mf-detail b { color: var(--gold); font-weight: 500; }
+/* 開いた見出し：線は画面端から8px内側、膜は見出し行だけ（一段目の基準。名前の位置は開閉で動かさない） */
+#myFoodBody .mf-card.open > .ml-hd { margin-left: -8px; margin-right: -16px; padding-left: 8px; padding-right: 16px; }

@@ -315,7 +315,6 @@ window.mealTab = function (tab, d0) {
     mealDate = d0 || dstr(new Date());
     mealEditEntry = null;
     mealAcc = { e: -1, p: -1, pm: '' };
-    mealHistDays = 5; /* ページに入るたび、履歴の表示日数は初期（5日）に戻す（描画より前に戻す） */
     safe(renderMeal);
     const mb = document.getElementById('mealBody'); if (mb) mb.scrollTop = 0; /* 食事ページは中の箱（#mealBody）がスクロールするので、先頭に戻す */
   } else if (tab === 'supp') {
@@ -326,7 +325,6 @@ window.mealTab = function (tab, d0) {
     suppDate = d0 || dstr(new Date());
     suppEditEntry = null;
     suppAcc = { e: -1, p: -1, pm: '' };
-    suppHistDays = 5; /* ページに入るたび、履歴の表示日数は初期（5日）に戻す（描画より前に戻す） */
     safe(renderSupp);
   } else if (tab === 'summary') {
     hideMealEl();

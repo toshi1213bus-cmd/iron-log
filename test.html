@@ -71,22 +71,22 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v446';
+const APP_VER = 'v447';
 const EXPECTED_FILES = [
-  { name: 'index.html', size: 23153, hash: '6f7d759b034c' },
-  { name: 'app-core.js', size: 112326, hash: 'ebc4b5400224' },
+  { name: 'index.html', size: 23744, hash: '1ee8c6b9865d' },
+  { name: 'app-core.js', size: 115539, hash: 'fc1693ec8b56' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras-common.js', size: 41083, hash: 'a6a0bc062c89' },
+  { name: 'extras-common.js', size: 42629, hash: 'f1c780a56f1f' },
   { name: 'extras-analysis.js', size: 252356, hash: '9512aba3974e' },
-  { name: 'extras-top.js', size: 66672, hash: '403604c3a8c3' },
-  { name: 'extras-meal.js', size: 101365, hash: '2c3a18126bab' },
-  { name: 'extras-training.js', size: 67648, hash: '5eb9ea43ddb0' },
-  { name: 'extras-home.js', size: 74780, hash: '0153b05574cc' },
+  { name: 'extras-top.js', size: 66402, hash: '59631b36973b' },
+  { name: 'extras-meal.js', size: 115758, hash: 'a52ccc674ef2' },
+  { name: 'extras-training.js', size: 67951, hash: 'bf8dc4c45d82' },
+  { name: 'extras-home.js', size: 74858, hash: '79c180d6a007' },
   { name: 'extras-body.js', size: 66383, hash: 'e1cfb9268524' },
-  { name: 'extras-tail.js', size: 50239, hash: 'b906100a973f' },
-  { name: 'theme.css', size: 225618, hash: 'bd16949052a9' },
+  { name: 'extras-tail.js', size: 50670, hash: '329815cca237' },
+  { name: 'theme.css', size: 227873, hash: 'edd3c3d7b418' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 8018, hash: 'eb5ae53a17c7' }
+  { name: 'sw.js', size: 8018, hash: '949325fe2092' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -273,12 +273,12 @@ async function main() {
     T.ensureDailySnapshot();
     return T.loadSnaps().length === 1;
   });
-  test('保存形式の番号付け（キー無し→2、既存キーは不変）', () => {
+  test('保存形式の番号付け（キー無し→3、既存キーは不変）', () => {
     T.store.remove('simple_schema_version');
     T.store.remove('simple_schema_version_broken');
     const before = dumpStorage();
     T.migrateStorage();
-    if (T.store.get('simple_schema_version') !== '2') return false;
+    if (T.store.get('simple_schema_version') !== '3') return false;
     if (T.schemaState().future) return false;
     const after = dumpStorage();
     return Object.keys(before).every(k => after[k] === before[k]) &&
@@ -301,7 +301,7 @@ async function main() {
     T.ensureDailySnapshot();
     const stopped = T.schemaState().future === true && ok === false && !called && alerted === 1 &&
       JSON.stringify(dumpStorage()) === before;
-    T.store.set('simple_schema_version', '2');
+    T.store.set('simple_schema_version', '3');
     T.migrateStorage(); /* 後続の診断のために通常状態へ戻す */
     return stopped && T.schemaState().future === false;
   });
@@ -309,13 +309,13 @@ async function main() {
     T.store.remove('simple_schema_version_broken');
     T.store.set('simple_schema_version', 'abc{');
     T.migrateStorage();
-    const ok = T.store.get('simple_schema_version') === '2' &&
+    const ok = T.store.get('simple_schema_version') === '3' &&
       T.store.get('simple_schema_version_broken') === 'abc{' &&
       T.schemaState().warn !== '' && T.schemaState().future === false;
     T.migrateStorage();
     return ok && T.schemaState().warn === '';
   });
-  test('旧バックアップ復元後に保存形式の番号が2になる', async () => {
+  test('旧バックアップ復元後に保存形式の番号が3になる', async () => {
     T.store.remove('simple_schema_version');
     const origAsk = W.askConfirm;
     W.askConfirm = () => Promise.resolve(true);
@@ -323,7 +323,7 @@ async function main() {
     try {
       el.value = JSON.stringify([{ id: 'q9', name: 'スクワット', dateStr: iso(0), setList: [{ weight: 60, reps: 5 }] }]); /* 版番号なしの旧形式（配列のみ） */
       await W.importFromJsonText();
-      const ok = T.store.get('simple_schema_version') === '2' &&
+      const ok = T.store.get('simple_schema_version') === '3' &&
         T.data().workouts.length === 1 && T.data().workouts[0].name === 'スクワット';
       T.swap(fx);
       return ok;
@@ -1372,7 +1372,7 @@ async function main() {
   test('バックアップに部位対応が含まれる', () => {
     T.swap({ ...fx, muscleData: { 'ベンチプレス': { chest: 1, triceps: 0.5 } } });
     const d = T.buildBackupData();
-    const ok = d.version === 2 && eq(d.muscle, { 'ベンチプレス': { chest: 1, triceps: 0.5 } });
+    const ok = d.version === 3 && eq(d.muscle, { 'ベンチプレス': { chest: 1, triceps: 0.5 } });
     T.swap({ ...fx, muscleData: {} });
     return ok;
   });
@@ -2630,7 +2630,7 @@ async function main() {
   /* ページ別ヘルプ（v350）：本文は HELP_PAGES 1か所、設定目次はキー順に生成する */
   test('ページ別ヘルプの本文と目次（v350）', () => {
     const keys = Object.keys(T.HELP_PAGES || {});
-    const want = ['start','top','home','workout','cardio','summary','mealHome','meals','supp','mealSummary','profile','ai','settings'];
+    const want = ['start','top','home','workout','cardio','summary','mealHome','meals','myFoods','supp','mealSummary','profile','ai','settings'];
     if (!eq(keys, want)) throw new Error('ヘルプのキーが想定と違います: ' + keys.join(','));
     keys.forEach(k => {
       const p = T.HELP_PAGES[k];
@@ -3189,7 +3189,7 @@ async function main() {
     T.swap({ workouts: [{ id: 'q1', name: 'ベンチプレス', dateStr: iso(0), setList: [{ weight: 40, reps: 10 }] }],
              cardios: [], dayPplMap: {}, goalsData: {}, hiitDays: [], restDays: rd });
     const b = T.buildBackupData();
-    let ok = b.version === 2 && eq(b.restDays, rd);
+    let ok = b.version === 3 && eq(b.restDays, rd);
     const origAsk = W.askConfirm;
     W.askConfirm = () => Promise.resolve(true);
     const el = W.document.getElementById('importText');
@@ -3283,7 +3283,7 @@ async function main() {
     T.swap({ workouts: [{ id: 'q1', name: 'ベンチプレス', dateStr: iso(0), setList: [{ weight: 40, reps: 10 }] }],
              cardios: [], dayPplMap: {}, goalsData: {}, hiitDays: [], restDays: {}, cheatDays: cd });
     const b = T.buildBackupData();
-    ok = ok && b.version === 2 && eq(b.cheatDays, cd);
+    ok = ok && b.version === 3 && eq(b.cheatDays, cd);
     const origAsk = W.askConfirm;
     W.askConfirm = () => Promise.resolve(true);
     const el = W.document.getElementById('importText');
@@ -3349,24 +3349,24 @@ async function main() {
       items[1].p === 35 && items[1].f === null && items[1].c === null && items[1].g === 0 && items[1].label === '' &&
       items[2].p === 2.5 && items[2].g === 150 && items[3].p === 0;
   });
-  test('保存形式の版1→2（変換なしで番号だけ進む）', () => {
-    T.store.set('simple_schema_version', '1');
+  test('保存形式の版2→3（変換なしで番号だけ進む）', () => {
+    T.store.set('simple_schema_version', '2');
     T.migrateStorage();
-    return T.store.get('simple_schema_version') === '2' && T.schemaState().version === 2 && !T.schemaState().future;
+    return T.store.get('simple_schema_version') === '3' && T.schemaState().version === 3 && !T.schemaState().future;
   });
-  test('バックアップ版2と未入力品目の往復（未来版は拒否）', async () => {
+  test('バックアップ版3と未入力品目の往復（未来版は拒否）', async () => {
     const meals = { presets: [], recipes: [], days: { [iso(-1)]: [{ items: [{ name: '外食', kcal: 800, p: null, f: null, c: null, g: 0, label: '' }] }] } };
     T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {}, mealStore: meals, cheatDays: {} });
     const b = T.buildBackupData();
     const back = T.sanitizeMeals(JSON.parse(JSON.stringify(b.meals)));
-    let ok = b.version === 2 && eq(back.days[iso(-1)][0].items, meals.days[iso(-1)][0].items);
+    let ok = b.version === 3 && eq(back.days[iso(-1)][0].items, meals.days[iso(-1)][0].items);
     const origAsk = W.askConfirm, origAlert = W.alert;
     let alerted = '';
     W.askConfirm = () => Promise.resolve(true);
     W.alert = function (m) { alerted = String(m); };
     const el = W.document.getElementById('importText');
     try {
-      el.value = JSON.stringify({ version: 3, workouts: [], cardios: [], dayPplMap: {} });
+      el.value = JSON.stringify({ version: 4, workouts: [], cardios: [], dayPplMap: {} });
       await W.importFromJsonText();
       ok = ok && alerted.includes('新しい版');
       el.value = JSON.stringify({ version: 1, workouts: [], cardios: [], dayPplMap: {},
@@ -4044,6 +4044,113 @@ async function main() {
   });
 
 
+  test('マイ食品辞書の検証（不正・重複・500件・per100のグラム・uses）', () => {
+    const stat = { skipped: 0 };
+    const out = T.sanitizeMyFoods([
+      { id: 'mf1', name: '  ヨーグルト  ', unit: 'serving', g: 100, kcal: 60, p: 10, f: 0, c: 4, uses: 3 },
+      { id: 'mf2', name: 'プロテイン', unit: 'per100', g: 30, kcal: 380, p: 75, f: 5, c: 10, uses: 'x' },
+      { id: 'mf1', name: 'ID重複', unit: 'serving', g: 1, kcal: 1, p: 1, f: 1, c: 1, uses: 0 },
+      { id: 'mf3', name: 'ヨーグルト', unit: 'serving', g: 1, kcal: 1, p: 1, f: 1, c: 1, uses: 0 },
+      { id: 'bad id!', name: 'ID不正', unit: 'serving', g: 1, kcal: 1, p: 1, f: 1, c: 1, uses: 0 },
+      { id: 'mf4', name: 'PFC欠け', unit: 'serving', g: 1, kcal: 1, p: null, f: 1, c: 1, uses: 0 },
+      { id: 'mf5', name: '単位不正', unit: 'cup', g: 1, kcal: 1, p: 1, f: 1, c: 1, uses: 0 }
+    ], stat);
+    const many = [];
+    for (let i = 0; i < 501; i++) many.push({ id: 'cap' + i, name: '食品' + i, unit: 'serving', g: 0, kcal: 1, p: 1, f: 1, c: 1, uses: 0 });
+    return out.length === 2 && out[0].name === 'ヨーグルト' && out[0].uses === 3 &&
+      out[1].g === 100 && out[1].uses === 0 && stat.skipped === 5 &&
+      T.sanitizeMyFoods(many).length === 500 && eq(T.sanitizeMyFoods(null), []);
+  });
+  test('食事品目の mf 保持（正しい形・辞書に無いIDは残し、不正な形だけ外す）', () => {
+    const out = T.sanitizeMeals({ presets: [], recipes: [], days: { [iso(-1)]: [{ items: [
+      { name: '辞書由来', kcal: 100, p: 10, f: 2, c: 8, g: 100, label: '100g', mf: 'mf1' },
+      { name: '辞書に無いID', kcal: 100, p: 10, f: 2, c: 8, g: 100, label: '100g', mf: 'gone9' },
+      { name: '形が不正', kcal: 100, p: 10, f: 2, c: 8, g: 100, label: '100g', mf: 'bad id!' },
+      { name: '由来なし', kcal: 100, p: 10, f: 2, c: 8, g: 100, label: '100g' }
+    ] }] } });
+    const items = out.days[iso(-1)][0].items;
+    return items.length === 4 && items[0].mf === 'mf1' && items[1].mf === 'gone9' &&
+      !('mf' in items[2]) && !('mf' in items[3]);
+  });
+  test('マイ食品辞書のバックアップ往復（旧バックアップでは残り、控えにも含まれる）', async () => {
+    const dict = [{ id: 'mf1', name: 'ヨーグルト', unit: 'serving', g: 100, kcal: 60, p: 10, f: 0, c: 4, uses: 7 }];
+    T.swap({ ...fx, myFoodStore: dict, mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
+    const b = T.buildBackupData();
+    let ok = b.version === 3 && T.backupVersion === 3 && eq(b.myFoods, dict);
+    const origAsk = W.askConfirm;
+    let msg = '';
+    W.askConfirm = m => { msg = String(m); return Promise.resolve(true); };
+    const el = W.document.getElementById('importText');
+    try {
+      el.value = JSON.stringify({ version: 2, workouts: [], cardios: [], dayPplMap: {} }); /* 辞書を含まない旧形式 */
+      await W.importFromJsonText();
+      ok = ok && eq(T.myFoodsData(), dict); /* uses 含め今の辞書が残る */
+      const dict2 = [{ id: 'mf9', name: 'プロテイン', unit: 'per100', g: 100, kcal: 380, p: 75, f: 5, c: 10, uses: 2 }];
+      el.value = JSON.stringify({ version: 3, workouts: [], cardios: [], dayPplMap: {}, myFoods: dict2 });
+      await W.importFromJsonText();
+      const pre = JSON.parse(T.store.get('simple_pre_restore') || '{}');
+      ok = ok && eq(T.myFoodsData(), dict2) && msg.includes('マイ食品 1件') && eq(pre.myFoods, dict);
+    } finally { W.askConfirm = origAsk; if (el) el.value = ''; }
+    T.swap({ ...fx, myFoodStore: [], mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
+    return ok;
+  });
+  test('マイ食品辞書の同名上書き（IDと使った回数を引き継ぐ）とPFC必須', async () => {
+    const dict = [{ id: 'mf1', name: 'ヨーグルト', unit: 'serving', g: 100, kcal: 60, p: 10, f: 0, c: 4, uses: 7 }];
+    T.swap({ ...fx, myFoodStore: JSON.parse(JSON.stringify(dict)), cheatDays: {} });
+    const origAsk = W.askConfirm, origAlert = W.alert;
+    let alerted = '';
+    W.askConfirm = () => Promise.resolve(true);
+    W.alert = m => { alerted = String(m); };
+    const doc = W.document;
+    const setIn = (id, v) => { const e = doc.getElementById(id); if (e) e.value = v; };
+    try {
+      W.mfResetForm(); W.renderMyFood();
+      setIn('mfName', 'ヨーグルト'); setIn('mfG', '120'); setIn('mfKcal', '');
+      setIn('mfP', '12'); setIn('mfF', '1'); setIn('mfC', '5');
+      await W.mfSubmit();
+      const e = T.myFoodsData()[0];
+      let ok = T.myFoodsData().length === 1 && e.id === 'mf1' && e.uses === 7 && e.g === 120 &&
+        e.p === 12 && e.kcal === 77 && doc.getElementById('mfName').value === ''; /* 登録後はフォームが空になる */
+      setIn('mfName', 'Pだけ'); setIn('mfP', '10'); setIn('mfF', ''); setIn('mfC', '');
+      await W.mfSubmit();
+      ok = ok && T.myFoodsData().length === 1 && alerted.includes('PFCを全部入れて');
+      return ok;
+    } finally {
+      W.askConfirm = origAsk; W.alert = origAlert;
+      W.mfResetForm(); W.renderMyFood();
+      T.swap({ ...fx, myFoodStore: [], cheatDays: {} });
+    }
+  });
+  test('マイ食品辞書の単位切替（100gあたりはグラム固定、戻すと元の入力）', () => {
+    const doc = W.document;
+    W.mfResetForm(); W.renderMyFood();
+    doc.getElementById('mfG').value = '180';
+    W.mfSetUnit('per100');
+    const per = doc.getElementById('mfG');
+    let ok = per.value === '100' && per.disabled === true;
+    W.mfSetUnit('serving');
+    const back = doc.getElementById('mfG');
+    ok = ok && back.value === '180' && back.disabled === false;
+    W.mfResetForm(); W.renderMyFood();
+    return ok;
+  });
+  test('食事・サプリ履歴は5件固定（見出しあり・増減なし）', () => {
+    const mdays = {}, sdays = {};
+    for (let i = 0; i < 6; i++) {
+      mdays[iso(-i)] = [{ items: [{ name: '食事' + i, kcal: 100, p: 10, f: 2, c: 8, g: 100, label: '100g' }] }];
+      sdays[iso(-i)] = [{ items: [{ name: 'サプリ' + i, g: 5, label: '5g' }] }];
+    }
+    T.swap({ ...fx, mealStore: { presets: [], recipes: [], days: mdays },
+             suppStore: { presets: [], days: sdays }, cheatDays: {} });
+    const mh = T.mealHistoryHtml(), sh = T.suppHistoryHtml();
+    const count = (h, word) => h.split(word).length - 1;
+    const ok = mh.includes('>履歴</div>') && sh.includes('>履歴</div>') &&
+      !mh.includes('hist-pager') && !sh.includes('hist-pager') &&
+      count(mh, 'hist-row') === 5 && count(sh, 'hist-row') === 5 && !sh.includes('サプリ5');
+    T.swap({ ...fx, mealStore: { presets: [], recipes: [], days: {} },
+             suppStore: { presets: [], days: {} }, cheatDays: {} });
+    return ok;
+  });
   test('仮想保存中は実データが変わらない', () => {
     const realBefore = localStorage.getItem('simple_workouts');
     const virtBefore = T.store.get('simple_workouts');

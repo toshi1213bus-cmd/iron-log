@@ -92,7 +92,7 @@ const LOCK_MS = 700;
    ・項目の追加は「任意項目（無いデータでも読み込める形）」で行い、版番号は上げない
    ・版番号を上げるのは、既存項目の意味や型を変える／必須項目を増やすなど、古い版では正しく読めなくなる変更の時だけ
    ・読み込み側は知らない項目を無視し、自分より新しい版のデータは受け付けない（現在の実装のまま） */
-const BACKUP_VERSION = 2; /* v381：PFC未入力（null）・グラム不明（g:0）の品目を含むため版上げ。旧版アプリでは復元を拒否して品目落ちを防ぐ */
+const BACKUP_VERSION = 3; /* v447：マイ食品辞書（myFoods）と品目の由来 mf を含むため版上げ。旧版アプリでは復元を拒否して辞書・つながりの消失を防ぐ（v381で2） */
 let storageWarn = false;
 
 /* ===================== 共通ユーティリティ ===================== */
@@ -195,9 +195,10 @@ function restoreRaw(key, raw) {
    ・自分より新しい番号（未来版）のときは、知らない項目を落として上書き破壊しないよう
      記録の保存を止める（読み取り専用。バックアップ書き出しは可） */
 const SCHEMA_KEY = 'simple_schema_version';
-const SCHEMA_VERSION = 2; /* v381：食事品目のPFC不明=null・グラム不明=g:0 を許容する形へ（旧形式は新形式の部分集合） */
+const SCHEMA_VERSION = 3; /* v447：マイ食品辞書（simple_my_foods）と品目の由来 mf を追加。変換は無く、旧版アプリで mf を落として保存し直す破壊を防ぐため番号を上げる（v381で2） */
 const SCHEMA_STEPS = {
-  1: { keys: [], run: () => {} } /* 版1→2：変換なし（旧データはそのまま読める）。番号だけ進め、旧版アプリでは読み取り専用で守る */
+  1: { keys: [], run: () => {} }, /* 版1→2：変換なし（旧データはそのまま読める）。番号だけ進め、旧版アプリでは読み取り専用で守る */
+  2: { keys: [], run: () => {} } /* 版2→3：変換なし（辞書は空から始まる）。番号だけ進め、旧版アプリでは読み取り専用で守る */
 };
 let schemaFuture = false; /* 未来版の記録を読んでいる（保存停止中） */
 let schemaWarnMsg = ''; /* 起動後に extras.js が表示する警告文（未来版／壊れた番号／変換失敗） */
@@ -533,6 +534,7 @@ function sanitizeMealItems(raw, stat) {
       label: g > 0 ? (typeof x.label === 'string' && x.label ? x.label.slice(0, 24) : g + 'g') : '' };
     const mi = sanitizeMi(x.mi);
     if (mi) { item.mi = mi; if (x.miPartial === true) item.miPartial = true; }
+    if (typeof x.mf === 'string' && ID_RE.test(x.mf)) item.mf = x.mf; /* マイ食品辞書の由来（v447）。形が合わない時は mf だけ外して品目は残す。辞書に無いIDでも残す（辞書復活で再接続） */
     out.push(item);
   });
   return out;
@@ -599,6 +601,35 @@ function sanitizeMeals(raw, stat) {
       hidden.push(ent);
     });
     if (hidden.length) out.candHidden = hidden;
+  }
+  return out;
+}
+/* マイ食品辞書（simple_my_foods：[{ id, name, unit, g, kcal, p, f, c, uses }]、v447）の検証。
+   unit は 'serving'（1回分）か 'per100'（100gあたり）。g は1回分のグラム（per100 は100固定、serving で不明は0）。
+   辞書は成分が揃っている前提のため、kcal・PFCが欠けた件は丸ごと落とす。IDは作り直さない
+   （作り直すと品目の mf とのつながりが嘘になる）。ID重複・同名重複は後の件を落とし、500件で打ち切る */
+function sanitizeMyFoods(raw, stat) {
+  const out = [];
+  if (!Array.isArray(raw)) { if (stat && raw) stat.skipped++; return out; }
+  const seenId = {}, seenName = {};
+  for (const x of raw) {
+    if (out.length >= 500) { if (stat) stat.skipped++; continue; }
+    if (!x || typeof x !== 'object') { if (stat) stat.skipped++; continue; }
+    const name = typeof x.name === 'string' ? x.name.trim().slice(0, 60) : '';
+    const unit = (x.unit === 'serving' || x.unit === 'per100') ? x.unit : '';
+    const num = (v, max) => (typeof v === 'number' && isFinite(v) && v >= 0 && v <= max) ? v : null;
+    const kcal = num(x.kcal, 20000), p = num(x.p, 999), f = num(x.f, 999), c = num(x.c, 999);
+    if (!name || !unit || kcal === null || p === null || f === null || c === null ||
+        typeof x.id !== 'string' || !ID_RE.test(x.id) || seenId[x.id] || seenName[name]) {
+      if (stat) stat.skipped++; continue;
+    }
+    seenId[x.id] = 1; seenName[name] = 1;
+    const gv = Math.round(Number(x.g));
+    const uv = Math.round(Number(x.uses));
+    out.push({ id: x.id, name: name, unit: unit,
+      g: unit === 'per100' ? 100 : (isFinite(gv) && gv >= 1 && gv <= 5000 ? gv : 0),
+      kcal: kcal, p: p, f: f, c: c,
+      uses: isFinite(uv) && uv >= 0 ? uv : 0 });
   }
   return out;
 }
@@ -680,6 +711,7 @@ let stockStore = loadChecked('simple_stocks', sanitizeStocks);
 let dayPplMap = loadChecked('simple_day_ppl', sanitizeDayPpl);
 let restDays = loadChecked('simple_rest_days', sanitizeRestDays); /* 休息日マーク（実績のみ。未来日には付けない） */
 let cheatDays = loadChecked('simple_cheat_days', sanitizeCheatDays); /* チートデイ（倍率と推定kcal。未来日には付けない。v380） */
+let myFoodStore = loadChecked('simple_my_foods', sanitizeMyFoods); /* マイ食品辞書（v447）。候補表示は段階2（v448）から */
 let splitId = sanitizeSplitId(loadJson('simple_split', 'PPL')); /* 現在の分割。未知の値は読み取り時に 'PPL' へ寄せる（書き戻しはしない） */
 /* 分割ごとの anchor（その分割が有効になった日。null＝区切りなし）。実体はこのマップで、splitAnchor は現在の分割分を指す互換用の参照。
    新しい保存キー（simple_split_anchors）が無い場合は、旧キー（simple_split_anchor）の値を現在の分割の anchor として取り込む（移行） */
@@ -734,6 +766,7 @@ const PARTS = {
   dayPpl: { keys: ['simple_day_ppl'], get: () => dayPplMap, set: v => { dayPplMap = v; }, save: () => writeJson('simple_day_ppl', dayPplMap) },
   rest: { keys: ['simple_rest_days'], get: () => restDays, set: v => { restDays = v; }, save: () => writeJson('simple_rest_days', restDays) },
   cheat: { keys: ['simple_cheat_days'], get: () => cheatDays, set: v => { cheatDays = v; }, save: () => writeJson('simple_cheat_days', cheatDays) },
+  myFoods: { keys: ['simple_my_foods'], get: () => myFoodStore, set: v => { myFoodStore = v; }, save: () => writeJson('simple_my_foods', myFoodStore) },
   split: { keys: ['simple_split', 'simple_split_anchor', 'simple_split_anchors'], get: () => ({ id: splitId, anchor: splitAnchors[splitId], anchors: Object.assign({}, splitAnchors) }), set: v => { splitId = sanitizeSplitId(v && v.id); if (v && v.anchors && typeof v.anchors === 'object') splitAnchors = sanitizeSplitAnchors(v.anchors); else if (v && 'anchor' in v) splitAnchors[splitId] = sanitizeSplitAnchor(v.anchor); splitAnchor = splitAnchors[splitId]; }, save: () => writeJson('simple_split', splitId) && writeJson('simple_split_anchor', splitAnchors[splitId]) && writeJson('simple_split_anchors', splitAnchors) }
 };
 /* 保存領域だけの取引：parts をまとめて書き込み、1つでも失敗・例外なら全部の保存領域を元の中身に戻して false */
@@ -1759,6 +1792,7 @@ function buildBackupData() {
     dayPplMap: dayPplMap,
     restDays: restDays, /* 休息日マーク（任意項目の追加なので版は上げない。無い旧バックアップでは今のマークを残す） */
     cheatDays: cheatDays, /* チートデイ（任意項目の追加なので版は上げない。無い旧バックアップでは今の印を残す。v380） */
+    myFoods: myFoodStore, /* マイ食品辞書（v447。無い旧バックアップでは今の辞書を残す） */
     split: splitId, /* 現在の分割（任意項目の追加なので版は上げない） */
     splitAnchor: splitAnchor, /* 現在の分割が有効になった日（null＝区切りなし） */
     splitAnchors: Object.assign({}, splitAnchors), /* 分割ごとの anchor（任意項目の追加なので版は上げない） */
@@ -1829,7 +1863,7 @@ async function importFromJsonText() {
     alert('JSONの形式が正しくありません。入力内容を確認してください。');
     return;
   }
-  let rawWorkouts, rawCardios = [], rawPpl = {}, rawMenu = null, rawTpl = null, rawGoals, rawMuscle, rawBody, rawWeight, rawSleep, rawFatigue, rawHiit, rawMeals, rawSupps, rawStocks, rawSplit, rawSplitAnchor, rawSplitAnchors, rawRest, rawCheat;
+  let rawWorkouts, rawCardios = [], rawPpl = {}, rawMenu = null, rawTpl = null, rawGoals, rawMuscle, rawBody, rawWeight, rawSleep, rawFatigue, rawHiit, rawMeals, rawSupps, rawStocks, rawSplit, rawSplitAnchor, rawSplitAnchors, rawRest, rawCheat, rawMyFoods;
   const oStat = { skipped: 0, dup: 0 }; /* トレーニング・有酸素以外（目標・部位対応・体重など）の除外件数の集計先。確認ダイアログに合計して出す */ /* rawGoals が undefined の間は「バックアップに目標なし＝今の目標を残す」 */
   let oldVersionLabel = null; /* 古い版のバックアップのときだけ入る（警告に使う） */
   if (Array.isArray(imported)) {
@@ -1870,7 +1904,8 @@ async function importFromJsonText() {
     rawSplitAnchor = (imported.splitAnchor === null || isRealDate(imported.splitAnchor)) ? sanitizeSplitAnchor(imported.splitAnchor) : undefined;
     rawSplitAnchors = (imported.splitAnchors && typeof imported.splitAnchors === 'object' && !Array.isArray(imported.splitAnchors)) ? sanitizeSplitAnchors(imported.splitAnchors) : undefined;
     rawRest = (imported.restDays && typeof imported.restDays === 'object' && !Array.isArray(imported.restDays)) ? sanitizeRestDays(imported.restDays, oStat) : undefined; /* 休息日入りのバックアップだけ入れ替える（無い旧バックアップでは今のマークを残す） */
-    rawCheat = (imported.cheatDays && typeof imported.cheatDays === 'object' && !Array.isArray(imported.cheatDays)) ? sanitizeCheatDays(imported.cheatDays, oStat) : undefined; /* チートデイ入りのバックアップだけ入れ替える（無い旧バックアップでは今の印を残す。v380） */ /* 分割ごとの anchor があればそれを正とし、無ければ旧 splitAnchor を復元先の分割分として取り込む */
+    rawCheat = (imported.cheatDays && typeof imported.cheatDays === 'object' && !Array.isArray(imported.cheatDays)) ? sanitizeCheatDays(imported.cheatDays, oStat) : undefined; /* チートデイ入りのバックアップだけ入れ替える（無い旧バックアップでは今の印を残す。v380） */
+    rawMyFoods = Array.isArray(imported.myFoods) ? sanitizeMyFoods(imported.myFoods, oStat) : undefined; /* 辞書入りのバックアップだけ入れ替える（無い旧バックアップでは今の辞書を uses 含め残す。v447） */ /* 分割ごとの anchor があればそれを正とし、無ければ旧 splitAnchor を復元先の分割分として取り込む */
   } else {
     alert('バックアップの形式が違います。記録は変更していません。');
     return;
@@ -1885,14 +1920,14 @@ async function importFromJsonText() {
     return;
   }
   /* 2) 件数を見せて確認（除外があればその件数も） */
-  const msg = `トレーニング ${newWorkouts.length}件・有酸素 ${newCardios.length}件` + (rawGoals !== undefined ? `・目標 ${Object.keys(rawGoals).length}件` : '') + (rawMuscle !== undefined ? `・部位対応 ${Object.keys(rawMuscle).length}件` : '') + (rawWeight !== undefined ? `・体重 ${rawWeight.length}件` : '') + (rawSleep !== undefined ? `・睡眠 ${rawSleep.length}件` : '') + (rawFatigue !== undefined ? `・疲労感 ${rawFatigue.length}件` : '') + (rawHiit !== undefined ? `・HIIT ${rawHiit.length}件` : '') + (rawMeals !== undefined ? `・食事 ${Object.keys(rawMeals.days).length}日分` : '') + (rawSupps !== undefined ? '・サプリ' : '') + (rawStocks !== undefined ? `・サプリ在庫 ${rawStocks.length}件` : '') + (rawRest !== undefined ? `・休息日 ${Object.keys(rawRest).length}日分` : '') + (rawCheat !== undefined ? `・チートデイ ${Object.keys(rawCheat).length}日分` : '') + (rawBody !== undefined ? '・身体設定' : '') + (rawSplit !== undefined || rawSplitAnchor !== undefined || rawSplitAnchors !== undefined ? '・分割設定' : '') + `で上書きします。` +
+  const msg = `トレーニング ${newWorkouts.length}件・有酸素 ${newCardios.length}件` + (rawGoals !== undefined ? `・目標 ${Object.keys(rawGoals).length}件` : '') + (rawMuscle !== undefined ? `・部位対応 ${Object.keys(rawMuscle).length}件` : '') + (rawWeight !== undefined ? `・体重 ${rawWeight.length}件` : '') + (rawSleep !== undefined ? `・睡眠 ${rawSleep.length}件` : '') + (rawFatigue !== undefined ? `・疲労感 ${rawFatigue.length}件` : '') + (rawHiit !== undefined ? `・HIIT ${rawHiit.length}件` : '') + (rawMeals !== undefined ? `・食事 ${Object.keys(rawMeals.days).length}日分` : '') + (rawSupps !== undefined ? '・サプリ' : '') + (rawStocks !== undefined ? `・サプリ在庫 ${rawStocks.length}件` : '') + (rawRest !== undefined ? `・休息日 ${Object.keys(rawRest).length}日分` : '') + (rawCheat !== undefined ? `・チートデイ ${Object.keys(rawCheat).length}日分` : '') + (rawMyFoods !== undefined ? `・マイ食品 ${rawMyFoods.length}件` : '') + (rawBody !== undefined ? '・身体設定' : '') + (rawSplit !== undefined || rawSplitAnchor !== undefined || rawSplitAnchors !== undefined ? '・分割設定' : '') + `で上書きします。` +
     (skipped > 0 ? `<br>不正なデータ ${skipped}件は除外されます。` : '') +
     (dupTotal > 0 ? `<br>同じIDの重複 ${dupTotal}件は、後のデータが優先されます。` : '') +
     (oldVersionLabel ? `<br>⚠ 古い版（${oldVersionLabel}）のバックアップです。内容を確認してください。` : '') + 'よろしいですか？';
   if (!(await askConfirm(msg, '復元'))) return;
   /* 3) 上書き前の状態を simple_pre_restore に控えてから、記録・有酸素・部位・メニューを1つの取引で入れ替える。
         失敗したらメモリ・保存領域とも全部元に戻す */
-  const prevBackup = { workouts, cardios, hiitDays: hiitDays, meals: mealStore, supps: suppStore, stocks: stockStore, dayPplMap, restDays: restDays, cheatDays: cheatDays, split: splitId, splitAnchor: splitAnchor, splitAnchors: Object.assign({}, splitAnchors), menu: menuData, goals: PARTS.goals ? PARTS.goals.get() : {}, muscle: PARTS.muscle ? PARTS.muscle.get() : {}, body: PARTS.body ? PARTS.body.get() : null, weight: PARTS.weight ? PARTS.weight.get() : null, sleep: PARTS.sleep ? PARTS.sleep.get() : null, fatigue: PARTS.fatigue ? PARTS.fatigue.get() : null };
+  const prevBackup = { workouts, cardios, hiitDays: hiitDays, meals: mealStore, supps: suppStore, stocks: stockStore, dayPplMap, restDays: restDays, cheatDays: cheatDays, myFoods: myFoodStore, split: splitId, splitAnchor: splitAnchor, splitAnchors: Object.assign({}, splitAnchors), menu: menuData, goals: PARTS.goals ? PARTS.goals.get() : {}, muscle: PARTS.muscle ? PARTS.muscle.get() : {}, body: PARTS.body ? PARTS.body.get() : null, weight: PARTS.weight ? PARTS.weight.get() : null, sleep: PARTS.sleep ? PARTS.sleep.get() : null, fatigue: PARTS.fatigue ? PARTS.fatigue.get() : null };
   const restoreParts = ['workouts', 'cardios', 'dayPpl', 'menu'];
   if (rawGoals !== undefined && PARTS.goals) restoreParts.push('goals'); /* 目標入りのバックアップだけ、目標も入れ替える */
   if (rawMuscle !== undefined && PARTS.muscle) restoreParts.push('muscle'); /* 部位対応入りのバックアップだけ、部位対応も入れ替える */
@@ -1907,6 +1942,7 @@ async function importFromJsonText() {
   if (rawStocks !== undefined) restoreParts.push('stocks');
   if (rawRest !== undefined) restoreParts.push('rest');
   if (rawCheat !== undefined) restoreParts.push('cheat');
+  if (rawMyFoods !== undefined) restoreParts.push('myFoods');
   const ok = transact(restoreParts, () => {
     if (!writeJson('simple_pre_restore', prevBackup)) return false;
     workouts = newWorkouts;
@@ -1923,6 +1959,7 @@ async function importFromJsonText() {
     if (rawStocks !== undefined) stockStore = rawStocks;
     if (rawRest !== undefined) restDays = rawRest;
     if (rawCheat !== undefined) cheatDays = rawCheat;
+    if (rawMyFoods !== undefined) myFoodStore = rawMyFoods;
     if (rawSplit !== undefined) splitId = rawSplit;
     if (rawSplitAnchors !== undefined) splitAnchors = rawSplitAnchors; /* 分割ごとの anchor があればマップごと入れ替える */
     else if (rawSplitAnchor !== undefined) splitAnchors[splitId] = rawSplitAnchor; /* 旧形式は復元先の分割の anchor として取り込む */

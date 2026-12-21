@@ -181,7 +181,7 @@ timerSync();
    ・入力欄は readonly。タップで金枠ハイライト＋画面下にテンキー
    ・. は kg のときだけ有効（1回だけ／小数点以下は2桁まで）
    ・完了：kg → 同じ行の回へ移動（テンキーは開いたまま）／回・分 → 閉じる ===== */
-const PAD_SEL = '.weight-input, .reps-input, #cardioMinutes, #hiitWork, #hiitRest, #hiitRounds, #mealG, #mealKcal, #mealP, #mealF, #mealC, #suppG, #stockTotal, #stockDaily, .mr-gin, .mr-fin, .smi-in';
+const PAD_SEL = '.weight-input, .reps-input, #cardioMinutes, #hiitWork, #hiitRest, #hiitRounds, #mealG, #mealKcal, #mealP, #mealF, #mealC, #mfG, #mfKcal, #mfP, #mfF, #mfC, #suppG, #stockTotal, #stockDaily, .mr-gin, .mr-fin, .smi-in';
 const CARDIO_MAX = 1440;
 const padEl = document.createElement('div');
 padEl.id = 'numpad';
@@ -203,7 +203,7 @@ padEl.innerHTML =
   '<button type="button" class="np-k np-w2 np-ok" data-k="ok">完了</button>';
 document.body.appendChild(padEl);
 let padInput = null;
-const padKind = el => (el.id === 'stockTotal' || el.id === 'stockDaily') ? 'amt' : el.classList.contains('mr-fin') ? 'fg' : (el.id === 'mealG' || el.id === 'suppG' || el.classList.contains('mr-gin')) ? 'g' : el.id === 'mealKcal' ? 'mealkcal' : (el.id === 'mealP' || el.id === 'mealF' || el.id === 'mealC') ? 'pfc' : el.classList.contains('smi-in') ? 'smi' : el.id === 'cardioMinutes' ? 'min' : el.id === 'bdKcal' ? 'kcal' : (el.id === 'hiitWork' || el.id === 'hiitRest') ? 'sec' : el.id === 'hiitRounds' ? 'round' : el.classList.contains('weight-input') ? 'kg' : 'rep';
+const padKind = el => (el.id === 'stockTotal' || el.id === 'stockDaily') ? 'amt' : el.classList.contains('mr-fin') ? 'fg' : (el.id === 'mealG' || el.id === 'mfG' || el.id === 'suppG' || el.classList.contains('mr-gin')) ? 'g' : (el.id === 'mealKcal' || el.id === 'mfKcal') ? 'mealkcal' : (el.id === 'mealP' || el.id === 'mealF' || el.id === 'mealC' || el.id === 'mfP' || el.id === 'mfF' || el.id === 'mfC') ? 'pfc' : el.classList.contains('smi-in') ? 'smi' : el.id === 'cardioMinutes' ? 'min' : el.id === 'bdKcal' ? 'kcal' : (el.id === 'hiitWork' || el.id === 'hiitRest') ? 'sec' : el.id === 'hiitRounds' ? 'round' : el.classList.contains('weight-input') ? 'kg' : 'rep';
 function padLimitOk(kind, str) {
   const n = parseFloat(str);
   if (!isFinite(n)) return false;
@@ -229,7 +229,7 @@ function openPad(el) {
   const slot = host ? host.querySelector('.mr-padslot') : null;
   if (slot) { slot.appendChild(padEl); padEl.classList.add('np-inline'); }
   else { document.body.appendChild(padEl); padEl.classList.remove('np-inline'); }
-  padEl.classList.toggle('np-over', !!(el.closest && el.closest('#exDetail, #achPage, #menuEditor, #bodyPage, #mealPage, #mealSuppTab, #mealHomeTab, #hubPage'))); /* 全画面ページの中の入力欄では、テンキーをページより手前に出す */
+  padEl.classList.toggle('np-over', !!(el.closest && el.closest('#exDetail, #achPage, #menuEditor, #bodyPage, #mealPage, #myFoodPage, #mealSuppTab, #mealHomeTab, #hubPage'))); /* 全画面ページの中の入力欄では、テンキーをページより手前に出す */
   padMetrics();
   el.classList.add('np-active');
   padEl.classList.add('show');
@@ -291,11 +291,12 @@ function padPress(k) {
       if (next) { openPad(next); return; }
     }
     if (kind === 'mealkcal') {
-      const nx = document.getElementById('mealP');
+      const nx = document.getElementById(padInput.id === 'mfKcal' ? 'mfP' : 'mealP');
       if (nx) { openPad(nx); return; }
     }
     if (kind === 'pfc') {
-      const nx = padInput.id === 'mealP' ? document.getElementById('mealF') : padInput.id === 'mealF' ? document.getElementById('mealC') : null;
+      const nx = padInput.id === 'mealP' ? document.getElementById('mealF') : padInput.id === 'mealF' ? document.getElementById('mealC')
+        : padInput.id === 'mfP' ? document.getElementById('mfF') : padInput.id === 'mfF' ? document.getElementById('mfC') : null;
       if (nx) { openPad(nx); return; }
     }
     closePad();
