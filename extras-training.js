@@ -224,7 +224,7 @@ window.addEventListener('resize', () => { if (padInput) padMetrics(); });
 function openPad(el) {
   if (padInput && padInput !== el) padInput.classList.remove('np-active');
   padInput = el;
-  /* マイレシピのグラム欄・完成重量欄は、テンキーをボタンの下に差し込む（v325。画面下固定だとボタンが隠れてスクロールもできない） */
+  /* Myレシピのグラム欄・完成重量欄は、テンキーをボタンの下に差し込む（v325。画面下固定だとボタンが隠れてスクロールもできない） */
   const host = (el.classList.contains('mr-gin') || el.classList.contains('mr-fin')) ? el.closest('.ml-rcard, .hub-rcard') : null;
   const slot = host ? host.querySelector('.mr-padslot') : null;
   if (slot) { slot.appendChild(padEl); padEl.classList.add('np-inline'); }

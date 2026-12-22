@@ -491,7 +491,7 @@ window.PPLTest = {
   sanitizeCardios: (typeof sanitizeCardios === 'function') ? sanitizeCardios : null,
   sanitizeHiitDays: (typeof sanitizeHiitDays === 'function') ? sanitizeHiitDays : null,
   sanitizeMeals: (typeof sanitizeMeals === 'function') ? sanitizeMeals : null,
-  recipePer100: recipePer100, recipePortionItem: recipePortionItem, recipeParseFinished: recipeParseFinished, recipeItemsComplete: recipeItemsComplete, mealRecipesHtml: mealRecipesHtml, hubRecipesHtml: hubRecipesHtml, /* 診断用：マイレシピタブ化（v401）・一覧で名前と完成重量を保存（v402） */ microHtml: microHtml, setMicroMode: function (m) { miMode = (m === 'avg') ? 'avg' : 'today'; },
+  recipePer100: recipePer100, recipePortionItem: recipePortionItem, recipeParseFinished: recipeParseFinished, recipeItemsComplete: recipeItemsComplete, mealRecipesHtml: mealRecipesHtml, hubRecipesHtml: hubRecipesHtml, /* 診断用：Myレシピタブ化（v401）・一覧で名前と完成重量を保存（v402） */ microHtml: microHtml, setMicroMode: function (m) { miMode = (m === 'avg') ? 'avg' : 'today'; },
   mealPfcSum: mealPfcSum, mealDayPfc: mealDayPfc, pfcNoteText: pfcNoteText, topNutritionHtml: topNutritionHtml, mealItemRows: mealItemRows,
   mealHistoryHtml: mealHistoryHtml, hubMealHistoryHtml: hubMealHistoryHtml, mealReadFormItem: mealReadFormItem, /* 診断用：PFC未入力（v381） */
   mealItemEditState: function () { return mealItemEdit ? { mode: mealItemEdit.mode, idx: mealItemEdit.idx } : null; }, /* 診断用：品目編集（v382） */
@@ -502,7 +502,7 @@ window.PPLTest = {
   sanitizeRestDays: (typeof sanitizeRestDays === 'function') ? sanitizeRestDays : null,
   sanitizeCheatDays: (typeof sanitizeCheatDays === 'function') ? sanitizeCheatDays : null,
   sanitizeMyFoods: (typeof sanitizeMyFoods === 'function') ? sanitizeMyFoods : null,
-  myFoodsData: function () { return myFoodStore; }, /* 診断用：マイ食品辞書（v447） */
+  myFoodsData: function () { return myFoodStore; }, /* 診断用：My辞書（v447） */
   backupVersion: (typeof BACKUP_VERSION !== 'undefined') ? BACKUP_VERSION : null,
   cheatApply: cheatApply, cheatRemove: cheatRemove, cheatEdited: cheatEdited, cheatEstimateItems: cheatEstimateItems, aiMeal: aiMeal,
   dayKind: (typeof dayKind === 'function') ? dayKind : null,
@@ -611,7 +611,7 @@ function mcSearch(q){
 let mcSel = null;    /* 選択中の食品 {fn, kcal, p, f, c}（100gあたり） */
 let mcLinked = false;
 function mealCandReset(){
-  mcSel = null; mcLinked = false; mfSel = null; /* マイ食品の連動も消す（v448） */
+  mcSel = null; mcLinked = false; mfSel = null; /* My辞書の連動も消す（v448） */
   const el = document.getElementById('mealCand');
   if (el) el.innerHTML = '';
 }
@@ -664,7 +664,7 @@ function mcHistSelect(h){
   const el = document.getElementById('mealCand');
   if (el) el.innerHTML = '';
 }
-/* マイ食品候補（v448 段階2）：よく使う順に最大10件。名前の照合は履歴候補と同じ正規化・トークン */
+/* My辞書候補（v448 段階2）：よく使う順に最大10件。名前の照合は履歴候補と同じ正規化・トークン */
 function mcMyFoodSearch(q){
   const raw = (q || '').trim();
   if (!raw || typeof myFoodStore === 'undefined' || !Array.isArray(myFoodStore)) return [];
@@ -713,7 +713,7 @@ function mcRenderForQuery(q){
   if (!q){ el.innerHTML = ''; return; }
   const my = mcMyFoodSearch(q);
   const myNames = new Set(my.map(e => mcNorm(e.name)));
-  /* 表示されるマイ食品と同名の履歴候補は出さない（表示されない同名は履歴を残す） */
+  /* 表示されるMy辞書と同名の履歴候補は出さない（表示されない同名は履歴を残す） */
   const hist = mcHistSearch(q, 10 + my.length).filter(h => !myNames.has(mcNorm(h.name))).slice(0, 10); /* 抑制で減った分は次の履歴で埋める */
   mcRenderCand(my, hist, mcSearch(q).slice(0, 40));
 }
@@ -751,7 +751,7 @@ function mcRenderCand(myFoods, hist, list){
     const pick = document.createElement('button');
     pick.type = 'button'; pick.className = 'mc-hpick mc-mypick';
     const l1 = document.createElement('div'); l1.className = 'mc-hl1';
-    const tag = document.createElement('span'); tag.className = 'mc-htag'; tag.textContent = 'マイ'; l1.appendChild(tag);
+    const tag = document.createElement('span'); tag.className = 'mc-htag'; tag.textContent = 'My'; l1.appendChild(tag);
     const nm = document.createElement('span'); nm.className = 'mc-hnm'; nm.textContent = e.name; l1.appendChild(nm);
     pick.appendChild(l1);
     const l2 = document.createElement('div'); l2.className = 'mc-hl2';
@@ -846,7 +846,7 @@ function mcSelect(k){
   const nameEl = document.getElementById('mealName');
   const gEl = document.getElementById('mealG');
   mcSel = { fn: k.dispName, kcal: k.kcal, p: k.p, f: k.f, c: k.c };
-  mcLinked = true; mfSel = null; /* マイ食品の連動とは排他 */
+  mcLinked = true; mfSel = null; /* My辞書の連動とは排他 */
   if (nameEl) nameEl.value = k.dispName;
   if (gEl && !gEl.value) gEl.value = '100';
   mcFill();
@@ -906,7 +906,7 @@ window.PPLTest.mcHistSearch = mcHistSearch; /* 診断用：過去品目候補（
 window.PPLTest.mcHistKey = mcHistKey;
 window.PPLTest.mcHistSelect = mcHistSelect;
 window.PPLTest.mcHistHide = mcHistHide;
-window.PPLTest.mcMyFoodSearch = mcMyFoodSearch; /* 診断用：マイ食品候補（v448） */
+window.PPLTest.mcMyFoodSearch = mcMyFoodSearch; /* 診断用：My辞書候補（v448） */
 window.PPLTest.mcMyFoodSelect = mcMyFoodSelect;
 window.PPLTest.mcRenderCand = mcRenderCand;
 window.PPLTest.mfSelState = function () { return mfSel; };

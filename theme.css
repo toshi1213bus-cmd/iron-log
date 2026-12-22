@@ -1869,7 +1869,7 @@ body.at-top { overflow: visible; padding-bottom: calc(84px + env(safe-area-inset
 #navSave .ns-ok { color: #ece8dd; font-size: 11px; }
 #navSave .ns-warn { color: #c0605a; font-weight: 700; }
 
-/* ===== マイレシピ（v324、v401でタブ化＋ホーム一覧、v404で行タップ開閉・名前はセット一覧と同じ枠・完成重量と保存は開いた中） ===== */
+/* ===== Myレシピ（v324、v401でタブ化＋ホーム一覧、v404で行タップ開閉・名前はセット一覧と同じ枠・完成重量と保存は開いた中） ===== */
 .mr-rowhd { cursor: pointer; } /* 行タップで開閉（名前・編集・赤✕はそれぞれの動き） */
 .mr-mk { margin-left: auto; } /* kcalから右は右寄せ（従来の位置） */
 .mr-prev { font-size: 14px; color: var(--text); margin-top: 6px; }
@@ -1880,7 +1880,7 @@ body.at-top { overflow: visible; padding-bottom: calc(84px + env(safe-area-inset
 .mr-gunit { width: 116px; } /* 完成後の総量（6文字）が切れない幅（v406） */
 .mr-gramrow .mr-prev { margin-top: 0; }
 .mr-acts { grid-template-columns: 1fr; } /* ホームの記録ボタン／開いた中の保存ボタンは全幅 */
-/* マイレシピのグラム入力用：テンキーを削除・記録ボタンの下に差し込む（v325） */
+/* Myレシピのグラム入力用：テンキーを削除・記録ボタンの下に差し込む（v325） */
 #numpad.np-inline { position: static; transform: none; width: 100%; max-width: none; margin-top: 8px; border-top: none; }
 .mr-padslot:has(#numpad) { padding-bottom: 104px; } /* 下タブに最後の行が隠れないよう、差し込み中だけ下に余白 */
 /* ダイアログ・シートを開いた時のフォーカス白枠を出さない（v374、ひでぴ指定） */
@@ -1969,7 +1969,7 @@ body .p-3\.5 { padding-top: 8px; padding-bottom: 8px; }
   background: rgba(var(--gold-rgb), .20);
   box-shadow: inset 2px 0 0 var(--gold);
 }
-/* セット行・マイレシピ行：膜の右端は画面端、線は画面端から8px内側に */
+/* セット行・Myレシピ行：膜の右端は画面端、線は画面端から8px内側に */
 .ml-card.ml-pcard.open > .ml-hd,
 .ml-card.ml-pcard:has(> .ml-bd.show) > .ml-hd {
   margin-left: -8px; margin-right: -16px;
@@ -2109,7 +2109,7 @@ body .p-3\.5 { padding-top: 8px; padding-bottom: 8px; }
 #topSplitToday .top-legend .tt-rest-off { opacity: .35; cursor: default; pointer-events: none; }
 #topSplitToday .tt-prog-empty { margin-left: 0; } /* 空メニュー案内は中央揃え（進捗の横並び余白を付けない、v424） */
 
-/* ===== マイ食品辞書（v447 段階1） ===== */
+/* ===== My辞書（v447 段階1） ===== */
 /* 入口ボタン：食品登録ページ最上段（MEALS見出し・ヘルプと同じ行）の右端。白文字12px＋金下線（ヘルプと同じ型） */
 .mf-addbtn { position: absolute; top: 7px; right: 16px; z-index: 5; background: none; border: none; border-bottom: 1px solid var(--gold-line); border-radius: 0; padding: 0 0 2px; font-size: 12px; font-weight: 500; line-height: 1.2; letter-spacing: .08em; color: var(--text); white-space: nowrap; cursor: pointer; }
 .mf-addbtn::after { content: ''; position: absolute; inset: -14px -8px -14px -6px; } /* 見た目はそのまま、タップ範囲だけ44px四方以上に広げる */
@@ -2135,6 +2135,12 @@ body .p-3\.5 { padding-top: 8px; padding-bottom: 8px; }
 .mf-hubbtn.done { color: var(--muted, #8a8578); border-bottom-color: transparent; cursor: default; }
 /* 開いた見出し：線は画面端から8px内側、膜は見出し行だけ（一段目の基準。名前の位置は開閉で動かさない） */
 #myFoodBody .mf-card.open > .ml-hd { margin-left: -8px; margin-right: -16px; padding-left: 8px; padding-right: 16px; }
+/* v451：説明。0件の時だけ3手順カード（金枠・角丸3px）、登録後は1行だけ */
+.mf-guide { border: 1px solid var(--gold-line); border-radius: 3px; background: rgba(var(--gold-rgb), .06); padding: 8px 12px; margin-bottom: 8px; }
+.mf-guide-ttl { font-size: 12px; font-weight: 500; line-height: 1.2; letter-spacing: .08em; color: var(--gold); margin-bottom: 6px; }
+.mf-guide-step { font-size: 14px; font-weight: 500; line-height: 1.6; letter-spacing: .02em; color: var(--text); }
+.mf-guide-step b { color: var(--gold); font-weight: 500; margin-right: 10px; }
+.mf-guide1 { font-size: 11px; font-weight: 500; line-height: 1.6; letter-spacing: .02em; color: var(--muted); padding: 8px 0; }
 /* v449：辞書ページ表示中は下タブを出さない（閉じたら mf-open が外れて元の表示に戻る） */
 body.mf-open #mealNav, body.mf-open #bottomNav, body.mf-open #topNav { display: none; }
 /* v449：反映ダイアログ（既存モーダルと同じ黒×金。文章は補助11px・行間1.6、チェック行は白14px） */
