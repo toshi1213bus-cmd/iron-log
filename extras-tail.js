@@ -915,4 +915,6 @@ window.PPLTest.mfUpdateWithReflect = mfUpdateWithReflect;
 window.PPLTest.mfHubState = (typeof mfHubState === 'function') ? mfHubState : null;
 window.PPLTest.hubMealEntItemsHtml = (typeof hubMealEntItemsHtml === 'function') ? hubMealEntItemsHtml : null;
 window.PPLTest.mealState = function () { return { draft: mealDraft.items, listOpen: mealListOpen, editPreset: mealEditPreset, editRecipe: mealEditRecipe }; }; /* 診断用：食事1ページ化（v453） */
+window.PPLTest.suppState = function () { return { draft: suppDraft.items, listOpen: suppListOpen, editPreset: suppEditPreset }; }; /* 診断用：サプリ1ページ化（v456） */
+window.PPLTest.suppDraftClear = function () { suppDraft = { items: [] }; suppListOpen = ''; suppNameEdit = -1; suppAcc = { e: -1, p: -1, pm: '' }; suppEditPreset = -1; suppEditWork = null; suppEditEntry = null; suppFormMi = []; renderSupp(); };
 window.PPLTest.mealDraftClear = function () { mealDraft = { items: [] }; mealListOpen = ''; mealNameEdit = -1; mealRecipeNameEdit = -1; mealRecipeOpen = -1; mealAcc = { e: -1, p: -1, pm: '' }; mealEditPreset = -1; mealEditWork = null; mealEditRecipe = -1; mealRecipeWork = null; mealEditEntry = null; mealItemEdit = null; renderMeal(); };

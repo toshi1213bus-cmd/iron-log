@@ -71,22 +71,22 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v455';
+const APP_VER = 'v456';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 23716, hash: 'da298d0ec7fc' },
   { name: 'app-core.js', size: 115471, hash: 'bd06094e6de5' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras-common.js', size: 48483, hash: '0cf654574291' },
+  { name: 'extras-common.js', size: 48867, hash: '368a9d2c5e33' },
   { name: 'extras-analysis.js', size: 252356, hash: '9512aba3974e' },
   { name: 'extras-top.js', size: 66387, hash: '0e5bbef12d00' },
-  { name: 'extras-meal.js', size: 136777, hash: 'c3971fdf6daf' },
+  { name: 'extras-meal.js', size: 144640, hash: 'cca730f45fa3' },
   { name: 'extras-training.js', size: 67947, hash: '081dbbcf4143' },
   { name: 'extras-home.js', size: 74858, hash: '79c180d6a007' },
   { name: 'extras-body.js', size: 66383, hash: 'e1cfb9268524' },
-  { name: 'extras-tail.js', size: 55855, hash: '80ab002c825c' },
-  { name: 'theme.css', size: 231772, hash: '2e141bbd5e4a' },
+  { name: 'extras-tail.js', size: 56282, hash: '8d34f3a5a8ba' },
+  { name: 'theme.css', size: 231884, hash: '8f602308e780' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 8018, hash: '549fa7052c58' }
+  { name: 'sw.js', size: 8018, hash: '7af29818175d' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -4168,7 +4168,7 @@ async function main() {
              suppStore: { presets: [], days: sdays }, cheatDays: {} });
     const mh = T.mealHistoryHtml(), sh = T.suppHistoryHtml();
     const count = (h, word) => h.split(word).length - 1;
-    const ok = sh.includes('>履歴</div>') &&
+    const ok = !sh.includes('>履歴</div>') && /* 見出しは畳んだ一覧の見出し行（v456） */
       !mh.includes('hist-pager') && !sh.includes('hist-pager') &&
       count(mh, 'hist-row') === 5 && count(sh, 'hist-row') === 5 && !sh.includes('サプリ5');
     T.swap({ ...fx, mealStore: { presets: [], recipes: [], days: {} },
@@ -4770,6 +4770,97 @@ async function main() {
     ok = ok && T.mealState().draft.length === 1;
     T.mealDraftClear();
     T.swap({ ...fx, mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
+    return ok;
+  });
+  /* ===== サプリ1ページ化 段階2（v456） ===== */
+  test('サプリ行き先ボタン（空では無効・フォーム入力とサプリ追加で有効）', async () => {
+    const supps = { presets: [], days: {} };
+    T.swap({ ...fx, suppStore: supps });
+    W.enterMealMode('supp'); T.suppDraftClear();
+    const doc = W.document;
+    const dests = () => Array.from(doc.querySelectorAll('#mealSuppTab .ml-destbtn'));
+    let ok = dests().length === 2 && dests().every(b => b.disabled);
+    const nameEl = doc.getElementById('suppName');
+    nameEl.value = 'ビタミンD'; nameEl.dispatchEvent(new W.Event('input', { bubbles: true }));
+    ok = ok && dests().every(b => !b.disabled); /* フォームに名前があれば押せる（決定1） */
+    nameEl.value = ''; nameEl.dispatchEvent(new W.Event('input', { bubbles: true }));
+    ok = ok && dests().every(b => b.disabled);
+    doc.getElementById('suppName').value = 'ビタミンD';
+    W.suppAddManual();
+    ok = ok && dests().every(b => !b.disabled) && T.suppState().draft.length === 1;
+    T.suppDraftClear();
+    T.swap({ ...fx, suppStore: { presets: [], days: {} } });
+    return ok;
+  });
+  test('サプリ個別記録とセット登録の行き先（履歴・一覧が開き名前枠にフォーカス）', async () => {
+    const supps = { presets: [], days: {} };
+    T.swap({ ...fx, suppStore: supps });
+    W.enterMealMode('supp'); T.suppDraftClear();
+    const doc = W.document;
+    doc.getElementById('suppName').value = 'ビタミンD';
+    W.suppDest('item'); /* フォームから自動取り込みで1回押し（決定1） */
+    let ok = (supps.days[iso(0)] || []).length === 1 && T.suppState().draft.length === 0 &&
+      T.suppState().listOpen === 'hist';
+    const toast = doc.getElementById('toast');
+    ok = ok && toast.classList.contains('undo-two') && toast.textContent.includes('個別記録しました') &&
+      toast.textContent.includes('取り消して戻す');
+    W.alert(''); /* 取り消し待ち行列を掃除 */
+    doc.getElementById('suppName').value = 'マグネシウム';
+    W.suppDest('preset');
+    const nameIn = doc.getElementById('suppNameEditIn');
+    ok = ok && supps.presets.length === 1 && T.suppState().listOpen === 'preset' &&
+      !!nameIn && doc.activeElement === nameIn; /* 決定2変更：枠を開いてキーボードを出す */
+    W.alert('');
+    T.suppDraftClear();
+    T.swap({ ...fx, suppStore: { presets: [], days: {} } });
+    return ok;
+  });
+  test('サプリ取り消して戻す（個別・セットとも消えて品目が追加リストの後ろに戻る）', async () => {
+    const supps = { presets: [], days: {} };
+    T.swap({ ...fx, suppStore: supps });
+    W.enterMealMode('supp'); T.suppDraftClear();
+    const doc = W.document;
+    doc.getElementById('suppName').value = 'ビタミンD';
+    W.suppDest('item');
+    let ok = (supps.days[iso(0)] || []).length === 1;
+    doc.getElementById('suppName').value = '亜鉛';
+    W.suppAddManual(); /* 取り消す前に次のサプリを追加しておく（決定3：後ろに足す） */
+    doc.querySelector('#toast .toast-undo').click();
+    ok = ok && !(supps.days[iso(0)] || []).length &&
+      eq(T.suppState().draft.map(i => i.name), ['亜鉛', 'ビタミンD']);
+    T.suppDraftClear();
+    doc.getElementById('suppName').value = 'マグネシウム';
+    W.suppDest('preset');
+    ok = ok && supps.presets.length === 1;
+    doc.querySelector('#toast .toast-undo').click();
+    ok = ok && supps.presets.length === 0 && T.suppState().draft.length === 1 &&
+      T.suppState().draft[0].name === 'マグネシウム';
+    T.suppDraftClear();
+    T.swap({ ...fx, suppStore: { presets: [], days: {} } });
+    return ok;
+  });
+  test('サプリ編集モード（行き先ボタンなし・更新文言・キャンセルで一覧へ・残量チェッカー畳み）', async () => {
+    const supps = { presets: [{ name: '朝', items: [{ name: 'ビタミンD', g: 1 }] }], days: {} };
+    T.swap({ ...fx, suppStore: supps });
+    W.enterMealMode('supp'); T.suppDraftClear();
+    const doc = W.document;
+    let ok = !!doc.querySelector('#mealSuppTab .stock-hd') &&
+      !doc.querySelector('#mealSuppTab .stock-card .ml-bd.show'); /* 残量チェッカーは畳んだまま（決定5） */
+    W.suppListToggle('preset');
+    ok = ok && T.suppState().listOpen === 'preset';
+    W.suppListToggle('hist');
+    ok = ok && T.suppState().listOpen === 'hist' &&
+      !doc.querySelector('#mealSuppTab .ml-listhd[data-list="preset"].open'); /* 排他 */
+    W.suppListToggle('preset');
+    W.suppTogglePreset(0, 'edit');
+    ok = ok && T.suppState().editPreset === 0 && !doc.querySelector('#mealSuppTab .ml-destbtn') &&
+      Array.from(doc.querySelectorAll('#mealSuppTab button')).some(b => b.textContent.trim() === '更新') &&
+      !Array.from(doc.querySelectorAll('#mealSuppTab button')).some(b => b.textContent.trim() === '完了');
+    W.suppCancelPresetEdit();
+    ok = ok && T.suppState().editPreset === -1 && T.suppState().listOpen === 'preset' &&
+      doc.querySelectorAll('#mealSuppTab .ml-destbtn').length === 2;
+    T.suppDraftClear();
+    T.swap({ ...fx, suppStore: { presets: [], days: {} } });
     return ok;
   });
   test('仮想保存中は実データが変わらない', () => {
