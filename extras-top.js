@@ -295,7 +295,7 @@ function hideMealEl() {
   if (mealEl) { mealEl.hidden = true; mealEl = null; }
   mealAcc = { e: -1, p: -1, pm: '' };
   mealEditPreset = -1;
-  mealRecipeOpen = -1; mealEditRecipe = -1; mealRecipeWork = null; mealNewRecipe = null;
+  mealRecipeOpen = -1; mealEditRecipe = -1; mealRecipeWork = null; mealListOpen = '';
 }
 window.mealTab = function (tab, d0) {
   if (tab !== 'home') { hubAcc = { meal: false, supp: false }; hubMealHistOpen = ''; hubMealEntOpen = -1; hubPAcc = { m: -1, s: -1 }; hubRecipeOpen = -1; hubRecipeGram = ''; } /* ホームを離れたら一覧アコーディオンは閉じる（v328） */

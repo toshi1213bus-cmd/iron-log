@@ -71,22 +71,22 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v452';
+const APP_VER = 'v453';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 23716, hash: 'da298d0ec7fc' },
   { name: 'app-core.js', size: 115471, hash: 'bd06094e6de5' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras-common.js', size: 46624, hash: '7cb832827491' },
+  { name: 'extras-common.js', size: 47720, hash: '068a25d49aab' },
   { name: 'extras-analysis.js', size: 252356, hash: '9512aba3974e' },
-  { name: 'extras-top.js', size: 66390, hash: 'e12172b2c40c' },
-  { name: 'extras-meal.js', size: 129203, hash: '93fecba9a103' },
+  { name: 'extras-top.js', size: 66387, hash: '0e5bbef12d00' },
+  { name: 'extras-meal.js', size: 134852, hash: '3c34b7ba2b32' },
   { name: 'extras-training.js', size: 67947, hash: '081dbbcf4143' },
   { name: 'extras-home.js', size: 74858, hash: '79c180d6a007' },
   { name: 'extras-body.js', size: 66383, hash: 'e1cfb9268524' },
-  { name: 'extras-tail.js', size: 55331, hash: '7ff14aa9ba10' },
-  { name: 'theme.css', size: 230240, hash: '9e64a76ee0bb' },
+  { name: 'extras-tail.js', size: 55855, hash: '80ab002c825c' },
+  { name: 'theme.css', size: 231513, hash: 'de26c96fca73' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 8018, hash: '45c89a1ba138' }
+  { name: 'sw.js', size: 8018, hash: '9c40546b8648' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -3745,7 +3745,7 @@ async function main() {
   test('辞書候補のグラム連動（消して空にしても切れず入れ直すと計算し直す・手直しで切れる）', () => {
     T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {}, mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
     W.enterMealMode('record');
-    W.mealTabMode('item');
+    T.mealDraftClear();
     const doc = W.document;
     const setIn = (id, v) => { const e = doc.getElementById(id); e.value = v; e.dispatchEvent(new W.Event('input', { bubbles: true })); };
     doc.getElementById('mealG').value = '';
@@ -3777,7 +3777,7 @@ async function main() {
   });
 
   /* ===== Myレシピタブ化＋ホーム一覧（v401）／行タップ開閉・名前はセット一覧と同じ枠・完成重量と保存は開いた中（v404）／保存で閉じて名前横に総量（v405） ===== */
-  test('Myレシピタブ化（完了で一覧に入り名前なしでもホーム記録可・名前枠と行タップ・完成重量は開いた中・保存で閉じて名前横に総量）', async () => {
+  test('Myレシピ登録（行き先ボタンで一覧に入り名前なしでもホーム記録可・名前枠と行タップ・完成重量は開いた中・保存で閉じて名前横に総量）', async () => {
     const recipe = { name: '既存カレー', items: [{ name: '鶏', kcal: 1200, p: 60, f: 40, c: 120, g: 800, label: '800g' }],
       finishedG: 1000, per100: { kcal: 120, p: 6, f: 4, c: 12, mi: [0,0,0,0,0,0,0,0,0,0], miPartial: false } };
     const meals = { presets: [{ name: '朝', items: [{ name: 'ごはん', kcal: 156, p: 2.5, f: 0.3, c: 37.1, g: 150, label: '150g' }] }],
@@ -3787,26 +3787,24 @@ async function main() {
     const alerts = []; W.alert = function (m) { alerts.push(String(m)); };
     try {
       W.enterMealMode('record');
-      W.mealTabMode('item'); /* 前の診断が残したタブ状態を個別記録へ戻してから始める */
-      const tabs = Array.from(doc.querySelectorAll('#mealBody .hm-ord button')).map(b => b.textContent.trim());
-      let ok = eq(tabs, ['個別記録', 'セット登録', 'Myレシピ']) &&
-        doc.querySelector('#mealBody .hm-ord button.cur').textContent.trim() === '個別記録';
-      /* セット登録タブ：レシピボタンもMyレシピ一覧も出ない */
-      W.mealTabMode('preset');
+      T.mealDraftClear();
+      const dests = Array.from(doc.querySelectorAll('#mealBody .ml-destbtn')).map(b => b.textContent.trim());
+      let ok = eq(dests, ['個別記録', 'セット登録', 'Myレシピ登録']) &&
+        !doc.querySelector('#mealBody .hm-ord');
+      /* セット一覧を開く：Myレシピの行は出ない（排他） */
+      W.mealListToggle('preset');
       let txt = doc.getElementById('mealBody').textContent;
-      const btns = Array.from(doc.querySelectorAll('#mealBody button')).map(b => b.textContent.trim());
-      ok = ok && txt.includes('セット一覧') && !txt.includes('Myレシピ一覧') && !btns.includes('レシピ');
-      /* Myレシピタブ：既存レシピが編集・赤✕・シェブロンの行で出る。閉じた行に完成重量の金枠と保存はない */
-      W.mealTabMode('recipe');
+      ok = ok && txt.includes('セット一覧') && !doc.querySelector('#mealBody .ml-rcard');
+      /* Myレシピ一覧を開く：既存レシピが編集・赤✕・シェブロンの行で出る。閉じた行に完成重量の金枠と保存はない */
+      W.mealListToggle('recipe');
       txt = doc.getElementById('mealBody').textContent;
       const card0 = doc.querySelector('#mealBody .ml-rcard[data-ri="0"]');
-      ok = ok && doc.querySelector('#mealBody .hm-ord button.cur').textContent.trim() === 'Myレシピ' &&
-        txt.includes('新規Myレシピ') && txt.includes('Myレシピ一覧') &&
+      ok = ok && txt.includes('Myレシピ一覧') &&
         card0.querySelector('.ml-nametap').textContent === '既存カレー' &&
         card0.querySelector('.mr-fing').textContent === '1,000g' && /* 総量を入れた時だけ名前の横に表示（v405） */
         !card0.querySelector('.mr-fin') && !card0.querySelector('.mr-savebtn') &&
         !!doc.querySelector('#mealBody .ml-rcard .ml-icobtn');
-      /* 材料を集めて完了→そのまま一覧に入って登録済み */
+      /* 材料を集めてMyレシピ登録→合計グラム確認→そのまま一覧に入って登録済み */
       doc.getElementById('mealName').value = 'テスト材料';
       doc.getElementById('mealG').value = '200';
       doc.getElementById('mealKcal').value = '400';
@@ -3814,17 +3812,23 @@ async function main() {
       doc.getElementById('mealF').value = '10';
       doc.getElementById('mealC').value = '40';
       await W.mealAddManual();
-      await W.mealFormDone();
-      /* 登録パネルはなく、閉じたまま。「名前をつける」だけ出て金枠・保存は行にない */
+      const destP = W.mealDest('recipe');
+      await new Promise(r => setTimeout(r, 30));
+      const modal = doc.getElementById('modal');
+      ok = ok && !!modal && modal.textContent.includes('材料の合計は200gです');
+      modal.querySelector('[data-v="ok"]').click();
+      await destP;
+      /* 一覧が自動で開き、名前入力枠が出る（キーボードは出さない＝フォーカスしない） */
       txt = doc.getElementById('mealBody').textContent;
       const card = doc.querySelector('#mealBody .ml-rcard[data-ri="1"]');
+      const nameIn0 = doc.getElementById('mealRecipeNameEditIn');
       ok = ok && meals.recipes.length === 2 && meals.recipes[1].name === '' &&
         meals.recipes[1].finishedG === null && meals.recipes[1].per100.kcal === 200 &&
-        !doc.querySelector('#mealBody .mr-regpanel') && !txt.includes('Myレシピに登録') &&
-        !doc.querySelector('#mealBody .ml-rcard.open') &&
-        card.querySelector('.ml-nametap.empty').textContent === '名前をつける' &&
-        !card.querySelector('.mr-fing') && /* 総量が空なら名前横に出さない（v405） */
-        !card.querySelector('.mr-fin') && !Array.from(card.querySelectorAll('button')).some(b => b.textContent.trim() === '保存');
+        T.mealState().listOpen === 'recipe' && !!nameIn0 && doc.activeElement !== nameIn0;
+      nameIn0.dispatchEvent(new W.Event('blur')); /* 名前を付けずに離れる */
+      const card1 = doc.querySelector('#mealBody .ml-rcard[data-ri="1"]');
+      ok = ok && card1.querySelector('.ml-nametap.empty').textContent === '名前をつける' &&
+        !card1.querySelector('.mr-fing'); /* 総量が空なら名前横に出さない（v405） */
       /* 名前も完成重量も空のまま、ホームから記録できる */
       ok = ok && T.hubRecipesHtml().includes('名前なし');
       W.mealTab('home');
@@ -3833,7 +3837,8 @@ async function main() {
       W.hubRecipeRecord(1);
       const todayItems = (meals.days[iso(0)] || []).flatMap(e => e.items);
       ok = ok && todayItems.length === 1 && todayItems[0].name === '名前なし' && todayItems[0].kcal === 200;
-      W.mealTab('record'); W.mealTabMode('recipe');
+      W.mealTab('record'); W.mealListToggle('recipe');
+      if (doc.querySelector('#mealBody .ml-rcard[data-ri="1"].open')) W.mealToggleRecipe(1);
       /* 名前タップでセット一覧と同じ大きい枠（10文字まで）になり、行は開かない。離れたら保存 */
       doc.querySelector('#mealBody .ml-rcard[data-ri="1"] .ml-nametap').click();
       let nameIn = doc.getElementById('mealRecipeNameEditIn');
@@ -3899,8 +3904,8 @@ async function main() {
       ok = ok && !doc.querySelector('#mealBody .ml-rcard[data-ri="1"]').classList.contains('open');
       return ok;
     } finally {
-      W.alert = origAlert;
-      W.mealTab('record'); W.mealTabMode('item');
+      W.alert = origAlert; W.alert('');
+      W.mealTab('record'); T.mealDraftClear();
       T.swap({ ...fx, mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
     }
   });
@@ -3947,7 +3952,7 @@ async function main() {
       return ok;
     } finally {
       W.alert = origAlert;
-      W.mealTab('record'); W.mealTabMode('item');
+      W.mealTab('record'); T.mealDraftClear();
       T.swap({ ...fx, mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
     }
   });
@@ -3962,8 +3967,8 @@ async function main() {
     W.askConfirm = function (m) { asked = String(m); return Promise.resolve(true); };
     try {
       W.enterMealMode('record');
-      W.mealTabMode('item');
-      W.mealTabMode('recipe');
+      T.mealDraftClear();
+      W.mealListToggle('recipe');
       W.mealToggleRecipe(0);
       let txt = doc.getElementById('mealBody').textContent;
       let ok = txt.includes('総量 800g') && txt.includes('総1,200kcal') && txt.includes('100gあたり 150kcal') &&
@@ -3976,7 +3981,7 @@ async function main() {
       return ok;
     } finally {
       W.alert = origAlert; W.askConfirm = origAsk;
-      W.mealTabMode('item');
+      T.mealDraftClear();
       T.swap({ ...fx, mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
     }
   });
@@ -4163,7 +4168,7 @@ async function main() {
              suppStore: { presets: [], days: sdays }, cheatDays: {} });
     const mh = T.mealHistoryHtml(), sh = T.suppHistoryHtml();
     const count = (h, word) => h.split(word).length - 1;
-    const ok = mh.includes('>履歴</div>') && sh.includes('>履歴</div>') &&
+    const ok = sh.includes('>履歴</div>') &&
       !mh.includes('hist-pager') && !sh.includes('hist-pager') &&
       count(mh, 'hist-row') === 5 && count(sh, 'hist-row') === 5 && !sh.includes('サプリ5');
     T.swap({ ...fx, mealStore: { presets: [], recipes: [], days: {} },
@@ -4180,7 +4185,7 @@ async function main() {
     T.swap({ ...fx, myFoodStore: dict, mealStore: meals, cheatDays: {} });
     const r = T.mcMyFoodSearch('ヨーグルト');
     let ok = r.length === 10 && r[0].name === 'ヨーグルト11' && r[9].name === 'ヨーグルト2';
-    W.enterMealMode('record'); W.mealTabMode('item');
+    W.enterMealMode('record'); T.mealDraftClear();
     const doc = W.document;
     const nameEl = doc.getElementById('mealName');
     nameEl.value = 'ヨーグルト'; nameEl.dispatchEvent(new W.Event('input', { bubbles: true }));
@@ -4203,7 +4208,7 @@ async function main() {
       { id: 'mfY', name: 'オイコス', unit: 'serving', g: 123, kcal: 96, p: 12, f: 0, c: 12, uses: 5 }
     ];
     T.swap({ ...fx, myFoodStore: JSON.parse(JSON.stringify(dict)), mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
-    W.enterMealMode('record'); W.mealTabMode('item');
+    W.enterMealMode('record'); T.mealDraftClear();
     const doc = W.document;
     const setIn = (id, v) => { const e = doc.getElementById(id); e.value = v; e.dispatchEvent(new W.Event('input', { bubbles: true })); };
     const val = id => doc.getElementById(id).value;
@@ -4243,7 +4248,7 @@ async function main() {
     T.swap({ ...fx, myFoodStore: JSON.parse(JSON.stringify(dict)), mealStore: meals, cheatDays: {} });
     const origAlert = W.alert; W.alert = function () {};
     try {
-      W.enterMealMode('record'); W.mealTabMode('item');
+      W.enterMealMode('record'); T.mealDraftClear();
       const doc = W.document;
       const setIn = (id, v) => { const e = doc.getElementById(id); e.value = v; e.dispatchEvent(new W.Event('input', { bubbles: true })); };
       setIn('mealName', 'オイコス');
@@ -4256,16 +4261,15 @@ async function main() {
       ok = ok && T.myFoodsData()[0].uses === 7;
       W.hubMealHistCopyEntry(iso(-1), 0); /* 履歴コピーでも増える（決定済み） */
       ok = ok && T.myFoodsData()[0].uses === 8;
-      /* セット登録（完了）では増えない */
-      W.mealTabMode('preset');
+      /* セット登録（行き先ボタン・フォームから自動取り込み）では増えない */
       setIn('mealName', 'オイコス');
       doc.querySelector('#mealCand .mc-mypick').click();
-      await W.mealFormDone();
+      await W.mealDest('preset');
       ok = ok && T.myFoodsData()[0].uses === 8 && meals.presets.length === 2 &&
         meals.presets[1].items[0].mf === 'mfY'; /* セット品目にも由来は付く */
       return ok;
     } finally {
-      W.alert = origAlert;
+      W.alert = origAlert; W.alert('');
       T.swap({ ...fx, myFoodStore: [], mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
     }
   });
@@ -4544,6 +4548,229 @@ async function main() {
       W.alert = origAlert;
       T.swap({ ...fx, myFoodStore: [], mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
     }
+  });
+  /* ===== 食事1ページ化 段階1（v453） ===== */
+  test('行き先ボタン（空では無効・フォーム入力と食品追加で有効）', async () => {
+    T.swap({ ...fx, mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
+    W.enterMealMode('record'); T.mealDraftClear();
+    const doc = W.document;
+    const dests = () => Array.from(doc.querySelectorAll('#mealBody .ml-destbtn'));
+    let ok = dests().length === 3 && dests().every(b => b.disabled);
+    const nameEl = doc.getElementById('mealName');
+    nameEl.value = 'ごはん'; nameEl.dispatchEvent(new W.Event('input', { bubbles: true }));
+    ok = ok && dests().every(b => !b.disabled); /* フォームに名前があれば押せる（決定1） */
+    nameEl.value = ''; nameEl.dispatchEvent(new W.Event('input', { bubbles: true }));
+    ok = ok && dests().every(b => b.disabled);
+    doc.getElementById('mealName').value = 'ごはん';
+    doc.getElementById('mealKcal').value = '156';
+    await W.mealAddManual();
+    ok = ok && dests().every(b => !b.disabled) && T.mealState().draft.length === 1;
+    T.mealDraftClear();
+    return ok;
+  });
+  test('個別記録の行き先（枠が増えusesが増え追加リストが空・履歴が開く）', async () => {
+    const dict = [{ id: 'mfY', name: 'オイコス', unit: 'serving', g: 123, kcal: 96, p: 12, f: 0, c: 12, uses: 5 }];
+    const meals = { presets: [], recipes: [], days: {} };
+    T.swap({ ...fx, myFoodStore: JSON.parse(JSON.stringify(dict)), mealStore: meals, cheatDays: {} });
+    W.enterMealMode('record'); T.mealDraftClear();
+    const doc = W.document;
+    const setIn = (id, v) => { const e = doc.getElementById(id); e.value = v; e.dispatchEvent(new W.Event('input', { bubbles: true })); };
+    setIn('mealName', 'オイコス');
+    doc.querySelector('#mealCand .mc-mypick').click();
+    await W.mealDest('item'); /* フォームから自動取り込みで1回押し（決定1） */
+    const entries = meals.days[iso(0)] || [];
+    let ok = entries.length === 1 && entries[0].src === 'manual' && entries[0].items[0].mf === 'mfY' &&
+      T.myFoodsData()[0].uses === 6 && T.mealState().draft.length === 0 &&
+      T.mealState().listOpen === 'hist';
+    const toast = doc.getElementById('toast');
+    ok = ok && toast.classList.contains('undo-two') && toast.textContent.includes('個別記録しました') &&
+      toast.textContent.includes('取り消して戻す');
+    W.alert(''); /* 取り消し待ち行列を掃除 */
+    T.swap({ ...fx, myFoodStore: [], mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
+    return ok;
+  });
+  test('セット登録の行き先（presetsが増えusesは増えない・名前枠が開きフォーカスしない）', async () => {
+    const dict = [{ id: 'mfY', name: 'オイコス', unit: 'serving', g: 123, kcal: 96, p: 12, f: 0, c: 12, uses: 5 }];
+    const meals = { presets: [], recipes: [], days: {} };
+    T.swap({ ...fx, myFoodStore: JSON.parse(JSON.stringify(dict)), mealStore: meals, cheatDays: {} });
+    W.enterMealMode('record'); T.mealDraftClear();
+    const doc = W.document;
+    doc.getElementById('mealName').value = 'オイコス';
+    doc.getElementById('mealName').dispatchEvent(new W.Event('input', { bubbles: true }));
+    doc.querySelector('#mealCand .mc-mypick').click();
+    await W.mealDest('preset');
+    const nameIn = doc.getElementById('mealNameEditIn');
+    let ok = meals.presets.length === 1 && meals.presets[0].items[0].mf === 'mfY' &&
+      T.myFoodsData()[0].uses === 5 && T.mealState().listOpen === 'preset' &&
+      !!nameIn && doc.activeElement !== nameIn; /* 決定2：枠は開くがキーボードは出さない */
+    W.alert('');
+    T.mealDraftClear();
+    T.swap({ ...fx, myFoodStore: [], mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
+    return ok;
+  });
+  test('Myレシピ登録の行き先（per100一致・不完全材料は登録されず・確認やめで追加リスト維持）', async () => {
+    const meals = { presets: [], recipes: [], days: {} };
+    T.swap({ ...fx, mealStore: meals, cheatDays: {} });
+    const origAlert = W.alert; const alerts = []; W.alert = m => alerts.push(String(m));
+    try {
+      W.enterMealMode('record'); T.mealDraftClear();
+      const doc = W.document;
+      const fill = (name, g, kcal, p, f, c) => {
+        doc.getElementById('mealName').value = name; doc.getElementById('mealG').value = g;
+        doc.getElementById('mealKcal').value = kcal; doc.getElementById('mealP').value = p;
+        doc.getElementById('mealF').value = f; doc.getElementById('mealC').value = c;
+      };
+      fill('材料A', '100', '200', '', '', ''); /* PFC未入力 */
+      await W.mealDest('recipe');
+      let ok = meals.recipes.length === 0 && alerts.some(a => a.includes('Myレシピに登録できません'));
+      fill('材料A', '200', '400', '20', '10', '40');
+      const p1 = W.mealDest('recipe');
+      await new Promise(r => setTimeout(r, 30));
+      doc.getElementById('modal').querySelector('[data-v="alt"]').click(); /* やめる */
+      await p1;
+      ok = ok && meals.recipes.length === 0 && doc.getElementById('mealName').value === '材料A' &&
+        T.mealState().draft.length === 0; /* フォームも追加リストもそのまま */
+      const p2 = W.mealDest('recipe');
+      await new Promise(r => setTimeout(r, 30));
+      const modal = doc.getElementById('modal');
+      ok = ok && modal.textContent.includes('材料の合計は200gです');
+      modal.querySelector('[data-v="ok"]').click();
+      await p2;
+      ok = ok && meals.recipes.length === 1 && meals.recipes[0].per100.kcal === 200 &&
+        meals.recipes[0].per100.p === 10 && T.mealState().listOpen === 'recipe';
+      return ok;
+    } finally {
+      W.alert = origAlert; W.alert('');
+      T.mealDraftClear();
+      T.swap({ ...fx, mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
+    }
+  });
+  test('取り消して戻す・個別（枠が消えusesが戻り品目が追加リストの後ろに戻る）', async () => {
+    const dict = [{ id: 'mfY', name: 'オイコス', unit: 'serving', g: 123, kcal: 96, p: 12, f: 0, c: 12, uses: 5 }];
+    const meals = { presets: [], recipes: [], days: {} };
+    T.swap({ ...fx, myFoodStore: JSON.parse(JSON.stringify(dict)), mealStore: meals, cheatDays: {} });
+    W.enterMealMode('record'); T.mealDraftClear();
+    const doc = W.document;
+    doc.getElementById('mealName').value = 'オイコス';
+    doc.getElementById('mealName').dispatchEvent(new W.Event('input', { bubbles: true }));
+    doc.querySelector('#mealCand .mc-mypick').click();
+    await W.mealDest('item');
+    let ok = (meals.days[iso(0)] || []).length === 1 && T.myFoodsData()[0].uses === 6;
+    /* 取り消す前に次の食品を追加しておく（決定3：後ろに足す） */
+    doc.getElementById('mealName').value = '鶏むね肉';
+    doc.getElementById('mealKcal').value = '110';
+    await W.mealAddManual();
+    doc.querySelector('#toast .toast-undo').click();
+    ok = ok && !(meals.days[iso(0)] || []).length && T.myFoodsData()[0].uses === 5 &&
+      eq(T.mealState().draft.map(i => i.name), ['鶏むね肉', 'オイコス']);
+    T.mealDraftClear();
+    T.swap({ ...fx, myFoodStore: [], mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
+    return ok;
+  });
+  test('取り消して戻す・セットとMyレシピ（行が消え品目が戻る）', async () => {
+    const meals = { presets: [], recipes: [], days: {} };
+    T.swap({ ...fx, mealStore: meals, cheatDays: {} });
+    W.enterMealMode('record'); T.mealDraftClear();
+    const doc = W.document;
+    const fill = () => {
+      doc.getElementById('mealName').value = '材料A'; doc.getElementById('mealG').value = '200';
+      doc.getElementById('mealKcal').value = '400'; doc.getElementById('mealP').value = '20';
+      doc.getElementById('mealF').value = '10'; doc.getElementById('mealC').value = '40';
+    };
+    fill(); await W.mealDest('preset');
+    let ok = meals.presets.length === 1;
+    doc.querySelector('#toast .toast-undo').click();
+    ok = ok && meals.presets.length === 0 && T.mealState().draft.length === 1 &&
+      T.mealState().draft[0].name === '材料A';
+    T.mealDraftClear();
+    fill();
+    const p = W.mealDest('recipe');
+    await new Promise(r => setTimeout(r, 30));
+    doc.getElementById('modal').querySelector('[data-v="ok"]').click();
+    await p;
+    ok = ok && meals.recipes.length === 1;
+    doc.querySelector('#toast .toast-undo').click();
+    ok = ok && meals.recipes.length === 0 && T.mealState().draft.length === 1;
+    T.mealDraftClear();
+    T.swap({ ...fx, mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
+    return ok;
+  });
+  test('取り消し対象を先に手で削除していたら二重に消えない・品目が戻らない', async () => {
+    const meals = { presets: [], recipes: [], days: {} };
+    T.swap({ ...fx, mealStore: meals, cheatDays: {} });
+    W.enterMealMode('record'); T.mealDraftClear();
+    const doc = W.document;
+    doc.getElementById('mealName').value = 'ごはん';
+    doc.getElementById('mealKcal').value = '156';
+    await W.mealDest('item');
+    let ok = (meals.days[iso(0)] || []).length === 1;
+    meals.days[iso(0)].splice(0, 1); /* 先に手で削除した状態 */
+    doc.querySelector('#toast .toast-undo').click();
+    ok = ok && T.mealState().draft.length === 0;
+    T.mealDraftClear();
+    T.swap({ ...fx, mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
+    return ok;
+  });
+  test('一覧の排他（開くのは1つ・登録先が開き他は閉じる）', async () => {
+    const meals = { presets: [{ name: '朝', items: [{ name: 'ごはん', kcal: 156, p: 2.5, f: 0.3, c: 37.1, g: 150, label: '150g' }] }],
+      recipes: [], days: { [iso(0)]: [{ items: [{ name: 'ごはん', kcal: 156, p: 2.5, f: 0.3, c: 37.1, g: 150, label: '150g' }], src: 'manual' }] } };
+    T.swap({ ...fx, mealStore: meals, cheatDays: {} });
+    W.enterMealMode('record'); T.mealDraftClear();
+    const doc = W.document;
+    W.mealListToggle('hist');
+    let ok = T.mealState().listOpen === 'hist' && !!doc.querySelector('.ml-listhd[data-list="hist"].open');
+    W.mealListToggle('preset');
+    ok = ok && T.mealState().listOpen === 'preset' &&
+      !doc.querySelector('.ml-listhd[data-list="hist"].open') &&
+      !!doc.querySelector('.ml-listhd[data-list="preset"].open');
+    W.mealListToggle('preset');
+    ok = ok && T.mealState().listOpen === '';
+    doc.getElementById('mealName').value = 'みそ汁';
+    doc.getElementById('mealKcal').value = '50';
+    await W.mealDest('item');
+    ok = ok && T.mealState().listOpen === 'hist' &&
+      doc.querySelectorAll('#mealBody .ml-listhd.open').length === 1;
+    W.alert('');
+    T.mealDraftClear();
+    T.swap({ ...fx, mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
+    return ok;
+  });
+  test('編集モード（行き先ボタンなし・更新文言・キャンセルで一覧へ）', async () => {
+    const meals = { presets: [{ name: '朝', items: [{ name: 'ごはん', kcal: 156, p: 2.5, f: 0.3, c: 37.1, g: 150, label: '150g' }] }],
+      recipes: [], days: {} };
+    T.swap({ ...fx, mealStore: meals, cheatDays: {} });
+    W.enterMealMode('record'); T.mealDraftClear();
+    const doc = W.document;
+    W.mealListToggle('preset');
+    W.mealTogglePreset(0, 'edit');
+    let ok = T.mealState().editPreset === 0 && !doc.querySelector('#mealBody .ml-destbtn') &&
+      Array.from(doc.querySelectorAll('#mealBody button')).some(b => b.textContent.trim() === '更新') &&
+      !Array.from(doc.querySelectorAll('#mealBody button')).some(b => b.textContent.trim() === '完了');
+    W.mealCancelPresetEdit();
+    ok = ok && T.mealState().editPreset === -1 && T.mealState().listOpen === 'preset' &&
+      doc.querySelectorAll('#mealBody .ml-destbtn').length === 3;
+    T.mealDraftClear();
+    T.swap({ ...fx, mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
+    return ok;
+  });
+  test('追加リストの作りかけが編集開始・終了で消えない', async () => {
+    const meals = { presets: [{ name: '朝', items: [{ name: 'ごはん', kcal: 156, p: 2.5, f: 0.3, c: 37.1, g: 150, label: '150g' }] }],
+      recipes: [], days: {} };
+    T.swap({ ...fx, mealStore: meals, cheatDays: {} });
+    W.enterMealMode('record'); T.mealDraftClear();
+    const doc = W.document;
+    doc.getElementById('mealName').value = '作りかけ';
+    doc.getElementById('mealKcal').value = '100';
+    await W.mealAddManual();
+    let ok = T.mealState().draft.length === 1;
+    W.mealListToggle('preset');
+    W.mealTogglePreset(0, 'edit');
+    ok = ok && T.mealState().draft.length === 1 && T.mealState().draft[0].name === '作りかけ';
+    W.mealCancelPresetEdit();
+    ok = ok && T.mealState().draft.length === 1;
+    T.mealDraftClear();
+    T.swap({ ...fx, mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
+    return ok;
   });
   test('仮想保存中は実データが変わらない', () => {
     const realBefore = localStorage.getItem('simple_workouts');

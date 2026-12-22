@@ -491,7 +491,7 @@ window.PPLTest = {
   sanitizeCardios: (typeof sanitizeCardios === 'function') ? sanitizeCardios : null,
   sanitizeHiitDays: (typeof sanitizeHiitDays === 'function') ? sanitizeHiitDays : null,
   sanitizeMeals: (typeof sanitizeMeals === 'function') ? sanitizeMeals : null,
-  recipePer100: recipePer100, recipePortionItem: recipePortionItem, recipeParseFinished: recipeParseFinished, recipeItemsComplete: recipeItemsComplete, mealRecipesHtml: mealRecipesHtml, hubRecipesHtml: hubRecipesHtml, /* 診断用：Myレシピタブ化（v401）・一覧で名前と完成重量を保存（v402） */ microHtml: microHtml, setMicroMode: function (m) { miMode = (m === 'avg') ? 'avg' : 'today'; },
+  recipePer100: recipePer100, recipePortionItem: recipePortionItem, recipeParseFinished: recipeParseFinished, recipeItemsComplete: recipeItemsComplete, mealRecipesHtml: mealRecipesHtml, hubRecipesHtml: hubRecipesHtml, /* 診断用：Myレシピ一覧で名前と完成重量を保存（v402） */ microHtml: microHtml, setMicroMode: function (m) { miMode = (m === 'avg') ? 'avg' : 'today'; },
   mealPfcSum: mealPfcSum, mealDayPfc: mealDayPfc, pfcNoteText: pfcNoteText, topNutritionHtml: topNutritionHtml, mealItemRows: mealItemRows,
   mealHistoryHtml: mealHistoryHtml, hubMealHistoryHtml: hubMealHistoryHtml, mealReadFormItem: mealReadFormItem, /* 診断用：PFC未入力（v381） */
   mealItemEditState: function () { return mealItemEdit ? { mode: mealItemEdit.mode, idx: mealItemEdit.idx } : null; }, /* 診断用：品目編集（v382） */
@@ -914,3 +914,5 @@ window.PPLTest.mfReflectTargets = mfReflectTargets; /* 診断用：反映の内�
 window.PPLTest.mfUpdateWithReflect = mfUpdateWithReflect;
 window.PPLTest.mfHubState = (typeof mfHubState === 'function') ? mfHubState : null;
 window.PPLTest.hubMealEntItemsHtml = (typeof hubMealEntItemsHtml === 'function') ? hubMealEntItemsHtml : null;
+window.PPLTest.mealState = function () { return { draft: mealDraft.items, listOpen: mealListOpen, editPreset: mealEditPreset, editRecipe: mealEditRecipe }; }; /* 診断用：食事1ページ化（v453） */
+window.PPLTest.mealDraftClear = function () { mealDraft = { items: [] }; mealListOpen = ''; mealNameEdit = -1; mealRecipeNameEdit = -1; mealRecipeOpen = -1; mealAcc = { e: -1, p: -1, pm: '' }; mealEditPreset = -1; mealEditWork = null; mealEditRecipe = -1; mealRecipeWork = null; mealEditEntry = null; mealItemEdit = null; renderMeal(); };

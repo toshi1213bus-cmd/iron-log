@@ -844,6 +844,8 @@ body.np-open { padding-bottom: calc(var(--np-h, 226px) + 16px); }
 #toast.undoable { pointer-events: auto; }
 #toast .toast-undo { font-variant-numeric: tabular-nums; margin-left: 14px; background: none; border: none; color: var(--gold); font-weight: 700; font-size: 12px; letter-spacing: 0.08em; white-space: nowrap; flex: none; cursor: pointer; padding: 4px 2px; text-decoration: underline; }
 #toast.undoable span { white-space: nowrap; }
+#toast.undo-two { flex-direction: column; gap: 2px; } /* 2行トースト（v453）：1行目=何をしたか、2行目=取り消して戻す */
+#toast.undo-two .toast-undo { margin-left: 0; }
 
 /* ================= UI/UX仕上げ：雰囲気合わせ＋動き＋空状態＋タブアイコン ================= */
 /* --- 雰囲気合わせ：Tailwind側の色だけを色変数へ寄せる（文字サイズ・余白は変更しない） --- */
@@ -2149,3 +2151,17 @@ body.mf-open #mealNav, body.mf-open #bottomNav, body.mf-open #topNav { display: 
 .mf-reflect-check input { flex: none; width: 18px; height: 18px; margin-top: 2px; accent-color: var(--gold); }
 .mf-reflect-warn { font-size: 11px; font-weight: 500; line-height: 1.6; letter-spacing: .02em; color: var(--np-red); margin-bottom: 10px; }
 .mf-reflect-box .modal-actions { margin-top: 4px; }
+
+/* 食事1ページ化（v453）：行き先ボタン3つ横並び＋畳んだ一覧の見出し行。
+   ボタンは保存ボタンと同じ少し丸い四角（角丸3px）、文字はボタン基準12px・間隔は収まるよう.08em */
+.ml-acts-one{grid-template-columns:1fr;}
+.ml-dest{display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin-top:8px;}
+.ml-destbtn{letter-spacing:.08em; white-space:nowrap; padding:0 2px;}
+.ml-destbtn:disabled{opacity:.35; cursor:default;}
+.ml-recipe-note{margin-top:6px;}
+.ml-listhd{display:flex; align-items:center; width:100%; background:none; border:none; border-bottom:1px solid var(--line-soft);
+  padding:12px 2px; margin-top:6px; font:inherit; text-align:left; cursor:pointer; color:inherit;}
+.ml-listttl{font-size:14px; letter-spacing:.14em; font-weight:700; color:var(--fuji);}
+.ml-listhd .ex-toggle-icon{margin-left:auto;}
+.ml-listhd.open{background:rgba(var(--gold-rgb),.20); box-shadow:inset 2px 0 0 var(--gold);
+  margin-left:-8px; margin-right:-16px; width:calc(100% + 24px); padding-left:10px; padding-right:18px;}
