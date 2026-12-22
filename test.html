@@ -71,7 +71,7 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v453';
+const APP_VER = 'v454';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 23716, hash: 'da298d0ec7fc' },
   { name: 'app-core.js', size: 115471, hash: 'bd06094e6de5' },
@@ -79,14 +79,14 @@ const EXPECTED_FILES = [
   { name: 'extras-common.js', size: 47720, hash: '068a25d49aab' },
   { name: 'extras-analysis.js', size: 252356, hash: '9512aba3974e' },
   { name: 'extras-top.js', size: 66387, hash: '0e5bbef12d00' },
-  { name: 'extras-meal.js', size: 134852, hash: '3c34b7ba2b32' },
+  { name: 'extras-meal.js', size: 135890, hash: '35f1c00e0bda' },
   { name: 'extras-training.js', size: 67947, hash: '081dbbcf4143' },
   { name: 'extras-home.js', size: 74858, hash: '79c180d6a007' },
   { name: 'extras-body.js', size: 66383, hash: 'e1cfb9268524' },
   { name: 'extras-tail.js', size: 55855, hash: '80ab002c825c' },
   { name: 'theme.css', size: 231513, hash: 'de26c96fca73' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 8018, hash: '9c40546b8648' }
+  { name: 'sw.js', size: 8018, hash: 'f256dc4cb06b' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {

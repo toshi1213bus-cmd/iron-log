@@ -1565,6 +1565,23 @@ function mealScrollToList(kind) {
     mlScrollCardBottom(target, body);
   }, 30);
 }
+/* セット/Myレシピ登録直後（v454）：名前入力欄が2行トーストに被らない所まで送る。
+   一覧の下端基準だと名前欄がトースト（下から96px＋高さ分）の高さに来て隠れるため、
+   名前欄の下端がトーストの上端より20px上に来るまでスクロールする。フォーカスはしない（決定2） */
+function mealScrollNameAboveToast(inputId) {
+  const body = document.getElementById('mealBody');
+  if (!body) return;
+  setTimeout(() => {
+    const input = document.getElementById(inputId);
+    if (!input) return;
+    const toast = document.getElementById('toast');
+    const limit = (toast && toast.classList.contains('show'))
+      ? toast.getBoundingClientRect().top - 20
+      : window.innerHeight - 104; /* トーストが出ていない時は下タブの分だけ避ける */
+    const dy = input.getBoundingClientRect().bottom - limit;
+    if (dy > 0) body.scrollBy({ top: dy, behavior: 'smooth' });
+  }, 30);
+}
 /* 行き先ボタン（v453）：追加リスト＋フォームの未追加分を、選んだ行き先へ登録する。
    フォーム分は確認が全部通ってから取り込むので、取りやめた時に二重に入らない */
 window.mealDest = async function (dest) {
@@ -1596,7 +1613,7 @@ window.mealDest = async function (dest) {
       mealListOpen = 'recipe'; mealRecipeOpen = ri; mealRecipeNameEdit = ri; /* 名前入力枠を開くがキーボードは出さない（決定2） */
       hubRecipeOpen = -1; hubRecipeGram = '';
       renderMeal();
-      mealScrollToList('recipe');
+      mealScrollNameAboveToast('mealRecipeNameEditIn');
       showUndoToast('Myレシピ登録しました', () => mealUndoDest({ dest: 'recipe', idx: ri, items: copy }),
         { label: '取り消して戻す', twoLine: true });
       return;
@@ -1609,7 +1626,7 @@ window.mealDest = async function (dest) {
       mealDraft = { items: [] };
       mealListOpen = 'preset'; mealAcc = { e: -1, p: pi, pm: 'view' }; mealNameEdit = pi; /* 名前入力枠を開くがキーボードは出さない（決定2） */
       renderMeal();
-      mealScrollToList('preset');
+      mealScrollNameAboveToast('mealNameEditIn');
       showUndoToast('セット登録しました', () => mealUndoDest({ dest: 'preset', idx: pi, items: copy }),
         { label: '取り消して戻す', twoLine: true });
       return;
