@@ -751,7 +751,7 @@ function mcRenderCand(myFoods, hist, list){
     const pick = document.createElement('button');
     pick.type = 'button'; pick.className = 'mc-hpick mc-mypick';
     const l1 = document.createElement('div'); l1.className = 'mc-hl1';
-    const tag = document.createElement('span'); tag.className = 'mc-htag'; tag.textContent = 'My'; l1.appendChild(tag);
+    const tag = document.createElement('span'); tag.className = 'mc-htag'; tag.textContent = 'My辞書'; l1.appendChild(tag);
     const nm = document.createElement('span'); nm.className = 'mc-hnm'; nm.textContent = e.name; l1.appendChild(nm);
     pick.appendChild(l1);
     const l2 = document.createElement('div'); l2.className = 'mc-hl2';

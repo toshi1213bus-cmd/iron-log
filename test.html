@@ -71,22 +71,22 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v451';
+const APP_VER = 'v452';
 const EXPECTED_FILES = [
-  { name: 'index.html', size: 23714, hash: 'f5c4c7b8b0a7' },
+  { name: 'index.html', size: 23716, hash: 'da298d0ec7fc' },
   { name: 'app-core.js', size: 115471, hash: 'bd06094e6de5' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras-common.js', size: 46564, hash: '5e45a7aba586' },
+  { name: 'extras-common.js', size: 46624, hash: '7cb832827491' },
   { name: 'extras-analysis.js', size: 252356, hash: '9512aba3974e' },
   { name: 'extras-top.js', size: 66390, hash: 'e12172b2c40c' },
-  { name: 'extras-meal.js', size: 129183, hash: '5aff82968595' },
+  { name: 'extras-meal.js', size: 129203, hash: '93fecba9a103' },
   { name: 'extras-training.js', size: 67947, hash: '081dbbcf4143' },
   { name: 'extras-home.js', size: 74858, hash: '79c180d6a007' },
   { name: 'extras-body.js', size: 66383, hash: 'e1cfb9268524' },
-  { name: 'extras-tail.js', size: 55325, hash: 'b549e9e89ee2' },
+  { name: 'extras-tail.js', size: 55331, hash: '7ff14aa9ba10' },
   { name: 'theme.css', size: 230240, hash: '9e64a76ee0bb' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 8018, hash: '7fb28b627189' }
+  { name: 'sw.js', size: 8018, hash: '45c89a1ba138' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -3768,9 +3768,9 @@ async function main() {
     T.swap({ ...fx, mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
     return ok;
   });
-  test('ヘルプに過去品目候補と✕の説明（辞書486品目）', () => {
+  test('ヘルプに過去品目候補と✕の説明（公式辞書486品目）', () => {
     const txt = JSON.stringify(T.HELP_PAGES.meals);
-    return txt.includes('My辞書・過去の記録・辞書486品目') && txt.includes('「履歴」と付いた候補は過去に記録した品目') &&
+    return txt.includes('My辞書・過去の記録・公式辞書486品目') && txt.includes('「履歴」と付いた候補は過去に記録した品目') &&
       txt.includes('記録した時のグラム・kcal・PFCがそのまま入ります') &&
       txt.includes('履歴候補の右の✕を押すと候補から外れますが、過去の記録は消えません') &&
       txt.includes('同じ品目をまた記録すると候補に戻ります') && !txt.includes('約440品目');
@@ -4140,7 +4140,7 @@ async function main() {
     W.mfResetForm(); W.renderMyFood();
     let txt = doc.getElementById('myFoodBody').textContent;
     let ok = txt.includes('よく買う商品の名前と成分を登録する') &&
-      txt.includes('「My」と付いて候補の一番上に出る') &&
+      txt.includes('「My辞書」と付いて候補の一番上に出る') &&
       txt.includes('過去の記録にも反映するか、その時に選べる') &&
       txt.includes('単位はパッケージの成分表示に合わせてください') &&
       !!doc.querySelector('#myFoodBody .mf-guide');
@@ -4186,7 +4186,7 @@ async function main() {
     nameEl.value = 'ヨーグルト'; nameEl.dispatchEvent(new W.Event('input', { bubbles: true }));
     const cand = doc.getElementById('mealCand');
     const rows = cand.querySelectorAll('.mc-hist');
-    ok = ok && rows.length === 11 && rows[0].textContent.includes('My') &&
+    ok = ok && rows.length === 11 && rows[0].textContent.includes('My辞書') &&
       rows[0].textContent.includes('ヨーグルト11') && rows[0].textContent.includes('1回分 100g') &&
       rows[10].textContent.includes('履歴') && rows[10].textContent.includes('ヨーグルト別') &&
       !cand.textContent.includes('999kcal'); /* 同名の履歴は抑制される */
@@ -4269,7 +4269,7 @@ async function main() {
       T.swap({ ...fx, myFoodStore: [], mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
     }
   });
-  test('ホーム履歴の辞書ボタン3状態（登録／登録済み／更新・セットとチートには出ない）', () => {
+  test('ホーム履歴のMy辞書ボタン3状態（登録／登録済み／更新・セットとチートには出ない）', () => {
     const dict = [
       { id: 'mfY', name: 'オイコス', unit: 'serving', g: 123, kcal: 96, p: 12, f: 0, c: 12, uses: 5 },
       { id: 'mfZ', name: 'ザバス', unit: 'serving', g: 21, kcal: 90, p: 15, f: 0.7, c: 2.2, uses: 2 }
@@ -4290,15 +4290,15 @@ async function main() {
       T.mfHubState(meals.days[iso(0)][0].items[2]) === 'add' &&
       T.mfHubState(meals.days[iso(0)][0].items[3]) === 'done';
     const html = T.hubMealEntItemsHtml(meals.days[iso(0)][0], iso(0), 0);
-    ok = ok && html.includes('>登録済み</button>') && html.includes('>辞書を更新</button>') &&
-      html.includes('>辞書に登録</button>');
+    ok = ok && html.includes('>登録済み</button>') && html.includes('>My辞書を更新</button>') &&
+      html.includes('>My辞書に登録</button>');
     const html2 = T.hubMealEntItemsHtml(meals.days[iso(0)][1], iso(0), 1); /* セット枠には出ない */
     const html3 = T.hubMealEntItemsHtml(meals.days[iso(0)][2], iso(0), 2); /* チート推定にも出ない */
     ok = ok && !html2.includes('mf-hubbtn') && !html3.includes('mf-hubbtn');
     T.swap({ ...fx, myFoodStore: [], mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
     return ok;
   });
-  test('ホーム履歴から登録・更新すると登録元だけ辞書とつながる（v450）', async () => {
+  test('ホーム履歴から登録・更新すると登録元だけMy辞書とつながる（v450）', async () => {
     const doc = W.document;
     const origAlert = W.alert; W.alert = function () {};
     const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -4337,7 +4337,7 @@ async function main() {
       const before = JSON.stringify(T.myFoodsData());
       W.hubMfOpen(iso(0), 0, 1); await sleep(30); /* 同名同成分だが未接続→「登録済み」で開けない */
       ok = ok && doc.getElementById('myFoodPage').hidden === true;
-      items[1].kcal = 120; /* 成分違いにして「辞書を更新」から開く */
+      items[1].kcal = 120; /* 成分違いにして「My辞書を更新」から開く */
       W.hubMfOpen(iso(0), 0, 1); await sleep(30);
       const pr = W.mfSubmit();
       await sleep(30);
@@ -4426,7 +4426,7 @@ async function main() {
       await new Promise(r => setTimeout(r, 10));
       const modal = W.document.getElementById('modal');
       ok = ok && !!modal && modal.textContent.includes('過去の記録 3件') && modal.textContent.includes('セット 1件') &&
-        modal.textContent.includes('チェックしないと辞書だけが更新され') &&
+        modal.textContent.includes('チェックしないとMy辞書だけが更新され') &&
         !modal.querySelector('#mfReflectOn').checked;
       modal.querySelector('[data-v="ok"]').click();
       ok = ok && await p1 && T.myFoodsData()[0].name === 'オイコス改' &&

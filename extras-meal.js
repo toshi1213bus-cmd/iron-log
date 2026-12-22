@@ -212,7 +212,7 @@ function hubMealEntItemsHtml(e, d, ei) {
     const btn = st === 'done'
       ? '<button type="button" class="mf-hubbtn done" disabled>登録済み</button>'
       : '<button type="button" class="mf-hubbtn" onclick="hubMfOpen(\'' + d + '\',' + ei + ',' + ii + ')">' +
-        (st === 'update' ? '辞書を更新' : '辞書に登録') + '</button>';
+        (st === 'update' ? 'My辞書を更新' : 'My辞書に登録') + '</button>';
     return mealItemRows([it], null) + '<div class="mf-hubact">' + btn + '</div>';
   }).join('');
 }
@@ -816,7 +816,7 @@ function renderMeal() {
   const fItems = fEntry ? fEntry.items : fRecipe >= 0 ? mealRecipeWork.items : fNewRecipe ? fNewRecipe.items : fEdit >= 0 ? (mealEditWork ? mealEditWork.items : []) : fNew ? fNew.items : mealDraft.items;
   const fMode = fEntry ? 'entry' : fRecipe >= 0 ? 'recipe' : fNewRecipe ? 'newrecipe' : fEdit >= 0 ? 'edit' : fNew ? 'new' : 'draft';
   if (mealItemEdit && (mealItemEdit.mode !== fMode || mealItemEdit.idx >= fItems.length)) mealItemEdit = null;
-  h += helpBtn('meals') + '<button type="button" class="mf-addbtn" onclick="openMyFoodPage()">辞書追加</button>' + '<div class="hm-ord"><button type="button" class="' + (!fSetMode && !fRecipeMode ? 'cur' : '') + '" onclick="mealTabMode(\'item\')">個別記録</button>' +
+  h += helpBtn('meals') + '<button type="button" class="mf-addbtn" onclick="openMyFoodPage()">My辞書追加</button>' + '<div class="hm-ord"><button type="button" class="' + (!fSetMode && !fRecipeMode ? 'cur' : '') + '" onclick="mealTabMode(\'item\')">個別記録</button>' +
     '<button type="button" class="' + (fSetMode ? 'cur' : '') + '" onclick="mealTabMode(\'preset\')">セット登録</button>' +
     '<button type="button" class="' + (fRecipeMode ? 'cur' : '') + '" onclick="mealTabMode(\'recipe\')">Myレシピ</button></div>';
   h += '<div class="ml-card ml-draft">' +
@@ -1025,7 +1025,7 @@ function mfGuideHtml() {
   if (myFoodStore.length) return '<div class="mf-guide1">登録した食品は、食品名の候補の一番上に出ます</div>';
   return '<div class="mf-guide"><div class="mf-guide-ttl">使い方</div>' +
     '<div class="mf-guide-step"><b>1</b>よく買う商品の名前と成分を登録する</div>' +
-    '<div class="mf-guide-step"><b>2</b>食品名を打つと「My」と付いて候補の一番上に出る</div>' +
+    '<div class="mf-guide-step"><b>2</b>食品名を打つと「My辞書」と付いて候補の一番上に出る</div>' +
     '<div class="mf-guide-step"><b>3</b>成分が変わったら編集で直せる。過去の記録にも反映するか、その時に選べる</div></div>';
 }
 function mfFormHtml() {
@@ -1047,7 +1047,7 @@ function mfFormHtml() {
     (mfEditId
       ? '<div class="ml-acts"><button type="button" class="ml-addbtn" onclick="mfCancelEdit()">キャンセル</button>' +
         '<button type="button" class="ml-go" onclick="mfSubmit()">更新</button></div>'
-      : '<div class="ml-acts mf-acts1"><button type="button" class="ml-go" onclick="mfSubmit()">辞書に登録</button></div>') +
+      : '<div class="ml-acts mf-acts1"><button type="button" class="ml-go" onclick="mfSubmit()">My辞書に登録</button></div>') +
     '</div></div>';
 }
 function mfRowHtml(e) {
@@ -1058,7 +1058,7 @@ function mfRowHtml(e) {
     : '<div class="ml-hd">' +
       '<button type="button" class="mf-namebtn" aria-label="' + escapeHtml(e.name) + 'の名前を変更" onclick="mfNameEditStart(\'' + e.id + '\')"><span class="ml-pname ml-nametap">' + escapeHtml(e.name) + '</span></button>' +
       '<button type="button" class="ex-edit" onclick="mfEditStart(\'' + e.id + '\')">編集</button>' +
-      '<button type="button" class="ml-icobtn" onclick="mfDel(\'' + e.id + '\')" aria-label="' + escapeHtml(e.name) + 'を辞書から削除">✕</button>' +
+      '<button type="button" class="ml-icobtn" onclick="mfDel(\'' + e.id + '\')" aria-label="' + escapeHtml(e.name) + 'をMy辞書から削除">✕</button>' +
       '<button type="button" class="ml-chevbtn" onclick="mfToggle(\'' + e.id + '\')" aria-label="' + escapeHtml(e.name) + 'の中身を開く"><span class="ex-toggle-icon' + (open ? ' is-open' : '') + '"></span></button></div>';
   return '<div class="ml-card ml-pcard mf-card' + (open ? ' open' : '') + '" data-mfid="' + e.id + '">' + hd +
     '<div class="ml-bd"><div class="mf-detail">' +
@@ -1177,7 +1177,7 @@ window.mfDel = async function (id) {
   if (!e || mfBusy) return;
   mfBusy = true;
   try {
-    if (!(await askConfirm('「' + escapeHtml(e.name) + '」を辞書から削除しますか？過去の記録・セット・Myレシピはそのまま残ります', '削除'))) return;
+    if (!(await askConfirm('「' + escapeHtml(e.name) + '」をMy辞書から削除しますか？過去の記録・セット・Myレシピはそのまま残ります', '削除'))) return;
     const gone = JSON.parse(JSON.stringify(e)); /* 取り消し用にID・uses含めそのまま控える（v450） */
     if (mfMut(() => { myFoodStore = myFoodStore.filter(x => x.id !== id); })) {
       if (mfEditId === id) mfResetForm();
@@ -1213,7 +1213,7 @@ window.mfSubmit = async function () {
   if (!name) { window.alert('食品名を入れて'); return; }
   const numOrNull = s => { if (s === '') return null; const n = parseFloat(s); return isFinite(n) && n >= 0 ? n : null; };
   const pv = numOrNull(v.p), fv = numOrNull(v.f), cv = numOrNull(v.c);
-  if (pv === null || fv === null || cv === null) { window.alert('PFCを全部入れてください（辞書は成分がそろっている前提です）'); return; }
+  if (pv === null || fv === null || cv === null) { window.alert('PFCを全部入れてください（My辞書は成分がそろっている前提です）'); return; }
   let kcal;
   if (v.kcal === '') {
     kcal = Math.round((pv * 4 + fv * 9 + cv * 4) * 10) / 10;
