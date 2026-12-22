@@ -23,6 +23,20 @@ toastEl.setAttribute('role', 'status');
 toastEl.setAttribute('aria-live', 'polite');
 document.body.appendChild(toastEl);
 let toastTimer;
+/* キーボードが出ている間はトーストをその上へ逃がす（v455）。
+   配置は上から名前入力欄→トースト→キーボード。fixed の bottom はレイアウト
+   ビューポート基準なので、そのままだとキーボードの裏に隠れて押せなくなる */
+function toastFollowKeyboard() {
+  const vv = window.visualViewport;
+  if (!vv) return;
+  const kb = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+  toastEl.style.bottom = kb > 80 ? (kb + 12) + 'px' : '';
+}
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', toastFollowKeyboard);
+  window.visualViewport.addEventListener('scroll', toastFollowKeyboard);
+}
+window.addEventListener('resize', toastFollowKeyboard);
 let undoTick = null; /* 「元に戻す」の残り秒数を更新するタイマー */
 const undoQueue = []; /* 取り消し待ち（削除ごとに1件積む。末尾が表示中で、新しいものから順に戻す） */
 let undoShown = null; /* いまトーストに表示している取り消し */

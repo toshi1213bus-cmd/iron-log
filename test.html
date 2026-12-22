@@ -71,22 +71,22 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v454';
+const APP_VER = 'v455';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 23716, hash: 'da298d0ec7fc' },
   { name: 'app-core.js', size: 115471, hash: 'bd06094e6de5' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras-common.js', size: 47720, hash: '068a25d49aab' },
+  { name: 'extras-common.js', size: 48483, hash: '0cf654574291' },
   { name: 'extras-analysis.js', size: 252356, hash: '9512aba3974e' },
   { name: 'extras-top.js', size: 66387, hash: '0e5bbef12d00' },
-  { name: 'extras-meal.js', size: 135890, hash: '35f1c00e0bda' },
+  { name: 'extras-meal.js', size: 136777, hash: 'c3971fdf6daf' },
   { name: 'extras-training.js', size: 67947, hash: '081dbbcf4143' },
   { name: 'extras-home.js', size: 74858, hash: '79c180d6a007' },
   { name: 'extras-body.js', size: 66383, hash: 'e1cfb9268524' },
   { name: 'extras-tail.js', size: 55855, hash: '80ab002c825c' },
-  { name: 'theme.css', size: 231513, hash: 'de26c96fca73' },
+  { name: 'theme.css', size: 231772, hash: '2e141bbd5e4a' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 8018, hash: 'f256dc4cb06b' }
+  { name: 'sw.js', size: 8018, hash: '549fa7052c58' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -3818,13 +3818,13 @@ async function main() {
       ok = ok && !!modal && modal.textContent.includes('材料の合計は200gです');
       modal.querySelector('[data-v="ok"]').click();
       await destP;
-      /* 一覧が自動で開き、名前入力枠が出る（キーボードは出さない＝フォーカスしない） */
+      /* 一覧が自動で開き、名前入力枠にフォーカスする（キーボードを出す、決定2変更 v455） */
       txt = doc.getElementById('mealBody').textContent;
       const card = doc.querySelector('#mealBody .ml-rcard[data-ri="1"]');
       const nameIn0 = doc.getElementById('mealRecipeNameEditIn');
       ok = ok && meals.recipes.length === 2 && meals.recipes[1].name === '' &&
         meals.recipes[1].finishedG === null && meals.recipes[1].per100.kcal === 200 &&
-        T.mealState().listOpen === 'recipe' && !!nameIn0 && doc.activeElement !== nameIn0;
+        T.mealState().listOpen === 'recipe' && !!nameIn0 && doc.activeElement === nameIn0;
       nameIn0.dispatchEvent(new W.Event('blur')); /* 名前を付けずに離れる */
       const card1 = doc.querySelector('#mealBody .ml-rcard[data-ri="1"]');
       ok = ok && card1.querySelector('.ml-nametap.empty').textContent === '名前をつける' &&
@@ -4589,7 +4589,7 @@ async function main() {
     T.swap({ ...fx, myFoodStore: [], mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
     return ok;
   });
-  test('セット登録の行き先（presetsが増えusesは増えない・名前枠が開きフォーカスしない）', async () => {
+  test('セット登録の行き先（presetsが増えusesは増えない・名前枠が開きフォーカスする）', async () => {
     const dict = [{ id: 'mfY', name: 'オイコス', unit: 'serving', g: 123, kcal: 96, p: 12, f: 0, c: 12, uses: 5 }];
     const meals = { presets: [], recipes: [], days: {} };
     T.swap({ ...fx, myFoodStore: JSON.parse(JSON.stringify(dict)), mealStore: meals, cheatDays: {} });
@@ -4602,7 +4602,7 @@ async function main() {
     const nameIn = doc.getElementById('mealNameEditIn');
     let ok = meals.presets.length === 1 && meals.presets[0].items[0].mf === 'mfY' &&
       T.myFoodsData()[0].uses === 5 && T.mealState().listOpen === 'preset' &&
-      !!nameIn && doc.activeElement !== nameIn; /* 決定2：枠は開くがキーボードは出さない */
+      !!nameIn && doc.activeElement === nameIn; /* 決定2変更 v455：枠を開いてキーボードを出す */
     W.alert('');
     T.mealDraftClear();
     T.swap({ ...fx, myFoodStore: [], mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });

@@ -896,6 +896,7 @@ function renderMeal() {
        mealListSectionHtml('preset', 'セット一覧', mealPresetListHtml()) +
        mealListSectionHtml('recipe', 'Myレシピ一覧', mealRecipesHtml());
   body.innerHTML = h;
+  body.classList.toggle('ml-nameedit-open', mealNameEdit >= 0 || mealRecipeNameEdit >= 0); /* 名前編集中は下余白を広げて送れる量を確保（v455） */
   mealCandReset();
   if (mealItemEdit) { mealFormRestore(mealItemEdit.form); mealItemEdit.justLoaded = false; }
   mealDestSync();
@@ -1565,22 +1566,31 @@ function mealScrollToList(kind) {
     mlScrollCardBottom(target, body);
   }, 30);
 }
-/* セット/Myレシピ登録直後（v454）：名前入力欄が2行トーストに被らない所まで送る。
-   一覧の下端基準だと名前欄がトースト（下から96px＋高さ分）の高さに来て隠れるため、
-   名前欄の下端がトーストの上端より20px上に来るまでスクロールする。フォーカスはしない（決定2） */
-function mealScrollNameAboveToast(inputId) {
+/* セット/Myレシピ登録直後（v455）：名前入力にフォーカスしてキーボードを出し（決定2変更）、
+   配置は上から名前入力欄→トースト→キーボードになるよう送る。
+   v454はスクロールだけだったが、内容が画面に収まる時はスクロール可能量が0で
+   scrollBy が空振りし、実機で名前欄がトーストに被ったままだった。
+   名前編集中は器の下余白を広げて（.ml-nameedit-open）必ず送れる量を確保する */
+function mealFocusNameAboveToast(inputId) {
   const body = document.getElementById('mealBody');
-  if (!body) return;
-  setTimeout(() => {
-    const input = document.getElementById(inputId);
-    if (!input) return;
+  const input = document.getElementById(inputId);
+  if (!body || !input) return;
+  body.classList.add('ml-nameedit-open');
+  try { input.focus({ preventScroll: true }); } catch (e) { input.focus(); }
+  const place = () => {
+    const i = document.getElementById(inputId);
+    if (!i) return;
     const toast = document.getElementById('toast');
-    const limit = (toast && toast.classList.contains('show'))
-      ? toast.getBoundingClientRect().top - 20
-      : window.innerHeight - 104; /* トーストが出ていない時は下タブの分だけ避ける */
-    const dy = input.getBoundingClientRect().bottom - limit;
+    const vv = window.visualViewport;
+    const kb = vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0;
+    const toastBottom = kb > 80 ? kb + 12 : 96; /* toastFollowKeyboard と同じ逃がし方 */
+    const toastH = (toast && toast.classList.contains('show')) ? toast.getBoundingClientRect().height : 73;
+    const limit = window.innerHeight - toastBottom - toastH - 16; /* 名前欄の下端はトースト上端より16px上まで */
+    const dy = i.getBoundingClientRect().bottom - limit;
     if (dy > 0) body.scrollBy({ top: dy, behavior: 'smooth' });
-  }, 30);
+  };
+  requestAnimationFrame(place);
+  setTimeout(place, 400); /* キーボードが出て visualViewport が縮んだ後にもう一度合わせる */
 }
 /* 行き先ボタン（v453）：追加リスト＋フォームの未追加分を、選んだ行き先へ登録する。
    フォーム分は確認が全部通ってから取り込むので、取りやめた時に二重に入らない */
@@ -1610,12 +1620,12 @@ window.mealDest = async function (dest) {
       })) { mealDraft.items = items; renderMeal(); return; }
       const ri = mealStore.recipes.length - 1;
       mealDraft = { items: [] };
-      mealListOpen = 'recipe'; mealRecipeOpen = ri; mealRecipeNameEdit = ri; /* 名前入力枠を開くがキーボードは出さない（決定2） */
+      mealListOpen = 'recipe'; mealRecipeOpen = ri; mealRecipeNameEdit = ri; /* 名前入力枠を開いてキーボードを出す（決定2変更 v455） */
       hubRecipeOpen = -1; hubRecipeGram = '';
       renderMeal();
-      mealScrollNameAboveToast('mealRecipeNameEditIn');
       showUndoToast('Myレシピ登録しました', () => mealUndoDest({ dest: 'recipe', idx: ri, items: copy }),
         { label: '取り消して戻す', twoLine: true });
+      mealFocusNameAboveToast('mealRecipeNameEditIn');
       return;
     }
     if (dest === 'preset') {
@@ -1624,11 +1634,11 @@ window.mealDest = async function (dest) {
       }
       const pi = mealStore.presets.length - 1;
       mealDraft = { items: [] };
-      mealListOpen = 'preset'; mealAcc = { e: -1, p: pi, pm: 'view' }; mealNameEdit = pi; /* 名前入力枠を開くがキーボードは出さない（決定2） */
+      mealListOpen = 'preset'; mealAcc = { e: -1, p: pi, pm: 'view' }; mealNameEdit = pi; /* 名前入力枠を開いてキーボードを出す（決定2変更 v455） */
       renderMeal();
-      mealScrollNameAboveToast('mealNameEditIn');
       showUndoToast('セット登録しました', () => mealUndoDest({ dest: 'preset', idx: pi, items: copy }),
         { label: '取り消して戻す', twoLine: true });
+      mealFocusNameAboveToast('mealNameEditIn');
       return;
     }
     /* 個別記録 */
