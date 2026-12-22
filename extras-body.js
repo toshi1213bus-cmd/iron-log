@@ -71,11 +71,11 @@ async function restoreSnapshot(date) {
 }
 window.restoreSnapshot = restoreSnapshot; /* 設定のスナップショット欄の「復元」ボタン（onclick）から呼ぶため */
 let saveState = { saved: false, capWarn: false }, persistState = null;
-function paintSaveLine() { /* 下バー右端に保存済み・データ永続化を2行で（v319）。永続化できていない時だけ赤警告 */
+function paintSaveLine() { /* 下バー右端に保存済み・データ永続化を2行で（v319）。永続化できていない時は1行目の保存済みを残し、2行目だけ赤警告（v457） */
   const el = document.getElementById('navSave');
   if (!el) return;
   if (persistState === false) {
-    el.innerHTML = '<span class="ns-warn">⚠ データ永続化</span><span class="ns-warn">されていません</span>';
+    el.innerHTML = '<span class="ns-ok">' + (saveState.saved ? '✓ 保存済み' : '保存なし') + '</span><span class="ns-warn">⚠ 永続化なし</span>';
   } else if (saveState.capWarn) {
     el.innerHTML = '<span class="ns-warn">⚠ 保存上限8割</span><span>データ永続化</span>';
   } else {
