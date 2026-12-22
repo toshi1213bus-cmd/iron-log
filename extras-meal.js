@@ -224,6 +224,9 @@ window.hubMfOpen = function (d, ei, ii) {
   if (!st || st === 'done') return;
   const same = st === 'update' ? myFoodStore.find(x => x.name === it.name) : null;
   mfOpenPage(() => {
+    /* 登録元を控える（v450）。登録・更新が完了したらこの品目だけに辞書とのつながり mf を付ける */
+    mfHubSrc = { d: d, ei: ei, ii: ii, name: it.name, kcal: it.kcal, g: it.g || 0,
+                 editId: same ? same.id : null };
     mfUnit = 'serving'; /* 記録した量をそのまま1回分として確認・変更してもらう */
     mfEditId = same ? same.id : null;
     mfServingG = it.g > 0 ? String(it.g) : '';
@@ -902,6 +905,7 @@ let mfShow = 5;               /* 一覧の表示件数（5件ごと） */
 let mfNameEditId = null;      /* 名前編集中の辞書ID */
 let mfBusy = false;           /* 確認ダイアログ中の二重タップ防止 */
 let mfKeepVals = false;       /* 次の描画で画面の入力を控え直さない（リセット・編集開始・単位切替で mfVals を正とする時） */
+let mfHubSrc = null;          /* ホーム履歴から開いた時の登録元（v450。完了時にこの品目だけ mf を付ける） */
 function mfSorted() {
   return myFoodStore.map((e, i) => ({ e: e, i: i }))
     .sort((a, b) => (b.e.uses - a.e.uses) || (a.i - b.i)).map(x => x.e); /* よく使う順、同数は登録順 */
@@ -951,11 +955,33 @@ function mfReflectApply(id, entry) {
       per100: { kcal: per.kcal, p: per.p, f: per.f, c: per.c, mi: per.mi, miPartial: per.miPartial } };
   });
 }
+/* ホーム履歴からの登録・更新で、登録元の品目につながり mf を付けてよいか（v450）。
+   付けてよい時だけ品目を返す。名前を変えた・登録元が見つからない・中身が変わっている・
+   既に別の辞書食品とつながっている時は付けない（安全側）。同名の他の過去は触らない */
+function mfHubLinkItem(name, editId) {
+  const src = mfHubSrc;
+  if (!src || name !== src.name || editId !== src.editId) return null;
+  const e = mealEntriesOn(src.d)[src.ei];
+  const it = e && e.items[src.ii];
+  if (!it || it.name !== src.name || it.kcal !== src.kcal || (it.g || 0) !== src.g) return null;
+  if (it.mf && it.mf !== editId && myFoodStore.some(x => x.id === it.mf)) return null;
+  return it;
+}
 /* 辞書の更新＋反映確認。戻り値 true＝更新した／false＝取りやめ・保存失敗。
-   対象0件ならダイアログなしで直接更新。辞書更新と反映は同一取引で、失敗したら全部戻る */
-async function mfUpdateWithReflect(id, entry) {
+   対象0件ならダイアログなしで直接更新。辞書更新と反映は同一取引で、失敗したら全部戻る。
+   linkItem（v450）はホーム履歴の登録元で、更新と同一取引で mf を付ける。
+   反映の内訳に入っていない品目なので、今回の反映では書き換えず、次回の編集から対象になる */
+async function mfUpdateWithReflect(id, entry, linkItem) {
   const t = mfReflectTargets(id);
-  if (!t.total) return mfMut(() => { const x = myFoodStore.find(y => y.id === id); if (x) Object.assign(x, entry); });
+  if (!t.total) {
+    if (!linkItem) return mfMut(() => { const x = myFoodStore.find(y => y.id === id); if (x) Object.assign(x, entry); });
+    const ok0 = transact(['meals', 'myFoods'], () => {
+      const x = myFoodStore.find(y => y.id === id); if (x) Object.assign(x, entry);
+      linkItem.mf = id;
+    });
+    if (!ok0) window.alert('保存できませんでした');
+    return ok0;
+  }
   const md = d => { const p = String(d).split('-'); return Number(p[1]) + '/' + Number(p[2]); };
   const parts = [];
   if (t.past) parts.push('過去の記録 ' + t.past + '件（' + md(t.from) + (t.to !== t.from ? '〜' + md(t.to) : '') + '）');
@@ -972,6 +998,7 @@ async function mfUpdateWithReflect(id, entry) {
     const x = myFoodStore.find(y => y.id === id);
     if (x) Object.assign(x, entry);
     if (reflect) mfReflectApply(id, entry);
+    if (linkItem) linkItem.mf = id; /* 反映の後に付ける（今回の内訳外なので書き換えない） */
   });
   if (!ok) window.alert('保存できませんでした');
   return ok;
@@ -984,7 +1011,7 @@ function mfCapture() {
              manual: (kEl && kEl.dataset && kEl.dataset.manual === '1') ? '1' : '' };
 }
 function mfResetForm() {
-  mfUnit = 'serving'; mfEditId = null; mfServingG = '';
+  mfUnit = 'serving'; mfEditId = null; mfServingG = ''; mfHubSrc = null;
   mfVals = { name: '', g: '', kcal: '', p: '', f: '', c: '', manual: '' };
   mfKeepVals = true;
 }
@@ -1100,6 +1127,7 @@ window.mfToggle = function (id) {
 window.mfEditStart = function (id) {
   const e = myFoodStore.find(x => x.id === id);
   if (!e) return;
+  mfHubSrc = null; /* 一覧から編集し直したら登録元との対応は切る（v450） */
   mfEditId = id; mfUnit = e.unit; mfNameEditId = null;
   mfServingG = e.unit === 'serving' && e.g > 0 ? String(e.g) : '';
   mfVals = { name: e.name, g: e.unit === 'per100' ? '100' : mfServingG,
@@ -1136,16 +1164,30 @@ window.mfNameSave = async function () {
   renderMyFood();
 };
 window.mfDel = async function (id) {
-  const e = myFoodStore.find(x => x.id === id);
+  const idx = myFoodStore.findIndex(x => x.id === id);
+  const e = myFoodStore[idx];
   if (!e || mfBusy) return;
   mfBusy = true;
   try {
     if (!(await askConfirm('「' + escapeHtml(e.name) + '」を辞書から削除しますか？過去の記録・セット・マイレシピはそのまま残ります', '削除'))) return;
+    const gone = JSON.parse(JSON.stringify(e)); /* 取り消し用にID・uses含めそのまま控える（v450） */
     if (mfMut(() => { myFoodStore = myFoodStore.filter(x => x.id !== id); })) {
       if (mfEditId === id) mfResetForm();
       if (mfOpenId === id) mfOpenId = null;
-      window.alert('削除した');
       renderMyFood();
+      /* カレンダー側の削除と同じ「元に戻す (10s)」カウントダウン（v450）。
+         連続削除は既存の待ち行列で新しいものから順に戻せる */
+      if (window.showUndoToast) {
+        showUndoToast('マイ食品を削除しました', () => { /* 名前入りだと長い商品名でボタンがはみ出すため短く */
+          /* 戻すまでの間に同名・同IDが登録されていたら二重に入れない（安全側） */
+          if (myFoodStore.some(x => x.id === gone.id || x.name === gone.name)) {
+            const t = document.getElementById('toast');
+            if (!t || !t.classList.contains('undoable')) window.alert('既に登録されているため戻しませんでした');
+            return;
+          }
+          if (mfMut(() => { myFoodStore.splice(Math.min(idx, myFoodStore.length), 0, gone); })) renderMyFood();
+        });
+      } else window.alert('削除した');
     }
   } finally { mfBusy = false; }
 };
@@ -1198,7 +1240,7 @@ window.mfSubmit = async function () {
     const id = mfEditId;
     mfBusy = true;
     let updated = false;
-    try { updated = await mfUpdateWithReflect(id, entry); } finally { mfBusy = false; }
+    try { updated = await mfUpdateWithReflect(id, entry, mfHubLinkItem(name, id)); } finally { mfBusy = false; }
     if (updated) {
       mfResetForm();
       window.alert('更新した');
@@ -1226,7 +1268,15 @@ window.mfSubmit = async function () {
   }
   if (myFoodStore.length >= 500) { window.alert('マイ食品辞書は500件までです。不要な食品を削除してください'); return; }
   const id = mfNewId();
-  if (mfMut(() => { myFoodStore.push(Object.assign({ id: id, uses: 0 }, entry)); })) {
+  const linkItem = mfHubLinkItem(name, null); /* ホーム履歴の登録元だけ（v450） */
+  const done = linkItem
+    ? transact(['meals', 'myFoods'], () => {
+        myFoodStore.push(Object.assign({ id: id, uses: 0 }, entry));
+        linkItem.mf = id;
+      })
+    : mfMut(() => { myFoodStore.push(Object.assign({ id: id, uses: 0 }, entry)); });
+  if (!done && linkItem) window.alert('保存できませんでした');
+  if (done) {
     mfResetForm();
     window.alert('登録した');
     renderMyFood();
