@@ -617,7 +617,7 @@ window.pickViewSplit = function () {
   o.setAttribute('aria-modal', 'true');
   o.innerHTML = '<div class="modal-box"><p>表示する分割を選択</p><div class="pk-list">' +
     SPLIT_PICK_ORDER.map(id => '<button type="button" class="pk-opt' + (id === cur ? ' cur' : '') + '" data-v="' + id + '"' +
-      (id === cur ? ' aria-current="true"' : '') + '>' + SPLITS[id].name + '</button>').join('') +
+      (id === cur ? ' aria-current="true"' : '') + '><span class="pk-name">' + SPLITS[id].name + '</span><span class="pk-line">' + SPLITS[id].gloss + '</span><span class="pk-line">' + SPLITS[id].daysLine + '</span></button>').join('') +
     '</div><div class="modal-actions"><button type="button" data-v="">キャンセル</button></div></div>';
   o.addEventListener('click', e => {
     const b = e.target.closest('button');
@@ -655,7 +655,7 @@ window.pickUseSplit = function () {
   o.setAttribute('aria-modal', 'true');
   o.innerHTML = '<div class="modal-box"><p>使う分割を選択</p><div class="pk-list">' +
     SPLIT_PICK_ORDER.map(id => '<button type="button" class="pk-opt' + (id === cur ? ' cur' : '') + '" data-v="' + id + '"' +
-      (id === cur ? ' aria-current="true"' : '') + '><span class="pk-name">' + SPLITS[id].name + '</span><span class="pk-line">' + SPLITS[id].daysLine + '</span></button>').join('') +
+      (id === cur ? ' aria-current="true"' : '') + '><span class="pk-name">' + SPLITS[id].name + '</span><span class="pk-line">' + SPLITS[id].gloss + '</span><span class="pk-line">' + SPLITS[id].daysLine + '</span></button>').join('') +
     '</div><div class="modal-actions"><button type="button" data-v="">キャンセル</button></div></div>';
   o.addEventListener('click', e => {
     const b = e.target.closest('button');

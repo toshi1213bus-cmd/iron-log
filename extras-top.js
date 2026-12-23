@@ -45,7 +45,7 @@ function topNutritionHtml(d) {
   }
   /* 根拠は出せない時も常に出す（v384）：区切り直し・取り消しの導線を根拠の中に置くため */
   return '<div class="tc-grid"><div class="tc-lb">合計</div>' +
-    '<div class="tc-lb"><span>実TDEE</span><button type="button" class="rt-basis" onclick="event.stopPropagation();showRealTdeeBasis()">根拠 ›</button></div>' +
+    '<div class="tc-lb"><span>実TDEE<span class="tc-gloss">維持カロリー</span></span><button type="button" class="rt-basis" onclick="event.stopPropagation();showRealTdeeBasis()">根拠 ›</button></div>' +
     '<div class="tc-num ml-kcal"><b>' + mlFmt(tk) + '</b> kcal</div>' +
     '<div class="tc-num">' + rightNum + '</div></div>' +
     (bc ? '<div class="tc-concl"><span>' + concl + '</span>' + pfcNoteHtml(s, '') + '</div>' + bar(tk, bc.kcal) +
@@ -102,7 +102,7 @@ function stockWarnHtml() {
 /* トップの回復量セクション（v319、v418で枠＋legend見出し）：睡眠・疲労の表示は v418 で外した
    （記録・保存はそのまま。年明けの分析用）。円グラフは recoveryHtml */
 function topRecoveryHtml() {
-  return topLegendHtml('回復量', '<span class="top-act">開く ›</span>') + viewNoteHtml() + recoveryHtml();
+  return topLegendHtml('回復量', '<span class="top-sub">部位ごとの回復の目安</span><span class="top-act">開く ›</span>') + viewNoteHtml() + recoveryHtml();
 }
 /* トップの体重・摂取kcal推移セクション（v319、v418で枠＋legend見出しに週送りを添える）：
    平均kcalと凡例を同じ行に */

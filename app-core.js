@@ -23,6 +23,7 @@ const PPL_TYPES = ['PUSH', 'PULL', 'LEGS', 'OTHER', 'UPPER', 'LOWER', 'FULL', 'C
 const SPLITS = {
   PPL: {
     name: 'PPL',
+    gloss: '押す・引く・脚＋その他',
     days: ['PUSH', 'PULL', 'LEGS', 'OTHER'],
     analysisDays: ['PUSH', 'PULL', 'LEGS'],
     daysLine: 'PUSH → PULL → LEGS → Other',
@@ -37,6 +38,7 @@ const SPLITS = {
   },
   UL: {
     name: 'Upper / Lower',
+    gloss: '上半身・下半身＋その他',
     days: ['UPPER', 'LOWER', 'OTHER'],
     analysisDays: ['UPPER', 'LOWER'],
     daysLine: 'Upper → Lower → Other',
@@ -50,6 +52,7 @@ const SPLITS = {
   },
   FB: {
     name: 'Full Body',
+    gloss: '全身＋その他',
     days: ['FULL', 'OTHER'],
     analysisDays: ['FULL'],
     daysLine: 'Full Body → Other',
@@ -63,6 +66,7 @@ const SPLITS = {
   },
   BRO: {
     name: 'Bro Split',
+    gloss: '胸・背中・脚・肩腕＋その他',
     days: ['CHEST', 'BACK', 'LEG', 'SHOULDER', 'OTHER'],
     analysisDays: ['CHEST', 'BACK', 'LEG', 'SHOULDER'],
     daysLine: 'Chest → Back → Legs → Shoulder & Arms → Other',

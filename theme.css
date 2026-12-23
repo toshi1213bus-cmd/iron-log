@@ -363,7 +363,7 @@ body .hub-ent .ex-toggle-icon.is-open { margin-bottom: -2px; }
 .pk-opt.cur { color: var(--gold); font-weight: 700; }
 .pk-opt.cur::after { content: ''; position: absolute; right: 18px; top: 50%; width: 5px; height: 10px; border-right: 2px solid var(--gold); border-bottom: 2px solid var(--gold); transform: translateY(-65%) rotate(45deg); }
 /* 使う分割の選択（#useSplitPicker）：選択肢は分割名＋回し方の2段。回し方は小さく薄い色で添える（現在の分割でも金にしない） */
-#useSplitPicker .pk-line { display: block; margin-top: 2px; font-size: 11px; font-weight: 400; letter-spacing: 0.08em; color: var(--muted); }
+#splitPicker .pk-line, #useSplitPicker .pk-line { display: block; margin-top: 2px; font-size: 11px; font-weight: 400; letter-spacing: 0.08em; color: var(--muted); }
 /* 共有カードの期間選択（v386）：補助文字は使う分割と同じ2段。記録がない期間は薄くして選べない */
 #sharePicker .pk-line { display: block; margin-top: 2px; font-size: 11px; font-weight: 400; letter-spacing: 0.08em; color: var(--muted); text-indent: 0; }
 #sharePicker .pk-opt:disabled { color: var(--disabled); }
@@ -2039,6 +2039,8 @@ body .p-3\.5 { padding-top: 8px; padding-bottom: 8px; }
 .top-legend { margin: 0 auto; padding: 0 6px; white-space: nowrap; line-height: 1.2; }
 .top-legend .mh-h, #topToday .top-legend .tt-h { display: inline; margin: 0; }
 .top-legend .top-act, .top-legend .tt-rest { margin-left: 8px; }
+.top-legend .top-sub { margin-left: 8px; font-size: 11px; font-weight: 500; letter-spacing: .08em; color: var(--muted); } /* 見出し横の説明（v459）：薄灰11px */
+.tc-gloss { margin-left: 6px; font-size: 11px; font-weight: 500; letter-spacing: .08em; color: var(--muted); } /* 実TDEE横の説明（v459）：薄灰11px */
 .top-legend .mh-spans { display: inline-flex; gap: 8px; margin: 0 0 0 8px; vertical-align: middle; }
 #topStockWarn { margin: 12px 8px 0; }
 #topStockWarn:empty { display: none; }

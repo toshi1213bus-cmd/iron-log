@@ -71,22 +71,22 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v458';
+const APP_VER = 'v459';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 23716, hash: 'da298d0ec7fc' },
-  { name: 'app-core.js', size: 115471, hash: 'bd06094e6de5' },
+  { name: 'app-core.js', size: 115654, hash: 'c2ceb792ba5f' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras-common.js', size: 48867, hash: '368a9d2c5e33' },
+  { name: 'extras-common.js', size: 48931, hash: '74e51e57ea41' },
   { name: 'extras-analysis.js', size: 252356, hash: '9512aba3974e' },
-  { name: 'extras-top.js', size: 66387, hash: '0e5bbef12d00' },
+  { name: 'extras-top.js', size: 66494, hash: '670241e170f9' },
   { name: 'extras-meal.js', size: 145070, hash: 'a4679d3288e4' },
-  { name: 'extras-training.js', size: 67947, hash: '081dbbcf4143' },
+  { name: 'extras-training.js', size: 68138, hash: '8702ce647832' },
   { name: 'extras-home.js', size: 75142, hash: '2db8e123cddf' },
   { name: 'extras-body.js', size: 66560, hash: 'f7e57e078931' },
   { name: 'extras-tail.js', size: 56282, hash: '8d34f3a5a8ba' },
-  { name: 'theme.css', size: 231884, hash: '8f602308e780' },
+  { name: 'theme.css', size: 232240, hash: 'aad16c7e114b' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 8018, hash: 'fdec3e3aadbf' }
+  { name: 'sw.js', size: 8018, hash: 'bed9e8c9fbfe' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -927,7 +927,7 @@ async function main() {
     const before = JSON.stringify(dumpStorage());
     W.pickViewSplit();
     const opts = Array.from(doc.querySelectorAll('#splitPicker .pk-opt'));
-    const okOpts = eq(opts.map(b => b.textContent), ['Bro Split', 'PPL', 'Upper / Lower', 'Full Body']) && opts[1].classList.contains('cur') && opts[1].getAttribute('aria-current') === 'true';
+    const okOpts = eq(opts.map(b => b.textContent), ['Bro Split胸・背中・脚・肩腕＋その他Chest → Back → Legs → Shoulder & Arms → Other', 'PPL押す・引く・脚＋その他PUSH → PULL → LEGS → Other', 'Upper / Lower上半身・下半身＋その他Upper → Lower → Other', 'Full Body全身＋その他Full Body → Other']) /* v459：名前＋説明＋回し方の3行 */ && opts[1].classList.contains('cur') && opts[1].getAttribute('aria-current') === 'true';
     opts[2].click(); /* UL を選ぶ：見る分割だけが切り替わり、モーダルは閉じる */
     const okSel = !doc.getElementById('splitPicker') && T.getViewSplit() === 'UL' && T.splitState().id === 'PPL';
     W.pickViewSplit();
@@ -966,7 +966,7 @@ async function main() {
     const legends = Array.from(doc.querySelectorAll('#topPage .top-legend')).map(l => l.textContent.trim());
     const okFrames = frameMeas.every(m => Math.abs(parseFloat(m.bw) - 1) < 0.6 && Math.abs(parseFloat(m.br) - 10) < 0.6) &&
       !!calCs && Math.abs(parseFloat(calCs.borderTopWidth) - 1) < 0.6 && Math.abs(parseFloat(calCs.borderRadius) - 10) < 0.6 &&
-      legends.length === 4 && legends[0] === '回復量開く ›' && legends[1].includes('現在の分割・今日の部位') && legends[1].includes('休息日') && legends[2].includes('今日の栄養摂取') && legends[3].includes('体重・摂取kcal推移') &&
+      legends.length === 4 && legends[0] === '回復量部位ごとの回復の目安開く ›' /* v459：見出し横の説明 */ && legends[1].includes('現在の分割・今日の部位') && legends[1].includes('休息日') && legends[2].includes('今日の栄養摂取') && legends[3].includes('体重・摂取kcal推移') &&
       !doc.getElementById('topPage').textContent.includes('睡眠') && !doc.getElementById('topPage').textContent.includes('疲労');
     const chev = doc.querySelector('#topMeal .ml-chev');
     const chevDisp = chev ? W.getComputedStyle(chev).display : '(なし)';
@@ -1085,10 +1085,10 @@ async function main() {
       !!cancelP && cancelP.top >= 0 && cancelP.bottom <= 700; /* 選択画面は画面中央で、キャンセルが見切れない */
     const opts = Array.from(doc.querySelectorAll('#useSplitPicker .pk-opt'));
     const okOpts = opts.length === 4 && opts[1].dataset.v === 'PPL' && opts[1].classList.contains('cur') && opts[1].getAttribute('aria-current') === 'true' &&
-      opts[0].dataset.v === 'BRO' && opts[0].textContent.includes('Bro Split') && opts[0].textContent.includes('Chest → Back → Legs → Shoulder & Arms → Other') &&
-      opts[1].textContent.includes('PPL') && opts[1].textContent.includes('PUSH → PULL → LEGS → Other') &&
-      opts[2].dataset.v === 'UL' && opts[2].textContent.includes('Upper / Lower') && opts[2].textContent.includes('Upper → Lower → Other') &&
-      opts[3].dataset.v === 'FB' && opts[3].textContent.includes('Full Body') && opts[3].textContent.includes('Full Body → Other');
+      opts[0].dataset.v === 'BRO' && opts[0].textContent.includes('Bro Split') && opts[0].textContent.includes('胸・背中・脚・肩腕＋その他') && opts[0].textContent.includes('Chest → Back → Legs → Shoulder & Arms → Other') &&
+      opts[1].textContent.includes('PPL') && opts[1].textContent.includes('押す・引く・脚＋その他') && opts[1].textContent.includes('PUSH → PULL → LEGS → Other') &&
+      opts[2].dataset.v === 'UL' && opts[2].textContent.includes('Upper / Lower') && opts[2].textContent.includes('上半身・下半身＋その他') && opts[2].textContent.includes('Upper → Lower → Other') &&
+      opts[3].dataset.v === 'FB' && opts[3].textContent.includes('Full Body') && opts[3].textContent.includes('全身＋その他') && opts[3].textContent.includes('Full Body → Other');
     opts[1].click(); /* 同じ分割：ダイアログなしで閉じるだけ */
     const okSame = !doc.getElementById('useSplitPicker') && !doc.getElementById('modal') && T.splitState().id === 'PPL';
     W.pickUseSplit();
@@ -2770,6 +2770,7 @@ async function main() {
     if (!homeHelp.includes('部位は記録するたびに、次の部位へ進みます。休んだ日は進みません。')) throw new Error('homeヘルプに回転の説明がありません');
     if (!workoutHelp.includes('種目名を直接打って保存すると、メニューにも登録されます')) throw new Error('workoutヘルプに自動登録の説明がありません');
     if (!workoutHelp.includes('ダンベルは片側（1個）の重さで記録し、総負荷量や推定1RMもその重さで計算します')) throw new Error('workoutヘルプにダンベルの決まりがありません');
+    if (!workoutHelp.includes('推定1RMは、1回だけ挙げられる重さの目安です')) throw new Error('workoutヘルプに推定1RMの説明がありません'); /* v459 */
     T.restore(keep); T.renderTop(); T.renderHome();
     return true;
   });
@@ -3458,7 +3459,7 @@ async function main() {
       over.includes('目標2,210kcalより190kcal多い') && !over.includes('あと-') &&
       exact.includes('目標2,210kcalちょうど') &&
       none.includes('まだ出せません') && none.includes('食事記録あと') && none.includes('根拠 ›') &&
-      under.includes('tc-grid') && under.includes('信頼度 高');
+      under.includes('tc-grid') && under.includes('信頼度 高') && under.includes('tc-gloss') && under.includes('維持カロリー') /* v459：実TDEE横の説明 */;
     T.swap({ ...fx, mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
     return ok;
   });
