@@ -71,9 +71,9 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v460';
+const APP_VER = 'v461';
 const EXPECTED_FILES = [
-  { name: 'index.html', size: 23716, hash: 'da298d0ec7fc' },
+  { name: 'index.html', size: 23790, hash: '7c29763c9469' },
   { name: 'app-core.js', size: 116936, hash: '2c3ce6358f5a' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
   { name: 'extras-common.js', size: 49317, hash: 'd7caf8214bed' },
@@ -81,12 +81,12 @@ const EXPECTED_FILES = [
   { name: 'extras-top.js', size: 66663, hash: 'd0fdd6acfbef' },
   { name: 'extras-meal.js', size: 145070, hash: 'a4679d3288e4' },
   { name: 'extras-training.js', size: 68388, hash: 'bdb5b9254f49' },
-  { name: 'extras-home.js', size: 75142, hash: '4f0fb456954a' },
+  { name: 'extras-home.js', size: 75799, hash: '948a23f4aad0' },
   { name: 'extras-body.js', size: 66560, hash: 'f7e57e078931' },
   { name: 'extras-tail.js', size: 56314, hash: '060c3b3fda67' },
-  { name: 'theme.css', size: 232240, hash: 'aad16c7e114b' },
+  { name: 'theme.css', size: 232754, hash: 'ee7b8834732a' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 8018, hash: 'ec854cbca793' }
+  { name: 'sw.js', size: 8018, hash: '14e0831ac012' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -1219,7 +1219,11 @@ async function main() {
       !!part && prog.getBoundingClientRect().top >= part.getBoundingClientRect().bottom - 2 &&
       Math.abs((prog.getBoundingClientRect().left + prog.getBoundingClientRect().right) / 2 - (part.getBoundingClientRect().left + part.getBoundingClientRect().right) / 2) <= 4; /* v422：字間ぶんの中心ずれを許容 */
     const home = doc.getElementById('tabContentHome');
-    const okHome = home.textContent.includes('種目を入力してください') && !home.textContent.includes('そのまま記録できる');
+    const btns = Array.from(home.querySelectorAll('.hm-empty-btn'));
+    const okHome = home.textContent.includes('すぐ1セット記録するか、先にメニューを作るか選べます。') &&
+      btns.length === 2 && btns[0].textContent === '最初の1セットを記録' && btns[1].textContent === '種目・メニューを編集' &&
+      (btns[0].getAttribute('onclick') || '').includes("switchTab('workout')") &&
+      home.textContent.includes('記録した種目はメニューにも登録されます') && home.textContent.includes('ホーム右上の『編集』');
     T.setViewSplit('PPL'); T.renderTop(); T.renderHome();
     return okTop && okHome;
   });
@@ -1230,6 +1234,20 @@ async function main() {
     T.setViewSplit('PPL'); T.renderMenuSummary();
     const rowsP = Array.from(doc.querySelectorAll('#menuSummary .ms-t')).map(e => e.textContent);
     return eq(rowsU, ['UPPER', 'LOWER', 'Other']) && eq(rowsP, ['PUSH', 'PULL', 'LEGS', 'Other']);
+  });
+  test('枠の説明は空の部位がある間だけ出る', () => {
+    const doc = W.document;
+    const keep = T.swap({ ...fx, tplData: T.normTpl(null) });
+    T.setViewSplit('PPL'); T.renderMenuSummary();
+    const note = doc.getElementById('menuSummaryNote');
+    const okEmpty = !!note && note.style.display !== 'none' && note.textContent === '枠1〜4は今後も使うメニューです。今日だけの設定ではありません。';
+    const filled = {};
+    ['PUSH', 'PULL', 'LEGS', 'OTHER'].forEach(t => { filled[t] = { idx: 0, slots: [{ name: '枠1', on: ['種目' + t], off: [] }] }; });
+    T.swap({ ...fx, tplData: T.normTpl(filled) });
+    T.renderMenuSummary();
+    const okFilled = !!note && note.style.display === 'none' && note.textContent === '';
+    T.restore(keep); T.swap(fx); T.renderMenuSummary();
+    return okEmpty && okFilled;
   });
   test('メニュー編集のタブが見ている分割の日のみ', () => {
     const doc = W.document;

@@ -85,12 +85,13 @@ function renderHome() {
     '</div></div><div class="hm-word"><span class="hm-word-lb">ゴリラの一言</span>' + escapeHtml(gorillaWord()) + '</div><div class="hm-ord">' + chips + '</div>' +
     (!viewing && workouts.length === 0 ? '<div class="hm-guide">部位は記録するたびに、次の部位へ進みます。休んだ日は進みません。</div>' : '') + '</div></div>'; /* 初回案内（v407）：分割の回転。トレ記録0件かつ見るモードでない間だけ */
   if (!names.length) {
-    if (viewing) {
-      /* 見るモードで空の時：記録できる旨は書かず、入力の案内だけにする（編集は見る分割の編集としてそのまま開ける） */
-      el.innerHTML = h + '<div class="hm-card"><div class="hm-pad"><div class="hm-empty-ttl">' + dayLabel(type) + ' のメニューはまだ空です</div><div class="hm-empty-txt">種目を入力してください。登録すると、ここに ' + dayLabel(type) + ' のメニューが並びます。</div><button type="button" class="hm-empty-btn" onclick="openEditPage()">種目・メニューを編集</button><div class="hm-empty-note">編集はホーム右上の「編集」からもできます。</div></div></div>';
-    } else {
-      el.innerHTML = h + '<div class="hm-card"><div class="hm-pad"><div class="hm-empty-ttl">' + dayLabel(type) + ' のメニューはまだ空です</div><div class="hm-empty-txt">まずは種目を登録しましょう。登録すると、ここに今日のメニューが並んで、そのまま記録できるようになります。</div><button type="button" class="hm-empty-btn" onclick="openEditPage()">種目・メニューを編集</button><div class="hm-empty-note">次からも、編集はホーム右上の「編集」からできます。</div></div></div>';
-    }
+    /* 空の部位の案内（v461）：すぐ記録するか先にメニューを作るかを同じ金ボタンで並べる。表示中だけの分割でも同じ形にする */
+    const dumbbell = '<svg class="hm-empty-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.8 6.8v10.4M3.8 9.2v5.6M17.2 6.8v10.4M20.2 9.2v5.6M6.8 12h10.4"/></svg>';
+    el.innerHTML = h + '<div class="hm-card"><div class="hm-pad"><div class="hm-empty-ttl">' + dayLabel(type) + ' のメニューはまだ空です</div><div class="hm-empty-txt">すぐ1セット記録するか、先にメニューを作るか選べます。</div>' +
+      '<button type="button" class="hm-empty-btn" onclick="switchTab(\'workout\')">最初の1セットを記録</button>' +
+      '<div class="hm-empty-desc">記録ページで種目名・重量・回数を保存します。記録した種目はメニューにも登録されます。次回からは下タブの' + dumbbell + 'をタップすると記録ページへ行けます。</div>' +
+      '<button type="button" class="hm-empty-btn" onclick="openEditPage()">種目・メニューを編集</button>' +
+      '<div class="hm-empty-desc">登録すると、ここに' + dayLabel(type) + 'のメニューが並びます。次回からはホーム右上の『編集』からもできます。</div></div></div>';
     return;
   }
   h += '<div class="hm-card"><div class="hm-pad" style="padding-bottom:8px"><div class="hm-exh"><div class="hm-lb">今日のメニュー</div><div class="hm-lb hm-gold">' +
@@ -398,6 +399,13 @@ function renderMenuSummary() {
     td.slots.map((s, i) => '<button type="button" class="ms-slot' + (i === td.idx ? ' on' : '') + '" onclick="tplSelect(\'' + t + '\',' + i + ')">' + escapeHtml(s.name) +
       '</button>').join('') +
     '</div></div>'; }).join('');
+  /* 枠の説明（v461）：見ている分割に空の部位がある間だけ出す。全部位に種目が入ったら消える */
+  const note = document.getElementById('menuSummaryNote');
+  if (note) {
+    const anyEmpty = viewDef().days.some(t => { const td = tplData[menuKey(viewSplitId, t)]; return !td.slots[td.idx].on.length; });
+    note.textContent = anyEmpty ? '枠1〜4は今後も使うメニューです。今日だけの設定ではありません。' : '';
+    note.style.display = anyEmpty ? '' : 'none';
+  }
 }
 
 /* ===== カレンダー（編集・分析/設定タブの一番上。記録の編集・削除はここから開く日付シートに一本化） ===== */
