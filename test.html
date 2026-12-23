@@ -71,22 +71,22 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v462';
+const APP_VER = 'v463';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 23790, hash: '7c29763c9469' },
   { name: 'app-core.js', size: 116936, hash: '2c3ce6358f5a' },
   { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
   { name: 'extras-common.js', size: 49317, hash: 'd7caf8214bed' },
   { name: 'extras-analysis.js', size: 252431, hash: 'b5481533bb51' },
-  { name: 'extras-top.js', size: 66663, hash: 'd0fdd6acfbef' },
-  { name: 'extras-meal.js', size: 145070, hash: 'a4679d3288e4' },
+  { name: 'extras-top.js', size: 66646, hash: 'ec0b425d1e1a' },
+  { name: 'extras-meal.js', size: 147626, hash: 'e9c0c45ecf08' },
   { name: 'extras-training.js', size: 68388, hash: 'bdb5b9254f49' },
   { name: 'extras-home.js', size: 75807, hash: '1993761405e4' },
   { name: 'extras-body.js', size: 66560, hash: 'f7e57e078931' },
   { name: 'extras-tail.js', size: 56314, hash: '060c3b3fda67' },
   { name: 'theme.css', size: 232777, hash: 'ddaf7b4ab385' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 8018, hash: '4368de38d028' }
+  { name: 'sw.js', size: 8018, hash: '198ba7cc6ca0' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -2849,6 +2849,30 @@ async function main() {
       sm.days[iso(-1)][0].src === 'recipe' && sm.days[iso(-1)][0].srcName === '鍋' &&
       !('src' in sm.days[iso(-1)][1]) && !('src' in sm.days[iso(-1)][2]);
     T.restore(keep);
+    return ok;
+  });
+  test('履歴の見出しとサプリ過去3日コピー（v463）', () => {
+    const supp = { presets: [], days: {
+      [iso(0)]: [{ items: [{ name: 'クレアチン', g: 5 }] }],
+      [iso(-1)]: [{ items: [{ name: '<b>亜鉛</b>', g: 1 }] }, { items: [{ name: '鉄', g: 2 }] }],
+      [iso(-2)]: [{ items: [{ name: 'ビタミンD', g: 1 }] }],
+      [iso(-3)]: [{ items: [{ name: 'マグネシウム', g: 1 }] }],
+      [iso(-4)]: [{ items: [{ name: '古いサプリ', g: 1 }] }] } };
+    const keep = T.swap({ mealStore: { presets: [], recipes: [], days: { [iso(0)]: [{ items: [{ name: 'ごはん', kcal: 252 }] }] } },
+      suppStore: supp });
+    W.renderHub();
+    const heads = [...W.document.querySelectorAll('#hubBody .hub-h')].map(h => h.textContent);
+    const hub = T.hubSuppHistoryHtml();
+    let ok = heads.join('/') === '体重入力/睡眠入力/食事セット一覧/Myレシピ一覧/食事履歴/サプリセット一覧/サプリ履歴' &&
+      hub.includes('（今日）') && hub.includes('&lt;b&gt;亜鉛&lt;/b&gt;') && !hub.includes('<b>亜鉛</b>') &&
+      !hub.includes('古いサプリ') &&
+      (hub.match(/hubSuppHistCopyDay/g) || []).length === 3 &&
+      (hub.match(/hubSuppHistCopyEntry/g) || []).length === 4;
+    W.hubSuppHistCopyEntry(iso(-1), 1);
+    ok = ok && supp.days[iso(0)].length === 2 && supp.days[iso(0)][1].items[0].name === '鉄' && supp.days[iso(0)][1].items[0].g === 2;
+    W.hubSuppHistCopyDay(iso(-2));
+    ok = ok && supp.days[iso(0)].length === 3 && supp.days[iso(0)][2].items[0].name === 'ビタミンD';
+    T.restore(keep); W.renderHub();
     return ok;
   });
   /* 共有カード（v386）：入口はプロフィールだけ。今日／今週／今月／累計をダイアログで選び、

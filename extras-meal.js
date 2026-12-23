@@ -3,9 +3,9 @@
    全ファイルで同じ全体スコープを共有するので、新しい宣言名は既存とぶつからないかgrepで確認すること。 */
 /* ===== 入力ハブ（トップの下タブ「入力」から開く全画面：体重・睡眠・疲労感の入力＋食事/サプリのプリセット記録と履歴） ===== */
 let hubEl = null;
-function removeHubPage() { if (!hubEl) return; hubEl.hidden = true; hubEl = null; hubAcc = { meal: false, supp: false }; hubMealHistOpen = ''; hubMealEntOpen = -1; hubPAcc = { m: -1, s: -1 }; hubRecipeOpen = -1; hubRecipeGram = ''; } /* レイヤー掃除・復元ガードからの呼び出し用に残す（hubEl は常時 null で無動作） */
+function removeHubPage() { if (!hubEl) return; hubEl.hidden = true; hubEl = null; hubSuppHistOpen = ''; hubMealHistOpen = ''; hubMealEntOpen = -1; hubPAcc = { m: -1, s: -1 }; hubRecipeOpen = -1; hubRecipeGram = ''; } /* レイヤー掃除・復元ガードからの呼び出し用に残す（hubEl は常時 null で無動作） */
 let sleepDate = null;            /* 睡眠フォームの日付（開くたび今日） */
-let hubAcc = { meal: false, supp: false }; /* サプリ履歴アコーディオンの開閉（ページを離れたら閉じる） */
+let hubSuppHistOpen = ''; /* サプリ履歴で開いている日（''＝全部閉じている。v463） */
 let hubMealHistOpen = ''; /* 食事履歴で開いている日（''＝全部閉じている。v409） */
 let hubMealEntOpen = -1; /* 開いている日の中で開いている枠番号（-1＝なし。v409） */
 let hubPAcc = { m: -1, s: -1 }; /* セットの中身アコーディオン（見るだけ。ページを離れたら閉じる） */
@@ -276,42 +276,76 @@ function hubMealHistoryHtml() {
       '<div class="hub-histbd' + (open ? ' show' : '') + '" id="hubMealHistBd' + hubMealHistId(d) + '">' + body + '</div></div>';
   }).join('');
 }
+/* サプリ履歴（v463）：食事履歴に揃えて今日＋過去3日・記録のある日だけ。
+   過去の日・枠は「記録」で今日の末尾へ追加コピー（上書きしない。食事と同じ上限30枠） */
+function hubSuppHistId(d) { return d.replace(/-/g, ''); }
+function hubSuppHistCopy(d, ei) {
+  const t = dstr(new Date());
+  if (!isRealDate(d) || d >= t) return;
+  const src = suppEntriesOn(d).filter((e, i) => ei === undefined || i === ei);
+  if (!src.length) return;
+  if (suppEntriesOn(t).length + src.length > 30) { window.alert('今日の記録が多いため、コピーできません'); return; }
+  const copies = src.map(e => JSON.parse(JSON.stringify(e)));
+  if (suppMut(() => { if (!suppStore.days[t]) suppStore.days[t] = []; copies.forEach(c => suppStore.days[t].push(c)); })) {
+    window.alert('記録した'); renderHub();
+  }
+}
+window.hubSuppHistCopyDay = function (d) { hubSuppHistCopy(d); };
+window.hubSuppHistCopyEntry = function (d, ei) { hubSuppHistCopy(d, ei); };
+/* 日行タップでも開閉：ボタン類（記録・シェブロン）のタップは元の動作だけにする */
+window.hubSuppHistRowTap = function (e, d) { if (e.target.closest('button')) return; hubSuppHistToggleDay(d); };
+window.hubSuppHistToggleDay = function (d) {
+  const cur = hubSuppHistOpen;
+  if (cur && cur !== d) {
+    const ob = document.getElementById('hubSuppHistBd' + hubSuppHistId(cur)), oi = document.getElementById('hubSuppHistIc' + hubSuppHistId(cur));
+    if (ob) ob.classList.remove('show');
+    if (oi) oi.classList.remove('is-open');
+  }
+  hubSuppHistOpen = cur === d ? '' : d;
+  const bd = document.getElementById('hubSuppHistBd' + hubSuppHistId(d)), ic = document.getElementById('hubSuppHistIc' + hubSuppHistId(d));
+  if (bd) bd.classList.toggle('show', hubSuppHistOpen === d);
+  if (ic) ic.classList.toggle('is-open', hubSuppHistOpen === d);
+};
 function hubSuppHistoryHtml() {
   const t = dstr(new Date());
-  const entries = suppEntriesOn(t);
-  if (!entries.length) {
+  const dates = [0, -1, -2, -3].map(n => shiftDate(t, n)).filter(d => suppEntriesOn(d).length); /* 今日＋過去3日、記録のある日だけ（v463） */
+  if (!dates.length) {
     const ever = Object.keys(suppStore.days || {}).some(d => (suppStore.days[d] || []).length);
     return ever ? '<div class="ml-empty">今日はまだ記録がない</div>'
       : '<div class="ml-empty">今日のサプリはまだ記録がありません。上のサプリセットの『記録』か、サプリページから記録できます。</div>'; /* 初回案内（v407） */
   }
-  const names = [];
-  entries.forEach(e => e.items.forEach(it => names.push(it.name)));
-  const label = names.slice(0, 3).join('、') + (names.length > 3 ? '、他' + (names.length - 3) + '件' : '');
-  const body = entries.map((e, i) =>
-    '<div class="hub-ent"><span class="ml-no">' + (i + 1) + '</span>' +
-    '<span class="hist-vol">' + escapeHtml(e.items.map(it => it.name).join('、')) + '</span></div>').join('');
-  return '<div class="hub-hist"><button type="button" class="hist-row hub-histhd" onclick="hubHistToggle(\'supp\')">' +
-    '<span class="hist-date">' + formatDate(t) + '</span>' +
-    '<span class="hist-vol">' + escapeHtml(label) + '</span>' +
-    '<span class="ex-toggle-icon hub-chev' + (hubAcc.supp ? ' is-open' : '') + '" id="hubSuppHistIc"></span></button>' +
-    '<div class="hub-histbd' + (hubAcc.supp ? ' show' : '') + '" id="hubSuppHistBd">' + body + '</div></div>';
+  const head = suppEntriesOn(t).length ? '' : '<div class="ml-empty">今日はまだ記録がない</div>';
+  return head + dates.map(d => {
+    const entries = suppEntriesOn(d);
+    const names = [];
+    entries.forEach(e => e.items.forEach(it => names.push(it.name)));
+    const label = names.slice(0, 3).join('、') + (names.length > 3 ? '、他' + (names.length - 3) + '件' : '');
+    const open = hubSuppHistOpen === d;
+    const body = entries.map((e, i) =>
+      '<div class="hub-ent"><span class="ml-no">' + (i + 1) + '</span>' +
+      '<span class="hist-vol">' + escapeHtml(e.items.map(it => it.name).join('、')) + '</span>' +
+      (d < t ? '<span class="hub-entbtns"><button type="button" class="ex-edit" onclick="hubSuppHistCopyEntry(\'' + d + '\',' + i + ')">記録</button></span>' : '') +
+      '</div>').join('');
+    return '<div class="hub-hist"><div class="hist-row hub-histhd" onclick="hubSuppHistRowTap(event,\'' + d + '\')">' +
+      '<span class="hist-date">' + formatDate(d) + (d === t ? '（今日）' : '') + '</span>' +
+      '<span class="hist-vol">' + escapeHtml(label) + '</span>' +
+      '<span class="hub-entbtns">' +
+      (d < t ? '<button type="button" class="ex-edit" onclick="hubSuppHistCopyDay(\'' + d + '\')">記録</button>' : '') +
+      '<button type="button" class="ml-chevbtn" onclick="hubSuppHistToggleDay(\'' + d + '\')" aria-label="この日の記録を開く"><span class="ex-toggle-icon hub-chev' + (open ? ' is-open' : '') + '" id="hubSuppHistIc' + hubSuppHistId(d) + '"></span></button></span></div>' +
+      '<div class="hub-histbd' + (open ? ' show' : '') + '" id="hubSuppHistBd' + hubSuppHistId(d) + '">' + body + '</div></div>';
+  }).join('');
 }
-window.hubHistToggle = function (kind) { /* サプリ履歴専用（食事は hubMealHistToggleDay。v409） */
-  hubAcc[kind] = !hubAcc[kind];
-  const bd = document.getElementById('hubSuppHistBd');
-  const ic = document.getElementById('hubSuppHistIc');
-  if (bd) bd.classList.toggle('show', hubAcc[kind]);
-  if (ic) ic.classList.toggle('is-open', hubAcc[kind]);
-};
 function renderHub() {
   const el = document.getElementById('hubBody');
   if (!el) return;
   el.innerHTML =
     '<div class="hub-sec"><div class="hub-h">体重入力</div>' + weightFormHtml() + '</div>' +
     '<div class="hub-sec"><div class="hub-h">睡眠入力</div>' + sleepFormHtml() + fatigueHtml() + '</div>' +
-    '<div class="hub-sec"><div class="hub-h">食事セット一覧</div>' + hubMealPresetsHtml() + hubMealHistoryHtml() + '</div>' +
+    '<div class="hub-sec"><div class="hub-h">食事セット一覧</div>' + hubMealPresetsHtml() + '</div>' +
     '<div class="hub-sec"><div class="hub-h">Myレシピ一覧</div>' + hubRecipesHtml() + '</div>' +
-    '<div class="hub-sec"><div class="hub-h">サプリセット一覧</div>' + hubSuppPresetsHtml() + hubSuppHistoryHtml() + '</div>';
+    '<div class="hub-sec"><div class="hub-h">食事履歴</div>' + hubMealHistoryHtml() + '</div>' +
+    '<div class="hub-sec"><div class="hub-h">サプリセット一覧</div>' + hubSuppPresetsHtml() + '</div>' +
+    '<div class="hub-sec"><div class="hub-h">サプリ履歴</div>' + hubSuppHistoryHtml() + '</div>';
 }
 window.enterMealMode = function (tab, d0) {
   homeOpen = null; /* 食事モードへ入ったらホームの種目アコーディオンも閉じる（v413） */
@@ -327,7 +361,7 @@ window.enterMealMode = function (tab, d0) {
 };
 function exitMealMode() {
   mealResetMode(); suppResetMode();
-  hubAcc = { meal: false, supp: false }; hubMealHistOpen = ''; hubMealEntOpen = -1; hubPAcc = { m: -1, s: -1 }; hubRecipeOpen = -1; hubRecipeGram = ''; /* 食事モードを出たらホームの一覧アコーディオンも閉じる（v328） */
+  hubSuppHistOpen = ''; hubMealHistOpen = ''; hubMealEntOpen = -1; hubPAcc = { m: -1, s: -1 }; hubRecipeOpen = -1; hubRecipeGram = ''; /* 食事モードを出たらホームの一覧アコーディオンも閉じる（v328） */
   stockOpen = false; stockEdit = -1; /* 食事モードを出たら残量チェッカーを閉じる */
   if (!mealMode) return;
   mealMode = false;
