@@ -71,22 +71,22 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v464';
+const APP_VER = 'v465';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 23790, hash: '7c29763c9469' },
   { name: 'app-core.js', size: 116936, hash: '2c3ce6358f5a' },
   { name: 'foods-data.js', size: 121427, hash: '762441530e01' },
-  { name: 'extras-common.js', size: 49317, hash: '94dccf18dc3d' },
+  { name: 'extras-common.js', size: 49654, hash: '455587a102d4' },
   { name: 'extras-analysis.js', size: 252431, hash: 'b5481533bb51' },
   { name: 'extras-top.js', size: 66646, hash: 'ec0b425d1e1a' },
-  { name: 'extras-meal.js', size: 147626, hash: 'e9c0c45ecf08' },
+  { name: 'extras-meal.js', size: 147983, hash: '8db9bd9a8e65' },
   { name: 'extras-training.js', size: 68388, hash: 'bdb5b9254f49' },
   { name: 'extras-home.js', size: 75807, hash: '1993761405e4' },
   { name: 'extras-body.js', size: 66560, hash: 'f7e57e078931' },
-  { name: 'extras-tail.js', size: 56314, hash: '712147300f78' },
+  { name: 'extras-tail.js', size: 58608, hash: '3ada6d95d28e' },
   { name: 'theme.css', size: 232777, hash: 'ddaf7b4ab385' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 8018, hash: '2b238e203b19' }
+  { name: 'sw.js', size: 8018, hash: '99065b1b0d45' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -4322,6 +4322,34 @@ async function main() {
     setIn('mealName', 'オイコス改'); /* 名前の手直しで外れる */
     item = T.mealReadFormItem().item;
     ok = ok && !T.mfSelState() && !('mf' in item);
+    T.swap({ ...fx, myFoodStore: [], mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
+    return ok;
+  });
+  test('公式辞書はPFCだけ直せる（kcal計算し直し・グラム比例・微量栄養素が残る・名前変更で外れる）', () => {
+    T.swap({ ...fx, myFoodStore: [], mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
+    W.enterMealMode('record'); T.mealDraftClear();
+    const doc = W.document;
+    const setIn = (id, v) => { const e = doc.getElementById(id); e.value = v; e.dispatchEvent(new W.Event('input', { bubbles: true })); };
+    const val = id => doc.getElementById(id).value;
+    setIn('mealName', 'さといも');
+    const head = doc.querySelector('#mealCand .mc-phead');
+    if (head) head.click();
+    const kids = Array.from(doc.querySelectorAll('#mealCand .mc-child'));
+    const boiled = kids.find(b => b.textContent.includes('茹'));
+    let ok = !!boiled;
+    if (boiled) boiled.click();
+    ok = ok && val('mealName') === 'さといも 茹' && val('mealG') === '100' &&
+      val('mealKcal') === '52' && val('mealP') === '1.5' && val('mealC') === '13.4';
+    setIn('mealC', '16'); /* 袋の表示に寄せる。kcalはPFCから計算し直す */
+    ok = ok && val('mealKcal') === '71';
+    setIn('mealG', '150'); /* 直したPFCもkcalも比例する */
+    ok = ok && val('mealP') === '2.3' && val('mealC') === '24' && val('mealKcal') === '106';
+    let item = T.mealReadFormItem().item;
+    ok = ok && item.c === 24 && Array.isArray(item.mi) && item.mi.length === 10 &&
+      item.mi[7] === 840 && item.mi[9] === 3.6; /* カリウム560・食物繊維2.4の150g分 */
+    setIn('mealName', '冷凍サトイモ'); /* 名前を変えたら外れる */
+    item = T.mealReadFormItem().item;
+    ok = ok && !('mi' in item);
     T.swap({ ...fx, myFoodStore: [], mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
     return ok;
   });

@@ -573,7 +573,7 @@ step(() => { try { if (localStorage.getItem('iron_test_guard') && sessionStorage
 
 /* ================= 食品候補（food試作の検索を食事フォームへ、2026-12-07） =================
    ・食品名を打つと候補を出すだけの補助。選ばなければ手入力が従来通り使える（手入力は無改造）
-   ・候補タップで食品名とPFC（グラム換算）が既存の欄に入る。グラム変更で再換算、PFCを手直しすると連動は切れる
+   ・候補タップで食品名とPFC（グラム換算）が既存の欄に入る。グラム変更で再換算。公式辞書はPFCだけ手直しできて微量栄養素のつながりが残り（v465）、名前を変えると外れる
    ・データは foods-data.js（window.PPLFoodData、成分表から整理した524件）
    ・v393：辞書候補の上に過去の食事記録の候補（履歴）を出す。選ぶと記録時の値がそのまま入る（連動なし）。
      右の赤い✕で候補からだけ外せる（記録は消えない。除外は mealStore.candHidden に組み合わせキーと
@@ -588,7 +588,7 @@ function mcGroups(){
   if (!D) return [];
   return D.groups.map(g => ({
     name: g.n, disp: g.d, fishGroup: !!g.fg,
-    kids: g.ks.map(k => ({ name: k.tn, dispName: k.fn, state: k.st || null, label: k.lb || null, wide: !!k.w, ord: k.ord, kcal: k.kcal, p: k.p, f: k.f, c: k.c, custom: !!k.cu }))
+    kids: g.ks.map(k => ({ name: k.tn, dispName: k.fn, state: k.st || null, label: k.lb || null, wide: !!k.w, ord: k.ord, kcal: k.kcal, p: k.p, f: k.f, c: k.c, mi: Array.isArray(k.mi) ? k.mi.slice() : null, custom: !!k.cu }))
   }));
 }
 function mcSearch(q){
@@ -608,7 +608,7 @@ function mcSearch(q){
   }
   return out;
 }
-let mcSel = null;    /* 選択中の食品 {fn, kcal, p, f, c}（100gあたり） */
+let mcSel = null;    /* 選択中の公式辞書食品 {fn, kcal, p, f, c, mi, gram, edited}（kcal・PFC・miは100gあたり。PFCを手直ししたら直した値を100gあたりに直して持ち、kcalもPFCから計算し直す。名前を変えたら外れる。v465） */
 let mcLinked = false;
 function mealCandReset(){
   mcSel = null; mcLinked = false; mfSel = null; /* My辞書の連動も消す（v448） */
@@ -835,17 +835,44 @@ function mcFill(){
   const gEl = document.getElementById('mealG');
   const gv = gEl ? parseFloat(gEl.value) : NaN;
   const gram = isFinite(gv) && gv > 0 ? gv : 100;
-  const r1 = v => (Math.round(v * gram / 10) / 10).toString();
+  mcSel.gram = gram; /* 表示中のPFCが何グラム分か（手直しの換算基準） */
+  const r1 = v => v === null ? '' : (Math.round(v * gram / 10) / 10).toString();
   const set = (id, v) => { const e = document.getElementById(id); if (e) e.value = v; };
   set('mealP', r1(mcSel.p)); set('mealF', r1(mcSel.f)); set('mealC', r1(mcSel.c));
-  /* kcal欄にも辞書kcalのグラム換算値を自動値として入れる（手入力の印は消す。v381） */
+  /* kcal欄にもグラム換算値を自動値として入れる（手入力の印は消す。v381。PFC手直し後はPFC計算値） */
   const kEl = document.getElementById('mealKcal');
-  if (kEl) { kEl.value = String(Math.round(mcSel.kcal * gram / 100)); kEl.dataset.manual = ''; }
+  if (kEl) { kEl.value = mcSel.kcal === null ? '' : String(Math.round(mcSel.kcal * gram / 100)); kEl.dataset.manual = ''; }
 }
+/* PFC手直し（v465）：つながりは残し、直した値を今のグラム分として100gあたりに直して持つ。
+   kcalはPFCから計算し直す。PFCに空欄・不正値があればその分は不明（null）にしてkcalも空にする */
+function mcPfcEdit(){
+  if (!mcSel) return;
+  const gEl = document.getElementById('mealG');
+  const gv = gEl ? parseFloat(gEl.value) : NaN;
+  const gram = isFinite(gv) && gv > 0 ? gv : (mcSel.gram > 0 ? mcSel.gram : 100);
+  const per100 = id => {
+    const e = document.getElementById(id);
+    const v = e && e.value !== '' ? parseFloat(e.value) : NaN;
+    return isFinite(v) && v >= 0 ? v * 100 / gram : null;
+  };
+  mcSel.p = per100('mealP'); mcSel.f = per100('mealF'); mcSel.c = per100('mealC');
+  mcSel.edited = true; mcSel.gram = gram;
+  mcSel.kcal = (mcSel.p !== null && mcSel.f !== null && mcSel.c !== null)
+    ? mcSel.p * 4 + mcSel.f * 9 + mcSel.c * 4 : null;
+  const kEl = document.getElementById('mealKcal');
+  if (kEl) { kEl.value = mcSel.kcal === null ? '' : String(Math.round(mcSel.kcal * gram / 100)); kEl.dataset.manual = ''; }
+}
+/* 記録する品目に付ける微量栄養素（v465）：公式辞書を選んだまま名前が同じで、グラムとPFCがそろっている時だけ。
+   辞書の100gあたりの値を食べるグラムに換算する。extras-meal.js の mealReadFormItem から呼ぶ */
+window.mcMiForItem = function (name, gram, pfcAll) {
+  if (!mcSel || name !== mcSel.fn || !pfcAll || !(gram > 0)) return null;
+  if (!Array.isArray(mcSel.mi) || mcSel.mi.length !== 10) return null;
+  return mcSel.mi.map(v => Math.round(v * gram / 100 * 10000) / 10000);
+};
 function mcSelect(k){
   const nameEl = document.getElementById('mealName');
   const gEl = document.getElementById('mealG');
-  mcSel = { fn: k.dispName, kcal: k.kcal, p: k.p, f: k.f, c: k.c };
+  mcSel = { fn: k.dispName, kcal: k.kcal, p: k.p, f: k.f, c: k.c, mi: Array.isArray(k.mi) ? k.mi.slice() : null, gram: 100, edited: false };
   mcLinked = true; mfSel = null; /* My辞書の連動とは排他 */
   if (nameEl) nameEl.value = k.dispName;
   if (gEl && !gEl.value) gEl.value = '100';
@@ -867,11 +894,11 @@ document.addEventListener('input', e => {
     if (mfSel && mfSel.unit === 'per100' && t.value !== '') mcMyFoodFill(); /* 100gあたりだけ比例。1回分は成分固定、グラム空でも連動は残す */
   } else if (t.id === 'mealKcal'){
     t.dataset.manual = '1'; /* 手入力kcalの印（上書き確認はこの時だけ出す） */
-    if (mcLinked) mcLinked = false; /* kcalを手直ししたら連動を切る */
+    mcSel = null; mcLinked = false; /* kcalを手直ししたら公式辞書の連動もつながりも切る（v465。PFCだけ直せる） */
     mfSel = null; /* kcalを手直ししたら辞書とのつながりも外す（v448） */
   } else if (t.id === 'mealP' || t.id === 'mealF' || t.id === 'mealC'){
-    if (mcLinked) mcLinked = false; /* PFCを手直ししたら連動を切る（手で入れた値を守る） */
-    mfSel = null; /* PFCを手直ししたら辞書とのつながりも外す（v448） */
+    if (mcSel) mcPfcEdit(); /* 公式辞書はPFCだけ直せてつながりが残る（v465。グラム比例も続く） */
+    mfSel = null; /* My辞書はPFCを手直ししたらつながりが外れる（v448） */
   }
 });
 (function mcStyle(){

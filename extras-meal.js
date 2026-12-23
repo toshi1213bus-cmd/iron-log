@@ -557,8 +557,9 @@ window.mealItemEditApply = async function () {
     const orig = mealItemEdit.orig;
     const item = Object.assign({}, orig, r.item);
     if (item.g === orig.g && orig.label) item.label = orig.label; /* 量が同じなら元の量表示を保つ */
-    /* 微量栄養素は名前とグラムが同じ時だけ引き継ぐ（変わったら古い値が嘘になるため落とす） */
-    if ((orig.mi || orig.miPartial) && (item.name !== orig.name || item.g !== orig.g)) {
+    /* 微量栄養素は名前とグラムが同じ時だけ引き継ぐ（変わったら古い値が嘘になるため落とす。
+       公式辞書を選び直して新しい値が付いている時はそちらを残す。v465） */
+    if ((orig.mi || orig.miPartial) && !r.item.mi && (item.name !== orig.name || item.g !== orig.g)) {
       delete item.mi; delete item.miPartial;
     }
     /* 辞書由来の品目は、名前・グラム・kcal・PFCのどれかが変わったらつながりを外す（v448。
@@ -1500,6 +1501,9 @@ function mealReadFormItem() {
   const base = { name: name.slice(0, 60), p: pv, f: fv, c: cv, g: g, label: g > 0 ? g + 'g' : '' };
   /* My辞書候補から選んで手直ししていない品目にだけ由来を付ける（v448。二重の守りで名前一致も見る） */
   if (mfSel && name === mfSel.name) base.mf = mfSel.id;
+  /* 公式辞書から選んだ品目には微量栄養素を付ける（v465。PFC手直し後も名前が同じなら残る） */
+  const mcMi = window.mcMiForItem ? window.mcMiForItem(name, g, pfcAll) : null;
+  if (mcMi) base.mi = mcMi;
   if (kStr === '') {
     if (!pfcAll) return { error: 'kcal' };
     return { item: Object.assign({ kcal: Math.round((pv * 4 + fv * 9 + cv * 4) * 10) / 10 }, base) };
