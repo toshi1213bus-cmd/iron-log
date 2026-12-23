@@ -593,7 +593,7 @@ function viewNoteHtml() {
   return '<div class="hm-sub" style="padding:8px 16px 0">' + viewDef().name + ' を表示しています。記録は ' + splitDef().name + ' で行います。</div>';
 }
 /* 回し方の並びに出す部位ごとの表示名（定義の daysLine と同じ表記。組み立てた並びが daysLine と一致することを診断で検証する） */
-const DAY_LINE_LABEL = { PUSH: 'PUSH', PULL: 'PULL', LEGS: 'LEGS', OTHER: 'Other', UPPER: 'Upper', LOWER: 'Lower', FULL: 'Full Body', CHEST: 'Chest', BACK: 'Back', LEG: 'Legs', SHOULDER: 'Shoulder & Arms' };
+const DAY_LINE_LABEL = { PUSH: 'PUSH', PULL: 'PULL', LEGS: 'LEGS', OTHER: 'Other', PPL_OTHER: 'Other', UL_OTHER: 'Other', FB_OTHER: 'Other', BRO_OTHER: 'Other', UPPER: 'Upper', LOWER: 'Lower', FULL: 'Full Body', CHEST: 'Chest', BACK: 'Back', LEG: 'Legs', SHOULDER: 'Shoulder & Arms' };
 function daysLineOf(def) { return def.days.map(t => DAY_LINE_LABEL[t] || t).join(' → '); }
 /* トップの「現在の分割」カード：「今日の部位」と同じ体裁（枠の上辺の見出し＋大きい分割名＋注記）。
    カード全体のタップで選択ダイアログを開き、見る分割だけを切り替える（使う分割・保存には効かない） */
@@ -678,7 +678,7 @@ async function confirmUseSplit(id) {
 }
 /* 使う分割の変更を保存する（選んだ分割の anchor は今日。元の分割の anchor はそのまま残す）。
    今日の部位も新しい分割の初日へ付け替える：付け替えないと、変更前に今日へ付いていた部位
-   （どの分割にもある OTHER など）や今日の記録の部位が初日より優先されてしまうため。
+   （前の分割の部位など）や今日の記録の部位が初日より優先されてしまうため。
    今日すでに記録があっても記録自体は消さず、部位の付け替えだけを行う。
    分割と今日の部位は transact でまとめて保存し、失敗したら両方とも元に戻す */
 function applyUseSplit(id) {
@@ -696,17 +696,17 @@ function todayType(noOverride) {
   const today = dstr(new Date());
   if (!noOverride && override && override.day === today) return override.type; /* ホームの閲覧切替（homeType）はトップの「今日の部位」には効かせない */
   const days = dayList();
-  if (days.includes(today)) return pplOf(today);
+  if (days.includes(today)) return typeForSplit(pplOf(today), splitId);
   const def = splitDef();
   /* 今日の部位を先に決めた場合（トップの矢印・日シートの先行指定）：今日のラベルが先行登録されていて、
      使う分割の並びに含まれていればそれを今日の部位とする。並びに無いラベル（別分割の時代のもの等）は無視する。
      記録しなければ翌日以降の導出には効かない（導出は記録した日だけを見るため） */
-  if (def.days.includes(dayPplMap[today])) return dayPplMap[today];
+  if (def.days.includes(typeForSplit(dayPplMap[today], splitId))) return typeForSplit(dayPplMap[today], splitId);
   /* anchor（分割が有効になった日）があるときは、それ以降の記録日だけから導出する。anchor 以降に記録が無ければ分割の初日。
      anchor が無い（従来の利用者）は従来どおり全記録日から導出する */
-  const last = days.filter(d => d < today && (!splitAnchor || d >= splitAnchor)).pop();
+  const last = days.filter(d => d < today && (!splitAnchor || d >= splitAnchor) && def.days.includes(typeForSplit(pplOf(d), splitId))).pop();
   if (!last) return def.days[0];
-  const i = def.days.indexOf(pplOf(last));
+  const i = def.days.indexOf(typeForSplit(pplOf(last), splitId));
   return i >= 0 ? def.days[(i + 1) % def.days.length] : def.days[0];
 }
 window.todayType = todayType; /* index.html の saveWorkout が、保存前に今日の部位を決めるのに使う */
@@ -717,11 +717,11 @@ function todayTypeForView(id) {
   const def = SPLITS[id] || SPLITS.PPL;
   const today = dstr(new Date());
   const days = dayList();
-  if (days.includes(today) && def.days.includes(pplOf(today))) return pplOf(today);
+  if (days.includes(today) && def.days.includes(typeForSplit(pplOf(today), id))) return typeForSplit(pplOf(today), id);
   const anchor = splitAnchors[id] || null;
-  const last = days.filter(d => d < today && (!anchor || d >= anchor) && def.days.includes(pplOf(d))).pop();
+  const last = days.filter(d => d < today && (!anchor || d >= anchor) && def.days.includes(typeForSplit(pplOf(d), id))).pop();
   if (!last) return def.days[0];
-  return def.days[(def.days.indexOf(pplOf(last)) + 1) % def.days.length];
+  return def.days[(def.days.indexOf(typeForSplit(pplOf(last), id)) + 1) % def.days.length];
 }
 /* トップの矢印で今日の部位を切り替える（dir は -1＝前の部位／+1＝次の部位。回し方の並びの中で一周する）。
    選んだ部位は今日のラベルとして先行登録するだけ（新しい保存キーは作らない）。記録すればそのまま確定し、
@@ -766,12 +766,14 @@ function cleanList(a) {
 }
 /* メニューの保持は全語彙が対象：選んでいない分割の日のメニューも保存データから落とさない。
    ホームの表示は見る＝使うの間は TYPES（使う分割）、見るモードでは viewDef()（見ている分割）の走査。設定の一覧と編集も viewDef()（normMenu/normTpl/syncMenuFromTpl/tplFromMenu/buildFromHistory だけが保持側） */
-/* メニューの保存キー：「その他（OTHER）」だけは分割ごとに分けて持つ（各分割は1から種目を入れる）。
-   PPL 用は 'OTHER'、それ以外の分割は 'OTHER_' + 分割ID（OTHER_UL／OTHER_FB／OTHER_BRO）という別キーで持ち、共有しない。
-   キーの集合は SPLIT_IDS から導出するので、将来分割を足してもこの箇所は無変更で済む。
-   記録側の OTHER（日のラベル・履歴・集計）は従来どおり1種類のままで、分けるのはメニューだけ */
-const MENU_KEYS = PPL_TYPES.concat(SPLIT_IDS.filter(id => id !== 'PPL').map(id => 'OTHER_' + id));
-function menuKey(split, t) { return t === 'OTHER' && split !== 'PPL' ? 'OTHER_' + split : t; }
+/* メニューの保存キーは従来のまま変えない（v460で記録側の Other 名を分けても、メニューを移さない）。
+   PPL 用は 'OTHER'、それ以外の分割は 'OTHER_' + 分割ID（OTHER_UL／OTHER_FB／OTHER_BRO）という別キーで持ち、共有しない */
+const MENU_KEYS = ['PUSH', 'PULL', 'LEGS', 'OTHER', 'UPPER', 'LOWER', 'FULL', 'CHEST', 'BACK', 'LEG', 'SHOULDER'].concat(SPLIT_IDS.filter(id => id !== 'PPL').map(id => 'OTHER_' + id));
+function menuKey(split, t) {
+  const os = splitOfOtherType(t);
+  if (os) return os === 'PPL' ? 'OTHER' : 'OTHER_' + os;
+  return t === 'OTHER' && split !== 'PPL' ? 'OTHER_' + split : t;
+}
 function normMenu(m) {
   const out = {};
   MENU_KEYS.forEach(t => {
@@ -813,9 +815,9 @@ function tplFromMenu(base) {
 }
 function buildFromHistory() {
   const m = normMenu(null), days = dayList();
-  PPL_TYPES.forEach(t => {
-    const d = days.filter(x => pplOf(x) === t).pop();
-    if (d) workouts.filter(w => w.dateStr === d).forEach(w => { const n = w.name.trim(); if (!m[t].on.includes(n)) m[t].on.push(n); });
+  MENU_KEYS.forEach(k => {
+    const d = days.filter(x => menuKey(splitOfOtherType(pplOf(x)) || 'PPL', pplOf(x)) === k).pop();
+    if (d) workouts.filter(w => w.dateStr === d).forEach(w => { const n = w.name.trim(); if (!m[k].on.includes(n)) m[k].on.push(n); });
   });
   return m;
 }

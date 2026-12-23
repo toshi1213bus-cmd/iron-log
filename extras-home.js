@@ -189,14 +189,14 @@ function recCandidates(splitId, type, names) {
   const def = SPLITS[splitId] || viewDef();
   const grp = def.musGroups.find(g => g[0] === type);
   let ids = grp ? grp[1] : null;
-  if (!ids) { /* OTHER の null は残りの部位全部 */
+  if (!ids) { /* Other の null は残りの部位全部 */
     const used = new Set();
     def.musGroups.forEach(g => { if (g[1]) g[1].forEach(id => used.add(id)); });
     ids = MUSCLE_IDS.filter(id => !used.has(id));
   }
   return names.filter(n => {
     const mp = muscleData[n];
-    if (!mp || !Object.keys(mp).length) return type === 'OTHER';
+    if (!mp || !Object.keys(mp).length) return isOtherType(type);
     return Object.keys(mp).some(id => mp[id] >= 0.7 && ids.includes(id));
   });
 }
@@ -499,7 +499,7 @@ function renderCalendar() {
 }
 
 /* ===== 日付タップ：ボトムシート
-   上＝日付＋PUSH/PULL/LEGS/OTHER、中＝トレ種目アコーディオン、下＝有酸素、最下部＝追加ボタン（未来日なし）
+   上＝日付＋部位、中＝トレ種目アコーディオン、下＝有酸素、最下部＝追加ボタン（未来日なし）
    閉じる：背景タップ／✕／ブラウザの戻る ===== */
 let sheetEl = null, sheetDate = null;
 function sheetHtml(d) {
@@ -878,8 +878,8 @@ function renameInMenu(oldName, newName) {
   ensureMenu();
   if (!tplData) return;
   /* 対象は使う分割の日（従来どおり）＋「その他」の全分割の保存キー。
-     OTHER は記録側では1種類なので、名前変更が一部のメニューにだけ残らないよう全分割へ効かせる */
-  TYPES.concat(SPLIT_IDS.filter(id => id !== 'PPL').map(id => 'OTHER_' + id)).forEach(t => {
+     名前変更が一部のメニューにだけ残らないよう、Other の全分割へ効かせる */
+  [...new Set(TYPES.map(t => menuKey(splitId, t)).concat(SPLIT_IDS.filter(id => id !== 'PPL').map(id => 'OTHER_' + id)))].forEach(t => {
     tplData[t].slots.forEach(s => {
       const mapped = { on: s.on.map(n => String(n).trim() === oldName ? newName : n), off: s.off.map(n => String(n).trim() === oldName ? newName : n) };
       const fixed = normMenu({ [t]: mapped })[t]; /* 重複の除去と on/off の競合解消は既存の正規化に任せる */

@@ -346,7 +346,7 @@ window.mealTab = function (tab, d0) {
    形は全分割で統一（v360）：円の中は部位名＋％、ステータス（○時間／回復済）は円の下。
    円が3個以下（Full Body・Upper-Lower）は中央寄せ（.rc-center）。4個・5個は両端合わせのまま */
 const REC_LABEL = { FULL: 'FULL', UPPER: 'Upper', LOWER: 'Lower', CHEST: 'Chest', BACK: 'Back', LEG: 'Legs', SHOULDER: 'Shoulder & Arms' };
-const recLabel = t => REC_LABEL[t] || t;
+const recLabel = t => isOtherType(t) ? 'Other' : (REC_LABEL[t] || t);
 /* 回復計算の共通化（v443）：トップの円と回復量詳細は同じ結果を読む（画面で数字が食い違わないため）。
    式は従来どおり：前回実施日の21:00起点、％＝min(100, floor(経過÷目安×100))、あと＝max(0, ceil(目安−経過))。
    記録が無い日は last/pct/remain/elapsed が null（「未実施」。従来の100%・回復済表示は廃止） */
@@ -355,7 +355,7 @@ function recoveryCalc() {
   return vd.days.map(t => {
     let last = null;
     workouts.forEach(w => {
-      if (pplOf(w.dateStr) === t && (!last || w.dateStr > last)) last = w.dateStr;
+      if (typeMatchesSplitDay(pplOf(w.dateStr), t, viewSplitId) && (!last || w.dateStr > last)) last = w.dateStr;
     });
     const recH = vd.recH[t];
     if (!last) return { type: t, last: null, pct: null, remain: null, elapsed: null, recH: recH, eta: null };
@@ -368,7 +368,7 @@ function recoveryCalc() {
 }
 function recoveryHtml() {
   const vd = viewDef();
-  const LB = { FULL: 'FULL', UPPER: 'Upper', LOWER: 'Lower', CHEST: 'Chest', BACK: 'Back', LEG: 'Legs' };
+  const LB = { FULL: 'FULL', UPPER: 'Upper', LOWER: 'Lower', CHEST: 'Chest', BACK: 'Back', LEG: 'Legs', PPL_OTHER: 'Other', UL_OTHER: 'Other', FB_OTHER: 'Other', BRO_OTHER: 'Other' };
   const C = 2 * Math.PI * 26; /* 円周（r=26） */
   const cells = recoveryCalc().map((r, i) => {
     const t = r.type, pct = r.pct;
@@ -419,7 +419,7 @@ const REC_ZONES = {
     ['calf', ['calves'], '<ellipse cx="156" cy="522" rx="30" ry="46"/><ellipse cx="244" cy="522" rx="30" ry="46"/>']
   ]
 };
-/* その日に属する筋肉ID。musGroups の null（OTHER）は「他の日に属さない残り全部」（FBでは0件） */
+/* その日に属する筋肉ID。musGroups の null（Other）は「他の日に属さない残り全部」（FBでは0件） */
 function recMusclesOf(type) {
   const vd = viewDef();
   const g = vd.musGroups.find(x => x[0] === type);
@@ -455,7 +455,7 @@ function recFaceHas(type, view) {
   const ms = recMusclesOf(type);
   return REC_ZONES[view].some(z => z[1].some(id => ms.includes(id)));
 }
-/* 選択した日の部位が現在の面に無く反対面にある時だけ面を切り替える（両面とも無い FB の OTHER は現状維持） */
+/* 選択した日の部位が現在の面に無く反対面にある時だけ面を切り替える（両面とも無い FB の Other は現状維持） */
 function recEnsureFace(type) {
   const other = recView === 'front' ? 'back' : 'front';
   if (!recFaceHas(type, recView) && recFaceHas(type, other)) recView = other;
@@ -474,7 +474,7 @@ function recDaysAgo(ds) {
 function recSubMuscles(r) {
   let names;
   if (r.last) {
-    names = workouts.filter(w => w.dateStr === r.last && pplOf(w.dateStr) === r.type).map(w => w.name.trim());
+    names = workouts.filter(w => w.dateStr === r.last && typeMatchesSplitDay(pplOf(w.dateStr), r.type, viewSplitId)).map(w => w.name.trim());
   } else {
     ensureMenu();
     const m = menuData && menuData[menuKey(viewSplitId, r.type)];

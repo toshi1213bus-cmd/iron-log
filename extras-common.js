@@ -225,8 +225,8 @@ function askChoice(msg, okLabel, altLabel) {
 
 /* 日タイプの表示名：内部キー SHOULDER は保存・集計の名前なので変えず、画面表示だけ Shoulder & Arms にする。
    横幅が足りない場所（大見出し・チップ・タブ・52px列・セット数の列）は & Arms を2行目に落とす */
-const dayLabel = t => t === 'SHOULDER' ? 'Shoulder & Arms' : t;
-const dayLabelBr = t => t === 'SHOULDER' ? 'Shoulder<br>& Arms' : t;
+const dayLabel = t => t === 'SHOULDER' ? 'Shoulder & Arms' : (isOtherType(t) ? 'Other' : t);
+const dayLabelBr = t => t === 'SHOULDER' ? 'Shoulder<br>& Arms' : (isOtherType(t) ? 'Other' : t);
 
 /* ===== 部位分類の選択モーダル（履歴・日付シート共通。ブラウザ標準の <select> は使わない）
    確認ダイアログ（#modal）と同じ黒×金。現在の部位は金文字＋チェック。タップで即反映して閉じる／キャンセル・背景タップで閉じる ===== */
@@ -236,21 +236,22 @@ window.pickPpl = function (d) {
   /* 選択肢は使う分割の日のみ（記録は使う分割が正）。ただし別の種類がすでに付いている日は、
      現在の種類も末尾に並べて表示を落とさない（タップしても現在と同じ種類なので保存は走らず、記録データは変えない） */
   const opts = splitDef().days.slice();
-  if (opts.indexOf(cur) < 0) opts.push(cur);
+  const curIsOther = isOtherType(cur);
+  if (opts.indexOf(cur) < 0 && !curIsOther) opts.push(cur); /* Other は表示が同じなので、使う分割の Other 1つに寄せる（過去分・他分割分を勝手に移さない） */
   const o = document.createElement('div');
   o.id = 'pplPicker';
   o.setAttribute('role', 'dialog');
   o.setAttribute('aria-modal', 'true');
   o.innerHTML = '<div class="modal-box"><p>部位を選択</p><div class="pk-list">' +
-    opts.map(t => '<button type="button" class="pk-opt' + (t === cur ? ' cur' : '') + '" data-v="' + t + '"' +
-      (t === cur ? ' aria-current="true"' : '') + '>' + dayLabel(t) + '</button>').join('') +
+    opts.map(t => { const isCur = t === cur || (curIsOther && isOtherType(t)); return '<button type="button" class="pk-opt' + (isCur ? ' cur' : '') + '" data-v="' + t + '"' +
+      (isCur ? ' aria-current="true"' : '') + '>' + dayLabel(t) + '</button>'; }).join('') +
     '</div><div class="modal-actions"><button type="button" data-v="">キャンセル</button></div></div>';
   o.addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b && e.target !== o) return;
     const v = b ? b.dataset.v : '';
     o.remove(); restoreModalFocus();
-    if (v && v !== cur) updateDayPpl(d, v); /* 変えたときだけ保存して再描画 */
+    if (v && v !== cur && !(curIsOther && isOtherType(v))) updateDayPpl(d, v); /* 変えたときだけ保存して再描画。Other同士では所属を移さない */
   });
   document.body.appendChild(o);
   focusModal(o, '.pk-opt.cur');

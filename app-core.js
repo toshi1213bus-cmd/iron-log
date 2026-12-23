@@ -16,7 +16,17 @@
 const ID_RE = /^[A-Za-z0-9._-]{1,40}$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 /* 日の種類の全語彙（分割ごとの日の種類はすべてここから使う。名前が PPL_TYPES なのは歴史的経緯で、PPL 専用ではない） */
-const PPL_TYPES = ['PUSH', 'PULL', 'LEGS', 'OTHER', 'UPPER', 'LOWER', 'FULL', 'CHEST', 'BACK', 'LEG', 'SHOULDER'];
+const PPL_TYPES = ['PUSH', 'PULL', 'LEGS', 'PPL_OTHER', 'UPPER', 'LOWER', 'UL_OTHER', 'FULL', 'FB_OTHER', 'CHEST', 'BACK', 'LEG', 'SHOULDER', 'BRO_OTHER', 'OTHER'];
+/* Other は表示名を全分割で Other にそろえ、記録側の名前だけ分割ごとに分ける（v460）。
+   OTHER は分割が分からない過去分として残し、全分割共通で扱う。新しく記録・指定する Other は分割付きの名前になる */
+const OTHER_TYPE_OF = { PPL: 'PPL_OTHER', UL: 'UL_OTHER', FB: 'FB_OTHER', BRO: 'BRO_OTHER' };
+const SPLIT_OF_OTHER_TYPE = { PPL_OTHER: 'PPL', UL_OTHER: 'UL', FB_OTHER: 'FB', BRO_OTHER: 'BRO' };
+const isOtherType = t => t === 'OTHER' || Object.prototype.hasOwnProperty.call(SPLIT_OF_OTHER_TYPE, t);
+const otherTypeForSplit = id => OTHER_TYPE_OF[id] || 'PPL_OTHER';
+const splitOfOtherType = t => SPLIT_OF_OTHER_TYPE[t] || null;
+const typeForSplit = (t, id) => t === 'OTHER' ? otherTypeForSplit(id) : t;
+/* その分割の日に数えるか。過去の共通 OTHER は、その分割の Other として数える */
+const typeMatchesSplitDay = (actual, expected, id) => actual === expected || (actual === 'OTHER' && expected === otherTypeForSplit(id));
 /* トレーニング分割法の定義（日の並び順・分析の対象にする日の列・表示名・並びの説明・部位説明文・回復目安・部位別ブロックの見出し）。
    分割の定義はここだけに置き、ローテーション・ホーム・分析はこの定義を読む。
    days は PPL_TYPES の語彙で書き、analysisDays は days の部分集合にする */
@@ -24,61 +34,61 @@ const SPLITS = {
   PPL: {
     name: 'PPL',
     gloss: '押す・引く・脚＋その他',
-    days: ['PUSH', 'PULL', 'LEGS', 'OTHER'],
+    days: ['PUSH', 'PULL', 'LEGS', 'PPL_OTHER'],
     analysisDays: ['PUSH', 'PULL', 'LEGS'],
     daysLine: 'PUSH → PULL → LEGS → Other',
-    sub: { PUSH: '胸・肩・三頭', PULL: '背中・二頭', LEGS: '脚', OTHER: 'その他' },
-    recH: { PUSH: 48, PULL: 60, LEGS: 72, OTHER: 36 },
+    sub: { PUSH: '胸・肩・三頭', PULL: '背中・二頭', LEGS: '脚', PPL_OTHER: 'その他' },
+    recH: { PUSH: 48, PULL: 60, LEGS: 72, PPL_OTHER: 36 },
     musGroups: [
       ['PUSH', ['chest', 'upperChest', 'deltFront', 'deltSide', 'triceps']],
       ['PULL', ['deltRear', 'lats', 'upperBack', 'erector', 'biceps', 'forearm']],
       ['LEGS', ['quads', 'hams', 'glutes', 'calves']],
-      ['OTHER', ['abs']]
+      ['PPL_OTHER', ['abs']]
     ]
   },
   UL: {
     name: 'Upper / Lower',
     gloss: '上半身・下半身＋その他',
-    days: ['UPPER', 'LOWER', 'OTHER'],
+    days: ['UPPER', 'LOWER', 'UL_OTHER'],
     analysisDays: ['UPPER', 'LOWER'],
     daysLine: 'Upper → Lower → Other',
-    sub: { UPPER: '胸・肩・背中・腕', LOWER: '脚・お尻', OTHER: 'その他' },
-    recH: { UPPER: 60, LOWER: 72, OTHER: 36 },
+    sub: { UPPER: '胸・肩・背中・腕', LOWER: '脚・お尻', UL_OTHER: 'その他' },
+    recH: { UPPER: 60, LOWER: 72, UL_OTHER: 36 },
     musGroups: [
       ['UPPER', ['chest', 'upperChest', 'deltFront', 'deltSide', 'triceps', 'deltRear', 'lats', 'upperBack', 'erector', 'biceps']],
       ['LOWER', ['quads', 'hams', 'glutes', 'calves']],
-      ['OTHER', null] /* null は「他の見出しに入らない残りの部位全部」。OTHER はなんでもいいカテゴリなので部位を固定しない（固定すると部位が部位別ブロックから消える） */
+      ['UL_OTHER', null] /* null は「他の見出しに入らない残りの部位全部」。Other はなんでもいいカテゴリなので部位を固定しない（固定すると部位が部位別ブロックから消える） */
     ]
   },
   FB: {
     name: 'Full Body',
     gloss: '全身＋その他',
-    days: ['FULL', 'OTHER'],
+    days: ['FULL', 'FB_OTHER'],
     analysisDays: ['FULL'],
     daysLine: 'Full Body → Other',
-    sub: { FULL: '全身', OTHER: 'その他' },
-    recH: { FULL: 72, OTHER: 36 },
+    sub: { FULL: '全身', FB_OTHER: 'その他' },
+    recH: { FULL: 72, FB_OTHER: 36 },
     labels: { FULL: 'FULL BODY' }, /* 大見出し（ホーム・トップの今日の部位）だけの表示名。無い分割・タイプはタイプ文字列そのまま */
     musGroups: [
       ['FULL', ['chest', 'upperChest', 'deltFront', 'deltSide', 'deltRear', 'triceps', 'lats', 'upperBack', 'erector', 'biceps', 'forearm', 'quads', 'hams', 'glutes', 'calves', 'abs']], /* 全16部位を MUSCLE_IDS の定義順に */
-      ['OTHER', null] /* null は「他の見出しに入らない残りの部位全部」。FB では FULL が全部位を含むため残りは0件になる（描画側で空の見出しは出さない） */
+      ['FB_OTHER', null] /* null は「他の見出しに入らない残りの部位全部」。FB では FULL が全部位を含むため残りは0件になる（描画側で空の見出しは出さない） */
     ]
   },
   BRO: {
     name: 'Bro Split',
     gloss: '胸・背中・脚・肩腕＋その他',
-    days: ['CHEST', 'BACK', 'LEG', 'SHOULDER', 'OTHER'],
+    days: ['CHEST', 'BACK', 'LEG', 'SHOULDER', 'BRO_OTHER'],
     analysisDays: ['CHEST', 'BACK', 'LEG', 'SHOULDER'],
     daysLine: 'Chest → Back → Legs → Shoulder & Arms → Other',
-    sub: { CHEST: '胸', BACK: '背中', LEG: '脚', SHOULDER: '肩・腕', OTHER: 'その他' },
-    recH: { CHEST: 72, BACK: 72, LEG: 72, SHOULDER: 60, OTHER: 36 },
+    sub: { CHEST: '胸', BACK: '背中', LEG: '脚', SHOULDER: '肩・腕', BRO_OTHER: 'その他' },
+    recH: { CHEST: 72, BACK: 72, LEG: 72, SHOULDER: 60, BRO_OTHER: 36 },
     labels: { LEG: 'LEGS' }, /* 脚メニューは PPL の LEGS と分けるため新タイプ LEG。大見出しだけ LEGS 表示（小ラベルは LEG） */
     musGroups: [
       ['CHEST', ['chest', 'upperChest']],
       ['BACK', ['lats', 'upperBack', 'erector']],
       ['LEG', ['quads', 'hams', 'glutes', 'calves']],
       ['SHOULDER', ['deltFront', 'deltSide', 'deltRear', 'triceps', 'biceps', 'forearm']],
-      ['OTHER', null] /* null は「他の見出しに入らない残りの部位全部」。BRO では腹筋がここに入る */
+      ['BRO_OTHER', null] /* null は「他の見出しに入らない残りの部位全部」。BRO では腹筋がここに入る */
     ]
   }
 };
@@ -1607,9 +1617,9 @@ async function deleteCardio(id) {
     });
   }
 }
-/* 履歴・日付シートの部位（PUSH/PULL/LEGS/OTHER）変更。失敗しても画面は保存結果（元の値）に揃える */
+/* 履歴・日付シートの部位変更。失敗しても画面は保存結果（元の値）に揃える */
 function updateDayPpl(dateStr, v) {
-  const val = (v && typeof v === 'object') ? v.value : v; /* 部位名（PUSH/PULL/LEGS/OTHER）。要素が渡されても value を使う */
+  const val = (v && typeof v === 'object') ? v.value : v; /* 部位の内部名。要素が渡されても value を使う */
   if (!PPL_TYPES.includes(val)) return;
   transact(['dayPpl'], () => { dayPplMap[dateStr] = val; });
   requestRender('w');
@@ -1655,9 +1665,9 @@ function renderPager(container, visible, total, step, onLess, onMore) {
 }
 
 /* 修行履歴の行表示：日付・分割名・部位名のみ。分割名は部位タイプから判定し、
-   OTHER だけはどの分割か記録に残っていないので選択中の分割名を出す */
-const HIST_PART_LABEL = { PUSH: 'Push', PULL: 'Pull', LEGS: 'Legs', UPPER: 'Upper', LOWER: 'Lower', FULL: 'Full', CHEST: 'Chest', BACK: 'Back', LEG: 'Leg', SHOULDER: 'Shoulder & Arms', OTHER: 'Other' };
-const HIST_SPLIT_OF = { PUSH: 'PPL', PULL: 'PPL', LEGS: 'PPL', UPPER: 'Upper / Lower', LOWER: 'Upper / Lower', FULL: 'Full Body', CHEST: 'Bro Split', BACK: 'Bro Split', LEG: 'Bro Split', SHOULDER: 'Bro Split' };
+   過去の共通 OTHER だけはどの分割か記録に残っていないので選択中の分割名を出す */
+const HIST_PART_LABEL = { PUSH: 'Push', PULL: 'Pull', LEGS: 'Legs', UPPER: 'Upper', LOWER: 'Lower', FULL: 'Full', CHEST: 'Chest', BACK: 'Back', LEG: 'Leg', SHOULDER: 'Shoulder & Arms', OTHER: 'Other', PPL_OTHER: 'Other', UL_OTHER: 'Other', FB_OTHER: 'Other', BRO_OTHER: 'Other' };
+const HIST_SPLIT_OF = { PUSH: 'PPL', PULL: 'PPL', LEGS: 'PPL', PPL_OTHER: 'PPL', UPPER: 'Upper / Lower', LOWER: 'Upper / Lower', UL_OTHER: 'Upper / Lower', FULL: 'Full Body', FB_OTHER: 'Full Body', CHEST: 'Bro Split', BACK: 'Bro Split', LEG: 'Bro Split', SHOULDER: 'Bro Split', BRO_OTHER: 'Bro Split' };
 const histSplitLabel = t => HIST_SPLIT_OF[t] || splitDef().name;
 function drawWorkoutList() {
   const wrapper = document.getElementById('workoutListWrapper');

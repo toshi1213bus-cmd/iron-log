@@ -16,14 +16,14 @@ function bdg(cur, prev, u) {
   const v = Math.round(cur - prev);
   return '<span class="an-bd ' + (v > 0 ? 'up' : v < 0 ? 'down' : 'same') + '">' + sgn(v, u) + '</span>';
 }
-/* 日付ごとの総負荷（OTHER の日も含む） */
+/* 日付ごとの総負荷（Other の日も含む） */
 function volByDay() {
   const m = {};
   workouts.forEach(w => { m[w.dateStr] = (m[w.dateStr] || 0) + w.setList.reduce((a, s) => a + s.weight * s.reps, 0); });
   return m;
 }
 /* 見る分割の「時代」：日タイプ単位のまとめ（trainIn 系と部位別セット数）は、その分割が有効になった日（anchor）以降の記録だけを数える。
-   OTHER のように両分割で共有の種類でも、別の分割の時代の記録はその分割のまとめに出さない。
+   過去の共通 OTHER も、別の分割の時代の記録はその分割のまとめに出さない。
    anchor がある分割は anchor 以降のみ。使う分割で anchor が無い場合は従来どおり全記録を数える。
    使っていない分割で anchor が無い場合は、その分割の時代はまだ始まっていないので記録は数えない。
    部位別の集計（muscleAgg 系）と推移グラフの系列（anWeekSeries／anSeries）は対象外で、従来どおり全期間ぶんを出す */
@@ -41,7 +41,8 @@ function trainIn(vol, test, types, all) {
   PPL_TYPES.forEach(t => { r.by[t] = { days: 0, vol: 0 }; });
   Object.keys(vol).forEach(d => {
     if (!test(d) || (!all && !inViewEra(d))) return;
-    const t = r.by[pplOf(d)] ? pplOf(d) : 'OTHER';
+    const mapped = all ? pplOf(d) : typeForSplit(pplOf(d), viewSplitId);
+    const t = r.by[mapped] ? mapped : 'OTHER';
     r.by[t].days++;
     r.by[t].vol += vol[d];
   });
@@ -236,7 +237,7 @@ function anSummaryHtml() {
 function anLowerHtml() {
   return partSetsHtml() + '<div id="musBlock">' + muscleBlockHtml() + '</div>';
 }
-/* 部位ごとのセット数（目安との比較つき。週間は目安10〜20／物差し25、月間は目安40〜80／物差し100：月間もゲージ＋ラベルを付けて統一。行を 部位名／セット数＋ラベル／ゲージ の3段に組み替え、ラベルはまとめの差分チップ（.an-bd）と同物に。負荷量は週間・月間とも出さない）。OTHERは目安の対象外なので出さない */
+/* 部位ごとのセット数（目安との比較つき。週間は目安10〜20／物差し25、月間は目安40〜80／物差し100：月間もゲージ＋ラベルを付けて統一。行を 部位名／セット数＋ラベル／ゲージ の3段に組み替え、ラベルはまとめの差分チップ（.an-bd）と同物に。負荷量は週間・月間とも出さない）。Otherは目安の対象外なので出さない */
 function partSetsHtml() {
   const r = anRanges(), wkMode = anPeriod !== 'month';
   const test = wkMode ? (d => d >= r.ws && d <= r.we) : (d => d.slice(0, 7) === r.ym);
@@ -376,7 +377,7 @@ function muscleStimulusHtml(mid, agg28) {
 }
 /* 部位別ブロックのグループ分けは、見ている分割の定義（musGroups）から引く（PPL の表は従来の MUS_GROUPS と完全一致）。
    並びは定義側で持つ：三角筋後部はPULLの先頭、三頭はPUSHの最後。MUSCLES 本体の順序は他の画面で使うので変えない。
-   定義で部位リストが null の見出し（UL の OTHER）は「残りの部位全部」をこの関数で展開する */
+   定義で部位リストが null の見出し（UL の Other）は「残りの部位全部」をこの関数で展開する */
 /* 部位別ブロックの部位行（1行目＝部位名だけ、月間だけ2行目＝週平均＋4週前比＋傾向チップ（v398、v399で今月行の上へ）、次の行＝今週／今月＋セット数・ラベル（チップ）・負荷量・比率（チップ）、最後＝ゲージ。2行目の数字は17px（theme.css の .mus-grid .mv-row .dt-v）。月間もゲージ＋ラベルを付け、週間と見た目を統一。.mus-grid の中身だけ。未分類行は含まない） */
 function muscleRowsHtml(agg, volAgg, prevVolAgg) {
   const wkMode = anPeriod !== 'month';
@@ -386,14 +387,14 @@ function muscleRowsHtml(agg, volAgg, prevVolAgg) {
   const agg28 = wkMode ? null : muscleAgg(d => d >= shiftDate(dstr(new Date()), -27) && d <= dstr(new Date()));
   let h = '';
   viewDef().musGroups.forEach(g => {
-    /* 部位リストが null の見出し（OTHER）は「他の見出しに入らない残りの部位全部」（MUSCLES の順）。固定リストにすると、定義から漏れた部位がブロックから消えてしまうため */
+    /* 部位リストが null の見出し（Other）は「他の見出しに入らない残りの部位全部」（MUSCLES の順）。固定リストにすると、定義から漏れた部位がブロックから消えてしまうため */
     let mids = g[1];
     if (!mids) {
       const used = new Set();
       viewDef().musGroups.forEach(x => { if (x[1]) x[1].forEach(id => used.add(id)); });
       mids = MUSCLES.map(m => m.id).filter(id => !used.has(id));
     }
-    if (!mids.length) return; /* 展開後に部位が0件の見出しはブロックごと出さない（FB の OTHER は FULL が全部位を含むため残りが無い） */
+    if (!mids.length) return; /* 展開後に部位が0件の見出しはブロックごと出さない（FB の Other は FULL が全部位を含むため残りが無い） */
     const grpBtn = wkMode ? '' : '<button type="button" class="hm-dt mus-dt" data-an="musgraph" data-kind="grp" data-mid="' + g[0] + '" aria-expanded="false" aria-label="' + dayLabel(g[0]) + 'の詳細">詳細<span class="hm-chev"></span></button>';
     h += '<div class="mus-grp" data-musgrp="' + g[0] + '"><div class="mus-grp-hd"' + (wkMode ? '' : ' data-an="musgraph" data-kind="grp" data-mid="' + g[0] + '"') + '><span class="an-t">' + dayLabel(g[0]) + '</span>' + grpBtn + '</div>' + (wkMode ? '' : '<div class="mus-g" hidden></div>') + '</div>'; /* v411：見出し行全体タップ（詳細ボタンは内側なので二重発火しない） */
     mids.forEach(mid => { const m = MUSCLES.find(x => x.id === mid); if (!m) return;
@@ -450,7 +451,7 @@ function partSessionVolSeries(t) {
   const ym = anRanges().ym, per = {};
   workouts.forEach(w => {
     if (w.dateStr.slice(0, 7) !== ym) return;
-    if (pplOf(w.dateStr) !== t) return;
+    if (!typeMatchesSplitDay(pplOf(w.dateStr), t, viewSplitId)) return;
     per[w.dateStr] = (per[w.dateStr] || 0) + (w.setList || []).reduce((a, s) => a + (s.weight || 0) * (s.reps || 0), 0);
   });
   return Object.keys(per).sort().map(d => ({ d: d, vol: Math.round(per[d]) }));

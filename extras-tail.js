@@ -405,7 +405,7 @@ function csvRows(kind) {
   if (kind === 'training') {
     const rows = [['日付', '部位', '種目', 'セット', '重量kg', '回数']];
     workouts.slice().sort((a, b) => a.dateStr < b.dateStr ? -1 : a.dateStr > b.dateStr ? 1 : 0).forEach(w => {
-      (w.setList || []).forEach((s, i) => rows.push([w.dateStr, dayPplMap[w.dateStr] || '', w.name, i + 1, csvNum(s.weight), csvNum(s.reps)]));
+      (w.setList || []).forEach((s, i) => rows.push([w.dateStr, dayPplMap[w.dateStr] ? dayLabel(dayPplMap[w.dateStr]) : '', w.name, i + 1, csvNum(s.weight), csvNum(s.reps)]));
     });
     return rows;
   }
