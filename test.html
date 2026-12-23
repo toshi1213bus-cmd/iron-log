@@ -71,7 +71,7 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v465';
+const APP_VER = 'v466';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 23790, hash: '7c29763c9469' },
   { name: 'app-core.js', size: 116936, hash: '2c3ce6358f5a' },
@@ -86,7 +86,7 @@ const EXPECTED_FILES = [
   { name: 'extras-tail.js', size: 58608, hash: '3ada6d95d28e' },
   { name: 'theme.css', size: 232777, hash: 'ddaf7b4ab385' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 8018, hash: '99065b1b0d45' }
+  { name: 'sw.js', size: 8018, hash: 'd4ffd014df1d' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -3828,7 +3828,7 @@ async function main() {
     T.swap({ ...fx, mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
     return ok;
   });
-  test('辞書候補のグラム連動（消して空にしても切れず入れ直すと計算し直す・手直しで切れる）', () => {
+  test('辞書候補のグラム連動（消して空にしても切れず入れ直すと計算し直す・PFC手直しでも比例）', () => {
     T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {}, mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
     W.enterMealMode('record');
     T.mealDraftClear();
@@ -3848,9 +3848,10 @@ async function main() {
       doc.getElementById('mealF').value === '2.8' && doc.getElementById('mealC').value === '0.2';
     setIn('mealG', ''); setIn('mealG', '50'); /* Cクリア相当から入れ直しても計算し直す */
     ok = ok && doc.getElementById('mealKcal').value === '58' && doc.getElementById('mealP').value === '13.2';
-    setIn('mealP', '10'); /* PFC手直しで連動が切れる現行維持 */
-    setIn('mealG', '100');
-    ok = ok && doc.getElementById('mealP').value === '10' && doc.getElementById('mealKcal').value === '58';
+    setIn('mealP', '10'); /* PFCだけ手直しできる（v465）。50gでP10・F0.7・C0.1→kcalはPFCから47 */
+    ok = ok && doc.getElementById('mealKcal').value === '47';
+    setIn('mealG', '100'); /* 直したPFCもkcalも比例する */
+    ok = ok && doc.getElementById('mealP').value === '20' && doc.getElementById('mealKcal').value === '93';
     T.swap({ ...fx, mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
     return ok;
   });
