@@ -89,9 +89,9 @@ function renderHome() {
     const dumbbell = '<svg class="hm-empty-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.8 6.8v10.4M3.8 9.2v5.6M17.2 6.8v10.4M20.2 9.2v5.6M6.8 12h10.4"/></svg>';
     el.innerHTML = h + '<div class="hm-card"><div class="hm-pad"><div class="hm-empty-ttl">' + dayLabel(type) + ' のメニューはまだ空です</div><div class="hm-empty-txt">すぐ1セット記録するか、先にメニューを作るか選べます。</div>' +
       '<button type="button" class="hm-empty-btn" onclick="switchTab(\'workout\')">最初の1セットを記録</button>' +
-      '<div class="hm-empty-desc">記録ページで種目名・重量・回数を保存します。記録した種目はメニューにも登録されます。次回からは下タブの' + dumbbell + 'をタップすると記録ページへ行けます。</div>' +
+      '<div class="hm-empty-desc">記録ページで種目名・重量・回数を保存します。記録した種目はメニューにも登録されます。<br>次回からは下タブの' + dumbbell + 'をタップすると記録ページへ行けます。</div>' +
       '<button type="button" class="hm-empty-btn" onclick="openEditPage()">種目・メニューを編集</button>' +
-      '<div class="hm-empty-desc">登録すると、ここに' + dayLabel(type) + 'のメニューが並びます。次回からはホーム右上の『編集』からもできます。</div></div></div>';
+      '<div class="hm-empty-desc">登録すると、ここに' + dayLabel(type) + 'のメニューが並びます。<br>次回からはホーム右上の『編集』からもできます。</div></div></div>';
     return;
   }
   h += '<div class="hm-card"><div class="hm-pad" style="padding-bottom:8px"><div class="hm-exh"><div class="hm-lb">今日のメニュー</div><div class="hm-lb hm-gold">' +
