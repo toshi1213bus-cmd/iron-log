@@ -68,12 +68,12 @@ body .bg-gray-800.border.rounded-2xl {
 }
 /* 面・線・角丸 */
 body .bg-gray-800 { background: transparent; }
-body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: var(--bgimg-settings); }
+body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: var(--bgimg-settings); background-size: cover; background-position: center; } /* v469: 背景は全ページcover中央に統一 */
 body:has(#topPage:not(.hidden))::before { background: var(--bg); } /* トップだけ背景画像なし・真っ黒（v371） */
 body:has(#tabContentHome:not(.hidden))::before { background: var(--bgimg-cardio, var(--bgimg-settings)); background-size: cover; background-position: center; }
-body:has(#tabContentWorkout:not(.hidden))::before { background: var(--bgimg-cardio, var(--bgimg-settings)); }
-body:has(#tabContentCardio:not(.hidden))::before { background: var(--bgimg-cardio, var(--bgimg-settings)); }
-body:has(#tabContentSettings:not(.hidden))::before { background: var(--bgimg-cardio, var(--bgimg-settings)); }
+body:has(#tabContentWorkout:not(.hidden))::before { background: var(--bgimg-cardio, var(--bgimg-settings)); background-size: cover; background-position: center; }
+body:has(#tabContentCardio:not(.hidden))::before { background: var(--bgimg-cardio, var(--bgimg-settings)); background-size: cover; background-position: center; }
+body:has(#tabContentSettings:not(.hidden))::before { background: var(--bgimg-cardio, var(--bgimg-settings)); background-size: cover; background-position: center; }
 body:has(#mealHomeTab:not([hidden]))::before, body:has(#mealSuppTab:not([hidden]))::before, body:has(#mealSumTab:not([hidden]))::before { background: var(--bgimg-meal, var(--bgimg-settings)); background-size: cover; background-position: center; }
 body .bg-gray-900 { background: rgba(var(--bg-rgb), .80); }
 body .border-gray-700,
@@ -502,7 +502,7 @@ html::-webkit-scrollbar, body::-webkit-scrollbar,
 /* ================= 種目の編集 ================= */
 .ms-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0; }
 .ms-t { flex: none; width: 52px; font-size: 11px; letter-spacing: 0.14em; color: var(--gold); font-weight: 500; }
-#menuEditor, #exDetail, #achPage, #aiPage, #bodyPage, #graphPage, #recPage { position: fixed; inset: 0; max-width: 28rem; margin: 0 auto; background: var(--bgimg-settings); z-index: 120; display: flex; flex-direction: column; }
+#menuEditor, #exDetail, #achPage, #aiPage, #bodyPage, #graphPage, #recPage { position: fixed; inset: 0; max-width: 28rem; margin: 0 auto; background: var(--bgimg-settings); background-size: cover; background-position: center; z-index: 120; display: flex; flex-direction: column; }
 #menuEditor, #exDetail { background: var(--bgimg-cardio, var(--bgimg-settings)); background-size: cover; background-position: center; } /* トレーニング側の詳細ページは雄叫びゴリラに統一 */
 #graphPage { background: var(--bgimg-cardio, var(--bgimg-settings)); background-size: cover; background-position: center; } /* グラフ詳細も咆哮（v468。身体管理は飛沫） */
 #editPage { background: var(--bgimg-cardio, var(--bgimg-settings)); background-size: cover; background-position: center; } /* 編集ページも咆哮ゴリラ */
@@ -1319,10 +1319,10 @@ body.at-meal #bottomNav { display: none; }
 #mealNav button.on { color: var(--gold); box-shadow: inset 0 2px 0 var(--gold); background: linear-gradient(180deg, rgba(var(--gold-rgb), .16), rgba(var(--gold-rgb), 0) 72%); }
 #mealNav button.on svg { filter: drop-shadow(0 0 6px rgba(var(--gold-rgb), .45)); }
 /* （食事側の丸も共通の金） */
-.full-page { position: fixed; inset: 0; max-width: 28rem; margin: 0 auto; background: var(--bgimg-settings); z-index: 120; display: flex; flex-direction: column; }
+.full-page { position: fixed; inset: 0; max-width: 28rem; margin: 0 auto; background: var(--bgimg-settings); background-size: cover; background-position: center; z-index: 120; display: flex; flex-direction: column; }
 #mealPage { background: var(--bgimg-meal, var(--bgimg-settings)); background-size: cover; background-position: center; }
 #mealPage::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(rgba(0,0,0,.16), rgba(0,0,0,.16)), linear-gradient(180deg, rgba(0,0,0,.10), rgba(0,0,0,0) 26%, rgba(0,0,0,.16) 62%, rgba(0,0,0,.34)), radial-gradient(115% 88% at 50% 42%, rgba(0,0,0,0) 56%, rgba(0,0,0,.30)); } /* 食事ページにも暗幕（自動ビネットと同じ幕）を敷く */
-#achPage, #setPage, #hubPage { background: var(--bgimg-settings); }
+#achPage, #setPage, #hubPage { background: var(--bgimg-settings); background-size: cover; background-position: center; }
 body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 .full-page[hidden] { display: none; }
 /* ホーム最上部の小ボタン行（左：トップへ／右：種目の編集） */
