@@ -71,22 +71,22 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v463';
+const APP_VER = 'v464';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 23790, hash: '7c29763c9469' },
   { name: 'app-core.js', size: 116936, hash: '2c3ce6358f5a' },
-  { name: 'foods-data.js', size: 113914, hash: '5f804d833bbe' },
-  { name: 'extras-common.js', size: 49317, hash: 'd7caf8214bed' },
+  { name: 'foods-data.js', size: 121427, hash: '762441530e01' },
+  { name: 'extras-common.js', size: 49317, hash: '94dccf18dc3d' },
   { name: 'extras-analysis.js', size: 252431, hash: 'b5481533bb51' },
   { name: 'extras-top.js', size: 66646, hash: 'ec0b425d1e1a' },
   { name: 'extras-meal.js', size: 147626, hash: 'e9c0c45ecf08' },
   { name: 'extras-training.js', size: 68388, hash: 'bdb5b9254f49' },
   { name: 'extras-home.js', size: 75807, hash: '1993761405e4' },
   { name: 'extras-body.js', size: 66560, hash: 'f7e57e078931' },
-  { name: 'extras-tail.js', size: 56314, hash: '060c3b3fda67' },
+  { name: 'extras-tail.js', size: 56314, hash: '712147300f78' },
   { name: 'theme.css', size: 232777, hash: 'ddaf7b4ab385' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 8018, hash: '198ba7cc6ca0' }
+  { name: 'sw.js', size: 8018, hash: '2b238e203b19' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -3854,9 +3854,9 @@ async function main() {
     T.swap({ ...fx, mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
     return ok;
   });
-  test('ヘルプに過去品目候補と✕の説明（公式辞書486品目）', () => {
+  test('ヘルプに過去品目候補と✕の説明（公式辞書524品目）', () => {
     const txt = JSON.stringify(T.HELP_PAGES.meals);
-    return txt.includes('My辞書・過去の記録・公式辞書486品目') && txt.includes('「履歴」と付いた候補は過去に記録した品目') &&
+    return txt.includes('My辞書・過去の記録・公式辞書524品目') && txt.includes('「履歴」と付いた候補は過去に記録した品目') &&
       txt.includes('記録した時のグラム・kcal・PFCがそのまま入ります') &&
       txt.includes('履歴候補の右の✕を押すと候補から外れますが、過去の記録は消えません') &&
       txt.includes('同じ品目をまた記録すると候補に戻ります') && !txt.includes('約440品目');
