@@ -256,12 +256,15 @@ body .ex-toggle-icon.is-open {
   transform: rotate(-135deg); /* ∧（開）。閉＝rotate(45deg)＝∨ */
   margin-bottom: -3px;
 }
-/* 二段目のシェブロンだけ小さく薄く（v410）：食事履歴の枠行とトレーニングホームの過去記録行。
-   一段目（セット行・日行・日シート内・種目行）は従来どおり。margin-right を 1px 増やして中心の横位置を保つ。
+/* 二段目のシェブロンだけ小さく薄く（v410、v467でセット行・Myレシピ行も二段目へ）：
+   食事履歴の枠行・トレーニングホームの過去記録行・セット行・Myレシピ行（食事・サプリ・ホーム。
+   My辞書の行は一段目のまま）。一段目（日行・日シート内・種目行・一覧の見出し行）は従来どおり。
+   margin-right を 1px 増やして中心の横位置を保つ。
    食事枠行はボタン内配置のため margin-bottom を 4px／開時 -2px にして中心の縦位置も従来に合わせる
    （実測：閉 -1px・開 +5px で変更前と一致。トレーニング過去行は従来値のままで中心不変） */
 body .hub-ent .ex-toggle-icon,
-body .hm-past .dt-dh .ex-toggle-icon {
+body .hm-past .dt-dh .ex-toggle-icon,
+body .ml-card.ml-pcard:not(.mf-card) .ex-toggle-icon {
   width: 6px;
   height: 6px;
   margin-right: 7px;
@@ -1960,7 +1963,8 @@ body .p-3\.5 { padding-top: 8px; padding-bottom: 8px; }
 
 /* ===== 開いている見出しの縦線＋金膜（v411、v412で濃さと一段目の位置を調整）：
    一段目・二段目とも見出しだけに貼り、中身には敷かない。線は中身まで通さない。
-   一段目の線・膜は画面端から8px内側、二段目は食事16px／トレーニング14pxのまま。
+   一段目の線・膜は画面端から8px内側、二段目は食事16px／トレーニング14pxのまま
+   （セット行・Myレシピ行は v467 で二段目へ。膜は器の内側の端から始まり、右端も器の内側で止まる）。
    文字位置は負マージン＋同量パディングで現行のまま ===== */
 .ml-card.ml-pcard.open > .ml-hd,
 .ml-card.ml-pcard:has(> .ml-bd.show) > .ml-hd,
@@ -1977,12 +1981,10 @@ body .p-3\.5 { padding-top: 8px; padding-bottom: 8px; }
   background: rgba(var(--gold-rgb), .20);
   box-shadow: inset 2px 0 0 var(--gold);
 }
-/* セット行・Myレシピ行：膜の右端は画面端、線は画面端から8px内側に */
-.ml-card.ml-pcard.open > .ml-hd,
-.ml-card.ml-pcard:has(> .ml-bd.show) > .ml-hd {
-  margin-left: -8px; margin-right: -16px;
-  padding-left: 20px; padding-right: 28px;
-}
+/* セット行・Myレシピ行（v467で二段目へ）：膜・線の位置指定は置かず、行の器そのままの幅に貼る。
+   線は器から16px内側、右端は器の内側の端、文字とシェブロンの位置は開閉で動かない。
+   （旧指定は margin -8px で膜を一段目に広げていたが、食事・サプリでは padding-left:12px の
+   ID指定に負けて文字が8px左へ跳ねていた） */
 /* 食事・サプリ履歴の日行：線は画面端から8px内側、右端は画面端のまま */
 .hub-hist:has(> .hub-histbd.show) > .hub-histhd {
   width: calc(100% + 24px);

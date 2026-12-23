@@ -855,7 +855,12 @@ function mealListSectionHtml(kind, title, inner) {
     (open ? '<div class="ml-listbd">' + inner + '</div>' : '');
 }
 window.mealListToggle = function (kind) {
-  mealListOpen = mealListOpen === kind ? '' : kind; /* 排他：同時に開くのは1つ */
+  const next = mealListOpen === kind ? '' : kind; /* 排他：同時に開くのは1つ */
+  if (next && next !== mealListOpen) { /* 一覧を切り替えたら、離れる一覧の中で開いていた行は閉じる（v467） */
+    if (next !== 'preset') { mealAcc.p = -1; mealAcc.pm = ''; }
+    if (next !== 'recipe') mealRecipeOpen = -1;
+  }
+  mealListOpen = next;
   renderMeal();
 };
 /* 行き先ボタンの有効・無効（v453）：追加リストに品目があるか、フォームに食品名が入っていれば押せる */
@@ -1807,7 +1812,9 @@ function suppListSectionHtml(kind, title, inner) {
     (open ? '<div class="ml-listbd">' + inner + '</div>' : '');
 }
 window.suppListToggle = function (kind) {
-  suppListOpen = suppListOpen === kind ? '' : kind; /* 排他：同時に開くのは1つ */
+  const next = suppListOpen === kind ? '' : kind; /* 排他：同時に開くのは1つ */
+  if (next && next !== suppListOpen && next !== 'preset') { suppAcc.p = -1; suppAcc.pm = ''; } /* 履歴へ切り替えたらセットの開いた行は閉じる（v467） */
+  suppListOpen = next;
   renderSupp();
 };
 /* 行き先ボタンの有効・無効（v456）：追加リストに品目があるか、フォームに名前・栄養素が入っていれば押せる */

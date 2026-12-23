@@ -71,7 +71,7 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v466';
+const APP_VER = 'v467';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 23790, hash: '7c29763c9469' },
   { name: 'app-core.js', size: 116936, hash: '2c3ce6358f5a' },
@@ -79,14 +79,14 @@ const EXPECTED_FILES = [
   { name: 'extras-common.js', size: 49654, hash: '455587a102d4' },
   { name: 'extras-analysis.js', size: 252431, hash: 'b5481533bb51' },
   { name: 'extras-top.js', size: 66646, hash: 'ec0b425d1e1a' },
-  { name: 'extras-meal.js', size: 147983, hash: '8db9bd9a8e65' },
+  { name: 'extras-meal.js', size: 148456, hash: 'a9cf5691bba0' },
   { name: 'extras-training.js', size: 68388, hash: 'bdb5b9254f49' },
   { name: 'extras-home.js', size: 75807, hash: '1993761405e4' },
   { name: 'extras-body.js', size: 66560, hash: 'f7e57e078931' },
   { name: 'extras-tail.js', size: 58608, hash: '3ada6d95d28e' },
-  { name: 'theme.css', size: 232777, hash: 'ddaf7b4ab385' },
+  { name: 'theme.css', size: 233326, hash: 'c137634eadb1' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 8018, hash: 'd4ffd014df1d' }
+  { name: 'sw.js', size: 8018, hash: '61e86662f7f3' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -4848,6 +4848,33 @@ async function main() {
     W.alert('');
     T.mealDraftClear();
     T.swap({ ...fx, mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
+    return ok;
+  });
+  test('一覧切り替えで開いたセット行が閉じる（v467）', async () => {
+    const meals = { presets: [{ name: '朝', items: [{ name: 'ごはん', kcal: 156, p: 2.5, f: 0.3, c: 37.1, g: 150, label: '150g' }] }],
+      recipes: [], days: { [iso(0)]: [{ items: [{ name: 'ごはん', kcal: 156, p: 2.5, f: 0.3, c: 37.1, g: 150, label: '150g' }], src: 'manual' }] } };
+    T.swap({ ...fx, mealStore: meals, cheatDays: {} });
+    W.enterMealMode('record'); T.mealDraftClear();
+    const doc = W.document;
+    W.mealListToggle('preset'); W.mealTogglePreset(0, 'view');
+    let ok = !!doc.querySelector('#mealBody .ml-pcard.open');
+    W.mealListToggle('hist'); W.mealListToggle('preset');
+    ok = ok && !doc.querySelector('#mealBody .ml-pcard.open'); /* 履歴を見たら選択は外れる */
+    W.mealTogglePreset(0, 'view');
+    W.mealListToggle('preset'); W.mealListToggle('preset');
+    ok = ok && !!doc.querySelector('#mealBody .ml-pcard.open'); /* 同じ見出しの畳み直しでは残る */
+    T.mealDraftClear();
+    T.swap({ ...fx, mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
+    const supps = { presets: [{ name: '朝', items: [{ name: 'ビタミンD', g: 1 }] }],
+      days: { [iso(0)]: [{ items: [{ name: 'ビタミンD', g: 1 }] }] } };
+    T.swap({ ...fx, suppStore: supps });
+    W.enterMealMode('supp'); T.suppDraftClear();
+    W.suppListToggle('preset'); W.suppTogglePreset(0, 'view');
+    ok = ok && !!doc.querySelector('#mealSuppTab .ml-pcard.open');
+    W.suppListToggle('hist'); W.suppListToggle('preset');
+    ok = ok && !doc.querySelector('#mealSuppTab .ml-pcard.open');
+    T.suppDraftClear();
+    T.swap({ ...fx, suppStore: { presets: [], days: {} } });
     return ok;
   });
   test('編集モード（行き先ボタンなし・更新文言・キャンセルで一覧へ）', async () => {
