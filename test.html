@@ -71,7 +71,7 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    bg.css は約1.9MBあるので毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v457';
+const APP_VER = 'v458';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 23716, hash: 'da298d0ec7fc' },
   { name: 'app-core.js', size: 115471, hash: 'bd06094e6de5' },
@@ -79,14 +79,14 @@ const EXPECTED_FILES = [
   { name: 'extras-common.js', size: 48867, hash: '368a9d2c5e33' },
   { name: 'extras-analysis.js', size: 252356, hash: '9512aba3974e' },
   { name: 'extras-top.js', size: 66387, hash: '0e5bbef12d00' },
-  { name: 'extras-meal.js', size: 144640, hash: 'cca730f45fa3' },
+  { name: 'extras-meal.js', size: 145070, hash: 'a4679d3288e4' },
   { name: 'extras-training.js', size: 67947, hash: '081dbbcf4143' },
-  { name: 'extras-home.js', size: 74858, hash: '79c180d6a007' },
-  { name: 'extras-body.js', size: 66474, hash: '48c6d8261193' },
+  { name: 'extras-home.js', size: 75142, hash: '2db8e123cddf' },
+  { name: 'extras-body.js', size: 66560, hash: 'f7e57e078931' },
   { name: 'extras-tail.js', size: 56282, hash: '8d34f3a5a8ba' },
   { name: 'theme.css', size: 231884, hash: '8f602308e780' },
   { name: 'bg.css', size: 1497635, hash: 'c03ee4103a8b', cacheOnly: true },
-  { name: 'sw.js', size: 8018, hash: '0de83c3a00f5' }
+  { name: 'sw.js', size: 8018, hash: 'fdec3e3aadbf' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -3637,17 +3637,19 @@ async function main() {
     const spacer = doc.createElement('div'); spacer.style.height = '2000px'; sc.appendChild(spacer); /* 種目が少なくてもスクロールできる高さにする（診断用） */
     sc.scrollTop = 400;
     const okScrolled = sc.scrollTop > 0;
-    doc.querySelector('#menuEditor [data-act="save"]').click(); await wait(200);
-    const okSaveStay = !doc.getElementById('editPage').hidden; /* 保存は編集ページに残る */
+    doc.querySelector('#menuEditor [data-act="save"]').click(); await wait(750);
+    const okSaveClose = doc.getElementById('editPage').hidden; /* v458：保存したら閉じてホームへ戻る */
+    const okSaveBackToday = T.todayType() === today; /* 戻ったら今日の部位 */
+    await openEd();
     doc.querySelector('#menuEditor [data-act="cancel"]').click(); await wait(200);
-    const okCancelStay = !doc.getElementById('editPage').hidden; /* キャンセルも残る */
+    const okCancelStay = !doc.getElementById('editPage').hidden; /* キャンセルは残る */
     W.leaveEditPage(); await wait(750);
     const okBackToday = doc.getElementById('editPage').hidden && T.todayType() === today;
     await openEd();
     const okTop = sc.scrollTop === 0; /* 開き直したら先頭 */
     spacer.remove();
     W.leaveEditPage(); await wait(750);
-    return okOverride && okScrolled && okSaveStay && okCancelStay && okBackToday && okTop;
+    return okOverride && okScrolled && okSaveClose && okSaveBackToday && okCancelStay && okBackToday && okTop;
   });
 
   /* ===== 過去品目の名前候補（v393） ===== */

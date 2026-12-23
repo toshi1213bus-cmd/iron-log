@@ -373,9 +373,9 @@ function onEditorClick(e) {
       });
     });
     if (!ok) return;
-    initDraft();
-    renderEditor();
-    requestRender('menu');
+    /* v458：保存できたら編集画面を閉じてトレーニングホームへ戻る（✕と同じ戻り方。部位選択は今日へ） */
+    removeEditPage();
+    leaveLayer();
     window.alert('メニューを保存しました', 0, 'ok');
     return;
   }
@@ -1070,7 +1070,7 @@ function onDetailClick(e) {
     const v = inp ? parseFloat(String(inp.value).replace(/[^0-9.]/g, '')) : NaN;
     if (!(v > 0) || v > LIMITS.weight) { alert('目標は 0 より大きく ' + LIMITS.weight + 'kg 以下で入力してください。'); return; }
     const nm = detailState.name;
-    if (transact(['goals'], () => { goalsData[nm] = Math.round(v * 10) / 10; })) { detailState.goalEdit = false; renderDetail(); }
+    if (transact(['goals'], () => { goalsData[nm] = Math.round(v * 10) / 10; })) { detailState.goalEdit = false; renderDetail(); alert('保存した'); } /* v458：無言だった保存に手応えを足す */
   } else if (a === 'goal-del') {
     const nm = detailState.name;
     if (transact(['goals'], () => { delete goalsData[nm]; })) { detailState.goalEdit = false; renderDetail(); }
@@ -1098,7 +1098,7 @@ function onDetailClick(e) {
   } else if (a === 'mus-save') {
     const nm = detailState.name.trim(), draft = detailState.musDraft || {}, clean = {};
     Object.keys(draft).forEach(id => { if (draft[id] > 0) clean[id] = Math.round(draft[id] * 10) / 10; });
-    if (transact(['muscle'], () => { if (Object.keys(clean).length) muscleData[nm] = clean; else delete muscleData[nm]; })) { detailState.muscleEdit = false; detailState.musDraft = null; renderDetail(); }
+    if (transact(['muscle'], () => { if (Object.keys(clean).length) muscleData[nm] = clean; else delete muscleData[nm]; })) { detailState.muscleEdit = false; detailState.musDraft = null; renderDetail(); alert('保存した'); } /* v458：無言だった保存に手応えを足す */
   } else if (a === 'mus-cancel') {
     detailState.muscleEdit = false;
     detailState.musDraft = null; /* 取消は下書きを破棄（保存しない） */

@@ -624,6 +624,7 @@ window.mealRecipeSave = function (ri) {
   closePad();
   mealRecipeOpen = -1; /* 保存したら閉じる（v405） */
   hubRecipeOpen = -1; hubRecipeGram = '';
+  window.alert('保存した'); /* v458：無言だった保存に手応えを足す */
   renderMeal();
 };
 /* Myレシピの中身（材料・総量）。グラム入力と記録はホームだけ（ctx = 'hub'）。
@@ -1551,6 +1552,7 @@ async function mealFormDoneInner() {
     if (!mealMut(() => { mealStore.presets[pi].items = wk.items; })) { renderMeal(); return; }
     mealEditPreset = -1; mealEditWork = null;
     mealListOpen = 'preset'; mealAcc = { e: -1, p: pi, pm: 'view' };
+    window.alert('更新した'); /* v458：Myレシピ編集の更新と揃える */
     renderMeal();
     mealScrollToList('preset');
     return;
@@ -1890,11 +1892,11 @@ window.stockSave = function () {
   if (!(total > 0) || !(daily > 0)) { window.alert('総量と使用量を入れてね'); return; }
   const item = { name: name, total: total, daily: daily, start: dstr(new Date()) };
   if (stockEdit >= 0) {
-    if (transact(['stocks'], () => { stockStore[stockEdit] = item; })) { stockEdit = -1; window.alert('登録し直した'); renderSupp(); }
+    if (transact(['stocks'], () => { stockStore[stockEdit] = item; })) { stockEdit = -1; stockOpen = false; window.alert('登録し直した'); renderSupp(); } /* v458：登録し直したらフォームを畳む */
     return;
   }
   if (stockStore.length >= 5) { window.alert('登録は5件まで'); return; }
-  if (transact(['stocks'], () => { stockStore.push(item); })) { window.alert('登録した'); renderSupp(); }
+  if (transact(['stocks'], () => { stockStore.push(item); })) { stockOpen = false; window.alert('登録した'); renderSupp(); } /* v458：登録したらフォームを畳む */
 };
 window.stockDelete = async function () {
   if (stockEdit < 0 || !stockStore[stockEdit]) return;
@@ -2058,6 +2060,7 @@ window.suppFormDone = function () {
     if (!suppMut(() => { suppStore.presets[pi].items = wk.items; })) { renderSupp(); return; }
     suppEditPreset = -1; suppEditWork = null;
     suppListOpen = 'preset'; suppAcc = { e: -1, p: pi, pm: 'view' };
+    window.alert('更新した'); /* v458：無言だった更新に手応えを足す */
     renderSupp();
     suppScrollToList('preset');
   }
@@ -2198,7 +2201,7 @@ window.openEditPage = function () {
     return () => safe(() => { renderMenuSummary(); renderEditor(); });
   });
 };
-function removeEditPage() { if (!editEl) return; editEl.hidden = true; editEl = null; draft = null; override = null; viewTypeSel = null; requestRender({ view: 'home' }); } /* 編集から戻ったらホームの部位選択は今日へ（v389。保存・キャンセルは編集に残るので対象外） */
+function removeEditPage() { if (!editEl) return; editEl.hidden = true; editEl = null; draft = null; override = null; viewTypeSel = null; requestRender({ view: 'home' }); } /* 編集から戻ったらホームの部位選択は今日へ（v389。キャンセルは編集に残る。v458で保存後も閉じてここを通る） */
 window.leaveEditPage = async function () {
   if (!editEl) return;
   if (draftDirty() && !(await askConfirm('保存していない変更があります。破棄して閉じますか？', '破棄'))) return;
