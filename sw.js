@@ -17,8 +17,16 @@
 
 /* ★ アプリの版を表す唯一の場所。ファイルを更新したらここの数字だけを上げる（古い保存が全部消えて入れ替わる）。
    index.html 側の「?v=」は廃止した（この sw.js が「?」以降を外して保存するため、効果がなかった） */
-const CACHE_NAME = 'ppl-cache-v467';
+const CACHE_NAME = 'ppl-cache-v468';
 const FONT_CACHE_NAME = 'ppl-fonts-v1'; /* フォント専用の保存庫。版を上げても消さない（下の FONT_FILES 用） */
+const BG_CACHE_NAME = 'ppl-bg-v1'; /* 背景画像専用の保存庫。版を上げても消さない（v468でbg.css埋め込みから分離）。
+   背景画像を差し替える時はここの版を上げる（v1→v2）。新しい保存庫は空なので全件取得し直し、
+   有効化時に古い ppl-bg- の保存庫が消える。ファイル名は theme.css の url と完全一致させること */
+const BG_FILES = [
+  './bg-roar.webp',
+  './bg-bowl.webp',
+  './bg-splatter.webp',
+];
 const FONT_FILES = [
   './noto-sans-jp-400.woff2',
   './noto-sans-jp-500.woff2',
@@ -49,7 +57,6 @@ const CORE_FILES = [
   './extras-body.js',
   './extras-tail.js',
   './theme.css',
-  './bg.css',
   './gorilla-front.webp',
   './gorilla-back.webp',
   './manifest.webmanifest',
@@ -82,7 +89,7 @@ self.addEventListener('install', (event) => {
         if (results.some((ok) => !ok)) {
           return caches.delete(CACHE_NAME).then(() => { throw new Error('core files incomplete'); });
         }
-        return fontPrecache().then(() => self.skipWaiting());
+        return Promise.all([fontPrecache(), bgPrecache()]).then(() => self.skipWaiting());
       })
   );
 });
@@ -102,12 +109,26 @@ function fontPrecache() {
   }))).catch(() => {});
 }
 
+/* 背景画像専用の保存：無いものだけ取りに行く。失敗しても本体の導入は止めない
+   （背景はオンライン時に通信ついでにも保存される） */
+function bgPrecache() {
+  return caches.open(BG_CACHE_NAME).then((cache) => Promise.all(BG_FILES.map((file) => {
+    const req = new Request(file);
+    return cache.match(keyOf(req)).then((hit) => {
+      if (hit) return true;
+      return fetch(new Request(file, { cache: 'reload' }))
+        .then((res) => (res && res.status === 200) ? cache.put(keyOf(req), res).then(() => true) : false)
+        .catch(() => false);
+    });
+  }))).catch(() => {});
+}
+
 /* 有効化時：古い名前の保存庫を片付ける */
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
       .then((keys) => Promise.all(
-        keys.filter((key) => (key.startsWith('ppl-cache-') && key !== CACHE_NAME) || (key.startsWith('ppl-fonts-') && key !== FONT_CACHE_NAME)) /* 自分のキャッシュだけ消す（同オリジンの別アプリを巻き込まない） */
+        keys.filter((key) => (key.startsWith('ppl-cache-') && key !== CACHE_NAME) || (key.startsWith('ppl-fonts-') && key !== FONT_CACHE_NAME) || (key.startsWith('ppl-bg-') && key !== BG_CACHE_NAME)) /* 自分のキャッシュだけ消す（同オリジンの別アプリを巻き込まない） */
             .map((key) => caches.delete(key))
       ))
       .then(() => self.clients.claim())
@@ -126,6 +147,19 @@ self.addEventListener('fetch', (event) => {
   const key = keyOf(request);
 
   event.respondWith((async () => {
+    /* 背景画像3枚は版ごとに固定なので、保存済みがあれば即それを返す
+       （ネット確認を待つと、背景が一瞬無地になってちらつくため） */
+    if (BG_FILES.some((file) => key.endsWith(file.slice(1)))) {
+      const cachedBg = await caches.match(key);
+      if (cachedBg) return cachedBg;
+      const bgRes = await fetch(request);
+      if (bgRes && bgRes.status === 200) {
+        const bcopy = bgRes.clone();
+        caches.open(BG_CACHE_NAME).then((cache) => cache.put(key, bcopy)).catch(() => {});
+      }
+      return bgRes;
+    }
+
     /* フォント（woff2）は版ごとに固定なので、保存済みがあれば即それを返す
        （ネット確認を待つと、開き直した時に大きい字が一瞬代わりの書体で出てちらつくため） */
     if (key.slice(-6) === '.woff2') {

@@ -42,6 +42,11 @@
   --num: 'Barlow Condensed', 'Noto Sans JP', sans-serif;
   --np-red: #c0605a; /* テンキー・押下時の落ち着いた赤（既存の警告赤と同じ色） */
   --ease-b: cubic-bezier(.22,1,.36,1); /* 動きの型（v387）：すっと減速して止まる。速さは押下.12s／小さい表示.18〜.2s／シート・ダイアログ.3s */
+  /* 背景画像3枚（v468：bg.css埋め込みからWebPファイルへ分離。侍ゴリラは引退）
+     咆哮＝トレーニング側・グラフ詳細／どんぶり＝食事側／飛沫＝身体管理・プロフ・設定・AI分析・回復詳細・既定 */
+  --bgimg-cardio: linear-gradient(180deg, rgba(0,0,0,.42), rgba(0,0,0,.12) 45%, rgba(0,0,0,.58)), url('bg-roar.webp');
+  --bgimg-meal: linear-gradient(180deg, rgba(0,0,0,.42), rgba(0,0,0,.12) 45%, rgba(0,0,0,.58)), url('bg-bowl.webp');
+  --bgimg-settings: linear-gradient(180deg, rgba(0,0,0,.42), rgba(0,0,0,.12) 45%, rgba(0,0,0,.58)), url('bg-splatter.webp');
 }
 
 /* ================= 基盤 ================= */
@@ -63,13 +68,13 @@ body .bg-gray-800.border.rounded-2xl {
 }
 /* 面・線・角丸 */
 body .bg-gray-800 { background: transparent; }
-body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: var(--bgimg); }
+body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: var(--bgimg-settings); }
 body:has(#topPage:not(.hidden))::before { background: var(--bg); } /* トップだけ背景画像なし・真っ黒（v371） */
-body:has(#tabContentHome:not(.hidden))::before { background: var(--bgimg-cardio, var(--bgimg)); background-size: cover; background-position: center; }
-body:has(#tabContentWorkout:not(.hidden))::before { background: var(--bgimg-cardio, var(--bgimg)); }
-body:has(#tabContentCardio:not(.hidden))::before { background: var(--bgimg-cardio, var(--bgimg)); }
-body:has(#tabContentSettings:not(.hidden))::before { background: var(--bgimg-cardio, var(--bgimg)); }
-body:has(#mealHomeTab:not([hidden]))::before, body:has(#mealSuppTab:not([hidden]))::before, body:has(#mealSumTab:not([hidden]))::before { background: var(--bgimg-meal, var(--bgimg)); background-size: cover; background-position: center; }
+body:has(#tabContentHome:not(.hidden))::before { background: var(--bgimg-cardio, var(--bgimg-settings)); background-size: cover; background-position: center; }
+body:has(#tabContentWorkout:not(.hidden))::before { background: var(--bgimg-cardio, var(--bgimg-settings)); }
+body:has(#tabContentCardio:not(.hidden))::before { background: var(--bgimg-cardio, var(--bgimg-settings)); }
+body:has(#tabContentSettings:not(.hidden))::before { background: var(--bgimg-cardio, var(--bgimg-settings)); }
+body:has(#mealHomeTab:not([hidden]))::before, body:has(#mealSuppTab:not([hidden]))::before, body:has(#mealSumTab:not([hidden]))::before { background: var(--bgimg-meal, var(--bgimg-settings)); background-size: cover; background-position: center; }
 body .bg-gray-900 { background: rgba(var(--bg-rgb), .80); }
 body .border-gray-700,
 body .border-gray-800 { border-color: var(--line); }
@@ -497,9 +502,10 @@ html::-webkit-scrollbar, body::-webkit-scrollbar,
 /* ================= 種目の編集 ================= */
 .ms-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0; }
 .ms-t { flex: none; width: 52px; font-size: 11px; letter-spacing: 0.14em; color: var(--gold); font-weight: 500; }
-#menuEditor, #exDetail, #achPage, #aiPage, #bodyPage, #graphPage, #recPage { position: fixed; inset: 0; max-width: 28rem; margin: 0 auto; background: var(--bgimg); z-index: 120; display: flex; flex-direction: column; }
-#menuEditor, #exDetail { background: var(--bgimg-cardio, var(--bgimg)); background-size: cover; background-position: center; } /* トレーニング側の詳細ページは雄叫びゴリラに統一 */
-#editPage { background: var(--bgimg-cardio, var(--bgimg)); background-size: cover; background-position: center; } /* 編集ページも咆哮ゴリラ */
+#menuEditor, #exDetail, #achPage, #aiPage, #bodyPage, #graphPage, #recPage { position: fixed; inset: 0; max-width: 28rem; margin: 0 auto; background: var(--bgimg-settings); z-index: 120; display: flex; flex-direction: column; }
+#menuEditor, #exDetail { background: var(--bgimg-cardio, var(--bgimg-settings)); background-size: cover; background-position: center; } /* トレーニング側の詳細ページは雄叫びゴリラに統一 */
+#graphPage { background: var(--bgimg-cardio, var(--bgimg-settings)); background-size: cover; background-position: center; } /* グラフ詳細も咆哮（v468。身体管理は飛沫） */
+#editPage { background: var(--bgimg-cardio, var(--bgimg-settings)); background-size: cover; background-position: center; } /* 編集ページも咆哮ゴリラ */
 #editPage #menuEditor { position: static; background: none; z-index: auto; max-width: none; margin: 0; } /* 1ページ化：枠選択の下にそのまま置く */
 #editPage .me-body { flex: none; overflow: visible; } /* スクロールはページ側（.dt-body）だけにする。二重だと内側が指の動きを吸う */
 #editPage .me-foot { position: sticky; bottom: 0; } /* キャンセル／保存は常に見える */
@@ -509,7 +515,7 @@ html::-webkit-scrollbar, body::-webkit-scrollbar,
 #editPage .ms-slot { height: 32px; font-size: 11px; }
 #editPage .me-sec.me-gold { color: var(--fuji); }
 #editPage .me-sub { font-size: 11px; color: var(--muted); font-weight: 400; letter-spacing: 0.08em; margin-top: 2px; }
-#aiPage { background: var(--bgimg-settings, var(--bgimg)); background-size: cover; background-position: center; } /* AI分析はゴリラなしの飛沫 */
+#aiPage { background: var(--bgimg-settings); background-size: cover; background-position: center; } /* AI分析はゴリラなしの飛沫 */
 .me-head { padding: 8px 16px 0; border-bottom: 1px solid var(--line); }
 .me-tabs { display: grid; grid-template-columns: repeat(4, 1fr); margin: 12px -16px 0; }
 .me-tabs button { padding: 8px 0; font-size: 12px; letter-spacing: 0.08em; color: var(--muted); }
@@ -1214,7 +1220,7 @@ body:has(#mealPage:not([hidden])) #topNav, body:has(#setPage:not([hidden])) #top
       その要素の色を変える時は上書き側も !important が必要。
    3. IDで display を決めている要素は .hidden（display:none）に勝つ。隠す時は #そのID.hidden{display:none} を足す。
    4. .ml-acts は display:grid（2列）。flex のつもりで書くと効かない。
-   5. CSS変数は :root と bg.css で定義済みのものだけ使う。新規に作らない。
+   5. CSS変数は :root で定義済みのものだけ使う（背景画像の変数も :root、v468）。新規に作らない。
    6. #mealSuppTab .stock-acts 系（残量チェッカー）は .ml-acts より詳細度で勝たせるために
       ID付きで書いてある。IDを外さない。 */
 #mealPage .dt-body, #setPage .dt-body, #achPage .dt-body, #bodyPage .dt-body { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
@@ -1313,10 +1319,10 @@ body.at-meal #bottomNav { display: none; }
 #mealNav button.on { color: var(--gold); box-shadow: inset 0 2px 0 var(--gold); background: linear-gradient(180deg, rgba(var(--gold-rgb), .16), rgba(var(--gold-rgb), 0) 72%); }
 #mealNav button.on svg { filter: drop-shadow(0 0 6px rgba(var(--gold-rgb), .45)); }
 /* （食事側の丸も共通の金） */
-.full-page { position: fixed; inset: 0; max-width: 28rem; margin: 0 auto; background: var(--bgimg); z-index: 120; display: flex; flex-direction: column; }
-#mealPage { background: var(--bgimg-meal, var(--bgimg)); background-size: cover; background-position: center; }
+.full-page { position: fixed; inset: 0; max-width: 28rem; margin: 0 auto; background: var(--bgimg-settings); z-index: 120; display: flex; flex-direction: column; }
+#mealPage { background: var(--bgimg-meal, var(--bgimg-settings)); background-size: cover; background-position: center; }
 #mealPage::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(rgba(0,0,0,.16), rgba(0,0,0,.16)), linear-gradient(180deg, rgba(0,0,0,.10), rgba(0,0,0,0) 26%, rgba(0,0,0,.16) 62%, rgba(0,0,0,.34)), radial-gradient(115% 88% at 50% 42%, rgba(0,0,0,0) 56%, rgba(0,0,0,.30)); } /* 食事ページにも暗幕（自動ビネットと同じ幕）を敷く */
-#achPage, #setPage, #hubPage { background: var(--bgimg-settings, var(--bgimg)); }
+#achPage, #setPage, #hubPage { background: var(--bgimg-settings); }
 body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 .full-page[hidden] { display: none; }
 /* ホーム最上部の小ボタン行（左：トップへ／右：種目の編集） */
@@ -1744,7 +1750,7 @@ body.at-top { overflow: hidden; }
 .gd-h { font-size: 14px; letter-spacing: .14em; font-weight: 500; color: var(--fuji); margin: 16px 0 6px; }
 .gd-note { font-size: 11px; letter-spacing: .02em; color: var(--muted); font-weight: 500; line-height: 1.6; margin-top: 4px; }
 /* 回復量詳細ページ（v443）：背景は飛沫（ゴリラなし）。結論14px・一覧は行ボタン・補助11px */
-#recPage { background: var(--bgimg-settings, var(--bgimg)); background-size: cover; background-position: center; }
+#recPage { background: var(--bgimg-settings); background-size: cover; background-position: center; }
 .rec-body { padding-left: 16px; padding-right: 16px; }
 .rec-concl { font-size: 14px; font-weight: 500; letter-spacing: .02em; color: var(--text); line-height: 1.6; margin-top: 8px; }
 .rec-concl b { color: var(--gold-hi); font-weight: 500; }
@@ -2126,7 +2132,7 @@ body .p-3\.5 { padding-top: 8px; padding-bottom: 8px; }
 .mf-addbtn { position: absolute; top: 7px; right: 16px; z-index: 5; background: none; border: none; border-bottom: 1px solid var(--gold-line); border-radius: 0; padding: 0 0 2px; font-size: 12px; font-weight: 500; line-height: 1.2; letter-spacing: .08em; color: var(--text); white-space: nowrap; cursor: pointer; }
 .mf-addbtn::after { content: ''; position: absolute; inset: -14px -8px -14px -6px; } /* 見た目はそのまま、タップ範囲だけ44px四方以上に広げる */
 .mf-addbtn:active, .mf-addbtn:focus-visible { border-bottom-color: var(--gold); outline: none; }
-#myFoodPage { background: var(--bgimg-meal, var(--bgimg)); background-size: cover; background-position: center; }
+#myFoodPage { background: var(--bgimg-meal, var(--bgimg-settings)); background-size: cover; background-position: center; }
 .mf-ttl { font-size: 14px; letter-spacing: .14em; font-weight: 500; color: var(--fuji); }
 #myFoodBody { padding: 8px 16px calc(96px + env(safe-area-inset-bottom, 0px)); scrollbar-width: none; }
 #myFoodBody::-webkit-scrollbar { width: 0; height: 0; }
