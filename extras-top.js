@@ -47,7 +47,7 @@ function topNutritionHtml(d) {
   }
   /* 根拠は出せない時も常に出す（v384）：区切り直し・取り消しの導線を根拠の中に置くため */
   return '<div class="tc-grid"><div class="tc-lb">合計</div>' +
-    '<div class="tc-lb"><span>実TDEE<span class="tc-gloss">維持カロリー</span></span><button type="button" class="rt-basis" onclick="event.stopPropagation();showRealTdeeBasis()">根拠 ›</button></div>' +
+    '<div class="tc-lb"><span>実TDEE<span class="tc-gloss">維持カロリー</span></span></div>' +
     '<div class="tc-num ml-kcal"><b>' + mlFmt(tk) + '</b> kcal</div>' +
     '<div class="tc-num">' + rightNum + '</div></div>' +
     (bc ? '<div class="tc-concl"><span>' + concl + '</span>' + pfcNoteHtml(s, '') + '</div>' + bar(tk, bc.kcal) +
@@ -823,8 +823,11 @@ function waterHtml() {
   mealEntriesOn(today).forEach(e => e.items.forEach(it => names.push(it.name)));
   suppEntriesOn(today).forEach(e => e.items.forEach(it => names.push(it.name)));
   if (names.some(n => n.includes('クレアチン'))) ml += 500;
-  if (names.some(n => (n.includes('カフェイン') || n.includes('プレワークアウト')) && !n.includes('レス') && !n.includes('デカフェ'))) ml += 200;
-  return '<div class="mh-water"><span>奨励水分量（目安）</span><b>' + mlFmt(ml) + ' ml</b></div>';
+  if (names.some(n => (n.includes('カフェイン') || n.includes('プレワークアウト') || n.includes('コーヒー')) && !n.includes('レス') && !n.includes('デカフェ'))) ml += 200; /* コーヒーもカフェイン分（v474。デカフェ・カフェインレスは除く） */
+  /* 根拠は枠内右上（v474）：実TDEEと水分量の両方の説明への入口 */
+  return '<div class="mh-water"><span>奨励水分量（目安）</span><b>' + mlFmt(ml) + ' ml</b>' +
+    '<span class="mh-water-note">体重×40＋運動分</span>' +
+    '<button type="button" class="rt-basis" onclick="event.stopPropagation();showRealTdeeBasis()">根拠 ›</button></div>';
 }
 function weightFormHtml() {
   const d = bodyState.date || dstr(new Date());

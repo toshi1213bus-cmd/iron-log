@@ -1293,6 +1293,9 @@ body.at-meal #bottomNav { display: none; }
 #mealSumTab .bd-graph{margin-top:10px;}
 .mh-sec{border-top:1px solid var(--gold-line); margin-top:8px; padding-top:8px;}
 .mh-water{display:flex; align-items:center; justify-content:space-between;}
+.mh-water>*{white-space:nowrap;}
+.mh-water-note{font-size:11px; color:var(--muted); letter-spacing:.08em; white-space:nowrap;}
+#topMeal .mh-water .rt-basis{margin-left:auto;}
 .mh-note{font-size:12px; color:var(--muted); padding:8px 0 2px;}
 #mealSuppTab .stock-acts{display:flex; justify-content:flex-end;}
 #mealSuppTab .stock-acts .ml-go{flex:0 0 calc((100% - 8px) / 2); box-sizing:border-box; padding:10px 26px;}

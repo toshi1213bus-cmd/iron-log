@@ -71,24 +71,24 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v473';
+const APP_VER = 'v474';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 23750, hash: 'a222300cf83a' },
   { name: 'app-core.js', size: 117565, hash: 'ebdb919cc442' },
   { name: 'foods-data.js', size: 121427, hash: '762441530e01' },
   { name: 'extras-common.js', size: 50707, hash: '909e470b6744' },
   { name: 'extras-analysis.js', size: 252431, hash: 'b5481533bb51' },
-  { name: 'extras-top.js', size: 75388, hash: '58f9e5552f27' },
+  { name: 'extras-top.js', size: 75683, hash: 'b673898f838a' },
   { name: 'extras-meal.js', size: 148456, hash: 'a9cf5691bba0' },
   { name: 'extras-training.js', size: 68388, hash: 'bdb5b9254f49' },
   { name: 'extras-home.js', size: 75807, hash: '1993761405e4' },
-  { name: 'extras-body.js', size: 69538, hash: 'ddb993813314' },
+  { name: 'extras-body.js', size: 69798, hash: '9d5250642ccc' },
   { name: 'extras-tail.js', size: 58672, hash: '3d5fa1c6ec94' },
-  { name: 'theme.css', size: 237353, hash: 'ef79e6360927' },
+  { name: 'theme.css', size: 237528, hash: '8830d43aea3d' },
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
-  { name: 'sw.js', size: 9835, hash: '83e1c9e5d39b' }
+  { name: 'sw.js', size: 9835, hash: 'af9a0baa0a10' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -530,7 +530,7 @@ async function main() {
     return okRec && okAgg && okRot && okSan && okCsv && okHist && okPick && okKeep;
   });
   test('FULLの日の水分は+600ml', () => {
-    const ml = h => parseInt(h.replace(/[^\d]/g, ''), 10);
+    const ml = h => parseInt(h.match(/<b>([\d,]+)/)[1].replace(/,/g, ''), 10); /* 説明文の×40を拾わない（v474） */
     T.swap({ workouts: [{ id: 'w1', name: 'スクワット', dateStr: iso(0), setList: [{ weight: 100, reps: 5 }] }], cardios: [], dayPplMap: { [iso(0)]: 'FULL' }, goalsData: {} });
     const full = T.waterHtml();
     T.swap({ workouts: [{ id: 'w1', name: 'スクワット', dateStr: iso(0), setList: [{ weight: 100, reps: 5 }] }], cardios: [], dayPplMap: { [iso(0)]: 'OTHER' }, goalsData: {} });
@@ -666,7 +666,7 @@ async function main() {
       eq(nt.OTHER_BRO.slots.map(s => s.on), [[], [], [], []]);
   });
   test('BROの水分（背中・脚は+600ml、胸・肩腕は+400ml）', () => {
-    const ml = h => parseInt(h.replace(/[^\d]/g, ''), 10);
+    const ml = h => parseInt(h.match(/<b>([\d,]+)/)[1].replace(/,/g, ''), 10); /* 説明文の×40を拾わない（v474） */
     const at = type => {
       T.swap({ workouts: [{ id: 'w1', name: 'テスト', dateStr: iso(0), setList: [{ weight: 10, reps: 5 }] }], cardios: [], dayPplMap: { [iso(0)]: type }, goalsData: {} });
       return ml(T.waterHtml());
@@ -3625,7 +3625,7 @@ async function main() {
     const ok = under.includes('目標2,210kcalまであと410kcal') && under.includes('約') && under.includes('2,410') &&
       over.includes('目標2,210kcalより190kcal多い') && !over.includes('あと-') &&
       exact.includes('目標2,210kcalちょうど') &&
-      none.includes('まだ出せません') && none.includes('食事記録あと') && none.includes('根拠 ›') &&
+      none.includes('まだ出せません') && none.includes('食事記録あと') && T.waterHtml().includes('根拠 ›') && /* 根拠は枠内右上＝水分行（v474） */
       under.includes('tc-grid') && under.includes('信頼度 高') && under.includes('tc-gloss') && under.includes('維持カロリー') /* v459：実TDEE横の説明 */;
     T.swap({ ...fx, mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
     return ok;
