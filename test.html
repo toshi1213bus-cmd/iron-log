@@ -71,24 +71,24 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v469';
+const APP_VER = 'v470';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 23750, hash: 'a222300cf83a' },
-  { name: 'app-core.js', size: 116936, hash: '2c3ce6358f5a' },
+  { name: 'app-core.js', size: 117565, hash: 'ebdb919cc442' },
   { name: 'foods-data.js', size: 121427, hash: '762441530e01' },
-  { name: 'extras-common.js', size: 49654, hash: '455587a102d4' },
+  { name: 'extras-common.js', size: 50001, hash: '7d3fd77ebf1b' },
   { name: 'extras-analysis.js', size: 252431, hash: 'b5481533bb51' },
-  { name: 'extras-top.js', size: 66646, hash: 'ec0b425d1e1a' },
+  { name: 'extras-top.js', size: 67017, hash: '9864159ffe2d' },
   { name: 'extras-meal.js', size: 148456, hash: 'a9cf5691bba0' },
   { name: 'extras-training.js', size: 68388, hash: 'bdb5b9254f49' },
   { name: 'extras-home.js', size: 75807, hash: '1993761405e4' },
-  { name: 'extras-body.js', size: 66560, hash: 'f7e57e078931' },
-  { name: 'extras-tail.js', size: 58608, hash: '3ada6d95d28e' },
+  { name: 'extras-body.js', size: 69538, hash: 'ddb993813314' },
+  { name: 'extras-tail.js', size: 58672, hash: '3d5fa1c6ec94' },
   { name: 'theme.css', size: 234671, hash: '59ed27d88916' },
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
-  { name: 'sw.js', size: 9835, hash: 'd56b3f4c2ccb' }
+  { name: 'sw.js', size: 9835, hash: 'c667f8073611' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -2207,28 +2207,50 @@ async function main() {
     const stale = mk({ slope: -0.1, wIdx: Array.from({ length: 21 }, (_, i) => i) }); /* 最新の体重が7日前（v384：信頼度は低に落ちる） */
     return stale.ok && stale.conf === '低' && stale.stale === 7;
   });
-  test('実TDEE提案', () => {
-    /* ロードマップ3（v369）：提案＝実TDEE＋目標調整。信頼度が中以上の時だけ */
+  test('実TDEE自動目標の計算', () => {
+    /* v369→v470：目標＝実TDEE＋目標調整。計算は信頼度が中以上、自動反映は「高」のみ。段階設定は廃止 */
     const rt = { ok: true, conf: '高', tdee: 2370, errKcal: 130, periodDays: 21, slopeWeek: -0.6 };
     const bc = { goal: 'bulk', kcal: 2370, bmr: 1500, kg: 63, targetKg: 65 };
     const p = T.tdeeProposal(rt, bc);
-    if (!p || p.proposal !== 2620 || p.diff !== 250 || p.applyKcal !== 2620 || p.same || p.capped) return false;
+    if (!p || p.proposal !== 2620 || p.diff !== 250 || p.same) return false;
     if (!p.weeks || p.weeks.lo !== 6 || p.weeks.hi !== 18) return false; /* 2kg÷週+0.11〜+0.35kg */
     if (T.tdeeProposal(Object.assign({}, rt, { conf: '低' }), bc) !== null) return false;
-    if (T.tdeeProposal(Object.assign({}, rt, { periodDays: 20 }), bc) !== null) return false; /* 提案は期間21日から（v426） */
+    if (T.tdeeProposal(Object.assign({}, rt, { periodDays: 20 }), bc) !== null) return false; /* 自動目標は期間21日から（v426） */
     const same = T.tdeeProposal(rt, Object.assign({}, bc, { goal: 'recomp' }));
     if (!same || !same.same || same.proposal !== 2370) return false;
-    const capped = T.tdeeProposal(rt, Object.assign({}, bc, { kcal: 2000 }));
-    if (!capped || !capped.capped || capped.applyKcal !== 2300) return false; /* 一度に+300まで */
+    const far = T.tdeeProposal(rt, Object.assign({}, bc, { kcal: 2000 }));
+    if (!far || far.proposal !== 2620 || far.diff !== 620) return false; /* 差が大きくても最終値そのまま（段階なし） */
     const floored = T.tdeeProposal(Object.assign({}, rt, { tdee: 1800 }),
       Object.assign({}, bc, { goal: 'cut', kcal: 1900 }));
     if (!floored || !floored.floored || floored.proposal !== 1500) return false; /* 基礎代謝が下限 */
     const plat = T.tdeeProposal(Object.assign({}, rt, { slopeWeek: 0 }), bc);
     if (!plat || !plat.plateau) return false;
     const rev = T.tdeeProposal(rt, Object.assign({}, bc, { targetKg: 60 }));
-    if (!rev || rev.weeks !== null) return false; /* 提案ペースと方向が逆なら到達目安は出さない */
+    if (!rev || rev.weeks !== null) return false; /* 目標ペースと方向が逆なら到達目安は出さない */
     /* 今の実績ペース（週-0.6kg）のままなら、目標60kgまで約4〜6週間（v370） */
     return !!rev.nowWeeks && rev.nowWeeks.lo === 4 && rev.nowWeeks.hi === 6;
+  });
+  test('自動目標（v470）', () => {
+    const base = { heightCm: 170, age: 30, sex: 'm', life: 'mid', goal: 'cut', pace: 'std' };
+    const swapBody = bd => T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {},
+      bodyData: Object.assign({}, base, bd), weightData: [{ d: iso(0), kg: 70 }] });
+    swapBody({ autoKcal: 2110, autoDate: iso(0), autoPrev: 1980, autoGoal: 'cut', autoPace: 'std' });
+    let c = T.bodyCalc();
+    if (!c.auto || c.kcal !== 2110 || c.autoPrev !== 1980) return false; /* 自動目標が仮定計算より優先 */
+    if (T.autoTargetDue()) return false; /* 更新直後は週1回の間隔で止まる */
+    swapBody({ autoKcal: 2110, autoDate: iso(-7), autoGoal: 'cut', autoPace: 'std' });
+    if (!T.autoTargetDue()) return false; /* 7日たてば更新判定に入る */
+    swapBody({ autoKcal: 2110, autoDate: iso(0), autoGoal: 'cut', autoPace: 'std', pace: 'slow' });
+    if (!T.autoTargetDue()) return false; /* ペース変更は即時出し直し */
+    swapBody({ kcalManual: 1900, autoKcal: 2110, autoDate: iso(-30), autoGoal: 'cut', autoPace: 'std' });
+    c = T.bodyCalc();
+    if (!c.manual || c.auto || c.kcal !== 1900 || T.autoTargetDue()) return false; /* 手入力が最優先で自動は止まる */
+    swapBody({});
+    if (!T.autoTargetDue()) return false; /* 未開始は初回判定に入る */
+    const sb = T.sanitizeBody({ autoKcal: 2110.4, autoDate: iso(-1), autoPrev: 1980, autoGoal: 'cut', autoPace: 'std', autoFloored: true });
+    if (sb.autoKcal !== 2110 || sb.autoDate !== iso(-1) || sb.autoPrev !== 1980 || sb.autoGoal !== 'cut' || sb.autoFloored !== true) return false;
+    if ('autoKcal' in T.sanitizeBody({ autoKcal: 100 })) return false; /* 範囲外は落とす。無い旧データは未開始のまま */
+    return true;
   });
   test('実TDEE途切れと区切り直し（v384）', () => {
     /* 食事が7日途切れた42日：途切れ日数・区間・区切り直し候補日が出て、区切り直すと前が入らない */

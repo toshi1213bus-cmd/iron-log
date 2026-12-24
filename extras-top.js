@@ -7,23 +7,25 @@
 let setEl = null, mealEl = null, editEl = null, fitEntered = false;
 /* トップの栄養枠の中身（v425で対比表示に）：合計と実TDEEを同じ32pxで横並びにし、
    結論行は目標までの残り（超過時は「○kcal多い」、赤くしない）。水分行は呼び出し側。
-   実TDEEが出せない時・信頼度が低い時・提案が無い時は従来の文言と扱いのまま。
-   計算は mealDayKcal／mealDayPfc／bodyCalc／realTdeeCalc／tdeeProposal のままで変えない */
+   実TDEEが出せない時・信頼度が低い時は従来の文言と扱いのまま。
+   右下は自動目標の更新日と前回差（v470。手入力中は固定中、信頼度低下で更新できない週は維持中） */
 function topNutritionHtml(d) {
   const tk = mealDayKcal(d);
   const s = mealDayPfc(d); /* PFCは入力済み分だけ合計し、未入力は赤注記で示す（v381） */
   const bc = bodyCalc();
   const r = realTdeeCalc();
-  const prop = r.ok ? tdeeProposal(r, bc) : null;
   const bar = (v, t) => '<div class="ml-bar"><i style="width:' + (t > 0 ? Math.min(100, v / t * 100) : 0) + '%"></i></div>';
   const pf1 = (lb, has, v, t) => '<div class="ml-pf1"><span>' + lb + '</span>' + bar(v, t) + '<b>' + (has ? mlFmt1(v) : '—') + '/' + t + 'g</b></div>';
   const diff = bc ? bc.kcal - tk : 0;
   const concl = !bc ? '' : diff > 0 ? '目標' + mlFmt(bc.kcal) + 'kcalまであと' + mlFmt(diff) + 'kcal'
     : diff < 0 ? '目標' + mlFmt(bc.kcal) + 'kcalより' + mlFmt(-diff) + 'kcal多い'
     : '目標' + mlFmt(bc.kcal) + 'kcalちょうど';
-  const propHtml = !prop ? '' : prop.same
-    ? '<span class="rt-prop">今の目標のままでOK</span>'
-    : '<span class="rt-prop">提案 <b>' + nf(prop.proposal) + 'kcal</b></span>';
+  const propHtml = !bc ? ''
+    : bc.manual ? '<span class="rt-prop">手入力で固定中</span>'
+    : bc.auto && autoTargetDue() && r.ok && r.conf !== '高' ? '<span class="rt-prop">目標は維持中</span>'
+    : bc.auto && bc.autoDate ? '<span class="rt-prop">' + fmtD(bc.autoDate) + '更新' +
+      (bc.autoPrev ? ' ' + (bc.kcal - bc.autoPrev >= 0 ? '+' : '−') + Math.abs(bc.kcal - bc.autoPrev) : '') + '</span>' /* 幅実測：前回は根拠側だけ（v470） */
+    : '';
   const rightNum = r.ok
     ? '<div class="rt-num"><span class="rt-approx">約</span> <b>' + nf(r.tdee) + '</b> <span>kcal</span></div>'
     : '<div class="rt-num rt-none">まだ出せません</div>';
@@ -142,6 +144,7 @@ function paintWorkoutCap() {
 function renderTop() {
   const frame = document.getElementById('topSplitToday');
   if (!frame) return;
+  applyAutoTarget(); /* 自動目標の週1回更新（v470。条件を満たす時だけ保存する） */
   paintTopStart(); /* 初回案内カード（v385）：記録が入ればここで消える */
   paintWorkoutCap(); /* 初回案内（v407） */
   ensureMenu();

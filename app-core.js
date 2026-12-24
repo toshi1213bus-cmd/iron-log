@@ -397,6 +397,12 @@ function sanitizeBody(raw) {
   const adj = num(raw.adjKcal); if (adj !== null && adj !== 0 && adj >= -600 && adj <= 600) out.adjKcal = Math.round(adj);
   if (isRealDate(raw.adjDate)) out.adjDate = String(raw.adjDate);
   if (isRealDate(raw.tdeeFrom)) out.tdeeFrom = String(raw.tdeeFrom); /* 実TDEEの区切り直し起点（v384。無い旧データは区切りなし） */
+  const ak = num(raw.autoKcal); if (ak !== null && ak >= 800 && ak <= 6000) out.autoKcal = Math.round(ak); /* 自動目標（v470。無い旧データは未開始） */
+  if (isRealDate(raw.autoDate)) out.autoDate = String(raw.autoDate);
+  const ap = num(raw.autoPrev); if (ap !== null && ap >= 800 && ap <= 6000) out.autoPrev = Math.round(ap);
+  if (raw.autoGoal === 'cut' || raw.autoGoal === 'bulk' || raw.autoGoal === 'recomp') out.autoGoal = raw.autoGoal;
+  if (raw.autoPace === 'slow' || raw.autoPace === 'std' || raw.autoPace === 'fast') out.autoPace = raw.autoPace;
+  if (raw.autoFloored === true) out.autoFloored = true;
   return out;
 }
 /* 体重ログの検証：日付と体重が正しいものだけ。同日は後のものを優先し、日付順に並べる */
