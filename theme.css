@@ -1736,6 +1736,23 @@ body.at-top { overflow: hidden; }
 .help-idx-row { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 10px 2px; background: none; border: none; border-top: 1px solid var(--line); font-size: 14px; font-weight: 500; color: var(--text); text-align: left; cursor: pointer; }
 .help-idx-row:first-child { border-top: none; }
 .help-idx-chev { color: var(--gold); font-size: 14px; }
+/* スポットライト案内（v471）：「はじめに」の開始ボタンは金、閉じるは枠だけに下げる。
+   覆いはモーダル（z-index:135）の下・全画面ページ（122）の上。金枠の外側を大きな影で暗転させる */
+.help-guide-btn { display: block; width: 100%; margin-top: 12px; padding: 12px 0; font-size: 13px; font-weight: 700; letter-spacing: .2em; text-indent: .2em; border-radius: 3px; border: 1px solid transparent; background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); color: var(--on-gold); cursor: pointer; transition: transform .12s var(--ease-b), box-shadow .18s var(--ease-b); }
+.help-guide-btn:active { transform: scale(0.97); box-shadow: 0 0 8px rgba(var(--gold-rgb), .45); }
+.help-box .modal-actions .help-close-sub { background: var(--bg); color: var(--text); border-color: var(--gold-line); }
+#spotGuide { position: fixed; inset: 0; z-index: 134; touch-action: none; }
+.spot-ring { position: fixed; box-sizing: border-box; border: 2px solid var(--gold); box-shadow: 0 0 0 9999px rgba(0,0,0,.72), 0 0 18px rgba(var(--gold-rgb), .55); pointer-events: none; transition: left .3s var(--ease-b), top .3s var(--ease-b), width .3s var(--ease-b), height .3s var(--ease-b); }
+.spot-ring.spot-noanim { transition: none; }
+.spot-cap { position: fixed; left: 16px; right: 16px; max-width: 26.5rem; margin: 0 auto; background: var(--surface); border: 1px solid var(--gold-line); border-radius: 3px; padding: 12px 16px; box-shadow: 0 16px 40px rgba(0,0,0,.7); animation: modalIn .3s var(--ease-b); }
+.spot-count { font-size: 11px; font-weight: 500; letter-spacing: .08em; color: var(--gold); margin-bottom: 4px; }
+.spot-text { font-size: 14px; font-weight: 500; line-height: 1.6; letter-spacing: .02em; color: var(--text); margin: 0; }
+.spot-btns { display: flex; gap: 10px; margin-top: 12px; }
+.spot-btns button { flex: 1; padding: 12px 0; font-size: 13px; font-weight: 700; letter-spacing: .2em; text-indent: .2em; border-radius: 3px; cursor: pointer; transition: transform .12s var(--ease-b), box-shadow .18s var(--ease-b); }
+.spot-btns button:active { transform: scale(0.97); box-shadow: 0 0 8px rgba(var(--gold-rgb), .45); }
+.spot-skip { background: var(--bg); color: var(--text); border: 1px solid var(--gold-line); }
+.spot-next { background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); color: var(--on-gold); border: 1px solid transparent; }
+@media (prefers-reduced-motion: reduce) { .spot-ring, .spot-cap { animation: none; transition: none; } }
 
 /* 実TDEEの根拠（v315、v316で見出しの右へ）：見出し行の右端に白文字＋金下線。押せる範囲は上下に広げ、行の高さは変えない */
 .rt-headrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; }

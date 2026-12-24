@@ -71,24 +71,24 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v470';
+const APP_VER = 'v471';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 23750, hash: 'a222300cf83a' },
   { name: 'app-core.js', size: 117565, hash: 'ebdb919cc442' },
   { name: 'foods-data.js', size: 121427, hash: '762441530e01' },
-  { name: 'extras-common.js', size: 50001, hash: '7d3fd77ebf1b' },
+  { name: 'extras-common.js', size: 50707, hash: '909e470b6744' },
   { name: 'extras-analysis.js', size: 252431, hash: 'b5481533bb51' },
-  { name: 'extras-top.js', size: 67017, hash: '9864159ffe2d' },
+  { name: 'extras-top.js', size: 74519, hash: '670e2d8efc83' },
   { name: 'extras-meal.js', size: 148456, hash: 'a9cf5691bba0' },
   { name: 'extras-training.js', size: 68388, hash: 'bdb5b9254f49' },
   { name: 'extras-home.js', size: 75807, hash: '1993761405e4' },
   { name: 'extras-body.js', size: 69538, hash: 'ddb993813314' },
   { name: 'extras-tail.js', size: 58672, hash: '3d5fa1c6ec94' },
-  { name: 'theme.css', size: 234671, hash: '59ed27d88916' },
+  { name: 'theme.css', size: 237206, hash: 'd1b5cf7d522d' },
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
-  { name: 'sw.js', size: 9835, hash: 'c667f8073611' }
+  { name: 'sw.js', size: 9835, hash: '8b08f9e9fadb' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -2750,6 +2750,66 @@ async function main() {
     /* 食事だけでも消える */
     T.swap(Object.assign({}, empty, { mealStore: { presets: [], recipes: [], days: { [iso(0)]: [{ items: [{ name: '食事', kcal: 500 }] }] } } })); T.renderTop();
     if (doc.querySelector('#topStart .top-start')) throw new Error('食事記録があるのにカードが残っています');
+    T.restore(keep); T.renderTop();
+    return true;
+  });
+  /* スポットライト案内（v471）：入口はヘルプ「はじめに」の金ボタンだけ。記録ゼロ7ステップ／記録あり6ステップ */
+  test('スポットライト案内（v471）', async () => {
+    const doc = W.document;
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const empty = { workouts: [], cardios: [], dayPplMap: {}, goalsData: {}, bodyData: {}, weightData: [], mealStore: { presets: [], recipes: [], days: {} } };
+    const keep = T.swap(empty); T.renderTop();
+    const storeBefore = JSON.stringify(Object.keys(localStorage).sort().map(k => [k, localStorage.getItem(k)]));
+    ['topStart', 'calendarCard', 'topRecovery', 'topSplitToday', 'topMeal', 'topGraph', 'topNav'].forEach(id => {
+      if (!doc.getElementById(id)) throw new Error('案内の対象がありません: ' + id);
+    });
+    /* 「はじめに」だけ案内ボタン＋閉じる格下げ */
+    W.showHelp('start');
+    const guideBtn = doc.querySelector('#modal .help-guide-btn');
+    if (!guideBtn || !guideBtn.textContent.includes('トップの案内を見る')) throw new Error('案内ボタンが出ていません');
+    const closeBtn = doc.querySelector('#modal .modal-actions button');
+    if (!closeBtn.classList.contains('help-close-sub') || closeBtn.classList.contains('modal-danger')) throw new Error('閉じるが格下げされていません');
+    guideBtn.click();
+    let st = W.spotlightState();
+    if (!st || st.total !== 7 || st.i !== 0 || st.id !== 'topStart') throw new Error('7ステップで始まっていません: ' + JSON.stringify(st));
+    if (doc.getElementById('modal')) throw new Error('ヘルプが閉じていません');
+    for (let n = 0; n < 6; n++) doc.querySelector('#spotGuide .spot-next').click();
+    st = W.spotlightState();
+    if (!st || st.i !== 6 || st.id !== 'topNav') throw new Error('最後のステップが下のバーではありません: ' + JSON.stringify(st));
+    if (doc.querySelector('#spotGuide .spot-next').textContent !== '終わる') throw new Error('最後のボタンが「終わる」ではありません');
+    if (!doc.querySelector('#spotGuide .spot-count').textContent.includes('7 / 7')) throw new Error('ステップ数が違います');
+    doc.querySelector('#spotGuide .spot-next').click();
+    await wait(300);
+    if (W.spotlightState() || doc.getElementById('spotGuide')) throw new Error('終わるで閉じていません');
+    if (doc.getElementById('topPage').classList.contains('hidden')) throw new Error('トップに戻っていません');
+    /* スキップで閉じる */
+    W.showHelp('start'); doc.querySelector('#modal .help-guide-btn').click();
+    doc.querySelector('#spotGuide .spot-skip').click();
+    await wait(300);
+    if (W.spotlightState()) throw new Error('スキップで閉じていません');
+    /* 戻るで案内だけ閉じる */
+    W.showHelp('start'); doc.querySelector('#modal .help-guide-btn').click();
+    if (!W.spotlightState()) throw new Error('案内が再開していません');
+    W.history.back();
+    await wait(300);
+    if (W.spotlightState() || doc.getElementById('spotGuide')) throw new Error('戻るで閉じていません');
+    if (doc.getElementById('topPage').classList.contains('hidden')) throw new Error('戻る後にトップではありません');
+    /* 他のヘルプページには案内ボタンを出さず、閉じるは金のまま */
+    W.showHelp('top');
+    if (doc.querySelector('#modal .help-guide-btn')) throw new Error('他のヘルプに案内ボタンが出ています');
+    if (!doc.querySelector('#modal .modal-actions button').classList.contains('modal-danger')) throw new Error('他のヘルプの閉じるが変わっています');
+    doc.querySelector('#modal .modal-actions button').click();
+    await wait(300);
+    /* 記録あり（カード無し）は6ステップでカレンダーから */
+    T.swap(Object.assign({}, empty, { weightData: [{ d: iso(0), kg: 70 }] })); T.renderTop();
+    if (doc.querySelector('#topStart .top-start')) throw new Error('記録があるのにカードが残っています');
+    W.showHelp('start'); doc.querySelector('#modal .help-guide-btn').click();
+    st = W.spotlightState();
+    if (!st || st.total !== 6 || st.id !== 'calendarCard') throw new Error('記録ありで6ステップになっていません: ' + JSON.stringify(st));
+    doc.querySelector('#spotGuide .spot-skip').click();
+    await wait(300);
+    const storeAfter = JSON.stringify(Object.keys(localStorage).sort().map(k => [k, localStorage.getItem(k)]));
+    if (storeAfter !== storeBefore) throw new Error('案内中に保存データが書き換わっています');
     T.restore(keep); T.renderTop();
     return true;
   });

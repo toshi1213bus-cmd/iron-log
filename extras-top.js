@@ -133,6 +133,139 @@ function paintTopStart() {
       '<span class="top-start-act">開く ›</span></button>'
     : '';
 }
+/* ===== スポットライト案内（v471）：トップ全部を暗転＋金枠で順に照らす。
+   入口はヘルプ「はじめに」の案内ボタンだけ。データは書き換えず、既読フラグも作らない。
+   カードが無い時（記録あり・ホーム画面起動）は1ステップ目を飛ばして6ステップ ===== */
+const SPOT_STEPS = [
+  { id: 'topStart', text: 'まずはここです。ホーム画面への追加と、ヘルプの場所が書いてあります。記録が入るとこのカードは消えます。' },
+  { id: 'calendarCard', text: 'カレンダーです。日付を押すと、その日の記録を見たり直したりできます。金の斜線は記録の種類です。' },
+  { id: 'topRecovery', text: '回復量です。部位ごとに、次に鍛えられる目安が出ます。押すと詳しく見られます。' },
+  { id: 'topSplitToday', text: '現在の分割と今日の部位です。ここを押すと、トレーニングの記録が始まります。' },
+  { id: 'topMeal', text: '今日の栄養摂取です。押すと食事の記録ができます。実TDEEや目標との比べ方もここに出ます。' },
+  { id: 'topGraph', text: '体重・摂取kcalの推移です。記録が増えると、ここに流れが出ます。' },
+  { id: 'topNav', text: '下のバーです。左から分析、プロフィール、カレンダー、設定です。右端は保存の状態です。' }
+];
+let spotState = null;
+function spotReduced() { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
+function spotPlace(animate) {
+  const s = spotState; if (!s) return;
+  const target = document.getElementById(s.steps[s.i].id);
+  if (!target) return;
+  const r = target.getBoundingClientRect(), pad = 4, vh = window.innerHeight;
+  const ring = s.ring;
+  ring.classList.toggle('spot-noanim', !animate || spotReduced());
+  ring.style.left = (r.left - pad) + 'px';
+  ring.style.top = (r.top - pad) + 'px';
+  ring.style.width = (r.width + pad * 2) + 'px';
+  ring.style.height = (r.height + pad * 2) + 'px';
+  const br = parseFloat(getComputedStyle(target).borderTopLeftRadius) || 0;
+  ring.style.borderRadius = (br + pad) + 'px';
+  /* 説明カードは対象を隠さない側へ。下のバー（固定）に重ならないよう下限も見る */
+  const cap = s.cap, capH = cap.offsetHeight;
+  const belowTop = r.bottom + pad + 12, aboveTop = r.top - pad - 12 - capH;
+  const fitsBelow = belowTop + capH <= vh - 84; /* 下のバーの上まで */
+  const fitsAbove = aboveTop >= 12;
+  let top;
+  if (fitsBelow && (r.top + r.height / 2 < vh / 2 || !fitsAbove)) top = belowTop;
+  else if (fitsAbove) top = aboveTop;
+  else top = Math.max(12, Math.min(belowTop, vh - capH - 84));
+  cap.style.top = top + 'px';
+}
+function spotShowStep(first) {
+  const s = spotState; if (!s) return;
+  const step = s.steps[s.i];
+  s.count.textContent = (s.i + 1) + ' / ' + s.steps.length;
+  s.text.textContent = step.text;
+  s.next.textContent = s.i === s.steps.length - 1 ? '終わる' : '次へ';
+  const target = document.getElementById(step.id);
+  if (!target) { spotClose(false); return; }
+  const r = target.getBoundingClientRect(), vh = window.innerHeight;
+  const needScroll = step.id !== 'topNav' && (r.top < 12 || r.bottom > vh - 12);
+  if (needScroll) {
+    s.busy = true;
+    window.scrollTo({ top: window.scrollY + r.top - 16, behavior: spotReduced() ? 'auto' : 'smooth' });
+    clearTimeout(s.timer);
+    s.timer = setTimeout(() => { if (spotState === s) { s.busy = false; spotPlace(!first); } }, spotReduced() ? 0 : 340);
+  } else {
+    spotPlace(!first);
+  }
+}
+function spotClose(fromPop) {
+  const s = spotState; if (!s) return;
+  spotState = null;
+  clearTimeout(s.timer);
+  window.removeEventListener('resize', s.onResize);
+  window.removeEventListener('scroll', s.onScroll);
+  if (window.visualViewport) window.visualViewport.removeEventListener('resize', s.onResize);
+  document.removeEventListener('keydown', s.onKey, true);
+  window.removeEventListener('popstate', s.onPop);
+  s.el.remove();
+  window.scrollTo({ top: 0, behavior: spotReduced() ? 'auto' : 'smooth' });
+  if (s.prevFocus && document.contains(s.prevFocus) && typeof s.prevFocus.focus === 'function') s.prevFocus.focus();
+  if (!fromPop && s.hist) { try { history.back(); } catch (e) {} }
+}
+window.startSpotlight = function () {
+  if (spotState) return;
+  /* 設定など別ページから来たら、開いているページを閉じてトップへ戻ってから始める */
+  const tp = document.getElementById('topPage');
+  const layer = document.querySelector('#mealPage, #setPage, #achPage, #aiPage, #bodyPage, #graphPage, #recPage, #myFoodPage');
+  if (layer || !tp || tp.classList.contains('hidden')) { goCalendar(); enterTop(); }
+  const cardOn = !!document.querySelector('#topStart .top-start');
+  const steps = SPOT_STEPS.filter((st, idx) => idx > 0 || cardOn);
+  const el = document.createElement('div');
+  el.id = 'spotGuide';
+  el.setAttribute('role', 'dialog');
+  el.setAttribute('aria-modal', 'true');
+  el.setAttribute('aria-label', 'トップの案内');
+  el.innerHTML = '<div class="spot-ring"></div>' +
+    '<div class="spot-cap"><div class="spot-count"></div>' +
+    '<p class="spot-text" aria-live="polite"></p>' +
+    '<div class="spot-btns"><button type="button" class="spot-skip">スキップ</button>' +
+    '<button type="button" class="spot-next">次へ</button></div></div>';
+  document.body.appendChild(el);
+  const s = {
+    steps: steps, i: 0, el: el,
+    ring: el.querySelector('.spot-ring'), cap: el.querySelector('.spot-cap'),
+    count: el.querySelector('.spot-count'), text: el.querySelector('.spot-text'),
+    next: el.querySelector('.spot-next'), skip: el.querySelector('.spot-skip'),
+    prevFocus: document.activeElement, hist: false, busy: false, timer: null
+  };
+  spotState = s;
+  s.onResize = () => { if (!s.busy) spotPlace(false); };
+  s.onScroll = () => { if (!s.busy) spotPlace(false); };
+  s.onPop = () => { if (spotState === s && !(history.state && history.state.spot)) spotClose(true); };
+  s.onKey = e => {
+    if (spotState !== s) return;
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); spotClose(false); }
+    else if (e.key === 'Tab') {
+      e.preventDefault();
+      const order = [s.skip, s.next];
+      const cur = order.indexOf(document.activeElement);
+      order[(cur + (e.shiftKey ? order.length - 1 : 1)) % order.length].focus();
+    }
+  };
+  window.addEventListener('resize', s.onResize);
+  window.addEventListener('scroll', s.onScroll, { passive: true });
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', s.onResize);
+  document.addEventListener('keydown', s.onKey, true);
+  window.addEventListener('popstate', s.onPop);
+  s.skip.addEventListener('click', () => spotClose(false));
+  s.next.addEventListener('click', () => {
+    if (s.i >= s.steps.length - 1) spotClose(false);
+    else { s.i++; spotShowStep(false); }
+  });
+  /* 履歴：ヘルプ側のエントリを差し替えてから案内用を1つ積む（戻るで案内だけ閉じる） */
+  try {
+    history.replaceState({}, '');
+    history.pushState({ spot: 1 }, '');
+    s.hist = true;
+  } catch (e) { s.hist = false; }
+  spotShowStep(true);
+  s.next.focus();
+};
+window.spotlightState = function () {
+  return spotState ? { open: true, i: spotState.i, total: spotState.steps.length, id: spotState.steps[spotState.i].id } : null;
+};
 /* フォーム説明行（v407／v442）：トレ記録0件の間は種目名と重量の案内＋ダンベルの決まり、記録が入ればダンベルの決まりだけを常時出す（種目名では判定しない） */
 function paintWorkoutCap() {
   const el = document.getElementById('workoutFormCap');

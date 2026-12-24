@@ -533,14 +533,23 @@ window.showHelp = function (key) {
   o.setAttribute('role', 'dialog');
   o.setAttribute('aria-modal', 'true');
   o.dataset.helpGen = String(helpGen);
+  /* 「はじめに」だけ、注意の下にスポットライト案内の開始ボタンを足し、閉じるは控えめにする（v471） */
+  const isStart = key === 'start';
   o.innerHTML = '<div class="modal-box help-box"><div class="help-title">' + p.title + '</div>' +
     p.sections.map(s => '<div class="help-sec"><div class="help-t">' + s[0] + '</div><div class="help-d">' + s[1] + '</div></div>').join('') +
-    '<div class="modal-actions"><button type="button" class="modal-danger">閉じる</button></div></div>';
+    (isStart ? '<button type="button" class="help-guide-btn">トップの案内を見る ›</button>' : '') +
+    '<div class="modal-actions"><button type="button" class="' + (isStart ? 'help-close-sub' : 'modal-danger') + '">閉じる</button></div></div>';
   o.addEventListener('click', e => {
+    if (e.target.closest('.help-guide-btn')) {
+      /* 案内開始：ヘルプの履歴は戻さず、案内側で履歴を差し替える（history.back と競合させない） */
+      o.remove(); helpHist = false; restoreModalFocus();
+      if (typeof window.startSpotlight === 'function') window.startSpotlight();
+      return;
+    }
     if (e.target === o || e.target.closest('button')) closeHelpModal();
   });
   document.body.appendChild(o);
-  focusModal(o, '.modal-actions button', { preventScroll: true }); /* 開いた時は必ず一番上から（v384） */
+  focusModal(o, isStart ? '.help-guide-btn' : '.modal-actions button', { preventScroll: true }); /* 開いた時は必ず一番上から（v384） */
   const hbox = o.querySelector('.help-box'); if (hbox) hbox.scrollTop = 0;
   if (!helpHist) {
     try {
