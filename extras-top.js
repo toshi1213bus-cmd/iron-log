@@ -151,13 +151,16 @@ function spotPlace(animate) {
   const s = spotState; if (!s) return;
   const target = document.getElementById(s.steps[s.i].id);
   if (!target) return;
-  const r = target.getBoundingClientRect(), pad = 4, vh = window.innerHeight;
+  const r = target.getBoundingClientRect(), pad = 4, vh = window.innerHeight, vw = window.innerWidth;
   const ring = s.ring;
   ring.classList.toggle('spot-noanim', !animate || spotReduced());
-  ring.style.left = (r.left - pad) + 'px';
-  ring.style.top = (r.top - pad) + 'px';
-  ring.style.width = (r.width + pad * 2) + 'px';
-  ring.style.height = (r.height + pad * 2) + 'px';
+  /* 画面端に寄った対象（記録ありのカレンダー等）でも枠が全部見えるよう、画面内側4pxで止める（v472） */
+  const L = Math.max(pad, r.left - pad), T = Math.max(pad, r.top - pad);
+  const R = Math.min(vw - pad, r.right + pad), B = Math.min(vh - pad, r.bottom + pad);
+  ring.style.left = L + 'px';
+  ring.style.top = T + 'px';
+  ring.style.width = (R - L) + 'px';
+  ring.style.height = (B - T) + 'px';
   const br = parseFloat(getComputedStyle(target).borderTopLeftRadius) || 0;
   ring.style.borderRadius = (br + pad) + 'px';
   /* 説明カードは対象を隠さない側へ。下のバー（固定）に重ならないよう下限も見る */
