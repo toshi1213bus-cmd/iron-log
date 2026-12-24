@@ -976,8 +976,17 @@ function microHtml() {
           const unit = unitOf[k.fn] || k.fn;
           if (top.length < 3 && !seen[unit]) { seen[unit] = 1; top.push(k); }
         });
+      /* 不足分を100%まで補う量（5g単位で切り上げ）と、その量のkcal・PFC（v473）。
+         7日平均の時は sums が1日平均なので、量も1日あたりの不足分になる */
+      const deficit = MICRO_DEFS[x.i][sex] - sums[x.i];
+      const foodLine = k => {
+        const g = Math.max(5, Math.ceil(deficit / k.mi[x.i] * 100 / 5) * 5);
+        const num = v => Math.round(v * g / 100);
+        return '<div class="mi-rec-food"><span>' + escapeHtml(k.fn) + '</span>' +
+          '<span>約' + g + 'g・' + num(k.kcal) + 'kcal P' + num(k.p) + ' F' + num(k.f) + ' C' + num(k.c) + '</span></div>';
+      };
       return '<div class="mi-rec-item"><div>' + MICRO_DEFS[x.i].lb + '（' + x.pct + '%）</div>' +
-        (top.length ? '<div>' + top.map(k => escapeHtml(k.fn)).join('、') + '</div>' : '') + '</div>';
+        top.map(foodLine).join('') + '</div>';
     }).join('') + '</div>';
   }
   const noteParts = [];
