@@ -102,14 +102,14 @@ window.hubTogglePreset = function (kind, pi) {
   const cur = hubPAcc[kind];
   if (cur >= 0 && cur !== pi) {
     const ob = document.getElementById(pre + 'Bd' + cur), oi = document.getElementById(pre + 'Ic' + cur);
-    if (ob) ob.classList.remove('show');
+    if (ob) accAnim(ob, false, null, () => ob.classList.remove('show'));
     if (oi) oi.classList.remove('is-open');
   }
   hubPAcc[kind] = cur === pi ? -1 : pi;
   const bd = document.getElementById(pre + 'Bd' + pi), ic = document.getElementById(pre + 'Ic' + pi);
   if (bd) {
     if (hubPAcc[kind] === pi && !bd.innerHTML) bd.innerHTML = kind === 'm' ? mealItemRows(mealStore.presets[pi].items, null) : suppItemRows(suppStore.presets[pi].items, null);
-    bd.classList.toggle('show', hubPAcc[kind] === pi);
+    accAnim(bd, hubPAcc[kind] === pi, () => bd.classList.add('show'), () => bd.classList.remove('show'));
   }
   if (ic) ic.classList.toggle('is-open', hubPAcc[kind] === pi);
 };
@@ -158,13 +158,13 @@ window.hubMealHistToggleDay = function (d) {
   const cur = hubMealHistOpen;
   if (cur && cur !== d) {
     const ob = document.getElementById('hubMealHistBd' + hubMealHistId(cur)), oi = document.getElementById('hubMealHistIc' + hubMealHistId(cur));
-    if (ob) ob.classList.remove('show');
+    if (ob) accAnim(ob, false, null, () => ob.classList.remove('show'));
     if (oi) oi.classList.remove('is-open');
   }
   hubMealHistOpen = cur === d ? '' : d;
   hubMealEntOpen = -1; /* 日を切り替えたら枠の二段目は閉じる */
   const bd = document.getElementById('hubMealHistBd' + hubMealHistId(d)), ic = document.getElementById('hubMealHistIc' + hubMealHistId(d));
-  if (bd) bd.classList.toggle('show', hubMealHistOpen === d);
+  if (bd) accAnim(bd, hubMealHistOpen === d, () => bd.classList.add('show'), () => bd.classList.remove('show'));
   if (ic) ic.classList.toggle('is-open', hubMealHistOpen === d);
   if (hubMealHistOpen === d && bd) bd.querySelectorAll('.hub-entbd.show').forEach(x => x.classList.remove('show'));
   if (hubMealHistOpen === d && bd) bd.querySelectorAll('.hub-ent .ex-toggle-icon.is-open').forEach(x => x.classList.remove('is-open'));
@@ -174,14 +174,14 @@ window.hubMealHistToggleEntry = function (d, ei) {
   const cur = hubMealEntOpen;
   if (cur >= 0 && cur !== ei) {
     const ob = document.getElementById('hubMealEntBd' + hubMealHistId(d, cur)), oi = document.getElementById('hubMealEntIc' + hubMealHistId(d, cur));
-    if (ob) ob.classList.remove('show');
+    if (ob) accAnim(ob, false, null, () => ob.classList.remove('show'));
     if (oi) oi.classList.remove('is-open');
   }
   hubMealEntOpen = cur === ei ? -1 : ei;
   const bd = document.getElementById('hubMealEntBd' + hubMealHistId(d, ei)), ic = document.getElementById('hubMealEntIc' + hubMealHistId(d, ei));
   if (bd) {
     if (hubMealEntOpen === ei && !bd.innerHTML) { const e = mealEntriesOn(d)[ei]; if (e) bd.innerHTML = hubMealEntItemsHtml(e, d, ei); }
-    bd.classList.toggle('show', hubMealEntOpen === ei);
+    accAnim(bd, hubMealEntOpen === ei, () => bd.classList.add('show'), () => bd.classList.remove('show'));
   }
   if (ic) ic.classList.toggle('is-open', hubMealEntOpen === ei);
 };
@@ -300,12 +300,12 @@ window.hubSuppHistToggleDay = function (d) {
   const cur = hubSuppHistOpen;
   if (cur && cur !== d) {
     const ob = document.getElementById('hubSuppHistBd' + hubSuppHistId(cur)), oi = document.getElementById('hubSuppHistIc' + hubSuppHistId(cur));
-    if (ob) ob.classList.remove('show');
+    if (ob) accAnim(ob, false, null, () => ob.classList.remove('show'));
     if (oi) oi.classList.remove('is-open');
   }
   hubSuppHistOpen = cur === d ? '' : d;
   const bd = document.getElementById('hubSuppHistBd' + hubSuppHistId(d)), ic = document.getElementById('hubSuppHistIc' + hubSuppHistId(d));
-  if (bd) bd.classList.toggle('show', hubSuppHistOpen === d);
+  if (bd) accAnim(bd, hubSuppHistOpen === d, () => bd.classList.add('show'), () => bd.classList.remove('show'));
   if (ic) ic.classList.toggle('is-open', hubSuppHistOpen === d);
 };
 function hubSuppHistoryHtml() {
@@ -876,14 +876,16 @@ window.mealToggleRecipe = function (ri) {
   mealKeepPos(cards[ri], () => {
     mealRecipeOpen = next;
     cards.forEach((c, i) => {
-      const o = mealRecipeOpen === i;
-      c.classList.toggle('open', o);
+      const o = mealRecipeOpen === i, was = c.classList.contains('open');
       const cv = c.querySelector('.ex-toggle-icon');
       if (cv) cv.classList.toggle('is-open', o);
-      if (o) { const bd = c.querySelector('.ml-bd'); if (bd) bd.innerHTML = mealRecipeBody(i, 'meal'); }
+      const bd = c.querySelector('.ml-bd');
+      if (o && bd) bd.innerHTML = mealRecipeBody(i, 'meal');
+      if (bd && was !== o) accAnim(bd, o, () => c.classList.add('open'), () => c.classList.remove('open'));
+      else c.classList.toggle('open', o);
     });
   });
-  if (next >= 0) mlScrollCardBottom(cards[next], document.getElementById('mealBody'));
+  if (next >= 0) setTimeout(() => mlScrollCardBottom(cards[next], document.getElementById('mealBody')), 220); /* 動きが終わってから送る（v484） */
 };
 window.hubRecipeRowTap = function (e, ri) { if (e.target.closest('button')) return; hubToggleRecipe(ri); };
 window.hubRecipeRecordStart = function (ri) { if (hubRecipeOpen !== ri) hubToggleRecipe(ri); };
@@ -900,9 +902,9 @@ window.hubToggleRecipe = function (ri) {
     const cv = c.querySelector('.ex-toggle-icon');
     if (cv) cv.classList.toggle('is-open', o);
     const bd = c.querySelector('.ml-bd');
-    if (bd) {
-      bd.classList.toggle('show', o);
+    if (bd && bd.classList.contains('show') !== o) {
       if (o) bd.innerHTML = mealRecipeBody(i, 'hub');
+      accAnim(bd, o, () => bd.classList.add('show'), () => bd.classList.remove('show'));
     }
   });
   if (next >= 0) { /* 開いたら記録ボタンが下タブの上に見える所まで送る（v326と同じ送り方） */
@@ -992,8 +994,13 @@ window.mealListToggle = function (kind) {
     if (next !== 'preset') { mealAcc.p = -1; mealAcc.pm = ''; }
     if (next !== 'recipe') mealRecipeOpen = -1;
   }
+  const oldBd = document.querySelector('#mealBody .ml-listbd');
+  const oldKind = mealListOpen, oldClone = oldBd ? oldBd.cloneNode(true) : null, oldH = oldBd ? oldBd.offsetHeight : 0;
   mealListOpen = next;
   renderMeal();
+  const newBd = document.querySelector('#mealBody .ml-listbd');
+  if (newBd && next && next !== oldKind) accAnim(newBd, true, null, null);
+  if (oldClone && oldKind && oldKind !== next) accCloneClose(oldClone, document.querySelector('#mealBody .ml-listhd[data-list="' + oldKind + '"]'), oldH);
 };
 /* 行き先ボタンの有効・無効（v453）：追加リストに品目があるか、フォームに食品名が入っていれば押せる */
 function mealDestSync() {
@@ -1332,10 +1339,12 @@ window.mfToggle = function (id) {
   if (mfNameEditId) return;
   mfOpenId = mfOpenId === id ? null : id;
   document.querySelectorAll('#myFoodBody .mf-card').forEach(c => {
-    const o = c.dataset.mfid === mfOpenId;
-    c.classList.toggle('open', o);
+    const o = c.dataset.mfid === mfOpenId, was = c.classList.contains('open');
     const cv = c.querySelector('.ex-toggle-icon');
     if (cv) cv.classList.toggle('is-open', o);
+    const bd = c.querySelector('.ml-bd');
+    if (bd && was !== o) accAnim(bd, o, () => c.classList.add('open'), () => c.classList.remove('open'));
+    else c.classList.toggle('open', o);
   });
 };
 window.mfEditStart = function (id) {
@@ -1561,10 +1570,12 @@ window.mealToggleEntry = function (ei) {
   mealKeepPos(cards[ei], () => {
     mealAcc.e = mealAcc.e === ei ? -1 : ei;
     cards.forEach((c, i) => {
-      const o = mealAcc.e === i;
-      c.classList.toggle('open', o);
+      const o = mealAcc.e === i, was = c.classList.contains('open');
       const cv = c.querySelector('.ex-toggle-icon');
       if (cv) cv.classList.toggle('is-open', o);
+      const bd = c.querySelector('.ml-bd');
+      if (bd && was !== o) accAnim(bd, o, () => c.classList.add('open'), () => c.classList.remove('open'));
+      else c.classList.toggle('open', o);
     });
   });
 };
@@ -1583,14 +1594,16 @@ window.mealTogglePreset = function (pi, mode) {
   mealKeepPos(cards[pi], () => {
     if (mealAcc.p === pi && mealAcc.pm === mode) { mealAcc.p = -1; mealAcc.pm = ''; } else { mealAcc.p = pi; mealAcc.pm = mode; }
     cards.forEach((c, i) => {
-      const o = mealAcc.p === i;
-      c.classList.toggle('open', o);
+      const o = mealAcc.p === i, was = c.classList.contains('open');
       const cv = c.querySelector('.ex-toggle-icon');
       if (cv) cv.classList.toggle('is-open', o);
-      if (o) { const bd = c.querySelector('.ml-bd'); if (bd) bd.innerHTML = mealPresetBody(i); }
+      const bd = c.querySelector('.ml-bd');
+      if (o && bd) bd.innerHTML = mealPresetBody(i);
+      if (bd && was !== o) accAnim(bd, o, () => c.classList.add('open'), () => c.classList.remove('open'));
+      else c.classList.toggle('open', o);
     });
   });
-  if (mealAcc.p === pi) mlScrollCardBottom(cards[pi], document.getElementById('mealBody'));
+  if (mealAcc.p === pi) setTimeout(() => mlScrollCardBottom(cards[pi], document.getElementById('mealBody')), 220);
 };
 window.mealRegister = function (pi) {
   const pr = mealStore.presets[pi];
@@ -1946,8 +1959,13 @@ function suppListSectionHtml(kind, title, inner) {
 window.suppListToggle = function (kind) {
   const next = suppListOpen === kind ? '' : kind; /* 排他：同時に開くのは1つ */
   if (next && next !== suppListOpen && next !== 'preset') { suppAcc.p = -1; suppAcc.pm = ''; } /* 履歴へ切り替えたらセットの開いた行は閉じる（v467） */
+  const oldBd = document.querySelector('#mealSuppTab .ml-listbd');
+  const oldKind = suppListOpen, oldClone = oldBd ? oldBd.cloneNode(true) : null, oldH = oldBd ? oldBd.offsetHeight : 0;
   suppListOpen = next;
   renderSupp();
+  const newBd = document.querySelector('#mealSuppTab .ml-listbd');
+  if (newBd && next && next !== oldKind) accAnim(newBd, true, null, null);
+  if (oldClone && oldKind && oldKind !== next) accCloneClose(oldClone, document.querySelector('#mealSuppTab .ml-listhd[data-list="' + oldKind + '"]'), oldH);
 };
 /* 行き先ボタンの有効・無効（v456）：追加リストに品目があるか、フォームに名前・栄養素が入っていれば押せる */
 function suppDestSync() {
@@ -2054,11 +2072,16 @@ function stockHtml() {
 }
 window.stockToggle = function () {
   stockOpen = !stockOpen;
-  if (!stockOpen) { stockEdit = -1; renderSupp(); return; } /* 閉じたら編集中の下書きを破棄 */
   const card = document.querySelector('#mealSuppTab .stock-card');
-  if (!card) { renderSupp(); return; }
-  const bd = card.querySelector('.ml-bd'); if (bd) bd.classList.toggle('show', stockOpen);
+  if (!card) { if (!stockOpen) stockEdit = -1; renderSupp(); return; }
+  const bd = card.querySelector('.ml-bd');
   const cv = card.querySelector('.ex-toggle-icon'); if (cv) cv.classList.toggle('is-open', stockOpen);
+  if (!stockOpen) { /* 閉じたら編集中の下書きを破棄（縮み終わってから描き直す） */
+    stockEdit = -1;
+    if (bd) accAnim(bd, false, null, () => renderSupp()); else renderSupp();
+    return;
+  }
+  if (bd) accAnim(bd, true, () => bd.classList.add('show'), null);
 };
 window.stockEditOpen = function (i) { stockEdit = i; stockOpen = true; renderSupp(); };
 window.stockSave = function () {
@@ -2110,10 +2133,12 @@ window.suppToggleEntry = function (ei) {
   keepPos(cards[ei], () => {
     suppAcc.e = suppAcc.e === ei ? -1 : ei;
     cards.forEach((c, i) => {
-      const o = suppAcc.e === i;
-      c.classList.toggle('open', o);
+      const o = suppAcc.e === i, was = c.classList.contains('open');
       const cv = c.querySelector('.ex-toggle-icon');
       if (cv) cv.classList.toggle('is-open', o);
+      const bd = c.querySelector('.ml-bd');
+      if (bd && was !== o) accAnim(bd, o, () => c.classList.add('open'), () => c.classList.remove('open'));
+      else c.classList.toggle('open', o);
     });
   });
 };
@@ -2132,14 +2157,16 @@ window.suppTogglePreset = function (pi, mode) {
   keepPos(cards[pi], () => {
     if (suppAcc.p === pi && suppAcc.pm === mode) { suppAcc.p = -1; suppAcc.pm = ''; } else { suppAcc.p = pi; suppAcc.pm = mode; }
     cards.forEach((c, i) => {
-      const o = suppAcc.p === i;
-      c.classList.toggle('open', o);
+      const o = suppAcc.p === i, was = c.classList.contains('open');
       const cv = c.querySelector('.ex-toggle-icon');
       if (cv) cv.classList.toggle('is-open', o);
-      if (o) { const bd = c.querySelector('.ml-bd'); if (bd) bd.innerHTML = suppPresetBody(i); }
+      const bd = c.querySelector('.ml-bd');
+      if (o && bd) bd.innerHTML = suppPresetBody(i);
+      if (bd && was !== o) accAnim(bd, o, () => c.classList.add('open'), () => c.classList.remove('open'));
+      else c.classList.toggle('open', o);
     });
   });
-  if (suppAcc.p === pi) mlScrollCardBottom(cards[pi], null);
+  if (suppAcc.p === pi) setTimeout(() => mlScrollCardBottom(cards[pi], null), 220);
 };
 window.suppRegister = function (pi) {
   const pr = suppStore.presets[pi];

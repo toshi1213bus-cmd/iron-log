@@ -150,15 +150,23 @@ document.addEventListener('click', e => {
   const dh = e.target.closest('.dt-dh');
   if (dh) { /* 過去記録の日タップ：セット内訳だけ開閉する（アコーディオンは閉じない） */
     const body = dh.nextElementSibling, ic = dh.querySelector('.ex-toggle-icon');
-    if (body) { const hidden = body.classList.toggle('hidden'); if (ic) ic.classList.toggle('is-open', !hidden); }
+    if (body) { const open = body.classList.contains('hidden'); accAnim(body, open, () => body.classList.remove('hidden'), () => body.classList.add('hidden')); if (ic) ic.classList.toggle('is-open', open); }
     return;
   }
   if (e.target.closest('.hm-in')) return;
   const rowEl = e.target.closest('.hm-ex');
   const y = rowEl ? rowEl.getBoundingClientRect().top : 0;
   const prev = homeOpen;
+  const oldPast = prev && prev !== n ? document.querySelector('#tabContentHome .hm-ex[data-i="' + homeNames.indexOf(prev) + '"] .hm-past') : null;
+  const oldClone = oldPast ? oldPast.cloneNode(true) : null, oldH = oldPast ? oldPast.offsetHeight : 0;
+  const closingPast = prev === n ? document.querySelector('#tabContentHome .hm-ex[data-i="' + rowEl.dataset.i + '"] .hm-past') : null;
+  const closeClone = closingPast ? closingPast.cloneNode(true) : null, closeH = closingPast ? closingPast.offsetHeight : 0;
   homeOpen = prev === n ? null : n;
   requestRender({ view: 'home' });
+  const newPast = homeOpen ? document.querySelector('#tabContentHome .hm-ex[data-i="' + rowEl.dataset.i + '"] .hm-past') : null;
+  if (newPast) accAnim(newPast, true, null, null);
+  if (oldClone) { const hd = document.querySelector('#tabContentHome .hm-ex[data-i="' + homeNames.indexOf(prev) + '"] .hm-hd, #tabContentHome .hm-ex[data-i="' + homeNames.indexOf(prev) + '"] > div'); if (hd) accCloneClose(oldClone, hd, oldH); }
+  if (closeClone) { const hd = document.querySelector('#tabContentHome .hm-ex[data-i="' + rowEl.dataset.i + '"] > div'); if (hd) accCloneClose(closeClone, hd, closeH); }
   animateChevs(prev, homeOpen);
   if (rowEl) {
     const now = document.querySelector('#tabContentHome .hm-ex[data-i="' + rowEl.dataset.i + '"]');
@@ -420,9 +428,20 @@ function calResetWeek() {
   cal = { y: n.getFullYear(), m: n.getMonth() };
 }
 window.calToggle = function () {
+  const oldGrid = document.querySelector('.cal-grid');
+  const oldH = oldGrid ? oldGrid.offsetHeight : 0;
   calOpen = !calOpen;
   if (calOpen) { const d = new Date((calWeek || calSundayOf(dstr(new Date()))) + 'T00:00:00'); d.setDate(d.getDate() + 3); cal = { y: d.getFullYear(), m: d.getMonth() }; }
   requestRender({ view: 'calendar' });
+  const newGrid = document.querySelector('.cal-grid');
+  if (newGrid && oldH) {
+    const targetH = newGrid.offsetHeight;
+    newGrid.style.overflow = 'hidden'; newGrid.style.height = oldH + 'px';
+    void newGrid.offsetHeight;
+    newGrid.style.transition = 'height .2s var(--ease-b)';
+    newGrid.style.height = targetH + 'px';
+    setTimeout(() => { newGrid.style.transition = ''; newGrid.style.height = ''; newGrid.style.overflow = ''; }, 220);
+  }
 };
 window.calShift = function (d) {
   if (!calOpen) { /* 1週間表示中の矢印は週送り。今週より未来へは送らない */
@@ -1114,8 +1133,9 @@ function onDetailClick(e) {
   } else if (a === 'day') {
     const body = b.nextElementSibling, ic = b.querySelector('.ex-toggle-icon');
     if (!body) return;
-    const hidden = body.classList.toggle('hidden');
-    if (ic) ic.classList.toggle('is-open', !hidden);
+    const open = body.classList.contains('hidden');
+    accAnim(body, open, () => body.classList.remove('hidden'), () => body.classList.add('hidden'));
+    if (ic) ic.classList.toggle('is-open', open);
   }
 }
 function openDetail(name, openMuscleEdit) {

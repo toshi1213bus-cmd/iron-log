@@ -761,7 +761,7 @@ function recToggle(type) {
     el.classList.toggle('open', open);
     if (el.hasAttribute('aria-expanded')) el.setAttribute('aria-expanded', String(open));
     const subs = el.parentElement.querySelector('.rec-subs');
-    if (subs) subs.hidden = !open;
+    if (subs && subs.hidden === open) accAnim(subs, open, () => { subs.hidden = false; }, () => { subs.hidden = true; });
   });
 }
 function recSelect(type) {

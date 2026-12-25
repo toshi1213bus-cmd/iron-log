@@ -71,24 +71,24 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v483';
+const APP_VER = 'v484';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 23750, hash: 'a222300cf83a' },
   { name: 'app-core.js', size: 117708, hash: '789c2576daf1' },
   { name: 'foods-data.js', size: 128753, hash: '93ab5fa1fa01' },
-  { name: 'extras-common.js', size: 51057, hash: 'bc06d02003bb' },
-  { name: 'extras-analysis.js', size: 252431, hash: 'b5481533bb51' },
-  { name: 'extras-top.js', size: 76973, hash: '52fc1e70c2f6' },
-  { name: 'extras-meal.js', size: 157071, hash: '6181808049fd' },
-  { name: 'extras-training.js', size: 68425, hash: '0e6ee1ed9f95' },
-  { name: 'extras-home.js', size: 75871, hash: 'd3e956e5e8c2' },
+  { name: 'extras-common.js', size: 53540, hash: 'b74a42e514cf' },
+  { name: 'extras-analysis.js', size: 252682, hash: '1ca66e16174c' },
+  { name: 'extras-top.js', size: 77060, hash: 'a2ac808712ed' },
+  { name: 'extras-meal.js', size: 159765, hash: '63270b466eb2' },
+  { name: 'extras-training.js', size: 68551, hash: 'e05b6b7d1ee8' },
+  { name: 'extras-home.js', size: 77725, hash: '48fd6b1a0461' },
   { name: 'extras-body.js', size: 69992, hash: '4ed2047964b5' },
   { name: 'extras-tail.js', size: 59339, hash: '148d1313a297' },
   { name: 'theme.css', size: 239781, hash: '8cc5939c3655' },
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
-  { name: 'sw.js', size: 9835, hash: '4573ec724464' }
+  { name: 'sw.js', size: 9835, hash: '538fecba471e' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -1751,7 +1751,7 @@ async function main() {
     T.swap({ ...fx, muscleData: {}, weightData: [] });
     return ok;
   });
-  test('部位別グラフ（月間・その月）とボタン', () => {
+  test('部位別グラフ（月間・その月）とボタン', async () => {
     const now = new Date(), ym = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
     const mo = now.getMonth() + 1, lastDay = new Date(now.getFullYear(), mo, 0).getDate();
     const d = day => ym + '-' + String(day).padStart(2, '0');
@@ -1806,6 +1806,7 @@ async function main() {
     ok = ok && body.querySelectorAll('#musBlock .mus-g:not([hidden])').length === 1
       && body.querySelector('#musBlock .mus-g:not([hidden])').textContent.includes('PUSH 総負荷量（' + mo + '月）');
     body.querySelector('button[data-kind="mus"][data-mid="chest"]').click();
+    await new Promise(r => setTimeout(r, 260)); /* 閉じる側の動きの終わりを待つ（v484） */
     const openBox = body.querySelector('#musBlock .mus-g:not([hidden])');
     ok = ok && body.querySelectorAll('#musBlock .mus-g:not([hidden])').length === 1
       && openBox.textContent.includes('胸 総負荷量（' + mo + '月）')
@@ -3876,6 +3877,32 @@ async function main() {
     }
   });
 
+  test('全アコーディオンの開閉アニメーション（v484）', async () => {
+    const meals = { presets: [{ name: '朝', items: [{ name: 'ごはん', kcal: 156, p: 2.5, f: 0.3, c: 37.1, g: 150, label: '150g' }] }], recipes: [], days: {} };
+    T.swap({ ...fx, mealStore: meals, cheatDays: {} });
+    const doc = W.document;
+    W.enterMealMode('record'); T.mealDraftClear();
+    let ok = typeof W.accAnim === 'function' && typeof W.accCloneClose === 'function';
+    W.mealListToggle('preset');
+    const bd = doc.querySelector('#mealBody .ml-listbd');
+    await new Promise(r => setTimeout(r, 60));
+    const midH = bd ? bd.offsetHeight : 0;
+    await new Promise(r => setTimeout(r, 220));
+    ok = ok && !!bd && midH > 0 && bd.offsetHeight > midH; /* 開く途中の高さが中間値 */
+    W.mealTogglePreset(0, 'view');
+    const rowBd = doc.querySelector('#mealBody .ml-pcard .ml-bd');
+    await new Promise(r => setTimeout(r, 60));
+    const rowMid = rowBd ? rowBd.offsetHeight : 0;
+    await new Promise(r => setTimeout(r, 220));
+    ok = ok && !!rowBd && rowMid > 0 && rowBd.offsetHeight >= rowMid && !!doc.querySelector('#mealBody .ml-pcard.open');
+    W.mealListToggle('hist'); /* 排他切り替え：閉じる側は複製が縮む */
+    ok = ok && !!doc.querySelector('#mealBody .acc-clone');
+    await new Promise(r => setTimeout(r, 280));
+    ok = ok && !doc.querySelector('#mealBody .acc-clone');
+    T.mealDraftClear();
+    T.swap({ ...fx, mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
+    return ok;
+  });
   /* ===== 食事ホームのアコーディオン＋タブ（v480） ===== */
   test('食事ホームのアコーディオン2個・タブ記憶・履歴常時表示・一覧の並び', async () => {
     const meals = { presets: [{ name: '朝セット', items: [{ name: '白米', kcal: 250, p: 4, f: 1, c: 55, g: 150, label: '150g' }] }],
@@ -4218,7 +4245,7 @@ async function main() {
       const todayItems = (meals.days[iso(0)] || []).flatMap(e => e.items);
       ok = ok && todayItems.length === 1 && todayItems[0].name === '名前なし' && todayItems[0].kcal === 200;
       W.mealTab('record'); W.mealListToggle('recipe');
-      if (doc.querySelector('#mealBody .ml-rcard[data-ri="1"].open')) W.mealToggleRecipe(1);
+      if (doc.querySelector('#mealBody .ml-rcard[data-ri="1"].open')) { W.mealToggleRecipe(1); await new Promise(r => setTimeout(r, 260)); } /* 閉じる動きの終わりを待つ（v484） */
       /* 名前タップでセット一覧と同じ大きい枠（10文字まで）になり、行は開かない。離れたら保存 */
       doc.querySelector('#mealBody .ml-rcard[data-ri="1"] .ml-nametap').click();
       let nameIn = doc.getElementById('mealRecipeNameEditIn');
@@ -4281,6 +4308,7 @@ async function main() {
       doc.querySelector('#mealBody .ml-rcard[data-ri="1"] .ml-chevbtn').click();
       ok = ok && doc.querySelector('#mealBody .ml-rcard[data-ri="1"]').classList.contains('open');
       doc.querySelector('#mealBody .ml-rcard[data-ri="1"] .ml-chevbtn').click();
+      await new Promise(r => setTimeout(r, 260)); /* 閉じる動きの終わりを待つ（v484） */
       ok = ok && !doc.querySelector('#mealBody .ml-rcard[data-ri="1"]').classList.contains('open');
       return ok;
     } finally {

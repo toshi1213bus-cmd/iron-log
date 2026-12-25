@@ -16,6 +16,57 @@
    ===================================================================== */
 const pad = pad2, dstr = toDateStr, fmtD = formatDate; /* index.html の共通関数 */
 
+/* ===== アコーディオン開閉アニメーション共通部品（v484） =====
+   開く・閉じるとも200ms。applyOpen で中身を表示状態にし、applyClosed で非表示に戻す。
+   動きの途中での逆向きタップにも対応する（現在の高さから続ける） */
+window.accAnim = function (body, open, applyOpen, applyClosed) {
+  if (!body) { if (open && applyOpen) applyOpen(); if (!open && applyClosed) applyClosed(); return; }
+  if (body._accT) { clearTimeout(body._accT); body._accT = null; }
+  const curH = body.offsetHeight;
+  const cs = getComputedStyle(body);
+  const mt = parseFloat(cs.marginTop) || 0;
+  if (open && applyOpen) applyOpen();
+  body.style.display = 'block';
+  body.style.overflow = 'hidden';
+  body.style.boxSizing = 'border-box';
+  body.style.transition = 'none';
+  let targetH = 0, targetMt = 0;
+  if (open) {
+    body.style.height = 'auto';
+    body.style.marginTop = '';
+    targetH = body.offsetHeight;
+    targetMt = parseFloat(getComputedStyle(body).marginTop) || 0;
+  }
+  const startH = body._accAnimating ? curH : (open ? 0 : curH);
+  const startMt = body._accAnimating ? mt : (open ? 0 : mt);
+  body.style.height = startH + 'px';
+  body.style.marginTop = startMt + 'px';
+  void body.offsetHeight;
+  body._accAnimating = true;
+  body.style.transition = 'height .2s var(--ease-b), margin-top .2s var(--ease-b)';
+  body.style.height = targetH + 'px';
+  body.style.marginTop = targetMt + 'px';
+  body._accT = setTimeout(() => {
+    body._accT = null; body._accAnimating = false;
+    body.style.transition = ''; body.style.height = ''; body.style.marginTop = '';
+    body.style.overflow = ''; body.style.boxSizing = ''; body.style.display = '';
+    if (!open && applyClosed) applyClosed();
+  }, 220);
+};
+/* 再描画で消える中身を複製して縮ませる（排他切り替え・閉じる時） */
+window.accCloneClose = function (clone, afterEl, h) {
+  if (!clone || !afterEl || !afterEl.parentNode) return;
+  clone.removeAttribute('id');
+  clone.classList.add('acc-clone');
+  clone.querySelectorAll('.open').forEach(x => x.classList.remove('open')); /* 縮む複製は開いた印を消す（診断・見た目の二重防止） */
+  clone.setAttribute('aria-hidden', 'true');
+  clone.style.pointerEvents = 'none';
+  if (h) clone.style.height = h + 'px';
+  clone.style.display = 'block';
+  afterEl.parentNode.insertBefore(clone, afterEl.nextSibling);
+  accAnim(clone, false, null, () => clone.remove());
+};
+
 /* ===== トースト / 確認ダイアログ ===== */
 const toastEl = document.createElement('div');
 toastEl.id = 'toast';

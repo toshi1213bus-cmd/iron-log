@@ -43,9 +43,10 @@ function keepPos(el, fn) {
 function toggle(h, sel) {
   const body = h && h.nextElementSibling;
   if (!body) return;
-  const hidden = body.classList.toggle('hidden');
+  const open = body.classList.contains('hidden');
+  accAnim(body, open, () => body.classList.remove('hidden'), () => body.classList.add('hidden'));
   const ic = h.querySelector(sel);
-  if (ic) ic.classList.toggle('is-open', !hidden);
+  if (ic) ic.classList.toggle('is-open', open);
 }
 /* シェブロンの向きを、開閉の実際の状態（.hidden の有無）に必ず合わせる（種目行 ∨＝閉 / ∧＝開） */
 function syncChev(root) {
@@ -70,7 +71,7 @@ function closeSheetOthers(sb, keep) {
     if (f === keep) return;
     const c = f.querySelector('.ex-content');
     if (c && !c.classList.contains('hidden')) {
-      c.classList.add('hidden');
+      accAnim(c, false, null, () => c.classList.add('hidden'));
       const ic = f.querySelector('.ex-toggle-icon');
       if (ic) ic.classList.remove('is-open');
     }

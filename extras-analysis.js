@@ -531,15 +531,16 @@ function toggleMusGraph(b) {
   const wasOpen = musOpen === key;
   root.querySelectorAll('[data-musrow],[data-musgrp]').forEach(w2 => {
     const bx = w2.querySelector('.mus-g');
-    if (bx) { bx.hidden = true; bx.innerHTML = ''; }
+    if (bx && !bx.hidden && bx !== box) accAnim(bx, false, null, () => { bx.hidden = true; bx.innerHTML = ''; });
+    else if (bx && bx !== box) { bx.hidden = true; bx.innerHTML = ''; }
     w2.classList.remove('mus-open');
     const bt = w2.querySelector('button[data-an="musgraph"]');
     if (bt) bt.setAttribute('aria-expanded', 'false');
   });
   musOpen = null;
-  if (wasOpen) return;
+  if (wasOpen) { accAnim(box, false, null, () => { box.hidden = true; box.innerHTML = ''; }); return; }
   box.innerHTML = b.dataset.kind === 'grp' ? grpGraphHtml(b.dataset.mid) : musGraphHtml(b.dataset.mid);
-  box.hidden = false;
+  accAnim(box, true, () => { box.hidden = false; }, null);
   wrap.classList.add('mus-open');
   const btn = wrap.querySelector('button[data-an="musgraph"]'); /* v411：全体タップでも aria-expanded は詳細ボタンに付ける */
   if (btn) btn.setAttribute('aria-expanded', 'true');
