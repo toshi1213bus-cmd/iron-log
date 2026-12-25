@@ -974,6 +974,18 @@ function mealListSectionHtml(kind, title, inner) {
     '<span class="ex-toggle-icon' + (open ? ' is-open' : '') + '"></span></button>' +
     (open ? '<div class="ml-listbd">' + inner + '</div>' : '');
 }
+/* 一覧見出しのシェブロン回転（v497）：開閉で描き直すため transition では動かない。
+   描き直し直後に回転再生の印を付け、閉じる側と開く側の両方を回す */
+function listChevAnim(rootSel, oldKind, next) {
+  const mark = (kind, cls) => {
+    if (!kind) return;
+    const hd = document.querySelector(rootSel + ' .ml-listhd[data-list="' + kind + '"]');
+    const cv = hd ? hd.querySelector('.ex-toggle-icon') : null;
+    if (cv) cv.classList.add(cls);
+  };
+  if (oldKind && oldKind !== next) mark(oldKind, 'chev-anim-close');
+  if (next && next !== oldKind) mark(next, 'chev-anim-open');
+}
 window.mealListToggle = function (kind) {
   const next = mealListOpen === kind ? '' : kind; /* 排他：同時に開くのは1つ */
   if (next && next !== mealListOpen) { /* 一覧を切り替えたら、離れる一覧の中で開いていた行は閉じる（v467） */
@@ -984,6 +996,7 @@ window.mealListToggle = function (kind) {
   const oldKind = mealListOpen, oldClone = oldBd ? oldBd.cloneNode(true) : null, oldH = oldBd ? oldBd.offsetHeight : 0;
   mealListOpen = next;
   renderMeal();
+  listChevAnim('#mealBody', oldKind, next);
   const newBd = document.querySelector('#mealBody .ml-listbd');
   if (newBd && next && next !== oldKind) accAnim(newBd, true, null, null);
   if (oldClone && oldKind && oldKind !== next) accCloneClose(oldClone, document.querySelector('#mealBody .ml-listhd[data-list="' + oldKind + '"]'), oldH);
@@ -1949,6 +1962,7 @@ window.suppListToggle = function (kind) {
   const oldKind = suppListOpen, oldClone = oldBd ? oldBd.cloneNode(true) : null, oldH = oldBd ? oldBd.offsetHeight : 0;
   suppListOpen = next;
   renderSupp();
+  listChevAnim('#mealSuppTab', oldKind, next);
   const newBd = document.querySelector('#mealSuppTab .ml-listbd');
   if (newBd && next && next !== oldKind) accAnim(newBd, true, null, null);
   if (oldClone && oldKind && oldKind !== next) accCloneClose(oldClone, document.querySelector('#mealSuppTab .ml-listhd[data-list="' + oldKind + '"]'), oldH);

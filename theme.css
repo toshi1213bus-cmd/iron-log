@@ -2292,3 +2292,8 @@ button.hm-dt:active { transform: none; } /* 詳細ボタン（下線の色変化
 /* 回復ページのシェブロンの回り方を他とそろえる（v496：閉45deg→開-135deg、0.2秒） */
 .rec-chev { transition: transform .2s var(--ease-b); }
 .rec-row.open .rec-chev { transform: rotate(-135deg); }
+
+/* 一覧見出しのシェブロン回転再生（v497。食事・サプリ入力の見出し5つ。
+   開閉で描き直すため、トレーニングホームと同じ回転再生で0.2秒回す） */
+.ml-listhd .ex-toggle-icon.chev-anim-open { animation: chevOpen .2s var(--ease-b); }
+.ml-listhd .ex-toggle-icon.chev-anim-close { animation: chevClose .2s var(--ease-b); }
