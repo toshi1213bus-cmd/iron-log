@@ -1459,7 +1459,7 @@ button.ml-item-main:focus-visible{outline:none;} /* 白枠は出さない既存�
 
 /* 仕切り線を画面端まで（負マージン＋同量パディングで中身の位置は変えない） */
 .mh-sec{margin-left:-16px; margin-right:-16px; padding-left:16px; padding-right:16px;}
-#mealBody .hm-ord, #mealSuppTab .hm-ord{margin-top:4px; margin-left:-16px; margin-right:-16px; padding-left:16px; padding-right:16px;} /* v347: 大見出し下の余白を他画面と同じ箱間隔4pxに */
+#mealBody .hm-ord, #mealSuppTab .hm-ord, #hubBody .hm-ord{margin-top:4px; margin-left:-16px; margin-right:-16px; padding-left:16px; padding-right:16px;} /* v347: 大見出し下の余白を他画面と同じ箱間隔4pxに */
 #mealBody .ml-sum, #mealSuppTab .ml-sum{margin-left:-16px; margin-right:-16px; padding-left:32px; padding-right:32px;}
 .ml-card.ml-draft, .ml-ecard, .ml-card.ml-pcard{margin-left:-16px; margin-right:-16px; padding-left:16px; padding-right:16px;}
 #mealBody .ml-card .ml-bd, #mealBody .ml-ecard .ml-bd, #mealSuppTab .ml-card .ml-bd, #mealSuppTab .ml-ecard .ml-bd{margin-left:-16px; margin-right:-16px; padding-left:16px; padding-right:16px;}
@@ -2205,3 +2205,7 @@ body.mf-open #mealNav, body.mf-open #bottomNav, body.mf-open #topNav { display: 
 .ml-listhd .ex-toggle-icon{margin-left:auto;}
 .ml-listhd.open{background:rgba(var(--gold-rgb),.20); box-shadow:inset 2px 0 0 var(--gold);
   margin-left:-8px; margin-right:-16px; width:calc(100% + 24px); padding-left:10px; padding-right:18px;}
+/* 食事ホームの見出し行（v480）：文字位置を体重入力などの見出し（左24px）に揃え、開いた金線は画面端から8px・膜は右端まで */
+#hubBody .hub-listhd{padding-left:0; margin-top:0;}
+#hubBody .hub-listhd.open{margin-left:-16px; margin-right:-24px; width:calc(100% + 40px); padding-left:16px; padding-right:26px;}
+#hubBody .hm-ord{margin-left:-24px; margin-right:-24px; padding-left:24px; padding-right:24px;} /* タブの下線も画面端まで（v480） */

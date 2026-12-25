@@ -437,7 +437,7 @@ function hideMealEl() {
   mealRecipeOpen = -1; mealEditRecipe = -1; mealRecipeWork = null; mealListOpen = '';
 }
 window.mealTab = function (tab, d0) {
-  if (tab !== 'home') { hubSuppHistOpen = ''; hubMealHistOpen = ''; hubMealEntOpen = -1; hubPAcc = { m: -1, s: -1 }; hubRecipeOpen = -1; hubRecipeGram = ''; } /* ホームを離れたら一覧アコーディオンは閉じる（v328） */
+  if (tab !== 'home') { hubSecOpen = { m: false, s: false }; hubSuppHistOpen = ''; hubMealHistOpen = ''; hubMealEntOpen = -1; hubPAcc = { m: -1, s: -1 }; hubRecipeOpen = -1; hubRecipeGram = ''; } /* ホームを離れたら一覧アコーディオンは閉じる（v328） */
   if (mealCurTab === 'record' && tab !== 'record') mealResetMode();
   if (mealCurTab === 'supp' && tab !== 'supp') { suppResetMode(); stockOpen = false; stockEdit = -1; }
   if (tab !== 'supp' && mealCurTab !== 'supp') { stockOpen = false; stockEdit = -1; } /* サプリ以外へ移ったら残量チェッカーを閉じる */

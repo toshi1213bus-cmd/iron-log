@@ -3,7 +3,7 @@
    全ファイルで同じ全体スコープを共有するので、新しい宣言名は既存とぶつからないかgrepで確認すること。 */
 /* ===== 入力ハブ（トップの下タブ「入力」から開く全画面：体重・睡眠・疲労感の入力＋食事/サプリのプリセット記録と履歴） ===== */
 let hubEl = null;
-function removeHubPage() { if (!hubEl) return; hubEl.hidden = true; hubEl = null; hubSuppHistOpen = ''; hubMealHistOpen = ''; hubMealEntOpen = -1; hubPAcc = { m: -1, s: -1 }; hubRecipeOpen = -1; hubRecipeGram = ''; } /* レイヤー掃除・復元ガードからの呼び出し用に残す（hubEl は常時 null で無動作） */
+function removeHubPage() { if (!hubEl) return; hubEl.hidden = true; hubEl = null; hubSecOpen = { m: false, s: false }; hubSuppHistOpen = ''; hubMealHistOpen = ''; hubMealEntOpen = -1; hubPAcc = { m: -1, s: -1 }; hubRecipeOpen = -1; hubRecipeGram = ''; } /* レイヤー掃除・復元ガードからの呼び出し用に残す（hubEl は常時 null で無動作） */
 let sleepDate = null;            /* 睡眠フォームの日付（開くたび今日） */
 let hubSuppHistOpen = ''; /* サプリ履歴で開いている日（''＝全部閉じている。v463） */
 let hubMealHistOpen = ''; /* 食事履歴で開いている日（''＝全部閉じている。v409） */
@@ -11,6 +11,8 @@ let hubMealEntOpen = -1; /* 開いている日の中で開いている枠番号�
 let hubPAcc = { m: -1, s: -1 }; /* セットの中身アコーディオン（見るだけ。ページを離れたら閉じる） */
 let hubRecipeOpen = -1;          /* ホームで展開中のMyレシピ番号（-1 = 全部閉じている。ページを離れたら閉じる） */
 let hubRecipeGram = '';          /* ホームのMyレシピのグラム入力途中（ページを離れたら破棄） */
+let hubSecOpen = { m: false, s: false }; /* 食事／サプリセットのアコーディオン（v480。初回は両方閉じ、食事モードを出たら閉じる） */
+let hubMealTab = loadJson('simple_hub_meal_tab', 'preset') === 'recipe' ? 'recipe' : 'preset'; /* 食事アコーディオンのタブ（v480。選択だけ端末に覚える。記録データではない） */
 function hubNameOf(pr) {
   if (pr.name) return escapeHtml(pr.name);
   if (!pr.items.length) return '（中身なし）';
@@ -243,7 +245,7 @@ function hubMealHistoryHtml() {
   if (!dates.length) {
     const ever = Object.keys(mealStore.days || {}).some(d => (mealStore.days[d] || []).length);
     return ever ? '<div class="ml-empty">今日はまだ記録がない</div>'
-      : '<div class="ml-empty">今日の食事はまだ記録がありません。上の食事セットの『記録』か、食事ページから記録できます。</div>'; /* 初回案内（v407） */
+      : '<div class="ml-empty">今日の食事はまだ記録がありません。上の『食事セット、Myレシピ一覧』を開いて『記録』か、食事ページから記録できます。</div>'; /* 初回案内（v407） */
   }
   const head = mealEntriesOn(t).length ? '' : '<div class="ml-empty">今日はまだ記録がない</div>';
   return head + dates.map(d => {
@@ -312,7 +314,7 @@ function hubSuppHistoryHtml() {
   if (!dates.length) {
     const ever = Object.keys(suppStore.days || {}).some(d => (suppStore.days[d] || []).length);
     return ever ? '<div class="ml-empty">今日はまだ記録がない</div>'
-      : '<div class="ml-empty">今日のサプリはまだ記録がありません。上のサプリセットの『記録』か、サプリページから記録できます。</div>'; /* 初回案内（v407） */
+      : '<div class="ml-empty">今日のサプリはまだ記録がありません。上の『サプリセット一覧』を開いて『記録』か、サプリページから記録できます。</div>'; /* 初回案内（v407） */
   }
   const head = suppEntriesOn(t).length ? '' : '<div class="ml-empty">今日はまだ記録がない</div>';
   return head + dates.map(d => {
@@ -335,16 +337,51 @@ function hubSuppHistoryHtml() {
       '<div class="hub-histbd' + (open ? ' show' : '') + '" id="hubSuppHistBd' + hubSuppHistId(d) + '">' + body + '</div></div>';
   }).join('');
 }
+/* 食事／サプリセットのアコーディオン見出し（v480）。食事ページの畳んだ一覧と同じ部品で、
+   見出しは藤紫14px・シェブロンは一段目基準（8px・金）、開いた見出しは左2px金縦線＋金20%膜 */
+function hubSecHtml(kind, title, inner) {
+  const open = hubSecOpen[kind];
+  return '<button type="button" class="ml-listhd hub-listhd' + (open ? ' open' : '') + '" data-hubsec="' + kind + '" aria-expanded="' + open + '" onclick="hubSecToggle(\'' + kind + '\')">' +
+    '<span class="ml-listttl">' + title + '</span>' +
+    '<span class="ex-toggle-icon' + (open ? ' is-open' : '') + '"></span></button>' +
+    (open ? inner : '');
+}
+window.hubSecToggle = function (kind) {
+  hubSecOpen[kind] = !hubSecOpen[kind];
+  if (!hubSecOpen[kind]) { /* 閉じたら中で開いていた行も閉じる（v480） */
+    if (kind === 'm') { hubPAcc.m = -1; hubRecipeOpen = -1; hubRecipeGram = ''; }
+    else hubPAcc.s = -1;
+  }
+  renderHub();
+};
+/* 食事アコーディオンの中身（v480）：セット一覧／Myレシピ一覧の下線タブで1つだけ表示。
+   タブの選択だけ端末に覚えて、次に開いた時もそのタブから始まる */
+function hubMealSecInner() {
+  const t = hubMealTab;
+  return '<div class="hm-ord hub-tabs" role="tablist">' +
+    '<button type="button" role="tab" aria-selected="' + (t === 'preset') + '" class="' + (t === 'preset' ? 'cur' : '') + '" onclick="hubMealTabSet(\'preset\')">セット一覧</button>' +
+    '<button type="button" role="tab" aria-selected="' + (t === 'recipe') + '" class="' + (t === 'recipe' ? 'cur' : '') + '" onclick="hubMealTabSet(\'recipe\')">Myレシピ一覧</button></div>' +
+    (t === 'preset' ? hubMealPresetsHtml() : hubRecipesHtml());
+}
+window.hubMealTabSet = function (tab) {
+  if (tab !== 'preset' && tab !== 'recipe') return;
+  if (tab !== hubMealTab) { /* 切り替えたら離れる側で開いていた行は閉じる（食事ページの一覧切り替えと同じ。v480） */
+    if (tab !== 'preset') hubPAcc.m = -1;
+    if (tab !== 'recipe') { hubRecipeOpen = -1; hubRecipeGram = ''; }
+  }
+  hubMealTab = tab;
+  writeJson('simple_hub_meal_tab', tab);
+  renderHub();
+};
 function renderHub() {
   const el = document.getElementById('hubBody');
   if (!el) return;
   el.innerHTML =
     '<div class="hub-sec"><div class="hub-h">体重入力</div>' + weightFormHtml() + '</div>' +
     '<div class="hub-sec"><div class="hub-h">睡眠入力</div>' + sleepFormHtml() + fatigueHtml() + '</div>' +
-    '<div class="hub-sec"><div class="hub-h">食事セット一覧</div>' + hubMealPresetsHtml() + '</div>' +
-    '<div class="hub-sec"><div class="hub-h">Myレシピ一覧</div>' + hubRecipesHtml() + '</div>' +
+    '<div class="hub-sec">' + hubSecHtml('m', '食事セット、Myレシピ一覧', hubMealSecInner()) + '</div>' +
     '<div class="hub-sec"><div class="hub-h">食事履歴</div>' + hubMealHistoryHtml() + '</div>' +
-    '<div class="hub-sec"><div class="hub-h">サプリセット一覧</div>' + hubSuppPresetsHtml() + '</div>' +
+    '<div class="hub-sec">' + hubSecHtml('s', 'サプリセット一覧', hubSuppPresetsHtml()) + '</div>' +
     '<div class="hub-sec"><div class="hub-h">サプリ履歴</div>' + hubSuppHistoryHtml() + '</div>';
 }
 window.enterMealMode = function (tab, d0) {
@@ -361,7 +398,7 @@ window.enterMealMode = function (tab, d0) {
 };
 function exitMealMode() {
   mealResetMode(); suppResetMode();
-  hubSuppHistOpen = ''; hubMealHistOpen = ''; hubMealEntOpen = -1; hubPAcc = { m: -1, s: -1 }; hubRecipeOpen = -1; hubRecipeGram = ''; /* 食事モードを出たらホームの一覧アコーディオンも閉じる（v328） */
+  hubSecOpen = { m: false, s: false }; hubSuppHistOpen = ''; hubMealHistOpen = ''; hubMealEntOpen = -1; hubPAcc = { m: -1, s: -1 }; hubRecipeOpen = -1; hubRecipeGram = ''; /* 食事モードを出たらホームの一覧アコーディオンも閉じる（v328。v480で見出し側も） */
   stockOpen = false; stockEdit = -1; /* 食事モードを出たら残量チェッカーを閉じる */
   if (!mealMode) return;
   mealMode = false;
@@ -996,9 +1033,9 @@ function renderMeal() {
         '<button type="button" class="ml-addbtn ml-destbtn" data-dest="recipe" onclick="mealDest(\'recipe\')">Myレシピ登録</button></div>' +
         '</div></div>');
   /* 一覧・履歴は全部畳んで置く（v453）。開くのは排他で1つだけ */
-  h += mealListSectionHtml('hist', '履歴', mealHistoryHtml()) +
-       mealListSectionHtml('preset', 'セット一覧', mealPresetListHtml()) +
-       mealListSectionHtml('recipe', 'Myレシピ一覧', mealRecipesHtml());
+  h += mealListSectionHtml('preset', 'セット一覧', mealPresetListHtml()) +
+       mealListSectionHtml('recipe', 'Myレシピ一覧', mealRecipesHtml()) +
+       mealListSectionHtml('hist', '履歴', mealHistoryHtml()); /* 履歴は一番下（v480） */
   body.innerHTML = h;
   body.classList.toggle('ml-nameedit-open', mealNameEdit >= 0 || mealRecipeNameEdit >= 0); /* 名前編集中は下余白を広げて送れる量を確保（v455） */
   mealCandReset();
@@ -1927,8 +1964,8 @@ function renderSupp() {
         '<button type="button" class="ml-addbtn ml-destbtn" data-dest="preset" onclick="suppDest(\'preset\')">セット登録</button></div>' +
         '</div></div>');
   /* 一覧・履歴は全部畳んで置く（v456）。開くのは排他で1つだけ。残量チェッカーは現行の畳んだ見出し行のまま */
-  h += suppListSectionHtml('hist', '履歴', suppHistoryHtml()) +
-       suppListSectionHtml('preset', 'セット一覧', suppPresetListHtml());
+  h += suppListSectionHtml('preset', 'セット一覧', suppPresetListHtml()) +
+       suppListSectionHtml('hist', '履歴', suppHistoryHtml()); /* 履歴はセット一覧の下（v480。食事ページと揃える） */
   h += stockHtml(); /* 残量チェッカーは現行の畳んだ見出し行のまま維持（決定5） */
   body.innerHTML = h;
   body.classList.toggle('ml-nameedit-open', suppNameEdit >= 0); /* 名前編集中は下余白を広げて送れる量を確保（v455の仕組みをサプリにも） */

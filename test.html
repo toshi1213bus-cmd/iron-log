@@ -71,24 +71,24 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v479';
+const APP_VER = 'v480';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 23750, hash: 'a222300cf83a' },
   { name: 'app-core.js', size: 117708, hash: '789c2576daf1' },
   { name: 'foods-data.js', size: 128753, hash: '93ab5fa1fa01' },
-  { name: 'extras-common.js', size: 50816, hash: '8c8e0b7175d5' },
+  { name: 'extras-common.js', size: 51057, hash: 'bc06d02003bb' },
   { name: 'extras-analysis.js', size: 252431, hash: 'b5481533bb51' },
-  { name: 'extras-top.js', size: 76936, hash: '65f92bc9e752' },
-  { name: 'extras-meal.js', size: 152476, hash: 'b08ba8b87046' },
+  { name: 'extras-top.js', size: 76973, hash: '52fc1e70c2f6' },
+  { name: 'extras-meal.js', size: 155251, hash: 'e7e6df5597cf' },
   { name: 'extras-training.js', size: 68425, hash: '0e6ee1ed9f95' },
   { name: 'extras-home.js', size: 75871, hash: 'd3e956e5e8c2' },
   { name: 'extras-body.js', size: 69992, hash: '4ed2047964b5' },
   { name: 'extras-tail.js', size: 59339, hash: '148d1313a297' },
-  { name: 'theme.css', size: 237644, hash: '5719c40333a7' },
+  { name: 'theme.css', size: 238167, hash: 'eebe04452159' },
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
-  { name: 'sw.js', size: 9835, hash: 'e266461fe617' }
+  { name: 'sw.js', size: 9835, hash: '2276b4c0f58a' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -2945,9 +2945,9 @@ async function main() {
     const keep = T.swap({ mealStore: { presets: [], recipes: [], days: { [iso(0)]: [{ items: [{ name: 'ごはん', kcal: 252 }] }] } },
       suppStore: supp });
     W.renderHub();
-    const heads = [...W.document.querySelectorAll('#hubBody .hub-h')].map(h => h.textContent);
+    const heads = [...W.document.querySelectorAll('#hubBody .hub-h, #hubBody .ml-listttl')].map(h => h.textContent);
     const hub = T.hubSuppHistoryHtml();
-    let ok = heads.join('/') === '体重入力/睡眠入力/食事セット一覧/Myレシピ一覧/食事履歴/サプリセット一覧/サプリ履歴' &&
+    let ok = heads.join('/') === '体重入力/睡眠入力/食事セット、Myレシピ一覧/食事履歴/サプリセット一覧/サプリ履歴' &&
       hub.includes('（今日）') && hub.includes('&lt;b&gt;亜鉛&lt;/b&gt;') && !hub.includes('<b>亜鉛</b>') &&
       !hub.includes('古いサプリ') &&
       (hub.match(/hubSuppHistCopyDay/g) || []).length === 3 &&
@@ -3876,6 +3876,63 @@ async function main() {
     }
   });
 
+  /* ===== 食事ホームのアコーディオン＋タブ（v480） ===== */
+  test('食事ホームのアコーディオン2個・タブ記憶・履歴常時表示・一覧の並び', () => {
+    const meals = { presets: [{ name: '朝セット', items: [{ name: '白米', kcal: 250, p: 4, f: 1, c: 55, g: 150, label: '150g' }] }],
+      recipes: [{ name: '鶏むね丼', items: [{ name: '鶏むね肉', kcal: 165, p: 35, f: 2, c: 0, g: 150, label: '150g' }], finishedG: 150, per100: { kcal: 110, p: 23.3, f: 1.3, c: 0 } }], days: {} };
+    const supps = { presets: [{ name: '朝サプリ', items: [{ name: 'ビタミン', g: 1 }] }], days: {} };
+    T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {}, mealStore: meals, suppStore: supps, cheatDays: {} });
+    const doc = W.document;
+    const origAlert = W.alert;
+    W.alert = function () {};
+    try {
+      W.exitMealMode();
+      W.enterMealMode('home');
+      const hub = () => doc.getElementById('hubBody');
+      const txt = () => hub().textContent;
+      /* 初期は両方閉じていて、履歴2つは常時表示。並びは食事アコーディオン→食事履歴→サプリ→サプリ履歴 */
+      let ok = !hub().querySelector('.hub-tabs') && !txt().includes('朝セット') && !txt().includes('朝サプリ') &&
+        txt().indexOf('食事セット、Myレシピ一覧') < txt().indexOf('食事履歴') &&
+        txt().indexOf('食事履歴') < txt().indexOf('サプリセット一覧') &&
+        txt().indexOf('サプリセット一覧') < txt().indexOf('サプリ履歴');
+      /* 食事を開いてタブ切り替え：1つだけ表示され、選択が保存される */
+      W.hubSecToggle('m');
+      W.hubMealTabSet('preset');
+      ok = ok && !!hub().querySelector('.hub-tabs') && txt().includes('朝セット') && !txt().includes('鶏むね丼');
+      W.hubMealTabSet('recipe');
+      ok = ok && txt().includes('鶏むね丼') && !txt().includes('朝セット') &&
+        W.loadJson('simple_hub_meal_tab', '') === 'recipe';
+      /* 閉じて開き直してもタブは覚えている。サプリと同時にも開ける */
+      W.hubSecToggle('m');
+      ok = ok && !hub().querySelector('.hub-tabs');
+      W.hubSecToggle('m');
+      W.hubSecToggle('s');
+      ok = ok && txt().includes('鶏むね丼') && txt().includes('朝サプリ');
+      /* 記録してもアコーディオンは開いたままで、履歴に反映される */
+      W.hubMealTabSet('preset');
+      W.hubMealRegister(0);
+      ok = ok && !!hub().querySelector('.hub-tabs') && txt().includes('総kcal: 250 kcal');
+      /* 食事モードを出たら両方閉じる（タブだけ覚える） */
+      W.exitMealMode();
+      W.enterMealMode('home');
+      ok = ok && !hub().querySelector('.hub-tabs') && !txt().includes('朝サプリ');
+      W.hubSecToggle('m');
+      ok = ok && txt().includes('朝セット'); /* 覚えたタブ（セット側）から始まる */
+      /* 食事ページ・サプリページの一覧は履歴が一番下 */
+      W.enterMealMode('record');
+      const mh = Array.from(doc.querySelectorAll('#mealBody .ml-listttl')).map(e => e.textContent);
+      ok = ok && mh.join('/') === 'セット一覧/Myレシピ一覧/履歴';
+      W.mealTab('supp');
+      const sh = Array.from(doc.querySelectorAll('#mealSuppTab .ml-listttl')).map(e => e.textContent);
+      ok = ok && sh.join('/') === 'セット一覧/履歴';
+      return ok;
+    } finally {
+      W.alert = origAlert;
+      W.exitMealMode();
+      T.swap({ ...fx, mealStore: { presets: [], recipes: [], days: {} }, suppStore: { presets: [], days: {} }, cheatDays: {} });
+    }
+  });
+
   /* ===== 今日の部位の見出し上固定（v383→v418で legend 化） ===== */
   test('今日の部位の見出しは進捗が消えても下がらず左カードと揃う', () => {
     const doc = W.document;
@@ -4149,6 +4206,8 @@ async function main() {
       /* 名前も完成重量も空のまま、ホームから記録できる */
       ok = ok && T.hubRecipesHtml().includes('名前なし');
       W.mealTab('home');
+      if (!doc.querySelector('#hubBody .hub-tabs')) W.hubSecToggle('m');
+      W.hubMealTabSet('recipe');
       W.hubRecipeRecordStart(1);
       doc.getElementById('hubRecipeGram').value = '100'; W.mealRecipeGramInput(1);
       W.hubRecipeRecord(1);
@@ -4233,6 +4292,8 @@ async function main() {
       T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {}, cheatDays: {},
         mealStore: { presets: [], recipes: [], days: {} } });
       W.enterMealMode('home');
+      if (!doc.querySelector('#hubBody .hub-tabs')) W.hubSecToggle('m');
+      W.hubMealTabSet('recipe');
       let hub = doc.getElementById('hubBody');
       let ok = hub.textContent.includes('Myレシピ一覧') && hub.textContent.includes('Myレシピなし') &&
         T.hubRecipesHtml() === '<div class="ml-empty">Myレシピなし</div>'; /* 登録ボタンは添えない */
@@ -4240,7 +4301,9 @@ async function main() {
         finishedG: null, per100: { kcal: 150, p: 7.5, f: 5, c: 15, mi: [1,0,0,0,0,0,0,0,0,0], miPartial: true } };
       const meals = { presets: [], recipes: [recipe], days: {} };
       T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {}, mealStore: meals, cheatDays: {} });
-      W.mealTab('record'); W.mealTab('home'); /* ホームへ入り直して描き直す */
+      W.mealTab('record'); W.mealTab('home'); /* ホームへ入り直して描き直す（見出しは閉じているので開き直す。v480） */
+      if (!doc.querySelector('#hubBody .hub-tabs')) W.hubSecToggle('m');
+      W.hubMealTabSet('recipe');
       hub = doc.getElementById('hubBody');
       const row = hub.querySelector('.hub-rcard .ml-hd');
       ok = ok && !!row && row.textContent.includes('1') && row.textContent.includes('うちのカレー') &&
@@ -4263,7 +4326,8 @@ async function main() {
       doc.getElementById('hubRecipeGram').value = '100'; W.mealRecipeGramInput(0, 'hub');
       W.mealTab('record'); W.mealTab('home');
       hub = doc.getElementById('hubBody');
-      ok = ok && !hub.querySelector('.hub-rcard.open');
+      ok = ok && !hub.querySelector('.hub-rcard.open') && !hub.querySelector('.hub-tabs'); /* 見出しも閉じる（v480） */
+      W.hubSecToggle('m'); W.hubMealTabSet('recipe');
       W.hubRecipeRecordStart(0);
       ok = ok && doc.getElementById('hubRecipeGram').value === '';
       return ok;
