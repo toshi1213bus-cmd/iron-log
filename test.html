@@ -71,24 +71,24 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v478';
+const APP_VER = 'v479';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 23750, hash: 'a222300cf83a' },
   { name: 'app-core.js', size: 117708, hash: '789c2576daf1' },
   { name: 'foods-data.js', size: 128753, hash: '93ab5fa1fa01' },
-  { name: 'extras-common.js', size: 50728, hash: '7b1a5737df43' },
+  { name: 'extras-common.js', size: 50816, hash: '8c8e0b7175d5' },
   { name: 'extras-analysis.js', size: 252431, hash: 'b5481533bb51' },
   { name: 'extras-top.js', size: 76936, hash: '65f92bc9e752' },
-  { name: 'extras-meal.js', size: 148530, hash: 'fc82e01cfa18' },
+  { name: 'extras-meal.js', size: 152476, hash: 'b08ba8b87046' },
   { name: 'extras-training.js', size: 68425, hash: '0e6ee1ed9f95' },
   { name: 'extras-home.js', size: 75871, hash: 'd3e956e5e8c2' },
   { name: 'extras-body.js', size: 69992, hash: '4ed2047964b5' },
-  { name: 'extras-tail.js', size: 58703, hash: '5a551148c75e' },
+  { name: 'extras-tail.js', size: 59339, hash: '148d1313a297' },
   { name: 'theme.css', size: 237644, hash: '5719c40333a7' },
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
-  { name: 'sw.js', size: 9835, hash: '863b98463284' }
+  { name: 'sw.js', size: 9835, hash: 'e266461fe617' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -3775,6 +3775,100 @@ async function main() {
       const rows = T.mealItemRows(meals.presets[0].items, 'mealDelEditWorkItem', -1);
       ok = ok && rows.includes('aria-label="外食ラーメンを編集"') &&
         !rows.includes('aria-label="チートミール（推定）を編集"');
+      return ok;
+    } finally {
+      W.alert = origAlert;
+      T.swap({ ...fx, mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
+    }
+  });
+
+  /* ===== 品目編集のグラム連動（v479） ===== */
+  test('品目編集のグラム連動（比例・手直し基準・名前・空欄・mi・ダイアログ・候補）', async () => {
+    const meals = { presets: [{ name: '', items: [
+      { name: '鶏むね肉', kcal: 165, p: 35, f: 2, c: 0, g: 150, label: '150g',
+        mi: [1,2,3,4,5,6,7,8,9,10,11,12,13], miPartial: true, mf: 'mf-test' },
+      { name: '外食ラーメン', kcal: 800, p: null, f: null, c: null, g: 0, label: '' },
+      { name: '白米', kcal: 100, p: 10, f: 0, c: 20, g: 100, label: '100g' }
+    ] }], recipes: [], days: {} };
+    T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {}, mealStore: meals, cheatDays: {} });
+    T.mealDraftClear(); /* 前の診断の編集状態を引きずらない */
+    const doc = W.document;
+    const origAlert = W.alert;
+    W.alert = function () {};
+    const set = (id, v) => { const e = doc.getElementById(id); e.value = v;
+      e.dispatchEvent(new W.Event('input', { bubbles: true })); };
+    const val = id => doc.getElementById(id).value;
+    const tick = () => new Promise(r => setTimeout(r, 30));
+    try {
+      W.enterMealMode('record');
+      W.mealTogglePreset(0, 'edit');
+      await W.mealItemEditStart(0);
+      /* グラム変更でkcal・PFCが全部比例し、元のグラムに戻すと元の値と手入力扱いに戻る */
+      set('mealG', '300');
+      let ok = val('mealKcal') === '330' && val('mealP') === '70' && val('mealF') === '4' &&
+        val('mealC') === '0' && doc.getElementById('mealKcal').dataset.manual === '';
+      set('mealG', '150');
+      ok = ok && val('mealKcal') === '165' && val('mealP') === '35' &&
+        doc.getElementById('mealKcal').dataset.manual === '1';
+      /* PFC手直しではkcalを上書きせず、直した値が新しい基準になる */
+      set('mealP', '40');
+      ok = ok && val('mealKcal') === '165';
+      set('mealG', '300');
+      ok = ok && val('mealP') === '80' && val('mealKcal') === '330';
+      /* 名前を変えたら比例が止まり、元に戻せば再開する */
+      set('mealName', '別の食品');
+      set('mealG', '150');
+      ok = ok && val('mealP') === '80' && val('mealKcal') === '330';
+      set('mealName', '鶏むね肉');
+      set('mealG', '150');
+      ok = ok && val('mealP') === '40' && val('mealKcal') === '165';
+      /* グラム空欄では値をそのまま置き、入れ直したら基準から比例する */
+      set('mealG', '');
+      ok = ok && val('mealP') === '40' && val('mealKcal') === '165';
+      set('mealG', '75');
+      ok = ok && val('mealP') === '20' && val('mealF') === '1' && val('mealKcal') === '83';
+      /* 反映：ダイアログなし。miは比例して残り、miPartial維持、mfは外れる */
+      await W.mealItemEditApply();
+      ok = ok && T.mealItemEditState() === null && !doc.getElementById('modal');
+      await W.mealFormDone();
+      const it0 = meals.presets[0].items[0];
+      ok = ok && it0.g === 75 && it0.kcal === 83 && it0.p === 20 &&
+        it0.mi[0] === 0.5 && it0.mi[12] === 6.5 && it0.miPartial === true && !('mf' in it0);
+      /* グラム不明の品目は比例しない。グラムを入れて手直しした時点から比例が始まる。
+         未入力PFCは空欄のまま埋めない */
+      W.mealTogglePreset(0, 'edit');
+      await W.mealItemEditStart(1);
+      set('mealG', '200');
+      ok = ok && val('mealKcal') === '800' && val('mealP') === '';
+      set('mealP', '20'); set('mealF', '10'); set('mealC', '50');
+      set('mealG', '100');
+      ok = ok && val('mealP') === '10' && val('mealF') === '5' && val('mealC') === '25' &&
+        val('mealKcal') === '400';
+      W.mealItemEditCancel();
+      /* PFC計算値がkcalを超える品目でも、グラム比例だけでは上書き確認が出ない */
+      await W.mealItemEditStart(2);
+      set('mealG', '200');
+      ok = ok && val('mealKcal') === '200' && val('mealP') === '20' && val('mealC') === '40';
+      const applying = W.mealItemEditApply();
+      await tick();
+      ok = ok && !doc.getElementById('modal');
+      await applying;
+      /* kcalを手で入れてPFC計算値を下回ったら、今まで通り上書き確認が出る */
+      await W.mealItemEditStart(2);
+      set('mealKcal', '150');
+      const applying2 = W.mealItemEditApply();
+      await tick();
+      const modal = doc.getElementById('modal');
+      ok = ok && !!modal && modal.textContent.includes('上書きしますか');
+      if (modal) modal.querySelector('[data-v="alt"]').click();
+      await applying2;
+      ok = ok && T.mealItemEditState() === null;
+      /* 候補（履歴）を選んだら品目編集の基準は捨て、二重に計算しない */
+      await W.mealItemEditStart(0);
+      T.mcHistSelect({ name: '鶏むね肉', g: 100, kcal: 110, p: 23, f: 1, c: 0 });
+      set('mealG', '200');
+      ok = ok && val('mealKcal') === '110' && val('mealP') === '23';
+      W.mealItemEditCancel();
       return ok;
     } finally {
       W.alert = origAlert;

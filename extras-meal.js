@@ -535,7 +535,13 @@ window.mealItemEditStart = async function (ii) {
                  p: it.p === null ? '' : String(it.p), f: it.f === null ? '' : String(it.f),
                  c: it.c === null ? '' : String(it.c), manual: '1' };
   mealItemEdit = { mode: ctx.mode, idx: ii, orig: JSON.parse(JSON.stringify(it)),
-                   form: form, loaded: Object.assign({}, form), justLoaded: true };
+                   form: form, loaded: Object.assign({}, form), justLoaded: true,
+                   /* グラム連動の基準（v479）：元のグラム分のkcal・PFC。グラム不明の品目は
+                      基準なしで始め、グラムを入れて手直しした時点から比例が始まる */
+                   scale: it.g > 0 ? { g: it.g, kcal: it.kcal,
+                     p: it.p == null ? null : it.p, f: it.f == null ? null : it.f,
+                     c: it.c == null ? null : it.c, manual: '1' } : null,
+                   scaleOff: false };
   renderMeal();
   const b = document.getElementById('mealBody');
   if (b) b.scrollTop = 0; /* 入力欄が見える所まで戻す */
@@ -557,10 +563,15 @@ window.mealItemEditApply = async function () {
     const orig = mealItemEdit.orig;
     const item = Object.assign({}, orig, r.item);
     if (item.g === orig.g && orig.label) item.label = orig.label; /* 量が同じなら元の量表示を保つ */
-    /* 微量栄養素は名前とグラムが同じ時だけ引き継ぐ（変わったら古い値が嘘になるため落とす。
-       公式辞書を選び直して新しい値が付いている時はそちらを残す。v465） */
+    /* 微量栄養素（v465→v479）：名前が同じでグラムだけ変わった時は同じ倍率で計算し直して
+       残す（miPartialも維持）。名前が変わった時・グラム不明になった時は古い値が嘘に
+       なるため落とす。公式辞書を選び直して新しい値が付いている時はそちらを残す */
     if ((orig.mi || orig.miPartial) && !r.item.mi && (item.name !== orig.name || item.g !== orig.g)) {
-      delete item.mi; delete item.miPartial;
+      if (item.name === orig.name && item.g > 0 && orig.g > 0 && Array.isArray(orig.mi)) {
+        item.mi = orig.mi.map(v => Math.round(v * item.g / orig.g * 10000) / 10000);
+      } else {
+        delete item.mi; delete item.miPartial;
+      }
     }
     /* 辞書由来の品目は、名前・グラム・kcal・PFCのどれかが変わったらつながりを外す（v448。
        グラムだけの変更も、記録済みの量を変える操作なので成分との対応が崩れるため外す） */
@@ -576,6 +587,58 @@ function mealItemEditDeleted(ii) {
   if (!mealItemEdit) return;
   if (ii === mealItemEdit.idx) mealItemEdit = null;
   else if (ii < mealItemEdit.idx) mealItemEdit.idx--;
+}
+/* ===== 品目編集のグラム連動（v479） =====
+   編集開始時のグラムとkcal・PFCを基準に持ち、グラム変更で全部比例させる。
+   kcal・PFCを手で直したら表示中の値が今のグラム分の新しい基準になる
+   （PFCを直しても手入力kcalは上書きしない。基準は表示の写しで持つため）。
+   名前が元の名前と違う間は比例しない（別の食品になった扱い。戻せば再開）。
+   候補（公式辞書・My辞書・履歴）を選んだら基準は捨てて、そちらの決まりに任せる。
+   入力監視は extras-tail.js から呼ぶ */
+function mealItemScaleSnapshot(gram) {
+  const num = id => {
+    const e = document.getElementById(id);
+    if (!e || e.value === '') return null;
+    const v = parseFloat(e.value);
+    return isFinite(v) && v >= 0 ? v : null;
+  };
+  const kEl = document.getElementById('mealKcal');
+  return { g: gram, kcal: num('mealKcal'), p: num('mealP'), f: num('mealF'), c: num('mealC'),
+           manual: (kEl && kEl.dataset && kEl.dataset.manual === '1') ? '1' : '' };
+}
+/* kcal・PFCの手直し：表示中の値を新しい基準にする。グラムが空欄・0の間は
+   保留（g:0）にして、次にグラムが入った時点でそのグラム分の基準として確定する */
+function mealItemScaleRebase() {
+  if (!mealItemEdit || mealItemEdit.scaleOff) return;
+  const gEl = document.getElementById('mealG');
+  const gv = gEl ? parseFloat(gEl.value) : NaN;
+  mealItemEdit.scale = mealItemScaleSnapshot(isFinite(gv) && gv > 0 ? gv : 0);
+}
+function mealItemScaleFill() {
+  if (!mealItemEdit || mealItemEdit.scaleOff || !mealItemEdit.scale) return;
+  const nameEl = document.getElementById('mealName');
+  if (!nameEl || nameEl.value !== mealItemEdit.orig.name) return;
+  const gEl = document.getElementById('mealG');
+  const gv = gEl ? parseFloat(gEl.value) : NaN;
+  if (!isFinite(gv) || gv <= 0) return; /* 空欄・0では値をそのまま置く（v403と同じ） */
+  const s = mealItemEdit.scale;
+  if (!(s.g > 0)) { s.g = gv; return; } /* 保留基準を今のグラムで確定。表示はそのまま */
+  const ratio = gv / s.g;
+  const set = (id, v) => { const e = document.getElementById(id); if (e) e.value = v; };
+  /* 丸めは辞書連動と同じ（PFC小数1桁）。基準のグラムに戻したら元の値をそのまま戻す。
+     未入力（null）は空欄のまま、比例で埋めない */
+  const r1 = v => v === null ? '' : String(gv === s.g ? v : Math.round(v * ratio * 10) / 10);
+  set('mealP', r1(s.p)); set('mealF', r1(s.f)); set('mealC', r1(s.c));
+  const kEl = document.getElementById('mealKcal');
+  if (kEl) {
+    kEl.value = s.kcal === null ? '' : String(gv === s.g ? s.kcal : Math.round(s.kcal * ratio));
+    /* 比例で出したkcalは自動値（上書き確認を出さない）。基準のグラムに戻した時だけ
+       元の手入力扱いに戻す */
+    kEl.dataset.manual = gv === s.g ? (s.manual || '') : '';
+  }
+}
+function mealItemScaleCandidateOff() {
+  if (mealItemEdit) mealItemEdit.scaleOff = true;
 }
 
 /* ===== Myレシピ（v324、v401でタブ化。材料の総量で登録し、グラムで小分けして1品として記録） ===== */

@@ -652,6 +652,7 @@ function mcHistSearch(q, limit){
     .slice(0, limit || 10);
 }
 function mcHistSelect(h){
+  mealItemScaleCandidateOff(); /* 候補を選んだら品目編集の基準は捨てる（v479） */
   mcSel = null; mcLinked = false; mfSel = null; /* 辞書のグラム連動とは別扱い（記録時の値をそのまま入れる） */
   const set = (id, v) => { const e = document.getElementById(id); if (e) e.value = v; };
   set('mealName', h.name);
@@ -694,6 +695,7 @@ function mcMyFoodFill(){
   }
 }
 function mcMyFoodSelect(e){
+  mealItemScaleCandidateOff(); /* 候補を選んだら品目編集の基準は捨てる（v479） */
   const nameEl = document.getElementById('mealName');
   const gEl = document.getElementById('mealG');
   mcSel = null; mcLinked = false; /* 公式辞書の連動とは排他 */
@@ -870,6 +872,7 @@ window.mcMiForItem = function (name, gram, pfcAll) {
   return mcSel.mi.map(v => Math.round(v * gram / 100 * 10000) / 10000);
 };
 function mcSelect(k){
+  mealItemScaleCandidateOff(); /* 候補を選んだら品目編集の基準は捨てる（v479） */
   const nameEl = document.getElementById('mealName');
   const gEl = document.getElementById('mealG');
   mcSel = { fn: k.dispName, kcal: k.kcal, p: k.p, f: k.f, c: k.c, mi: Array.isArray(k.mi) ? k.mi.slice() : null, gram: 100, edited: false };
@@ -892,13 +895,16 @@ document.addEventListener('input', e => {
   } else if (t.id === 'mealG'){
     if (mcLinked && t.value !== '') mcFill(); /* グラムを空にしても連動は切らない（v403）。空の間はkcal・PFCをそのまま置き、入れ直したら計算し直す。空のまま追加・記録すれば表示中の値が品目の値になる */
     if (mfSel && mfSel.unit === 'per100' && t.value !== '') mcMyFoodFill(); /* 100gあたりだけ比例。1回分は成分固定、グラム空でも連動は残す */
+    mealItemScaleFill(); /* 品目編集中は元の量を基準にkcal・PFCを比例（v479） */
   } else if (t.id === 'mealKcal'){
     t.dataset.manual = '1'; /* 手入力kcalの印（上書き確認はこの時だけ出す） */
     mcSel = null; mcLinked = false; /* kcalを手直ししたら公式辞書の連動もつながりも切る（v465。PFCだけ直せる） */
     mfSel = null; /* kcalを手直ししたら辞書とのつながりも外す（v448） */
+    mealItemScaleRebase(); /* 品目編集中は直した値を新しい基準にする（v479） */
   } else if (t.id === 'mealP' || t.id === 'mealF' || t.id === 'mealC'){
     if (mcSel) mcPfcEdit(); /* 公式辞書はPFCだけ直せてつながりが残る（v465。グラム比例も続く） */
     mfSel = null; /* My辞書はPFCを手直ししたらつながりが外れる（v448） */
+    mealItemScaleRebase(); /* 品目編集中は直した値を新しい基準にする（v479。kcalは上書きしない） */
   }
 });
 (function mcStyle(){
