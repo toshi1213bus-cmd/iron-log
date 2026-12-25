@@ -64,9 +64,9 @@ window.accAnim = function (body, open, applyOpen, applyClosed) {
   if (keepFrame) {
     /* 2段階（v489）：仕切り線が先に出て中身が伸びる／中身が縮んでから線が消える。
        高さは途切れず0⇄自然な高さまで動く */
-    const fr = { height: frameH + 'px', marginTop: natMt + 'px', paddingTop: natPad[0] + 'px', paddingBottom: natPad[1] + 'px', borderTopWidth: natPad[2] + 'px', borderBottomWidth: natPad[3] + 'px' };
-    const zero = { height: (natPad[2] + natPad[3]) + 'px', marginTop: '0px', paddingTop: '0px', paddingBottom: '0px', borderTopWidth: natPad[2] + 'px', borderBottomWidth: natPad[3] + 'px' }; /* 仕切り線の太さは一定（v490。補間されず一瞬描かれるため） */
-    const full = { height: natH + 'px', marginTop: natMt + 'px', paddingTop: natPad[0] + 'px', paddingBottom: natPad[1] + 'px', borderTopWidth: natPad[2] + 'px', borderBottomWidth: natPad[3] + 'px' };
+    const fr = { height: frameH + 'px', marginTop: natMt + 'px', paddingTop: natPad[0] + 'px', paddingBottom: natPad[1] + 'px' };
+    const zero = { height: (natPad[2] + natPad[3]) + 'px', marginTop: natMt + 'px', paddingTop: '0px', paddingBottom: '0px' }; /* 上余白は一定（v491。膜の下端と区切りをずらさない） */
+    const full = { height: natH + 'px', marginTop: natMt + 'px', paddingTop: natPad[0] + 'px', paddingBottom: natPad[1] + 'px' };
     const frames = open
       ? [Object.assign({}, zero, { offset: 0 }), Object.assign({}, fr, { offset: 0.25 }), Object.assign({}, full, { offset: 1 })]
       : [Object.assign({}, full, { offset: 0 }), Object.assign({}, fr, { offset: 0.75 }), Object.assign({}, zero, { offset: 1 })];
