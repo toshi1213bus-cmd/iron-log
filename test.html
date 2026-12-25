@@ -71,7 +71,7 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v481';
+const APP_VER = 'v482';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 23750, hash: 'a222300cf83a' },
   { name: 'app-core.js', size: 117708, hash: '789c2576daf1' },
@@ -84,11 +84,11 @@ const EXPECTED_FILES = [
   { name: 'extras-home.js', size: 75871, hash: 'd3e956e5e8c2' },
   { name: 'extras-body.js', size: 69992, hash: '4ed2047964b5' },
   { name: 'extras-tail.js', size: 59339, hash: '148d1313a297' },
-  { name: 'theme.css', size: 239073, hash: '2eaca65726e2' },
+  { name: 'theme.css', size: 239493, hash: '3a5d6cb20662' },
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
-  { name: 'sw.js', size: 9835, hash: 'ec61e490227d' }
+  { name: 'sw.js', size: 9835, hash: '71e159724d94' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {

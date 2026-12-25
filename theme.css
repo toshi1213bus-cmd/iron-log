@@ -2215,3 +2215,10 @@ body.mf-open #mealNav, body.mf-open #bottomNav, body.mf-open #topNav { display: 
 #topNav { top: 100vh; top: 100svh; bottom: auto; transform: translateY(calc(-100% - 10px - env(safe-area-inset-bottom, 0px))); }
 /* 食事ホームのアコーディオン中身（v481）：高さ200ms・動きの型で伸び縮み。シェブロンの回転（.2s）と同速 */
 .hub-secb { overflow: hidden; transition: height .2s var(--ease-b); }
+
+/* 開閉で表示幅とスクロール位置が揺れないように（v482）：
+   スクロールバーの溝を常時確保して幅を固定し、下タブの幅は画面幅基準、
+   スクロール位置の自動調整（アンカリング）は止める */
+html { scrollbar-gutter: stable; overflow-anchor: none; }
+body { overflow-anchor: none; }
+#bottomNav, #topNav, #mealNav { width: calc(100vw - 24px); }
