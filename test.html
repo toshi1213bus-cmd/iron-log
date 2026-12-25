@@ -71,7 +71,7 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v495';
+const APP_VER = 'v496';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 23750, hash: 'a222300cf83a' },
   { name: 'app-core.js', size: 117708, hash: '789c2576daf1' },
@@ -84,11 +84,11 @@ const EXPECTED_FILES = [
   { name: 'extras-home.js', size: 77283, hash: 'bd3f1b99debd' },
   { name: 'extras-body.js', size: 69992, hash: '4ed2047964b5' },
   { name: 'extras-tail.js', size: 59339, hash: '148d1313a297' },
-  { name: 'theme.css', size: 244222, hash: '7ab968178df7' },
+  { name: 'theme.css', size: 245003, hash: 'a9ed5f806b93' },
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
-  { name: 'sw.js', size: 9835, hash: '08a5d9d36a98' }
+  { name: 'sw.js', size: 9835, hash: '86c07c1ca6d9' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -3922,6 +3922,19 @@ async function main() {
       ok = near(h.left, body.left) && near(h.right, body.right) && /* 一段目：両端まで */
         near(r.left, body.left + 16) && near(r.right, body.right) && /* 二段目：左の段差そのまま右端まで */
         near(hc.right, body.right - 16) && near(rc.right, body.right - 16); /* シェブロン右端そろい */
+    }
+    /* 食事ホーム二段目の金膜が器で切れない（v496） */
+    W.enterMealMode('home');
+    W.hubSecToggle('m');
+    const secb = doc.querySelector('#hubBody .hub-secb');
+    ok = ok && !!secb && W.getComputedStyle(secb).overflow === 'visible';
+    /* 残量チェッカーのシェブロンは枠内の右端（v496） */
+    W.enterMealMode('record'); W.mealTab('supp');
+    const shd = doc.querySelector('.stock-hd');
+    if (shd) {
+      const card = shd.closest('.stock-card').getBoundingClientRect();
+      const sc = shd.querySelector('.ex-toggle-icon').getBoundingClientRect();
+      ok = ok && sc.right <= card.right - 10 && sc.right >= card.right - 16;
     }
     T.mealDraftClear();
     T.swap({ ...fx, mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });

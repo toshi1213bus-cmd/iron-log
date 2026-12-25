@@ -2282,3 +2282,13 @@ button.mc-phead:active, button.help-idx-row:active, button.mf-namebtn:active {
   transition: none;
 }
 button.hm-dt:active { transform: none; } /* 詳細ボタン（下線の色変化は残す） */
+
+/* 残量チェッカーのシェブロンは枠内の右端、食事ホーム二段目の金膜は切らない（v496）
+   残量チェッカーは枠があるので、シェブロンは枠の内側の右端（編集ボタンの右端と同じ線）に置く。
+   食事ホームの開閉中身（hub-secb）は overflow:hidden で、二段目の金膜の右端が
+   器の内側（396px）で切れて見えていた。開閉は即表示なので切る必要がない */
+.stock-hd .ex-toggle-icon { right: 7.7px; }
+.hub-secb { overflow: visible; }
+/* 回復ページのシェブロンの回り方を他とそろえる（v496：閉45deg→開-135deg、0.2秒） */
+.rec-chev { transition: transform .2s var(--ease-b); }
+.rec-row.open .rec-chev { transform: rotate(-135deg); }
