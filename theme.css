@@ -2214,7 +2214,7 @@ body.mf-open #mealNav, body.mf-open #bottomNav, body.mf-open #topNav { display: 
 #bottomNav, #mealNav { top: 100vh; top: 100svh; bottom: auto; transform: translate(-50%, calc(-100% - 10px - env(safe-area-inset-bottom, 0px))); }
 #topNav { top: 100vh; top: 100svh; bottom: auto; transform: translateY(calc(-100% - 10px - env(safe-area-inset-bottom, 0px))); }
 /* 食事ホームのアコーディオン中身（v481）：高さ200ms・動きの型で伸び縮み。シェブロンの回転（.2s）と同速 */
-.hub-secb { overflow: hidden; transition: height .2s var(--ease-b); }
+.hub-secb { overflow: hidden; transition: height .2s var(--ease-b); will-change: height; transform: translateZ(0); } /* v485：描画レイヤー化 */
 
 /* 開閉で表示幅とスクロール位置が揺れないように（v482）：
    スクロールバーの溝を常時確保して幅を固定し、下タブの幅は画面幅基準、

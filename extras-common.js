@@ -29,6 +29,8 @@ window.accAnim = function (body, open, applyOpen, applyClosed) {
   body.style.display = 'block';
   body.style.overflow = 'hidden';
   body.style.boxSizing = 'border-box';
+  body.style.willChange = 'height, margin-top'; /* 描画レイヤー化して動き中の文字ちらつきを減らす（v485） */
+  body.style.transform = 'translateZ(0)';
   body.style.transition = 'none';
   let targetH = 0, targetMt = 0;
   if (open) {
@@ -50,6 +52,7 @@ window.accAnim = function (body, open, applyOpen, applyClosed) {
     body._accT = null; body._accAnimating = false;
     body.style.transition = ''; body.style.height = ''; body.style.marginTop = '';
     body.style.overflow = ''; body.style.boxSizing = ''; body.style.display = '';
+    body.style.willChange = ''; body.style.transform = '';
     if (!open && applyClosed) applyClosed();
   }, 220);
 };
