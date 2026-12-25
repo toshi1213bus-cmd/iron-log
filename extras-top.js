@@ -938,17 +938,27 @@ function microHtml() {
   }
   const sums = MICRO_DEFS.map(() => 0);
   const eaten = {};
+  const eatenUnits = {}; /* 食べた食品の単位（調理違いも不足提案から外す。v478） */
   let unknown = 0, partial = 0, suppPartial = 0;
   days.forEach(day => mealEntriesOn(day).forEach(e => e.items.forEach(it => {
-    if (Array.isArray(it.mi) && (it.mi.length === 9 || it.mi.length === 10 || it.mi.length === 13)) { /* Myレシピ記録：その時点の数字をそのまま合算（旧9種は食物繊維なし、旧10種はA・B2・葉酸なし） */
+    if (Array.isArray(it.mi) && (it.mi.length === 9 || it.mi.length === 10 || it.mi.length === 13)) { /* 保存値のある品目：その時点の数字をそのまま合算 */
+      const k = byName[it.name];
+      if (k) { eaten[it.name] = 1; eatenUnits[unitOf[it.name] || it.name] = 1; }
       it.mi.forEach((v, i) => { sums[i] += Number(v) || 0; });
-      if (it.miPartial || it.mi.length < 13) partial++; /* 旧記録は足りない栄養素が不明（v477） */
+      /* 旧9種・10種は、辞書名と一致してグラムがあれば足りない栄養素だけ辞書値で補う（v478。記録は書き換えない） */
+      let filled = false;
+      if (it.mi.length < 13 && k && it.g > 0) {
+        for (let i = it.mi.length; i < MICRO_DEFS.length; i++) sums[i] += (Number(k.mi[i]) || 0) * it.g / 100;
+        filled = true;
+      }
+      if (it.miPartial || (it.mi.length < 13 && !filled)) partial++; /* 補えない旧記録・手入力材料を含む品目は一部不明 */
       return;
     }
     const k = byName[it.name];
     /* PFC・グラム未入力の品目は、辞書名と一致しても量が分からないので「含みません」側へ（v381） */
     if (!k || !mealItemPfcComplete(it) || !(it.g > 0)) { unknown++; return; }
     eaten[it.name] = 1;
+    eatenUnits[unitOf[it.name] || it.name] = 1;
     k.mi.forEach((v, i) => { sums[i] += v * it.g / 100; });
   })));
   days.forEach(day => suppEntriesOn(day).forEach(e => e.items.forEach(it => { /* サプリの栄養素（v330）：登録した1回分の量をそのまま合算 */
@@ -979,7 +989,7 @@ function microHtml() {
       /* 同じ単位（調理違い・脂や皮の有無違い）は含有量が一番多い1つだけ採用して3つ集める（v318） */
       const seen = {};
       const top = [];
-      all.filter(k => !eaten[k.fn] && k.mi[x.i] > 0)
+      all.filter(k => !eaten[k.fn] && !eatenUnits[unitOf[k.fn] || k.fn] && k.mi[x.i] > 0)
         .sort((a, b) => b.mi[x.i] - a.mi[x.i])
         .forEach(k => {
           const unit = unitOf[k.fn] || k.fn;
@@ -1000,7 +1010,7 @@ function microHtml() {
   }
   const noteParts = [];
   if (unknown) noteParts.push('手入力の' + unknown + '件は含みません');
-  if (partial) noteParts.push('Myレシピの' + partial + '件は一部含みません');
+  if (partial) noteParts.push('一部不明の記録' + partial + '件は一部含みません');
   if (suppPartial) noteParts.push('サプリの' + suppPartial + '件は一部含みません');
   const note = noteParts.length ? '<div class="mi-note">' + noteParts.join('／') + '（辞書から選んだ食品・Myレシピ・サプリだけ反映）</div>' : '';
   return head + rows + rec + note + '</div>';
