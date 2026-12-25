@@ -903,7 +903,10 @@ const MICRO_DEFS = [
   { lb: 'マグネシウム', unit: 'mg', m: 370, f: 290, dec: 0 },
   { lb: 'カリウム', unit: 'mg', m: 3000, f: 2600, dec: 0 },
   { lb: 'カルシウム', unit: 'mg', m: 750, f: 650, dec: 0 },
-  { lb: '食物繊維', unit: 'g', m: 25, f: 25, dec: 1 } /* 目標は厳しめに男女とも25g（v329、ひでぴ決定） */
+  { lb: '食物繊維', unit: 'g', m: 25, f: 25, dec: 1 }, /* 目標は厳しめに男女とも25g（v329、ひでぴ決定） */
+  { lb: 'ビタミンA', unit: 'μgRAE', m: 900, f: 700, dec: 0 }, /* 以下3種はv477追加（食事摂取基準2025・30〜49歳） */
+  { lb: 'ビタミンB2', unit: 'mg', m: 1.7, f: 1.2, dec: 2 },
+  { lb: '葉酸', unit: 'μg', m: 240, f: 240, dec: 0 }
 ];
 let miMode = 'today'; /* 微量栄養素の表示切り替え：'today'＝今日 ／ 'avg'＝直近7日平均（昨日まで・v378） */
 window.miSetMode = function (m) {
@@ -935,11 +938,11 @@ function microHtml() {
   }
   const sums = MICRO_DEFS.map(() => 0);
   const eaten = {};
-  let unknown = 0, partial = 0;
+  let unknown = 0, partial = 0, suppPartial = 0;
   days.forEach(day => mealEntriesOn(day).forEach(e => e.items.forEach(it => {
-    if (Array.isArray(it.mi) && (it.mi.length === 9 || it.mi.length === 10)) { /* Myレシピ記録：その時点の数字をそのまま合算（旧9種は食物繊維なし） */
+    if (Array.isArray(it.mi) && (it.mi.length === 9 || it.mi.length === 10 || it.mi.length === 13)) { /* Myレシピ記録：その時点の数字をそのまま合算（旧9種は食物繊維なし、旧10種はA・B2・葉酸なし） */
       it.mi.forEach((v, i) => { sums[i] += Number(v) || 0; });
-      if (it.miPartial || it.mi.length === 9) partial++; /* 旧9種記録は食物繊維が不明 */
+      if (it.miPartial || it.mi.length < 13) partial++; /* 旧記録は足りない栄養素が不明（v477） */
       return;
     }
     const k = byName[it.name];
@@ -949,7 +952,10 @@ function microHtml() {
     k.mi.forEach((v, i) => { sums[i] += v * it.g / 100; });
   })));
   days.forEach(day => suppEntriesOn(day).forEach(e => e.items.forEach(it => { /* サプリの栄養素（v330）：登録した1回分の量をそのまま合算 */
-    if (Array.isArray(it.mi) && it.mi.length === 10) it.mi.forEach((v, i) => { sums[i] += Number(v) || 0; });
+    if (Array.isArray(it.mi) && (it.mi.length === 10 || it.mi.length === 13)) {
+      it.mi.forEach((v, i) => { sums[i] += Number(v) || 0; });
+      if (it.mi.length === 10) suppPartial++; /* 旧10種サプリはA・B2・葉酸が不明（v477） */
+    }
   })));
   if (avg) for (let i = 0; i < sums.length; i++) sums[i] /= days.length; /* 1日平均に直す（不足・提案もこの数字に追随） */
   const sex = (typeof bodyData !== 'undefined' && bodyData && bodyData.sex === 'f') ? 'f' : 'm';
@@ -995,6 +1001,7 @@ function microHtml() {
   const noteParts = [];
   if (unknown) noteParts.push('手入力の' + unknown + '件は含みません');
   if (partial) noteParts.push('Myレシピの' + partial + '件は一部含みません');
+  if (suppPartial) noteParts.push('サプリの' + suppPartial + '件は一部含みません');
   const note = noteParts.length ? '<div class="mi-note">' + noteParts.join('／') + '（辞書から選んだ食品・Myレシピ・サプリだけ反映）</div>' : '';
   return head + rows + rec + note + '</div>';
 }

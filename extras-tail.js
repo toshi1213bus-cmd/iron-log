@@ -866,7 +866,7 @@ function mcPfcEdit(){
    辞書の100gあたりの値を食べるグラムに換算する。extras-meal.js の mealReadFormItem から呼ぶ */
 window.mcMiForItem = function (name, gram, pfcAll) {
   if (!mcSel || name !== mcSel.fn || !pfcAll || !(gram > 0)) return null;
-  if (!Array.isArray(mcSel.mi) || mcSel.mi.length !== 10) return null;
+  if (!Array.isArray(mcSel.mi) || mcSel.mi.length !== 13) return null; /* 辞書は13種（v477） */
   return mcSel.mi.map(v => Math.round(v * gram / 100 * 10000) / 10000);
 };
 function mcSelect(k){

@@ -1769,7 +1769,7 @@ let suppPendingEdit = null;
 let suppSheetEdit = false;      /* 日シートから開いた枠編集は、キャンセル／更新でトップ（カレンダー）へ戻る */
 function suppMut(fn) { const ok = transact(['supps'], fn); if (!ok) window.alert('保存できませんでした'); return ok; }
 function suppMiText(it) {
-  if (!Array.isArray(it.mi) || it.mi.length !== 10) return '';
+  if (!Array.isArray(it.mi) || (it.mi.length !== 10 && it.mi.length !== 13)) return ''; /* 旧10種サプリも表示する（v477） */
   return MICRO_DEFS.map((d, i) => it.mi[i] > 0 ? d.lb + ' ' + (Math.round(it.mi[i] * 100) / 100) + d.unit : '').filter(Boolean).join('・');
 }
 function suppItemRows(items, delFn) {

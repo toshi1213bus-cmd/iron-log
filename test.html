@@ -71,24 +71,24 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v476';
+const APP_VER = 'v477';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 23750, hash: 'a222300cf83a' },
-  { name: 'app-core.js', size: 117565, hash: 'ebdb919cc442' },
-  { name: 'foods-data.js', size: 121427, hash: '762441530e01' },
-  { name: 'extras-common.js', size: 50728, hash: '6f929084ec8e' },
+  { name: 'app-core.js', size: 117708, hash: '789c2576daf1' },
+  { name: 'foods-data.js', size: 128753, hash: '93ab5fa1fa01' },
+  { name: 'extras-common.js', size: 50728, hash: '7b1a5737df43' },
   { name: 'extras-analysis.js', size: 252431, hash: 'b5481533bb51' },
-  { name: 'extras-top.js', size: 75683, hash: 'b673898f838a' },
-  { name: 'extras-meal.js', size: 148456, hash: 'a9cf5691bba0' },
+  { name: 'extras-top.js', size: 76274, hash: '845232635958' },
+  { name: 'extras-meal.js', size: 148530, hash: 'fc82e01cfa18' },
   { name: 'extras-training.js', size: 68425, hash: '0e6ee1ed9f95' },
   { name: 'extras-home.js', size: 75871, hash: 'd3e956e5e8c2' },
   { name: 'extras-body.js', size: 69992, hash: '4ed2047964b5' },
-  { name: 'extras-tail.js', size: 58672, hash: '3d5fa1c6ec94' },
+  { name: 'extras-tail.js', size: 58703, hash: '5a551148c75e' },
   { name: 'theme.css', size: 237644, hash: '5719c40333a7' },
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
-  { name: 'sw.js', size: 9835, hash: '13ed37ecf559' }
+  { name: 'sw.js', size: 9835, hash: '5adddab857b4' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -3278,6 +3278,34 @@ async function main() {
     T.swap({ ...fx, weightData: keepW });
     return ok;
   });
+  test('微量栄養素13種と旧9/10種互換（v477）', () => {
+    const keepW = T.data().weightData;
+    const mi10 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    const mi9 = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+    const meals = { days: { [iso(0)]: [{ id: 'm0', slot: '昼', items: [
+      { name: '旧10種レシピ', g: 100, kcal: 100, p: 10, f: 1, c: 10, mi: mi10 },
+      { name: '旧9種レシピ', g: 100, kcal: 100, p: 10, f: 1, c: 10, mi: mi9 }
+    ] }] } };
+    const mi13 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 450, 0.85, 120];
+    const supps = { presets: [], days: { [iso(0)]: [{ items: [
+      { name: '旧10種サプリ', g: 1, mi: [0, 0, 8.5, 0, 0, 0, 0, 0, 0, 0] },
+      { name: '新13種サプリ', g: 1, mi: mi13 }
+    ] }] } };
+    T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {}, hiitDays: [], restDays: {},
+             mealStore: meals, suppStore: supps,
+             bodyData: { heightCm: 170, age: 35, sex: 'm' }, weightData: keepW });
+    T.setMicroMode('today');
+    const h = T.microHtml();
+    const dict = W.PPLFoodData.groups.reduce((a, g) => a.concat(g.ks), []);
+    const ok = (h.split('mi-row').length - 1) === 13
+      && h.includes('450 / 900μgRAE（50%）') && h.includes('0.85 / 1.7mg（50%）')
+      && h.includes('120 / 240μg（50%）') && h.includes('8.5 / 8.5μg（100%）')
+      && h.includes('Myレシピの2件は一部含みません') && h.includes('サプリの1件は一部含みません')
+      && h.includes('ビタミンA（50%）') && h.includes('ビタミンB2（50%）') && h.includes('葉酸（50%）')
+      && dict.length === 524 && dict.every(k => Array.isArray(k.mi) && k.mi.length === 13);
+    T.swap({ ...fx, weightData: keepW });
+    return ok;
+  });
   test('記録一覧の28日境界と休息日の数え方（v379）', () => {
     const keepW = T.data().weightData, keepS = T.data().sleepData;
     const meals = { days: {} }, rd = {};
@@ -4430,8 +4458,9 @@ async function main() {
     setIn('mealG', '150'); /* 直したPFCもkcalも比例する */
     ok = ok && val('mealP') === '2.3' && val('mealC') === '24' && val('mealKcal') === '106';
     let item = T.mealReadFormItem().item;
-    ok = ok && item.c === 24 && Array.isArray(item.mi) && item.mi.length === 10 &&
-      item.mi[7] === 840 && item.mi[9] === 3.6; /* カリウム560・食物繊維2.4の150g分 */
+    ok = ok && item.c === 24 && Array.isArray(item.mi) && item.mi.length === 13 &&
+      item.mi[7] === 840 && item.mi[9] === 3.6 && item.mi[11] === 0.03 && item.mi[12] === 42;
+      /* カリウム560・食物繊維2.4・B2 0.02・葉酸28の150g分（13種はv477） */
     setIn('mealName', '冷凍サトイモ'); /* 名前を変えたら外れる */
     item = T.mealReadFormItem().item;
     ok = ok && !('mi' in item);
