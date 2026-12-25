@@ -40,12 +40,11 @@ function keepPos(el, fn) {
   const dy = el.getBoundingClientRect().top - y;
   if (dy) window.scrollBy(0, dy);
 }
-function fadeFilm(h) { /* 閉じる動きに合わせて金膜・金線を薄く消す（v492） */
+function fadeFilm(h) { /* 他のアコーディオンと同じく、閉じ始めに金膜・金線を消す（v493） */
   if (!h) return;
-  h.style.transition = 'background-color .2s cubic-bezier(.4,0,.2,1), box-shadow .2s cubic-bezier(.4,0,.2,1)';
   h.style.backgroundColor = 'transparent';
   h.style.boxShadow = 'none';
-  setTimeout(() => { h.style.transition = ''; h.style.backgroundColor = ''; h.style.boxShadow = ''; }, 230);
+  setTimeout(() => { h.style.backgroundColor = ''; h.style.boxShadow = ''; }, 230);
 }
 function toggle(h, sel) {
   const body = h && h.nextElementSibling;

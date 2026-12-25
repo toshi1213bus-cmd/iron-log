@@ -35,6 +35,47 @@ window.accAnim = function (body, open, applyOpen, applyClosed) {
   body.style.animation = 'none'; /* 元々の出現アニメーションと重ねない（v486） */
   body.style.transition = 'none';
   let targetH = 0, targetMt = 0, targetPad = [0, 0, 0, 0];
+  if (!open && !body._accAnimating) {
+    /* 閉じる時は測り直さない（閉じ始めの遅れを減らす、v493） */
+    const keepFrame0 = pad[2] > 0;
+    if (keepFrame0) { targetH = pad[0] + pad[1] + pad[2] + pad[3]; targetMt = mt; targetPad = pad; }
+    body.style.display = 'block'; body.style.overflow = 'hidden'; body.style.boxSizing = 'border-box';
+    body.style.animation = 'none'; body.style.transition = 'none';
+    body.style.height = curH + 'px'; body.style.marginTop = mt + 'px';
+    body.style.paddingTop = pad[0] + 'px'; body.style.paddingBottom = pad[1] + 'px';
+    body.style.borderTopWidth = pad[2] + 'px'; body.style.borderBottomWidth = pad[3] + 'px';
+    void body.offsetHeight;
+    body._accAnimating = true;
+    const ease0 = 'cubic-bezier(.4,0,.2,1)';
+    if (keepFrame0) {
+      const fr = { height: targetH + 'px', marginTop: mt + 'px', paddingTop: pad[0] + 'px', paddingBottom: pad[1] + 'px' };
+      const zero = { height: (pad[2] + pad[3]) + 'px', marginTop: mt + 'px', paddingTop: '0px', paddingBottom: '0px' };
+      const full = { height: curH + 'px', marginTop: mt + 'px', paddingTop: pad[0] + 'px', paddingBottom: pad[1] + 'px' };
+      body._accWA = body.animate([Object.assign({}, full, { offset: 0 }), Object.assign({}, fr, { offset: 0.75 }), Object.assign({}, zero, { offset: 1 })], { duration: 200, easing: ease0, fill: 'forwards' });
+    } else {
+      body.style.transition = ['height','margin-top','padding-top','padding-bottom','border-top-width','border-bottom-width'].map(p => p + ' .2s ' + ease0).join(', ');
+      body.style.height = '0px'; body.style.marginTop = '0px';
+      body.style.paddingTop = '0px'; body.style.paddingBottom = '0px';
+      body.style.borderTopWidth = '0px'; body.style.borderBottomWidth = '0px';
+    }
+    const finish0 = () => {
+      if (!body._accAnimating) return;
+      if (body._accT) { clearTimeout(body._accT); body._accT = null; }
+      if (body._accWA) { body._accWA.cancel(); body._accWA = null; }
+      body._accAnimating = false;
+      body.style.transition = ''; body.style.height = ''; body.style.marginTop = '';
+      body.style.paddingTop = ''; body.style.paddingBottom = '';
+      body.style.borderTopWidth = ''; body.style.borderBottomWidth = '';
+      body.style.overflow = ''; body.style.boxSizing = ''; body.style.display = '';
+      body.style.animation = '';
+      if (applyClosed) applyClosed();
+    };
+    body._accEnd = e => { if (e.propertyName === 'height') finish0(); };
+    body.addEventListener('transitionend', body._accEnd);
+    if (body._accWA) body._accWA.onfinish = finish0;
+    body._accT = setTimeout(finish0, 280);
+    return;
+  }
   body.style.height = 'auto';
   body.style.marginTop = '';
   body.style.paddingTop = ''; body.style.paddingBottom = '';
