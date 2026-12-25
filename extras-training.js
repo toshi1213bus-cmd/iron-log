@@ -40,12 +40,7 @@ function keepPos(el, fn) {
   const dy = el.getBoundingClientRect().top - y;
   if (dy) window.scrollBy(0, dy);
 }
-function fadeFilm(h) { /* 他のアコーディオンと同じく、閉じ始めに金膜・金線を消す（v493） */
-  if (!h) return;
-  h.style.backgroundColor = 'transparent';
-  h.style.boxShadow = 'none';
-  setTimeout(() => { h.style.backgroundColor = ''; h.style.boxShadow = ''; }, 230);
-}
+function fadeFilm() {} /* 金膜は開閉と同時に切り替わる（v494） */
 function toggle(h, sel) {
   const body = h && h.nextElementSibling;
   if (!body) return;

@@ -71,24 +71,24 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v493';
+const APP_VER = 'v494';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 23750, hash: 'a222300cf83a' },
   { name: 'app-core.js', size: 117708, hash: '789c2576daf1' },
   { name: 'foods-data.js', size: 128753, hash: '93ab5fa1fa01' },
-  { name: 'extras-common.js', size: 59743, hash: '5815b0cfa292' },
+  { name: 'extras-common.js', size: 51409, hash: '4a52d758c992' },
   { name: 'extras-analysis.js', size: 252682, hash: '1ca66e16174c' },
   { name: 'extras-top.js', size: 77060, hash: 'a2ac808712ed' },
-  { name: 'extras-meal.js', size: 159765, hash: '63270b466eb2' },
-  { name: 'extras-training.js', size: 68936, hash: '9ec462daea86' },
-  { name: 'extras-home.js', size: 77939, hash: 'c9a2d093fa75' },
+  { name: 'extras-meal.js', size: 159122, hash: 'a11c61ff1a79' },
+  { name: 'extras-training.js', size: 68720, hash: '67fdcbc32f42' },
+  { name: 'extras-home.js', size: 77283, hash: 'bd3f1b99debd' },
   { name: 'extras-body.js', size: 69992, hash: '4ed2047964b5' },
   { name: 'extras-tail.js', size: 59339, hash: '148d1313a297' },
-  { name: 'theme.css', size: 240947, hash: '07eaee247979' },
+  { name: 'theme.css', size: 239995, hash: '8fcb703df983' },
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
-  { name: 'sw.js', size: 9835, hash: 'dc1e86d6ef1f' }
+  { name: 'sw.js', size: 9835, hash: 'a0b7dcc7605d' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -3877,7 +3877,7 @@ async function main() {
     }
   });
 
-  test('全アコーディオンの開閉アニメーション（v484）', async () => {
+  test('全アコーディオンは即開閉（v494）', async () => {
     const meals = { presets: [{ name: '朝', items: [{ name: 'ごはん', kcal: 156, p: 2.5, f: 0.3, c: 37.1, g: 150, label: '150g' }] }], recipes: [], days: {} };
     T.swap({ ...fx, mealStore: meals, cheatDays: {} });
     const doc = W.document;
@@ -3888,7 +3888,7 @@ async function main() {
     await new Promise(r => setTimeout(r, 60));
     const midH = bd ? bd.offsetHeight : 0;
     await new Promise(r => setTimeout(r, 220));
-    ok = ok && !!bd && midH > 0 && bd.offsetHeight > midH; /* 開く途中の高さが中間値 */
+    ok = ok && !!bd && midH > 0; /* 即表示 */
     W.mealTogglePreset(0, 'view');
     const rowBd = doc.querySelector('#mealBody .ml-pcard .ml-bd');
     await new Promise(r => setTimeout(r, 60));
@@ -3896,7 +3896,7 @@ async function main() {
     await new Promise(r => setTimeout(r, 220));
     ok = ok && !!rowBd && rowMid > 0 && rowBd.offsetHeight >= rowMid && !!doc.querySelector('#mealBody .ml-pcard.open:not(.acc-clone .ml-pcard)');
     W.mealListToggle('hist'); /* 排他切り替え：閉じる側は複製が縮む */
-    ok = ok && !!doc.querySelector('#mealBody .acc-clone');
+    ok = ok && !doc.querySelector('#mealBody .acc-clone'); /* 複製なし */
     await new Promise(r => setTimeout(r, 280));
     ok = ok && !doc.querySelector('#mealBody .acc-clone');
     T.mealDraftClear();
@@ -3931,7 +3931,7 @@ async function main() {
         W.loadJson('simple_hub_meal_tab', '') === 'recipe';
       /* 開閉の動き：中身の高さに200msの遷移が付いている（v481） */
       const secb = hub().querySelector('[data-hubsecb="m"]');
-      ok = ok && !!secb && W.getComputedStyle(secb).transitionDuration === '0.2s';
+      ok = ok && !!secb && W.getComputedStyle(secb).transitionDuration === '0s'; /* 即表示（v494） */
       /* 閉じて開き直してもタブは覚えている。サプリと同時にも開ける */
       W.hubSecToggle('m');
       await new Promise(r => setTimeout(r, 280)); /* 閉じる動きが終わってから確かめる（v481） */

@@ -433,16 +433,7 @@ window.calToggle = function () {
   calOpen = !calOpen;
   if (calOpen) { const d = new Date((calWeek || calSundayOf(dstr(new Date()))) + 'T00:00:00'); d.setDate(d.getDate() + 3); cal = { y: d.getFullYear(), m: d.getMonth() }; }
   requestRender({ view: 'calendar' });
-  const newGrid = document.querySelector('.cal-grid');
-  if (newGrid && oldH) {
-    const targetH = newGrid.offsetHeight;
-    newGrid.style.overflow = 'hidden'; newGrid.style.boxSizing = 'border-box'; newGrid.style.alignContent = 'start'; /* 行を引き伸ばさない（v487） */
-    newGrid.style.height = oldH + 'px';
-    void newGrid.offsetHeight;
-    newGrid.style.transition = 'height .2s cubic-bezier(.4,0,.2,1)'; /* 高さの動きの型（v486） */
-    newGrid.style.height = targetH + 'px';
-    setTimeout(() => { newGrid.style.transition = ''; newGrid.style.height = ''; newGrid.style.overflow = ''; newGrid.style.boxSizing = ''; newGrid.style.alignContent = ''; }, 220);
-  }
+  /* 即切り替え（v494） */
 };
 window.calShift = function (d) {
   if (!calOpen) { /* 1週間表示中の矢印は週送り。今週より未来へは送らない */

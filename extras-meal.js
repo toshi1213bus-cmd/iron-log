@@ -363,19 +363,11 @@ window.hubSecToggle = function (kind) {
     const wrap = document.createElement('div');
     wrap.className = 'hub-secb'; wrap.dataset.hubsecb = kind;
     wrap.innerHTML = kind === 'm' ? hubMealSecInner() : hubSuppPresetsHtml();
-    hd.after(wrap);
-    const h = wrap.scrollHeight;
-    wrap.style.height = '0px';
-    requestAnimationFrame(() => { wrap.style.height = h + 'px'; });
-    setTimeout(() => { if (hubSecOpen[kind]) wrap.style.height = ''; }, 220);
+    hd.after(wrap); /* 即表示（v494） */
   } else {
     if (kind === 'm') { hubPAcc.m = -1; hubRecipeOpen = -1; hubRecipeGram = ''; }
     else hubPAcc.s = -1;
-    if (old) {
-      old.style.height = old.scrollHeight + 'px';
-      requestAnimationFrame(() => { old.style.height = '0px'; });
-      setTimeout(() => { if (!hubSecOpen[kind]) old.remove(); }, 220);
-    }
+    if (old) old.remove(); /* 即非表示（v494） */
   }
 };
 /* 食事アコーディオンの中身（v480）：セット一覧／Myレシピ一覧の下線タブで1つだけ表示。
@@ -396,14 +388,8 @@ window.hubMealTabSet = function (tab) {
   hubMealTab = tab;
   writeJson('simple_hub_meal_tab', tab);
   const wrap = document.querySelector('#hubBody [data-hubsecb="m"]');
-  if (wrap && hubSecOpen.m) { /* タブ切り替えも高さの変化だけ動きを付ける（v481） */
-    const oldH = wrap.scrollHeight;
-    wrap.innerHTML = hubMealSecInner();
-    const newH = wrap.scrollHeight;
-    wrap.style.height = oldH + 'px';
-    requestAnimationFrame(() => { wrap.style.height = newH + 'px'; });
-    setTimeout(() => { if (hubSecOpen.m) wrap.style.height = ''; }, 220);
-  } else renderHub();
+  if (wrap && hubSecOpen.m) wrap.innerHTML = hubMealSecInner(); /* 即切り替え（v494） */
+  else renderHub();
 };
 function renderHub() {
   const el = document.getElementById('hubBody');
