@@ -2222,3 +2222,7 @@ body.mf-open #mealNav, body.mf-open #bottomNav, body.mf-open #topNav { display: 
 html { scrollbar-gutter: stable; overflow-anchor: none; }
 body { overflow-anchor: none; }
 #bottomNav, #topNav, #mealNav { width: calc(100vw - 24px); }
+
+/* 横はみ出しを止める（v483）：開いた見出しの金膜・タブ下線は画面端ぴったりで、
+   丸めでわずかに超えると表示幅が広がり背景と下タブが右へずれる。器の中で切る */
+html, body { overflow-x: hidden; overflow-x: clip; }
