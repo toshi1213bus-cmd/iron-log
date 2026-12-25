@@ -71,12 +71,12 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v488';
+const APP_VER = 'v489';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 23750, hash: 'a222300cf83a' },
   { name: 'app-core.js', size: 117708, hash: '789c2576daf1' },
   { name: 'foods-data.js', size: 128753, hash: '93ab5fa1fa01' },
-  { name: 'extras-common.js', size: 55761, hash: '12db564ddd6e' },
+  { name: 'extras-common.js', size: 57143, hash: '887d0fce5607' },
   { name: 'extras-analysis.js', size: 252682, hash: '1ca66e16174c' },
   { name: 'extras-top.js', size: 77060, hash: 'a2ac808712ed' },
   { name: 'extras-meal.js', size: 159765, hash: '63270b466eb2' },
@@ -88,7 +88,7 @@ const EXPECTED_FILES = [
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
-  { name: 'sw.js', size: 9835, hash: '841bdbf12f3c' }
+  { name: 'sw.js', size: 9835, hash: '769660fa687c' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -1806,7 +1806,7 @@ async function main() {
     ok = ok && body.querySelectorAll('#musBlock .mus-g:not([hidden])').length === 1
       && body.querySelector('#musBlock .mus-g:not([hidden])').textContent.includes('PUSH 総負荷量（' + mo + '月）');
     body.querySelector('button[data-kind="mus"][data-mid="chest"]').click();
-    await new Promise(r => setTimeout(r, 260)); /* 閉じる側の動きの終わりを待つ（v484） */
+    await new Promise(r => setTimeout(r, 360)); /* 閉じる側の動きの終わりを待つ（v484・v489で余裕を持たせる） */
     const openBox = body.querySelector('#musBlock .mus-g:not([hidden])');
     ok = ok && body.querySelectorAll('#musBlock .mus-g:not([hidden])').length === 1
       && openBox.textContent.includes('胸 総負荷量（' + mo + '月）')
@@ -4308,7 +4308,7 @@ async function main() {
       doc.querySelector('#mealBody .ml-rcard[data-ri="1"] .ml-chevbtn').click();
       ok = ok && doc.querySelector('#mealBody .ml-rcard[data-ri="1"]').classList.contains('open');
       doc.querySelector('#mealBody .ml-rcard[data-ri="1"] .ml-chevbtn').click();
-      await new Promise(r => setTimeout(r, 260)); /* 閉じる動きの終わりを待つ（v484） */
+      await new Promise(r => setTimeout(r, 360)); /* 閉じる動きの終わりを待つ（v484・v489） */
       ok = ok && !doc.querySelector('#mealBody .ml-rcard[data-ri="1"]').classList.contains('open');
       return ok;
     } finally {

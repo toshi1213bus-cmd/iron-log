@@ -22,6 +22,7 @@ const pad = pad2, dstr = toDateStr, fmtD = formatDate; /* index.html の共通�
 window.accAnim = function (body, open, applyOpen, applyClosed) {
   if (!body) { if (open && applyOpen) applyOpen(); if (!open && applyClosed) applyClosed(); return; }
   if (body._accT) { clearTimeout(body._accT); body._accT = null; }
+  if (body._accWA) { body._accWA.cancel(); body._accWA = null; }
   const curH = body.offsetHeight;
   const cs = getComputedStyle(body);
   const mt = parseFloat(cs.marginTop) || 0;
@@ -60,15 +61,29 @@ window.accAnim = function (body, open, applyOpen, applyClosed) {
   void body.offsetHeight;
   body._accAnimating = true;
   const ease = 'cubic-bezier(.4,0,.2,1)'; /* 高さの動きだけ緩やかな型（v486。--ease-b は最初が急すぎてカクつく） */
-  body.style.transition = ['height','margin-top','padding-top','padding-bottom','border-top-width','border-bottom-width'].map(p => p + ' .2s ' + ease).join(', ');
-  body.style.height = targetH + 'px';
-  body.style.marginTop = targetMt + 'px';
-  body.style.paddingTop = targetPad[0] + 'px'; body.style.paddingBottom = targetPad[1] + 'px';
-  body.style.borderTopWidth = targetPad[2] + 'px'; body.style.borderBottomWidth = targetPad[3] + 'px';
+  if (keepFrame) {
+    /* 2段階（v489）：仕切り線が先に出て中身が伸びる／中身が縮んでから線が消える。
+       高さは途切れず0⇄自然な高さまで動く */
+    const fr = { height: frameH + 'px', marginTop: natMt + 'px', paddingTop: natPad[0] + 'px', paddingBottom: natPad[1] + 'px', borderTopWidth: natPad[2] + 'px', borderBottomWidth: natPad[3] + 'px' };
+    const zero = { height: '0px', marginTop: '0px', paddingTop: '0px', paddingBottom: '0px', borderTopWidth: '0px', borderBottomWidth: '0px' };
+    const full = { height: natH + 'px', marginTop: natMt + 'px', paddingTop: natPad[0] + 'px', paddingBottom: natPad[1] + 'px', borderTopWidth: natPad[2] + 'px', borderBottomWidth: natPad[3] + 'px' };
+    const frames = open
+      ? [Object.assign({}, zero, { offset: 0 }), Object.assign({}, fr, { offset: 0.25 }), Object.assign({}, full, { offset: 1 })]
+      : [Object.assign({}, full, { offset: 0 }), Object.assign({}, fr, { offset: 0.75 }), Object.assign({}, zero, { offset: 1 })];
+    body.style.height = open ? '0px' : natH + 'px';
+    body._accWA = body.animate(frames, { duration: 200, easing: ease, fill: 'forwards' });
+  } else {
+    body.style.transition = ['height','margin-top','padding-top','padding-bottom','border-top-width','border-bottom-width'].map(p => p + ' .2s ' + ease).join(', ');
+    body.style.height = targetH + 'px';
+    body.style.marginTop = targetMt + 'px';
+    body.style.paddingTop = targetPad[0] + 'px'; body.style.paddingBottom = targetPad[1] + 'px';
+    body.style.borderTopWidth = targetPad[2] + 'px'; body.style.borderBottomWidth = targetPad[3] + 'px';
+  }
   const finish = () => {
     if (!body._accAnimating) return;
     if (body._accT) { clearTimeout(body._accT); body._accT = null; }
     body.removeEventListener('transitionend', body._accEnd);
+    if (body._accWA) { body._accWA.cancel(); body._accWA = null; }
     body._accAnimating = false;
     body.style.transition = ''; body.style.height = ''; body.style.marginTop = '';
     body.style.paddingTop = ''; body.style.paddingBottom = '';
@@ -79,7 +94,8 @@ window.accAnim = function (body, open, applyOpen, applyClosed) {
   };
   body._accEnd = e => { if (e.propertyName === 'height') finish(); };
   body.addEventListener('transitionend', body._accEnd);
-  body._accT = setTimeout(finish, 260); /* transitionend が来ない時の保険 */
+  if (body._accWA) body._accWA.onfinish = finish;
+  body._accT = setTimeout(finish, 280); /* 終わり判定が来ない時の保険 */
 };
 /* 再描画で消える中身を複製して縮ませる（排他切り替え・閉じる時） */
 window.accCloneClose = function (clone, afterEl, h) {
