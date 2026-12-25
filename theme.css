@@ -1764,6 +1764,7 @@ body.at-top { overflow: hidden; }
 .rt-basis { flex: none; margin: -12px 0 -2px; padding: 12px 0 2px; background: none; border: none; border-bottom: 1px solid var(--gold-line); font-size: 12px; font-weight: 500; letter-spacing: .08em; color: var(--text); white-space: nowrap; cursor: pointer; }
 .rt-basis-h { font-size: 14px; font-weight: 500; color: var(--fuji); letter-spacing: .14em; margin-bottom: 12px; }
 .rt-basis-line { font-size: 14px; font-weight: 500; color: var(--text); line-height: 1.6; }
+.rt-basis-sec { font-size: 14px; font-weight: 500; color: var(--fuji); letter-spacing: .14em; margin: 18px 0 6px; }
 /* グラフ詳細ページ（v427）：見出し藤紫14px・本文14px・補助11px。内訳バーは白と金のグラデーション */
 .gd-ttl { font-size: 14px; letter-spacing: .14em; font-weight: 500; color: var(--fuji); }
 .gd-body { padding-left: 16px; padding-right: 16px; }

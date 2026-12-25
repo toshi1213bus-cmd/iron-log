@@ -455,6 +455,7 @@ window.showRealTdeeBasis = function () {
   if (r.from) lines.push(fmtD(r.from) + 'から区切り直し済みです（それ前の記録は入れていません）');
   else if (hasRecord && r.gap) lines.push('途切れの前を入れずに区切り直すこともできます');
   if (r.ok) lines.push('水分でもぶれます。食事の付け忘れがあると低く出ます。活動量が変わると実TDEEはずれます。');
+  lines.push({ h: '奨励水分量の根拠' }); /* 見出しで塊を分ける（v475） */
   lines.push('奨励水分量は体重×40mlが基本です。トレーニングや有酸素・HIITの日は運動の分を、カフェイン（コーヒーを含む）を記録した日は200ml、クレアチンを記録した日は500mlを足します。');
   /* 区切り直し・取り消しは説明文の下の文字ボタン（v384）。下の閉じるとは分けて誤タップを防ぐ */
   let resetBtns = '';
@@ -466,14 +467,14 @@ window.showRealTdeeBasis = function () {
   if (r.from) {
     resetBtns += '<button type="button" class="rt-reset" onclick="undoRealTdeeReset()">区切り直しを取り消す</button>';
   }
-  if (resetBtns) lines.push('仕事や活動量、食事のフェーズが大きく変わったら、区切り直しがおすすめです（それ前の記録は計算に入れなくなります）');
+  if (resetBtns) { lines.push({ h: '区切り直し' }); lines.push('仕事や活動量、食事のフェーズが大きく変わったら、区切り直しがおすすめです（それ前の記録は計算に入れなくなります）'); }
   const o = document.createElement('div');
   o.id = 'modal';
   o.setAttribute('role', 'dialog');
   o.setAttribute('aria-modal', 'true');
   o.setAttribute('aria-label', '実TDEEの根拠');
   o.innerHTML = '<div class="modal-box rt-basis-box"><div class="rt-basis-h">実TDEEの根拠</div>' +
-    lines.map(l => '<div class="rt-basis-line">' + l + '</div>').join('') + resetBtns +
+    lines.map(l => l && l.h ? '<div class="rt-basis-sec">' + l.h + '</div>' : '<div class="rt-basis-line">' + l + '</div>').join('') + resetBtns +
     '<div class="modal-actions"><button type="button" class="modal-danger">閉じる</button></div></div>';
   o.addEventListener('click', e => {
     if (e.target.closest('.rt-reset')) return; /* 区切り直し・取り消しは各ボタンの処理に任せる */
