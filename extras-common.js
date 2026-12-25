@@ -65,12 +65,12 @@ window.accAnim = function (body, open, applyOpen, applyClosed) {
     /* 2段階（v489）：仕切り線が先に出て中身が伸びる／中身が縮んでから線が消える。
        高さは途切れず0⇄自然な高さまで動く */
     const fr = { height: frameH + 'px', marginTop: natMt + 'px', paddingTop: natPad[0] + 'px', paddingBottom: natPad[1] + 'px', borderTopWidth: natPad[2] + 'px', borderBottomWidth: natPad[3] + 'px' };
-    const zero = { height: '0px', marginTop: '0px', paddingTop: '0px', paddingBottom: '0px', borderTopWidth: '0px', borderBottomWidth: '0px' };
+    const zero = { height: (natPad[2] + natPad[3]) + 'px', marginTop: '0px', paddingTop: '0px', paddingBottom: '0px', borderTopWidth: natPad[2] + 'px', borderBottomWidth: natPad[3] + 'px' }; /* 仕切り線の太さは一定（v490。補間されず一瞬描かれるため） */
     const full = { height: natH + 'px', marginTop: natMt + 'px', paddingTop: natPad[0] + 'px', paddingBottom: natPad[1] + 'px', borderTopWidth: natPad[2] + 'px', borderBottomWidth: natPad[3] + 'px' };
     const frames = open
       ? [Object.assign({}, zero, { offset: 0 }), Object.assign({}, fr, { offset: 0.25 }), Object.assign({}, full, { offset: 1 })]
       : [Object.assign({}, full, { offset: 0 }), Object.assign({}, fr, { offset: 0.75 }), Object.assign({}, zero, { offset: 1 })];
-    body.style.height = open ? '0px' : natH + 'px';
+    body.style.height = open ? (natPad[2] + natPad[3]) + 'px' : natH + 'px';
     body._accWA = body.animate(frames, { duration: 200, easing: ease, fill: 'forwards' });
   } else {
     body.style.transition = ['height','margin-top','padding-top','padding-bottom','border-top-width','border-bottom-width'].map(p => p + ' .2s ' + ease).join(', ');
