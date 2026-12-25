@@ -2228,3 +2228,57 @@ body { overflow-anchor: none; }
 html, body { overflow-x: hidden; overflow-x: clip; }
 
 .ml-listhd:active, .stock-hd:active, .cal-title:active, .ml-chevbtn:active { transform: none; } /* アコーディオンのタップ縮み廃止（v494） */
+
+/* ===== 金膜は端まで・シェブロンは右端・開閉ボタンは縮まない（v495） =====
+   一段目の金膜は画面の両端まで、二段目は左の段差（16px／トレーニング14px）は
+   そのまま右端だけ画面端まで。シェブロンの右端は本文の右端（画面右端から16px）に
+   全部そろえる（例外：分析グループ＝詳細の隣、カレンダー月見出し＝中央、
+   食品候補＝カード内、回復＝％の右、ヘルプ目次＝›）。文字位置は開閉で動かさない。
+   数値は412px幅の実測から（シェブロンは回転した見かけの右端で合わせた） */
+/* 一覧見出し（食事ホーム・食事入力・サプリ入力） */
+.ml-listhd.open { margin-left: -16px; margin-right: -16px; width: calc(100% + 32px); padding-left: 18px; padding-right: 18px; }
+#hubBody .hub-listhd.open { margin-left: -16px; margin-right: -16px; width: calc(100% + 32px); padding-left: 16px; padding-right: 18px; }
+.ml-listhd .ex-toggle-icon { margin-right: -0.3px; }
+/* 食事ホーム履歴の日行（一段目）と枠行（二段目） */
+.hub-histhd { padding-right: 9.7px; }
+.hub-hist:has(> .hub-histbd.show) > .hub-histhd { width: calc(100% + 32px); margin-left: -16px; margin-right: -16px; padding-left: 18px; padding-right: 9.7px; }
+.hub-ent { margin-right: -16px; padding-right: 8.2px; }
+/* セット行・Myレシピ行（二段目。食事ホーム・食事入力・サプリ入力） */
+.ml-card.ml-pcard .ml-hd { margin-right: -16px; padding-right: 8.2px; }
+#mealBody .ml-card.ml-pcard .ml-hd, #mealSuppTab .ml-card.ml-pcard .ml-hd { padding-right: 8.2px; } /* 入力ページの padding-right:0 指定に勝つ */
+/* My辞書の行（一段目） */
+#myFoodBody .mf-card .ml-hd { margin-right: -16px; padding-right: 9.7px; }
+#myFoodBody .mf-card.open > .ml-hd { margin-left: -16px; margin-right: -16px; padding-left: 16px; padding-right: 9.7px; }
+/* トレーニングホーム種目行（一段目）と過去記録の日行（二段目） */
+.hm-ex.open > .hm-exh { margin: -8px -14px 0 -14px; padding: 8px 14px 0 14px; }
+.hm-ex.open > .hm-mini { margin: 0 -14px -8px -14px; padding: 8px 14px 8px 44px; }
+.hm-chev { margin-right: 3.4px; }
+.hm-past .dt-dh { margin-right: -14px; padding-right: 10.2px; }
+/* 分析の部位ブロック・グループ見出し（一段目。グループのシェブロンは詳細の隣のまま） */
+[data-musrow] > .mus-hdwrap { margin-right: -2.6px; }
+[data-musrow].mus-open > .mus-hdwrap { margin-left: -16px; margin-right: -16px; padding-left: 16px; padding-right: 13.4px; }
+[data-musgrp].mus-open > .mus-grp-hd { margin-left: -16px; margin-right: -16px; padding-left: 16px; padding-right: 16px; }
+/* カレンダー日シートの記録行（一段目） */
+#daySheet [data-id] > div:first-child,
+#daySheet [data-mid] > div:first-child,
+#daySheet [data-sid] > div:first-child { margin-right: -2.3px; }
+#daySheet [data-id]:has(> .ex-content:not(.hidden)) > div:first-child,
+#daySheet [data-mid]:has(> .ex-content:not(.hidden)) > div:first-child,
+#daySheet [data-sid]:has(> .ex-content:not(.hidden)) > div:first-child {
+  margin: -12px -14px -8px -14px;
+  padding: 12px 11.7px 8px 14px;
+}
+/* 回復詳細の部位行（選択中の金膜も両端まで） */
+.rec-row { margin-left: -16px; margin-right: -16px; width: calc(100% + 32px); padding-left: 30px; padding-right: 14px; }
+/* 残量チェッカー（金膜なし。シェブロンだけ右端にそろえる） */
+.stock-hd .ex-toggle-icon { right: -5.3px; }
+/* 開閉ボタンはタップで縮まない（v494の指定は共通の押下指定より弱くて負けていた。
+   button＋クラスで同等の強さにして、後ろに置いて勝たせる。
+   記録・編集・✕・保存など一般ボタンの押し感は今のまま） */
+button.ml-listhd:active, button.stock-hd:active, button.cal-title:active,
+button.ml-chevbtn:active, button.ml-grow:active, button.rec-row:active,
+button.mc-phead:active, button.help-idx-row:active, button.mf-namebtn:active {
+  transform: none;
+  transition: none;
+}
+button.hm-dt:active { transform: none; } /* 詳細ボタン（下線の色変化は残す） */
