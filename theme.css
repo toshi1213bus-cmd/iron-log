@@ -2235,3 +2235,7 @@ div[onclick*="Accordion"] { transition: transform .12s var(--ease-b); }
 .mus-hdwrap:active, .mus-grp-hd:active, .rec-row:active, div[onclick*="Accordion"]:active,
 .ml-listhd:active, .stock-hd:active, .cal-title:active { transform: scale(.98); }
 .ml-hd button:active, .hub-histhd button:active, .hub-ment button:active, .hm-ex .hm-exh button:active { transform: none; } /* 行の中のボタンは二重に縮まない（v486） */
+.hm-mini { transition: transform .12s var(--ease-b); }
+.hm-mini:active { transform: scale(.98); }
+.ml-chevbtn:active { transform: scale(.98); }
+.mf-card .ml-hd .ml-chevbtn:active { transform: scale(.98); } /* 押した動きの漏れを揃える（v488） */

@@ -34,23 +34,27 @@ window.accAnim = function (body, open, applyOpen, applyClosed) {
   body.style.animation = 'none'; /* 元々の出現アニメーションと重ねない（v486） */
   body.style.transition = 'none';
   let targetH = 0, targetMt = 0, targetPad = [0, 0, 0, 0];
-  if (open) {
-    body.style.height = 'auto';
-    body.style.marginTop = '';
-    body.style.paddingTop = ''; body.style.paddingBottom = '';
-    body.style.borderTopWidth = ''; body.style.borderBottomWidth = '';
-    targetH = body.offsetHeight;
-    const ncs = getComputedStyle(body);
-    targetMt = parseFloat(ncs.marginTop) || 0;
-    targetPad = [parseFloat(ncs.paddingTop) || 0, parseFloat(ncs.paddingBottom) || 0,
-      parseFloat(ncs.borderTopWidth) || 0, parseFloat(ncs.borderBottomWidth) || 0];
-  }
-  const startH = body._accAnimating ? curH : (open ? 0 : curH);
-  const startMt = body._accAnimating ? mt : (open ? 0 : mt);
+  body.style.height = 'auto';
+  body.style.marginTop = '';
+  body.style.paddingTop = ''; body.style.paddingBottom = '';
+  body.style.borderTopWidth = ''; body.style.borderBottomWidth = '';
+  const natH = body.offsetHeight;
+  const ncs = getComputedStyle(body);
+  const natMt = parseFloat(ncs.marginTop) || 0;
+  const natPad = [parseFloat(ncs.paddingTop) || 0, parseFloat(ncs.paddingBottom) || 0,
+    parseFloat(ncs.borderTopWidth) || 0, parseFloat(ncs.borderBottomWidth) || 0];
+  /* 仕切り線のある中身（セット行・日シートの行）は線と余白を固定し、
+     中身だけ仕切り線の下で伸び縮みさせる（v488） */
+  const keepFrame = natPad[2] > 0;
+  const frameH = natPad[0] + natPad[1] + natPad[2] + natPad[3];
+  if (open) { targetH = natH; targetMt = natMt; targetPad = natPad; }
+  else if (keepFrame) { targetH = frameH; targetMt = natMt; targetPad = natPad; }
+  const startH = body._accAnimating ? curH : (open ? (keepFrame ? frameH : 0) : curH);
+  const startMt = body._accAnimating ? mt : (open ? (keepFrame ? natMt : 0) : mt);
   body.style.height = startH + 'px';
   body.style.marginTop = startMt + 'px';
   /* 上下余白・枠線も一緒に縮める（残ると閉まる最後に跳ねる、v486） */
-  const startPad = body._accAnimating ? pad : (open ? [0, 0, 0, 0] : pad);
+  const startPad = body._accAnimating ? pad : (open ? (keepFrame ? natPad : [0, 0, 0, 0]) : pad);
   body.style.paddingTop = startPad[0] + 'px'; body.style.paddingBottom = startPad[1] + 'px';
   body.style.borderTopWidth = startPad[2] + 'px'; body.style.borderBottomWidth = startPad[3] + 'px';
   void body.offsetHeight;
