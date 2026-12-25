@@ -25,43 +25,63 @@ window.accAnim = function (body, open, applyOpen, applyClosed) {
   const curH = body.offsetHeight;
   const cs = getComputedStyle(body);
   const mt = parseFloat(cs.marginTop) || 0;
+  const pad = [parseFloat(cs.paddingTop) || 0, parseFloat(cs.paddingBottom) || 0,
+    parseFloat(cs.borderTopWidth) || 0, parseFloat(cs.borderBottomWidth) || 0];
   if (open && applyOpen) applyOpen();
   body.style.display = 'block';
   body.style.overflow = 'hidden';
   body.style.boxSizing = 'border-box';
-  body.style.willChange = 'height, margin-top'; /* 描画レイヤー化して動き中の文字ちらつきを減らす（v485） */
-  body.style.transform = 'translateZ(0)';
+  body.style.animation = 'none'; /* 元々の出現アニメーションと重ねない（v486） */
   body.style.transition = 'none';
-  let targetH = 0, targetMt = 0;
+  let targetH = 0, targetMt = 0, targetPad = [0, 0, 0, 0];
   if (open) {
     body.style.height = 'auto';
     body.style.marginTop = '';
+    body.style.paddingTop = ''; body.style.paddingBottom = '';
+    body.style.borderTopWidth = ''; body.style.borderBottomWidth = '';
     targetH = body.offsetHeight;
-    targetMt = parseFloat(getComputedStyle(body).marginTop) || 0;
+    const ncs = getComputedStyle(body);
+    targetMt = parseFloat(ncs.marginTop) || 0;
+    targetPad = [parseFloat(ncs.paddingTop) || 0, parseFloat(ncs.paddingBottom) || 0,
+      parseFloat(ncs.borderTopWidth) || 0, parseFloat(ncs.borderBottomWidth) || 0];
   }
   const startH = body._accAnimating ? curH : (open ? 0 : curH);
   const startMt = body._accAnimating ? mt : (open ? 0 : mt);
   body.style.height = startH + 'px';
   body.style.marginTop = startMt + 'px';
+  /* 上下余白・枠線も一緒に縮める（残ると閉まる最後に跳ねる、v486） */
+  const startPad = body._accAnimating ? pad : (open ? [0, 0, 0, 0] : pad);
+  body.style.paddingTop = startPad[0] + 'px'; body.style.paddingBottom = startPad[1] + 'px';
+  body.style.borderTopWidth = startPad[2] + 'px'; body.style.borderBottomWidth = startPad[3] + 'px';
   void body.offsetHeight;
   body._accAnimating = true;
-  body.style.transition = 'height .2s var(--ease-b), margin-top .2s var(--ease-b)';
+  const ease = 'cubic-bezier(.4,0,.2,1)'; /* 高さの動きだけ緩やかな型（v486。--ease-b は最初が急すぎてカクつく） */
+  body.style.transition = ['height','margin-top','padding-top','padding-bottom','border-top-width','border-bottom-width'].map(p => p + ' .2s ' + ease).join(', ');
   body.style.height = targetH + 'px';
   body.style.marginTop = targetMt + 'px';
-  body._accT = setTimeout(() => {
-    body._accT = null; body._accAnimating = false;
+  body.style.paddingTop = targetPad[0] + 'px'; body.style.paddingBottom = targetPad[1] + 'px';
+  body.style.borderTopWidth = targetPad[2] + 'px'; body.style.borderBottomWidth = targetPad[3] + 'px';
+  const finish = () => {
+    if (!body._accAnimating) return;
+    if (body._accT) { clearTimeout(body._accT); body._accT = null; }
+    body.removeEventListener('transitionend', body._accEnd);
+    body._accAnimating = false;
     body.style.transition = ''; body.style.height = ''; body.style.marginTop = '';
+    body.style.paddingTop = ''; body.style.paddingBottom = '';
+    body.style.borderTopWidth = ''; body.style.borderBottomWidth = '';
     body.style.overflow = ''; body.style.boxSizing = ''; body.style.display = '';
-    body.style.willChange = ''; body.style.transform = '';
+    body.style.animation = '';
     if (!open && applyClosed) applyClosed();
-  }, 220);
+  };
+  body._accEnd = e => { if (e.propertyName === 'height') finish(); };
+  body.addEventListener('transitionend', body._accEnd);
+  body._accT = setTimeout(finish, 260); /* transitionend が来ない時の保険 */
 };
 /* 再描画で消える中身を複製して縮ませる（排他切り替え・閉じる時） */
 window.accCloneClose = function (clone, afterEl, h) {
   if (!clone || !afterEl || !afterEl.parentNode) return;
   clone.removeAttribute('id');
   clone.classList.add('acc-clone');
-  clone.querySelectorAll('.open').forEach(x => x.classList.remove('open')); /* 縮む複製は開いた印を消す（診断・見た目の二重防止） */
   clone.setAttribute('aria-hidden', 'true');
   clone.style.pointerEvents = 'none';
   if (h) clone.style.height = h + 'px';

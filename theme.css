@@ -2214,7 +2214,7 @@ body.mf-open #mealNav, body.mf-open #bottomNav, body.mf-open #topNav { display: 
 #bottomNav, #mealNav { top: 100vh; top: 100svh; bottom: auto; transform: translate(-50%, calc(-100% - 10px - env(safe-area-inset-bottom, 0px))); }
 #topNav { top: 100vh; top: 100svh; bottom: auto; transform: translateY(calc(-100% - 10px - env(safe-area-inset-bottom, 0px))); }
 /* 食事ホームのアコーディオン中身（v481）：高さ200ms・動きの型で伸び縮み。シェブロンの回転（.2s）と同速 */
-.hub-secb { overflow: hidden; transition: height .2s var(--ease-b); will-change: height; transform: translateZ(0); } /* v485：描画レイヤー化 */
+.hub-secb { overflow: hidden; transition: height .2s cubic-bezier(.4,0,.2,1); } /* v486：高さの動きの型 */
 
 /* 開閉で表示幅とスクロール位置が揺れないように（v482）：
    スクロールバーの溝を常時確保して幅を固定し、下タブの幅は画面幅基準、
@@ -2226,3 +2226,12 @@ body { overflow-anchor: none; }
 /* 横はみ出しを止める（v483）：開いた見出しの金膜・タブ下線は画面端ぴったりで、
    丸めでわずかに超えると表示幅が広がり背景と下タブが右へずれる。器の中で切る */
 html, body { overflow-x: hidden; overflow-x: clip; }
+
+/* アコーディオンの押した動きを全部に（v486）：行タップの所にもボタンと同じ押下感。
+   見出しボタンは幅が大きいので縮みを控えめに揃える */
+.ml-hd, .hub-histhd, .hub-ment, .dt-dh, .hm-ex .hm-exh, .mus-hdwrap, .mus-grp-hd, .rec-row,
+div[onclick*="Accordion"] { transition: transform .12s var(--ease-b); }
+.ml-hd:active, .hub-histhd:active, .hub-ment:active, .dt-dh:active, .hm-ex .hm-exh:active,
+.mus-hdwrap:active, .mus-grp-hd:active, .rec-row:active, div[onclick*="Accordion"]:active,
+.ml-listhd:active, .stock-hd:active, .cal-title:active { transform: scale(.98); }
+.ml-hd button:active, .hub-histhd button:active, .hub-ment button:active, .hm-ex .hm-exh button:active { transform: none; } /* 行の中のボタンは二重に縮まない（v486） */

@@ -437,12 +437,11 @@ window.calToggle = function () {
   if (newGrid && oldH) {
     const targetH = newGrid.offsetHeight;
     newGrid.style.overflow = 'hidden'; newGrid.style.boxSizing = 'border-box'; /* 枠線分を含めて終わりの跳ねをなくす（v485） */
-    newGrid.style.willChange = 'height'; newGrid.style.transform = 'translateZ(0)';
     newGrid.style.height = oldH + 'px';
     void newGrid.offsetHeight;
-    newGrid.style.transition = 'height .2s var(--ease-b)';
+    newGrid.style.transition = 'height .2s cubic-bezier(.4,0,.2,1)'; /* 高さの動きの型（v486） */
     newGrid.style.height = targetH + 'px';
-    setTimeout(() => { newGrid.style.transition = ''; newGrid.style.height = ''; newGrid.style.overflow = ''; newGrid.style.boxSizing = ''; newGrid.style.willChange = ''; newGrid.style.transform = ''; }, 220);
+    setTimeout(() => { newGrid.style.transition = ''; newGrid.style.height = ''; newGrid.style.overflow = ''; newGrid.style.boxSizing = ''; }, 220);
   }
 };
 window.calShift = function (d) {

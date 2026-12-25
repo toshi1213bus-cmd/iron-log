@@ -71,24 +71,24 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v485';
+const APP_VER = 'v486';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 23750, hash: 'a222300cf83a' },
   { name: 'app-core.js', size: 117708, hash: '789c2576daf1' },
   { name: 'foods-data.js', size: 128753, hash: '93ab5fa1fa01' },
-  { name: 'extras-common.js', size: 53775, hash: '6c3f7f4e5d4a' },
+  { name: 'extras-common.js', size: 55294, hash: 'c57aa7f61a54' },
   { name: 'extras-analysis.js', size: 252682, hash: '1ca66e16174c' },
   { name: 'extras-top.js', size: 77060, hash: 'a2ac808712ed' },
   { name: 'extras-meal.js', size: 159765, hash: '63270b466eb2' },
   { name: 'extras-training.js', size: 68551, hash: 'e05b6b7d1ee8' },
-  { name: 'extras-home.js', size: 78012, hash: '375f78c72d27' },
+  { name: 'extras-home.js', size: 77915, hash: '1dd18cb313a2' },
   { name: 'extras-body.js', size: 69992, hash: '4ed2047964b5' },
   { name: 'extras-tail.js', size: 59339, hash: '148d1313a297' },
-  { name: 'theme.css', size: 239863, hash: '5543e9746f3a' },
+  { name: 'theme.css', size: 240642, hash: '8e5bfcaca7ff' },
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
-  { name: 'sw.js', size: 9835, hash: '11631b4ff196' }
+  { name: 'sw.js', size: 9835, hash: 'dcae7d8ac6eb' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -3894,7 +3894,7 @@ async function main() {
     await new Promise(r => setTimeout(r, 60));
     const rowMid = rowBd ? rowBd.offsetHeight : 0;
     await new Promise(r => setTimeout(r, 220));
-    ok = ok && !!rowBd && rowMid > 0 && rowBd.offsetHeight >= rowMid && !!doc.querySelector('#mealBody .ml-pcard.open');
+    ok = ok && !!rowBd && rowMid > 0 && rowBd.offsetHeight >= rowMid && !!doc.querySelector('#mealBody .ml-pcard.open:not(.acc-clone .ml-pcard)');
     W.mealListToggle('hist'); /* 排他切り替え：閉じる側は複製が縮む */
     ok = ok && !!doc.querySelector('#mealBody .acc-clone');
     await new Promise(r => setTimeout(r, 280));
@@ -5184,12 +5184,12 @@ async function main() {
     W.enterMealMode('record'); T.mealDraftClear();
     const doc = W.document;
     W.mealListToggle('preset'); W.mealTogglePreset(0, 'view');
-    let ok = !!doc.querySelector('#mealBody .ml-pcard.open');
+    let ok = !!doc.querySelector('#mealBody .ml-pcard.open:not(.acc-clone .ml-pcard)');
     W.mealListToggle('hist'); W.mealListToggle('preset');
-    ok = ok && !doc.querySelector('#mealBody .ml-pcard.open'); /* 履歴を見たら選択は外れる */
+    ok = ok && !doc.querySelector('#mealBody .ml-pcard.open:not(.acc-clone .ml-pcard)'); /* 履歴を見たら選択は外れる */
     W.mealTogglePreset(0, 'view');
     W.mealListToggle('preset'); W.mealListToggle('preset');
-    ok = ok && !!doc.querySelector('#mealBody .ml-pcard.open'); /* 同じ見出しの畳み直しでは残る */
+    ok = ok && !!doc.querySelector('#mealBody .ml-pcard.open:not(.acc-clone .ml-pcard)'); /* 同じ見出しの畳み直しでは残る */
     T.mealDraftClear();
     T.swap({ ...fx, mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
     const supps = { presets: [{ name: '朝', items: [{ name: 'ビタミンD', g: 1 }] }],
@@ -5197,9 +5197,9 @@ async function main() {
     T.swap({ ...fx, suppStore: supps });
     W.enterMealMode('supp'); T.suppDraftClear();
     W.suppListToggle('preset'); W.suppTogglePreset(0, 'view');
-    ok = ok && !!doc.querySelector('#mealSuppTab .ml-pcard.open');
+    ok = ok && !!doc.querySelector('#mealSuppTab .ml-pcard.open:not(.acc-clone .ml-pcard)');
     W.suppListToggle('hist'); W.suppListToggle('preset');
-    ok = ok && !doc.querySelector('#mealSuppTab .ml-pcard.open');
+    ok = ok && !doc.querySelector('#mealSuppTab .ml-pcard.open:not(.acc-clone .ml-pcard)');
     T.suppDraftClear();
     T.swap({ ...fx, suppStore: { presets: [], days: {} } });
     return ok;
