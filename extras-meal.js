@@ -344,15 +344,39 @@ function hubSecHtml(kind, title, inner) {
   return '<button type="button" class="ml-listhd hub-listhd' + (open ? ' open' : '') + '" data-hubsec="' + kind + '" aria-expanded="' + open + '" onclick="hubSecToggle(\'' + kind + '\')">' +
     '<span class="ml-listttl">' + title + '</span>' +
     '<span class="ex-toggle-icon' + (open ? ' is-open' : '') + '"></span></button>' +
-    (open ? inner : '');
+    (open ? '<div class="hub-secb" data-hubsecb="' + kind + '">' + inner + '</div>' : '');
 }
+/* 開閉はその場で動きを付ける（v481）：全体を描き直すとシェブロンの回転も消えるため、
+   見出しの見た目と中身の高さだけを200msで切り替える */
 window.hubSecToggle = function (kind) {
-  hubSecOpen[kind] = !hubSecOpen[kind];
-  if (!hubSecOpen[kind]) { /* 閉じたら中で開いていた行も閉じる（v480） */
+  const hd = document.querySelector('#hubBody [data-hubsec="' + kind + '"]');
+  if (!hd) { hubSecOpen[kind] = !hubSecOpen[kind]; renderHub(); return; }
+  const opening = !hubSecOpen[kind];
+  hubSecOpen[kind] = opening;
+  hd.classList.toggle('open', opening);
+  hd.setAttribute('aria-expanded', opening);
+  const chev = hd.querySelector('.ex-toggle-icon');
+  if (chev) chev.classList.toggle('is-open', opening);
+  const old = hd.parentElement.querySelector('[data-hubsecb="' + kind + '"]');
+  if (opening) {
+    if (old) old.remove(); /* 閉じる動きの途中なら作り直す */
+    const wrap = document.createElement('div');
+    wrap.className = 'hub-secb'; wrap.dataset.hubsecb = kind;
+    wrap.innerHTML = kind === 'm' ? hubMealSecInner() : hubSuppPresetsHtml();
+    hd.after(wrap);
+    const h = wrap.scrollHeight;
+    wrap.style.height = '0px';
+    requestAnimationFrame(() => { wrap.style.height = h + 'px'; });
+    setTimeout(() => { if (hubSecOpen[kind]) wrap.style.height = ''; }, 220);
+  } else {
     if (kind === 'm') { hubPAcc.m = -1; hubRecipeOpen = -1; hubRecipeGram = ''; }
     else hubPAcc.s = -1;
+    if (old) {
+      old.style.height = old.scrollHeight + 'px';
+      requestAnimationFrame(() => { old.style.height = '0px'; });
+      setTimeout(() => { if (!hubSecOpen[kind]) old.remove(); }, 220);
+    }
   }
-  renderHub();
 };
 /* 食事アコーディオンの中身（v480）：セット一覧／Myレシピ一覧の下線タブで1つだけ表示。
    タブの選択だけ端末に覚えて、次に開いた時もそのタブから始まる */
@@ -371,7 +395,15 @@ window.hubMealTabSet = function (tab) {
   }
   hubMealTab = tab;
   writeJson('simple_hub_meal_tab', tab);
-  renderHub();
+  const wrap = document.querySelector('#hubBody [data-hubsecb="m"]');
+  if (wrap && hubSecOpen.m) { /* タブ切り替えも高さの変化だけ動きを付ける（v481） */
+    const oldH = wrap.scrollHeight;
+    wrap.innerHTML = hubMealSecInner();
+    const newH = wrap.scrollHeight;
+    wrap.style.height = oldH + 'px';
+    requestAnimationFrame(() => { wrap.style.height = newH + 'px'; });
+    setTimeout(() => { if (hubSecOpen.m) wrap.style.height = ''; }, 220);
+  } else renderHub();
 };
 function renderHub() {
   const el = document.getElementById('hubBody');

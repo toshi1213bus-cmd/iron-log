@@ -68,7 +68,7 @@ body .bg-gray-800.border.rounded-2xl {
 }
 /* 面・線・角丸 */
 body .bg-gray-800 { background: transparent; }
-body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: var(--bgimg-settings); background-size: cover; background-position: center; } /* v469: 背景は全ページcover中央に統一 */
+body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 100vh; height: 100lvh; z-index: -1; /* v481: 高さをlvh固定。開閉で表示領域が変わってもcoverの拡大率が変わらない */ pointer-events: none; background: var(--bgimg-settings); background-size: cover; background-position: center; } /* v469: 背景は全ページcover中央に統一 */
 body:has(#topPage:not(.hidden))::before { background: var(--bg); } /* トップだけ背景画像なし・真っ黒（v371） */
 body:has(#tabContentHome:not(.hidden))::before { background: var(--bgimg-cardio, var(--bgimg-settings)); background-size: cover; background-position: center; }
 body:has(#tabContentWorkout:not(.hidden))::before { background: var(--bgimg-cardio, var(--bgimg-settings)); background-size: cover; background-position: center; }
@@ -1099,7 +1099,7 @@ body { font-variant-numeric: tabular-nums; }
 .hm-pr .seal { width: 24px; height: 24px; filter: drop-shadow(0 1px 1px rgba(0,0,0,.65)); }
 
 /* 自動ビネット：タブ画面のアートの上に薄い暗幕を敷き、文字の読みやすさを面で守る */
-body::after { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(rgba(0,0,0,.16), rgba(0,0,0,.16)), linear-gradient(180deg, rgba(0,0,0,.10), rgba(0,0,0,0) 26%, rgba(0,0,0,.16) 62%, rgba(0,0,0,.34)), radial-gradient(115% 88% at 50% 42%, rgba(0,0,0,0) 56%, rgba(0,0,0,.30)); }
+body::after { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 100vh; height: 100lvh; z-index: -1; /* v481: 背景と同じ高さに固定 */ pointer-events: none; background: linear-gradient(rgba(0,0,0,.16), rgba(0,0,0,.16)), linear-gradient(180deg, rgba(0,0,0,.10), rgba(0,0,0,0) 26%, rgba(0,0,0,.16) 62%, rgba(0,0,0,.34)), radial-gradient(115% 88% at 50% 42%, rgba(0,0,0,0) 56%, rgba(0,0,0,.30)); }
 
 /* ================= HIITタイマー（有酸素タブの見出しの下に常時表示） =================
    見出しは .dt-sec（金14px）流用。左右は本文と同じ14px（親の p-3.5 が持つ）ので見出し側の左右余白は0 */
@@ -2209,3 +2209,9 @@ body.mf-open #mealNav, body.mf-open #bottomNav, body.mf-open #topNav { display: 
 #hubBody .hub-listhd{padding-left:0; margin-top:0;}
 #hubBody .hub-listhd.open{margin-left:-16px; margin-right:-24px; width:calc(100% + 40px); padding-left:16px; padding-right:26px;}
 #hubBody .hm-ord{margin-left:-24px; margin-right:-24px; padding-left:24px; padding-right:24px;} /* タブの下線も画面端まで（v480） */
+
+/* 下タブはsvh基準に固定（v481）：表示領域の高さが変わっても位置が動かない。svhならツールバー表示中も隠れない */
+#bottomNav, #mealNav { top: 100vh; top: 100svh; bottom: auto; transform: translate(-50%, calc(-100% - 10px - env(safe-area-inset-bottom, 0px))); }
+#topNav { top: 100vh; top: 100svh; bottom: auto; transform: translateY(calc(-100% - 10px - env(safe-area-inset-bottom, 0px))); }
+/* 食事ホームのアコーディオン中身（v481）：高さ200ms・動きの型で伸び縮み。シェブロンの回転（.2s）と同速 */
+.hub-secb { overflow: hidden; transition: height .2s var(--ease-b); }
