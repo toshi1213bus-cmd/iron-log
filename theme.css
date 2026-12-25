@@ -1809,7 +1809,7 @@ body.at-top { overflow: hidden; }
 .rec-chev { flex: none; align-self: center; width: 8px; height: 8px; margin-left: 12px; border-right: 2px solid var(--gold); border-bottom: 2px solid var(--gold);
   transform: rotate(45deg); transition: transform .18s var(--ease-b); }
 .rec-row.open .rec-chev { transform: rotate(225deg); }
-.rec-subs { padding: 0 14px 8px 18px; animation: recSubIn .18s var(--ease-b); }
+.rec-subs { padding: 0 14px 8px 18px; } /* 出現アニメーションは開閉アニメーションに一本化（v487） */
 @keyframes recSubIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 .rec-mrow { border-top: 1px solid rgba(236, 232, 221, .14); padding: 8px 0; }
 .rec-mname { font-size: 14px; font-weight: 500; letter-spacing: .02em; color: var(--text); }

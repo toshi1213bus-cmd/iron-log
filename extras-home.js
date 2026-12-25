@@ -165,8 +165,8 @@ document.addEventListener('click', e => {
   requestRender({ view: 'home' });
   const newPast = homeOpen ? document.querySelector('#tabContentHome .hm-ex[data-i="' + rowEl.dataset.i + '"] .hm-past') : null;
   if (newPast) accAnim(newPast, true, null, null);
-  if (oldClone) { const hd = document.querySelector('#tabContentHome .hm-ex[data-i="' + homeNames.indexOf(prev) + '"] .hm-hd, #tabContentHome .hm-ex[data-i="' + homeNames.indexOf(prev) + '"] > div'); if (hd) accCloneClose(oldClone, hd, oldH); }
-  if (closeClone) { const hd = document.querySelector('#tabContentHome .hm-ex[data-i="' + rowEl.dataset.i + '"] > div'); if (hd) accCloneClose(closeClone, hd, closeH); }
+  if (oldClone) { const hd = document.querySelector('#tabContentHome .hm-ex[data-i="' + homeNames.indexOf(prev) + '"] .hm-mini'); if (hd) accCloneClose(oldClone, hd, oldH); } /* 複製は前回の行の下（v487） */
+  if (closeClone) { const hd = document.querySelector('#tabContentHome .hm-ex[data-i="' + rowEl.dataset.i + '"] .hm-mini'); if (hd) accCloneClose(closeClone, hd, closeH); }
   animateChevs(prev, homeOpen);
   if (rowEl) {
     const now = document.querySelector('#tabContentHome .hm-ex[data-i="' + rowEl.dataset.i + '"]');
@@ -436,12 +436,12 @@ window.calToggle = function () {
   const newGrid = document.querySelector('.cal-grid');
   if (newGrid && oldH) {
     const targetH = newGrid.offsetHeight;
-    newGrid.style.overflow = 'hidden'; newGrid.style.boxSizing = 'border-box'; /* 枠線分を含めて終わりの跳ねをなくす（v485） */
+    newGrid.style.overflow = 'hidden'; newGrid.style.boxSizing = 'border-box'; newGrid.style.alignContent = 'start'; /* 行を引き伸ばさない（v487） */
     newGrid.style.height = oldH + 'px';
     void newGrid.offsetHeight;
     newGrid.style.transition = 'height .2s cubic-bezier(.4,0,.2,1)'; /* 高さの動きの型（v486） */
     newGrid.style.height = targetH + 'px';
-    setTimeout(() => { newGrid.style.transition = ''; newGrid.style.height = ''; newGrid.style.overflow = ''; newGrid.style.boxSizing = ''; }, 220);
+    setTimeout(() => { newGrid.style.transition = ''; newGrid.style.height = ''; newGrid.style.overflow = ''; newGrid.style.boxSizing = ''; newGrid.style.alignContent = ''; }, 220);
   }
 };
 window.calShift = function (d) {
