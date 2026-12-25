@@ -71,24 +71,24 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v475';
+const APP_VER = 'v476';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 23750, hash: 'a222300cf83a' },
   { name: 'app-core.js', size: 117565, hash: 'ebdb919cc442' },
   { name: 'foods-data.js', size: 121427, hash: '762441530e01' },
-  { name: 'extras-common.js', size: 50707, hash: '909e470b6744' },
+  { name: 'extras-common.js', size: 50728, hash: '6f929084ec8e' },
   { name: 'extras-analysis.js', size: 252431, hash: 'b5481533bb51' },
   { name: 'extras-top.js', size: 75683, hash: 'b673898f838a' },
   { name: 'extras-meal.js', size: 148456, hash: 'a9cf5691bba0' },
-  { name: 'extras-training.js', size: 68388, hash: 'bdb5b9254f49' },
-  { name: 'extras-home.js', size: 75807, hash: '1993761405e4' },
+  { name: 'extras-training.js', size: 68425, hash: '0e6ee1ed9f95' },
+  { name: 'extras-home.js', size: 75871, hash: 'd3e956e5e8c2' },
   { name: 'extras-body.js', size: 69992, hash: '4ed2047964b5' },
   { name: 'extras-tail.js', size: 58672, hash: '3d5fa1c6ec94' },
   { name: 'theme.css', size: 237644, hash: '5719c40333a7' },
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
-  { name: 'sw.js', size: 9835, hash: '813e9432eb25' }
+  { name: 'sw.js', size: 9835, hash: '13ed37ecf559' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -1355,29 +1355,29 @@ async function main() {
   });
   test('部位候補の推測（現行17種目）', () => {
     const cases = {
-      'ベンチプレス': { chest: 1, upperChest: 0.3, triceps: 0.5, deltFront: 0.4 },
-      'インクラインプレス': { upperChest: 1, chest: 0.6, triceps: 0.5, deltFront: 0.6 },
-      'ランドマインプレス': { deltFront: 1, upperChest: 0.8, triceps: 0.5, chest: 0.4 },
+      'ベンチプレス': { chest: 1, upperChest: 0.3, triceps: 0.5, deltFront: 0.3 },
+      'インクラインプレス': { upperChest: 1, chest: 0.5, triceps: 0.5, deltFront: 0.5 },
+      'ランドマインプレス': { deltFront: 1, upperChest: 1, triceps: 0.5, chest: 0.3 },
       'プレスダウン': { triceps: 1 },
-      'サイドレイズ': { deltSide: 1, deltFront: 0.2 },
-      'ワイドラットプル': { lats: 1, upperBack: 0.4, deltRear: 0.3, biceps: 0.3 },
-      'パラレルラットプル': { lats: 1, biceps: 0.6, upperBack: 0.4, deltRear: 0.3 },
-      'ベントオーバーロー': { upperBack: 1, lats: 0.8, biceps: 0.5, deltRear: 0.5, erector: 0.4 },
+      'サイドレイズ': { deltSide: 1, deltFront: 0.3 },
+      'ワイドラットプル': { lats: 1, upperBack: 0.3, deltRear: 0.3, biceps: 0.3 },
+      'パラレルラットプル': { lats: 1, biceps: 0.5, upperBack: 0.3, deltRear: 0.3 },
+      'ベントオーバーロー': { upperBack: 1, lats: 1, biceps: 0.5, deltRear: 0.5, erector: 0.3 },
       'リアレイズ': { deltRear: 1, upperBack: 0.3 },
-      'ゾットマンカール': { biceps: 1, forearm: 0.9 },
-      'ブルガリアンスクワット': { glutes: 1, quads: 0.9, hams: 0.4 },
-      'ルーマニアンデッドリフト': { hams: 1, glutes: 0.9, erector: 0.7, forearm: 0.4 },
-      'スクワット': { quads: 1, glutes: 0.8, hams: 0.4, erector: 0.4 },
-      'シュラッグ': { upperBack: 1, forearm: 0.4 },
+      'ゾットマンカール': { biceps: 1, forearm: 1 },
+      'ブルガリアンスクワット': { glutes: 1, quads: 1, hams: 0.3 },
+      'ルーマニアンデッドリフト': { hams: 1, glutes: 1, erector: 0.5, forearm: 0.3 },
+      'スクワット': { quads: 1, glutes: 1, hams: 0.3, erector: 0.3 },
+      'シュラッグ': { upperBack: 1, forearm: 0.3 },
       'カーフレイズ': { calves: 1 },
       'レッグレイズ': { abs: 1 },
-      'ハンギングツイスト': { abs: 1, forearm: 0.4 }
+      'ハンギングツイスト': { abs: 1, forearm: 0.3 }
     };
     return Object.keys(cases).every(n => eq(T.muscleSuggest(n), cases[n]));
   });
   test('部位候補の推測（表記ゆれ・曖昧）', () => {
     return eq(T.muscleSuggest('ベントオーバーロウ'), T.muscleSuggest('ベントオーバーロー'))
-      && eq(T.muscleSuggest('サイドレーズ'), { deltSide: 1, deltFront: 0.2 })
+      && eq(T.muscleSuggest('サイドレーズ'), { deltSide: 1, deltFront: 0.3 })
       && T.muscleSuggest('エクステンション') === null
       && T.muscleSuggest('謎の種目') === null;
   });
@@ -1468,27 +1468,27 @@ async function main() {
   });
   test('部位候補の追加と誤爆直し（v395）', () => {
     const cases = {
-      'チェストプレス': { chest: 1, triceps: 0.4, deltFront: 0.3 },
-      'ペックデック': { chest: 1, deltFront: 0.2 },
-      'ケーブルクロスオーバー': { chest: 1, deltFront: 0.2 },
-      'プルオーバー': { lats: 1, chest: 0.4, triceps: 0.3 },
-      'バックエクステンション': { erector: 1, glutes: 0.6, hams: 0.5 },
+      'チェストプレス': { chest: 1, triceps: 0.3, deltFront: 0.3 },
+      'ペックデック': { chest: 1, deltFront: 0.3 },
+      'ケーブルクロスオーバー': { chest: 1, deltFront: 0.3 },
+      'プルオーバー': { lats: 1, chest: 0.3, triceps: 0.3 },
+      'バックエクステンション': { erector: 1, glutes: 0.5, hams: 0.5 },
       'トライセプスエクステンション': { triceps: 1 },
       'フレンチプレス': { triceps: 1 },
       'キックバック': { triceps: 1 },
       'グルートキックバック': { glutes: 1, hams: 0.3 },
       'アブドミナル': { abs: 1 },
       'シットアップ': { abs: 1 },
-      '腕立て伏せ': { chest: 1, triceps: 0.5, deltFront: 0.4, upperChest: 0.2 },
-      'プッシュアップ': { chest: 1, triceps: 0.5, deltFront: 0.4, upperChest: 0.2 },
+      '腕立て伏せ': { chest: 1, triceps: 0.5, deltFront: 0.3, upperChest: 0.3 },
+      'プッシュアップ': { chest: 1, triceps: 0.5, deltFront: 0.3, upperChest: 0.3 },
       'アブダクション': { glutes: 1 },
-      'アップライトロー': { deltSide: 1, upperBack: 0.6, biceps: 0.3 },
+      'アップライトロー': { deltSide: 1, upperBack: 0.5, biceps: 0.3 },
       'デクラインベンチプレス': { chest: 1, triceps: 0.5, deltFront: 0.3 },
       'インクラインダンベルカール': { biceps: 1, forearm: 0.3 },
-      'インクラインサイドレイズ': { deltSide: 1, deltFront: 0.2 },
-      'インクラインベンチプレス': { upperChest: 1, chest: 0.6, triceps: 0.5, deltFront: 0.6 },
+      'インクラインサイドレイズ': { deltSide: 1, deltFront: 0.3 },
+      'インクラインベンチプレス': { upperChest: 1, chest: 0.5, triceps: 0.5, deltFront: 0.5 },
       'レッグカール': { hams: 1 },
-      'ハンマーカール': { forearm: 1, biceps: 0.8 }
+      'ハンマーカール': { forearm: 1, biceps: 1 }
     };
     return Object.keys(cases).every(n => eq(T.muscleSuggest(n), cases[n]))
       && T.muscleSuggest('アダクション') === null;
@@ -1510,7 +1510,7 @@ async function main() {
     /* 最近記録した順→昔の記録→メニューのみ。設定済みと非表示（off）は出ない */
     let ok = eq(names, ['アダクション', 'チェストプレス', 'ショルダープレス'])
       && h.includes('未分類 3種目') && h.includes('今週') && h.includes('<span class="dt-v">3</span>')
-      && h.includes('候補：胸1.0・三頭0.4・三角筋前部0.3') && h.includes('候補なし')
+      && h.includes('候補：胸1.0・三頭0.3・三角筋前部0.3') && h.includes('候補なし')
       && (h.match(/data-an="musapprove"/g) || []).length === 2
       && (h.match(/data-an="musopen"/g) || []).length === 3
       && !h.includes('非表示種目');
@@ -1528,7 +1528,7 @@ async function main() {
     W.showUndoToast = (msg, fn) => { undoFn = fn; };
     try {
       let ok = T.approveMuscle('チェストプレス') === true
-        && eq(T.data().muscleData, { 'チェストプレス': { chest: 1, triceps: 0.4, deltFront: 0.3 } })
+        && eq(T.data().muscleData, { 'チェストプレス': { chest: 1, triceps: 0.3, deltFront: 0.3 } })
         && T.approveMuscle('チェストプレス') === false /* 連打・二重承認は無効 */
         && T.approveMuscle('アダクション') === false; /* 候補なしは承認できない */
       if (undoFn) undoFn();
@@ -1538,12 +1538,12 @@ async function main() {
     } finally { W.showUndoToast = origUndo; }
   });
   test('種目詳細の効く部位行の3状態（v395）', () => {
-    T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {}, muscleData: { 'ベンチプレス': { chest: 1, triceps: 0.5, deltFront: 0.4 } }, tplData: T.normTpl(null) });
+    T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {}, muscleData: { 'ベンチプレス': { chest: 1, triceps: 0.5, deltFront: 0.4 } } /* 保存済みの細かい値はそのまま表示・保持される確認 */, tplData: T.normTpl(null) });
     const set = T.muscleRowHtml('ベンチプレス');
     const cand = T.muscleRowHtml('チェストプレス');
     const none = T.muscleRowHtml('アダクション');
     const ok = set.includes('mus-set-val') && set.includes('胸 1.0') && set.includes('data-dt="muscle"')
-      && cand.includes('候補：胸1.0・三頭0.4・三角筋前部0.3') && cand.includes('data-dt="mus-approve"') && cand.includes('>直す</button>')
+      && cand.includes('候補：胸1.0・三頭0.3・三角筋前部0.3') && cand.includes('data-dt="mus-approve"') && cand.includes('>直す</button>')
       && none.includes('未設定') && none.includes('goal-chip') && !none.includes('mus-approve');
     T.swap({ ...fx, muscleData: {} });
     return ok;

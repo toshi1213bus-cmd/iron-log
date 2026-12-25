@@ -980,7 +980,7 @@ function muscleRowHtml(nameArg) {
   if (ents.length > 2) s += ' ほか';
   return '<div class="dt-row goal-row mus-line" data-dt="muscle" role="button"><div class="hm-lb">効く部位</div><div><span class="mus-set-val">' + s + '</span></div></div>';
 }
-/* 効く部位の編集（16部位×なし/0.3/0.5/1.0。候補の 0.4 等はボタンを押すまで現在値として保持する＝承認ポイントA） */
+/* 効く部位の編集（16部位×なし/0.3/0.5/1.0。保存済みの細かい値（0.8等）はボタンを押すまで現在値として保持する＝承認ポイントA。候補はv476で0.3/0.5/1.0に寄せた） */
 function muscleEditorHtml() {
   const draft = detailState.musDraft || {};
   let h = '<div class="dt-sec">効く部位</div><div class="ren-box">';
