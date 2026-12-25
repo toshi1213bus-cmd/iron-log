@@ -40,10 +40,18 @@ function keepPos(el, fn) {
   const dy = el.getBoundingClientRect().top - y;
   if (dy) window.scrollBy(0, dy);
 }
+function fadeFilm(h) { /* 閉じる動きに合わせて金膜・金線を薄く消す（v492） */
+  if (!h) return;
+  h.style.transition = 'background-color .2s cubic-bezier(.4,0,.2,1), box-shadow .2s cubic-bezier(.4,0,.2,1)';
+  h.style.backgroundColor = 'transparent';
+  h.style.boxShadow = 'none';
+  setTimeout(() => { h.style.transition = ''; h.style.backgroundColor = ''; h.style.boxShadow = ''; }, 230);
+}
 function toggle(h, sel) {
   const body = h && h.nextElementSibling;
   if (!body) return;
   const open = body.classList.contains('hidden');
+  if (!open) fadeFilm(h);
   accAnim(body, open, () => body.classList.remove('hidden'), () => body.classList.add('hidden'));
   const ic = h.querySelector(sel);
   if (ic) ic.classList.toggle('is-open', open);
@@ -71,6 +79,7 @@ function closeSheetOthers(sb, keep) {
     if (f === keep) return;
     const c = f.querySelector('.ex-content');
     if (c && !c.classList.contains('hidden')) {
+      fadeFilm(f.querySelector(':scope > div:first-child'));
       accAnim(c, false, null, () => c.classList.add('hidden'));
       const ic = f.querySelector('.ex-toggle-icon');
       if (ic) ic.classList.remove('is-open');
