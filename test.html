@@ -71,7 +71,7 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v503';
+const APP_VER = 'v504';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 23656, hash: '7862dddd4b3c' },
   { name: 'app-core.js', size: 117708, hash: '789c2576daf1' },
@@ -82,13 +82,13 @@ const EXPECTED_FILES = [
   { name: 'extras-meal.js', size: 160142, hash: '3714abaf6dd8' },
   { name: 'extras-training.js', size: 68820, hash: '02b10993bcce' },
   { name: 'extras-home.js', size: 77286, hash: '2b3a1f6c27e3' },
-  { name: 'extras-body.js', size: 73190, hash: '10cc6cf1d579' },
+  { name: 'extras-body.js', size: 73989, hash: '223ebd13ed9f' },
   { name: 'extras-tail.js', size: 59339, hash: '148d1313a297' },
   { name: 'theme.css', size: 246464, hash: '2498d6a517a3' },
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
-  { name: 'sw.js', size: 9835, hash: '5cc1402de366' }
+  { name: 'sw.js', size: 9835, hash: 'acef27645160' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -2252,7 +2252,7 @@ async function main() {
     if ('autoKcal' in T.sanitizeBody({ autoKcal: 100 })) return false; /* 範囲外は落とす。無い旧データは未開始のまま */
     return true;
   });
-  test('実TDEE根拠の説明（v501）', () => {
+  test('実TDEE根拠の説明（v501・v504）', () => {
     const base = { heightCm: 170, age: 30, sex: 'm', life: 'mid', goal: 'cut', pace: 'std', targetKg: 60 };
     const basis = (days, ws, bd) => {
       T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {},
@@ -2273,6 +2273,11 @@ async function main() {
     const mid = basis(d1, w1, { autoKcal: 2110, autoDate: iso(-2), autoGoal: 'cut', autoPace: 'std' });
     if (mid.includes('信頼度') || mid.includes('誤差') || !mid.includes('1回で変えるのは最大100kcalまでです')) return false;
     if (!mid.includes('食事カバー 100%（60%以上）') || !mid.includes('更新時の実TDEE約2,510kcalから減量・標準の400kcalを引いた')) return false;
+    if (!mid.includes('kcal/日 ＝ 食事平均1,974kcal/日 ＋ 体重が減った分 約')) return false;
+    if (!mid.includes('31件全体の流れで見ると週に約0.3kg減るペースです')) return false;
+    if (!mid.includes('体重1kgの変化を7,700kcalの目安として、1日分に換算しています')) return false;
+    if (!mid.includes('0.3kg × 7,700kcal ÷ 7日 ≒ 330kcal/日（') ||
+        !mid.includes('kcalは、小数点以下まで使って計算しています）')) return false;
     /* 高：週1回自動更新と書く。手入力では自動更新しないと書く */
     const d2 = {}, w2 = [];
     for (let i = 0; i < 28; i++) {
@@ -2283,6 +2288,22 @@ async function main() {
     if (hi.includes('信頼度') || !hi.includes('目標は週1回見直します。1回で変えるのは最大100kcalまでです。')) return false;
     const man = basis(d2, w2, { kcalManual: 1900 });
     if (!man.includes('手入力で固定中なので自動更新はしません')) return false;
+    /* 増える時：式・週ペース・検算の向きを反転する */
+    const d3 = {}, wGain = [], wSmall = [];
+    for (let i = 0; i < 31; i++) {
+      d3[iso(-31 + i)] = [{ items: [{ kcal: 2400 }] }];
+      wGain.push({ d: iso(-31 + i), kg: 70 + 0.046 * i });
+      wSmall.push({ d: iso(-31 + i), kg: 70 });
+    }
+    const gain = basis(d3, wGain, {});
+    if (!gain.includes('実TDEE 約2,050kcal/日 ＝ 食事平均2,400kcal/日 − 体重へ回った分 約350kcal/日')) return false;
+    if (!gain.includes('31件全体の流れで見ると週に約0.3kg増えるペースです')) return false;
+    if (!gain.includes('0.3kg × 7,700kcal ÷ 7日 ≒ 330kcal/日（350kcalは、小数点以下まで使って計算しています）')) return false;
+    /* 小さい変化：0.0kg表示と検算式を出さない */
+    const small = basis(d3, wSmall, {});
+    if (!small.includes('31件全体の流れで見ると、週0.1kg未満の変化です')) return false;
+    if (!small.includes('体重1kgの変化を7,700kcalの目安として、1日分に換算しています')) return false;
+    if (small.includes('約0.0kg') || small.includes('× 7,700kcal')) return false;
     /* 記録不足：足りない分と高までの進み具合を出す */
     const few = basis({ [iso(-1)]: [{ items: [{ kcal: 2000 }] }] }, [{ d: iso(-1), kg: 65 }], {});
     return few.includes('まだ出せません') && few.includes('自動更新の条件：') && !few.includes('信頼度') && !few.includes('誤差');

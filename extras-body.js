@@ -441,10 +441,21 @@ window.showRealTdeeBasis = function () {
     const wk = Math.round(r.slopeWeek * 10) / 10;
     const bodyKcal = r.tdee - r.intake;
     lines.push(fmtD(r.start) + '〜' + fmtD(r.end) + 'の' + r.periodDays + '日間から出しています。食事' + r.mealN + '日、体重' + r.weightN + '件です。');
-    lines.push('実TDEE 約' + nf(r.tdee) + 'kcal ＝ 食事平均' + nf(r.intake) + 'kcal ' +
-      (bodyKcal >= 0 ? '＋ 体重が減った分 約' + nf(bodyKcal) + 'kcal'
-        : '− 体重へ回った分 約' + nf(Math.abs(bodyKcal)) + 'kcal'));
-    lines.push('体重は週' + (wk > 0 ? '+' : '') + fmtKg(wk) + 'kgペースです。');
+    lines.push('実TDEE 約' + nf(r.tdee) + 'kcal/日 ＝ 食事平均' + nf(r.intake) + 'kcal/日 ' +
+      (bodyKcal >= 0 ? '＋ 体重が減った分 約' + nf(bodyKcal) + 'kcal/日'
+        : '− 体重へ回った分 約' + nf(Math.abs(bodyKcal)) + 'kcal/日'));
+    if (Math.abs(wk) >= 0.1) {
+      lines.push('体重は最初と最後だけでなく、' + r.weightN + '件全体の流れで見ると週に約' +
+        fmtKg(Math.abs(wk)) + 'kg' + (wk < 0 ? '減る' : '増える') + 'ペースです。');
+      lines.push('体重1kgの変化を7,700kcalの目安として、1日分に換算しています。');
+      lines.push(fmtKg(Math.abs(wk)) + 'kg × 7,700kcal ÷ 7日 ≒ ' +
+        nf(Math.round(Math.abs(wk) * 7700 / 7)) + 'kcal/日（' + nf(Math.abs(bodyKcal)) +
+        'kcalは、小数点以下まで使って計算しています）');
+    } else {
+      lines.push('体重は最初と最後だけでなく、' + r.weightN +
+        '件全体の流れで見ると、週0.1kg未満の変化です。');
+      lines.push('体重1kgの変化を7,700kcalの目安として、1日分に換算しています。');
+    }
     autoLine();
     p = tdeeProposal(r, bc);
     const fmtPace = v => (v > 0 ? '+' : v < 0 ? '−' : '±') + fmtKg(Math.abs(Math.round(v * 10) / 10));
