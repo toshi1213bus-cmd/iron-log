@@ -705,45 +705,10 @@ function graphPageHtml() {
   let h = '<div class="dt-head"><div class="dt-ttl gd-head"><span class="gd-ttl">体重・摂取kcal推移</span>' + sub + '</div>' +
     '<button type="button" class="dt-x" data-graph="close" aria-label="閉じる">✕</button></div><div class="dt-body gd-body">';
   if (!r.points.length && !hasMeal) {
-    return h + '<div class="ai-card"><div class="ai-line"><span>体重・食事の記録がまだありません。記録が入ると、ここに傾きと内訳が出ます。</span></div></div></div>';
+    return h + '<div class="ai-card"><div class="ai-line"><span>体重・食事の記録がまだありません。記録が入ると、ここに傾きと摂取kcalが出ます。</span></div></div></div>';
   }
 
-  /* 1. 実TDEEの内訳バー：向きで足し算・引き算を切り替える */
-  let secBreak = '';
-  if (!r.ok) {
-    secBreak += '<div class="ai-card"><div class="ai-line"><span>' +
-      (r.outOfRange ? '記録の確認が必要です（数字が通常の範囲を外れています）。'
-        : 'まだ出せません。' + r.missing.join('・') + 'が必要です。') + '</span></div></div>';
-  } else {
-    const body = r.rawTdee - r.intake; /* 正＝体から出た分、負＝体に付いた分（逆算の内訳。v505） */
-    const adj = r.tdee - r.rawTdee; /* 寄せ＋前回混ぜの調整分 */
-    /* 区画の中に文字は入れない（v506）：狭い区画で文字が切れるため、内訳はバーの下に1行の式で出す。
-       金の区画に対応する部分だけ金文字（.gd-total b）。調整を分けて出さない時は、
-       体から／体へを合計との差分で出して、式の合計が合うようにする */
-    const seg = (pct, cls) => '<div class="gd-seg ' + cls + '" style="width:' + f1(pct) + '%"></div>';
-    if (body >= 10 && adj >= 10) {
-      secBreak += '<div class="gd-bar gd-bar-cal">' + seg(r.intake / r.tdee * 100, 'gd-seg-w') +
-        seg(body / r.tdee * 100, 'gd-seg-g') +
-        seg(adj / r.tdee * 100, 'gd-seg-w') + '</div>' +
-        '<div class="gd-total">食べた分 平均' + nf(r.intake) + ' ＋ <b>体から' + nf(body) + '</b> ＋ 調整+' + nf(adj) +
-        ' ＝ <b>約' + nf(r.tdee) + 'kcal</b></div>';
-    } else if (body >= 10) {
-      secBreak += '<div class="gd-bar gd-bar-cal">' + seg(r.intake / r.tdee * 100, 'gd-seg-w') +
-        seg((r.tdee - r.intake) / r.tdee * 100, 'gd-seg-g') + '</div>' +
-        '<div class="gd-total">食べた分 平均' + nf(r.intake) + ' ＋ <b>体から' + nf(r.tdee - r.intake) + '</b>' +
-        ' ＝ <b>約' + nf(r.tdee) + 'kcal</b></div>';
-    } else if (body <= -10) {
-      secBreak += '<div class="gd-bar gd-bar-cal">' + seg(r.tdee / r.intake * 100, 'gd-seg-g') +
-        seg((r.intake - r.tdee) / r.intake * 100, 'gd-seg-w') + '</div>' +
-        '<div class="gd-total"><b>実TDEE 約' + nf(r.tdee) + '</b> ＋ 体へ' + nf(r.intake - r.tdee) +
-        ' ＝ 食べた分 平均' + nf(r.intake) + 'kcal</div>';
-    } else {
-      secBreak += '<div class="gd-bar gd-bar-cal">' + seg(100, 'gd-seg-g') + '</div>' +
-        '<div class="gd-total"><b>実TDEE 約' + nf(r.tdee) + 'kcal</b></div>';
-    }
-  }
-
-  /* 2. 記録の内訳：食事カバー率・体重件数・期間 */
+  /* 1. 記録の内訳：食事カバー率・体重件数・期間 */
   const cover = r.periodDays ? Math.round(r.mealN / r.periodDays * 100) : 0;
   const gauge = (label, pct, val) => '<div class="gd-gauge"><span class="gd-glb">' + label + '</span>' +
     '<span class="gd-gtrack"><i style="width:' + f1(Math.min(100, Math.max(0, pct))) + '%"></i></span>' +
@@ -754,7 +719,7 @@ function graphPageHtml() {
     gauge('記録期間', r.periodDays / 42 * 100, r.periodDays + '日') +
     '<div class="gd-note">記録がそろうほど、実TDEEの数字は安定します。</div>';
 
-  /* 3. 体重の傾き：実測点＋Huber回帰の直線 */
+  /* 2. 体重の傾き：実測点＋Huber回帰の直線 */
   let secTrend = '';
   if (r.points.length >= 2 && r.slope !== null) {
     const W = 340, H = 150, L = 38, R = W - 6, T = 14, B = H - 24;
@@ -781,7 +746,7 @@ function graphPageHtml() {
       '<div class="gd-note">点は実測の体重、線は全体の傾きです。1日の上下ではなく、この傾きで出しています。</div>';
   }
 
-  /* 6. 目標体重までの進捗：身体データページと同じ開始体重→目標体重 */
+  /* 3. 目標体重までの進捗：身体データページと同じ開始体重→目標体重 */
   let secProg = '';
   const lw = latestWeight(), first = weightData[0];
   if (lw && first && bodyData.targetKg > 0 && first.kg !== bodyData.targetKg) {
@@ -814,6 +779,15 @@ function graphPageHtml() {
       bars += '<rect x="' + f1(i * bw + 1) + '" y="' + f1(B - bh) + '" width="' + f1(Math.max(1, bw - 2)) +
         '" height="' + f1(bh) + '" rx="1" fill="url(#gdBarGrad)"' + (dm.excluded ? ' opacity=".3"' : '') + '/>';
     });
+    /* 平均だけ1行残す（v508）：実TDEEと同じ平均（直近重視・部分記録除外）。出せない時は出さない */
+    let avgLine = '';
+    if (r.ok) {
+      if (bc && bc.kcal > 0) {
+        const d = r.intake - bc.kcal;
+        avgLine = '<div class="gd-note">平均 ' + nf(r.intake) + 'kcal（' +
+          (d === 0 ? '目標と同じ' : '目標 ' + nf(bc.kcal) + 'kcalより' + nf(Math.abs(d)) + 'kcal' + (d < 0 ? '少ない' : '多い')) + '）</div>';
+      } else avgLine = '<div class="gd-note">平均 ' + nf(r.intake) + 'kcal</div>';
+    }
     secBars = '<div class="gd-h">摂取kcal（日別）</div><svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="摂取kcalの日別棒グラフ">' +
       '<defs><linearGradient id="gdBarGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".9"/><stop offset="1" stop-color="#9aa0a6" stop-opacity=".35"/></linearGradient></defs>' +
       (goalK > 0 ? '<line x1="0" x2="' + W + '" y1="' + f1(B - goalK / mxK * (B - T)) + '" y2="' + f1(B - goalK / mxK * (B - T)) +
@@ -822,27 +796,12 @@ function graphPageHtml() {
       bars + '<line x1="0" x2="' + W + '" y1="' + B + '" y2="' + B + '" stroke="#2a2a2c"/>' +
       '<text x="0" y="' + (H - 6) + '" font-size="11" fill="#ece8dd" font-family="Barlow Condensed,sans-serif">' + fmtD(r.start) + '</text>' +
       '<text x="' + W + '" y="' + (H - 6) + '" text-anchor="end" font-size="11" fill="#ece8dd" font-family="Barlow Condensed,sans-serif">' + fmtD(r.end) + '</text></svg>' +
+      avgLine +
       (r.lowN ? '<div class="gd-note">薄い棒は部分記録の疑いで平均から除いた日です。</div>' : '');
   }
 
-  /* 5. 摂取平均の位置：目標・食事平均・実TDEEの3点を1本の物差しに */
-  let secPos = '';
-  if (r.ok && bc) {
-    const pts = [{ v: bc.kcal, lb: '目標', cls: 'gd-pt-r' }, { v: r.intake, lb: '平均', cls: 'gd-pt-w' },
-      { v: r.tdee, lb: '実TDEE', cls: 'gd-pt-g' }];
-    const vs = pts.map(p => p.v), lo = Math.min.apply(null, vs), hi = Math.max.apply(null, vs);
-    const pad = Math.max(100, (hi - lo) * 0.25);
-    const xOf = v => (v - (lo - pad)) / ((hi + pad) - (lo - pad)) * 100;
-    const sorted = pts.slice().sort((a, b) => a.v - b.v);
-    sorted.forEach((p, i) => { p.lo = i > 0 && xOf(p.v) - xOf(sorted[i - 1].v) < 20 && !sorted[i - 1].lo; });
-    secPos = '<div class="gd-scale">' +
-      pts.map(p => '<span class="gd-pt ' + p.cls + (p.lo ? ' gd-pt-lo' : '') + '" style="left:' + f1(xOf(p.v)) + '%"><i></i><em>' +
-        p.lb + ' ' + nf(p.v) + '</em></span>').join('') + '</div>' +
-      '<div class="gd-note">目標と維持カロリーの間で、今の平均がどこにあるかです。</div>';
-  }
-
-  /* 並び順（2026-12-19決定）：記録の内訳→傾き→進捗→内訳→位置→日別棒 */
-  return h + secConf + secTrend + secProg + secBreak + secPos + secBars + '</div>';
+  /* 並び順（v508）：記録の内訳→傾き→進捗→日別棒（平均1行付き）。実TDEE内訳バーと平均位置の線は廃止 */
+  return h + secConf + secTrend + secProg + secBars + '</div>';
 }
 /* ===== 自動補正（第2弾）：体重の週平均の動きが目標の想定とずれたら、目標カロリーを少しずつ寄せる。
    「目標通りに食べている」前提の目安補正。1回 ±150kcal まで・週1回まで・累積 ±600kcal まで。

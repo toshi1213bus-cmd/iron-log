@@ -1766,7 +1766,7 @@ body.at-top { overflow: hidden; }
 .rt-basis-line { font-size: 14px; font-weight: 500; color: var(--text); line-height: 1.6; }
 .rt-basis-sec { font-size: 14px; font-weight: 500; color: var(--fuji); letter-spacing: .14em; margin: 18px 0 6px; }
 .rt-basis-gap { height: 18px; } /* 実TDEE計算の式と目標の説明の間の空白（v507。見出しの上余白と同寸） */
-/* グラフ詳細ページ（v427）：見出し藤紫14px・本文14px・補助11px。内訳バーは白と金のグラデーション */
+/* グラフ詳細ページ（v427）：見出し藤紫14px・本文14px・補助11px */
 .gd-ttl { font-size: 14px; letter-spacing: .14em; font-weight: 500; color: var(--fuji); }
 .gd-body { padding-left: 16px; padding-right: 16px; }
 .gd-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
@@ -1819,25 +1819,11 @@ body.at-top { overflow: hidden; }
 .rec-mr2 { color: var(--muted); }
 .rec-note { font-size: 11px; font-weight: 500; letter-spacing: .02em; color: var(--muted); line-height: 1.6; margin-top: 14px; }
 #recPage .hm-sub { padding: 8px 0 0 !important; }
-.gd-bar { display: flex; height: 28px; border-radius: 6px; overflow: hidden; margin-top: 8px; }
-.gd-seg { display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 500; letter-spacing: .02em; color: #111; white-space: nowrap; overflow: hidden; min-width: 0; }
-.gd-seg-w { background: linear-gradient(180deg, #ffffff, #9aa0a6); }
-.gd-seg-g { background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); }
-.gd-bar-cal { margin-top: 20px; }
-.gd-total { font-size: 14px; font-weight: 500; color: var(--text); line-height: 1.6; margin-top: 8px; }
-.gd-total b { color: var(--gold); }
 .gd-gauge { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
 .gd-glb { flex: none; width: 72px; font-size: 11px; letter-spacing: .08em; color: var(--text); font-weight: 500; }
 .gd-gtrack { flex: 1; height: 8px; border-radius: 4px; background: rgba(255,255,255,.12); overflow: hidden; }
 .gd-gtrack i { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, var(--gold-lo), var(--gold-hi)); }
 .gd-gval { flex: none; min-width: 56px; text-align: right; font-size: 14px; font-weight: 500; color: var(--text); }
-.gd-scale { position: relative; height: 62px; margin: 10px 8px 2px; }
-.gd-scale::before { content: ''; position: absolute; left: 0; right: 0; top: 20px; height: 2px; background: rgba(255,255,255,.25); border-radius: 1px; }
-.gd-pt { position: absolute; top: 0; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; }
-.gd-pt i { width: 10px; height: 10px; border-radius: 50%; margin-top: 16px; }
-.gd-pt em { font-style: normal; font-size: 11px; letter-spacing: .02em; font-weight: 500; white-space: nowrap; margin-top: 4px; color: var(--text); }
-.gd-pt-lo em { margin-top: 18px; }
-.gd-pt-r i { background: #d96b66; } .gd-pt-w i { background: #ffffff; } .gd-pt-g i { background: var(--gold); }
 .rt-basis-box .modal-actions { margin-top: 18px; }
 .rt-subrow { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .rt-prop { flex: none; font-size: 14px; color: var(--text); white-space: nowrap; }
