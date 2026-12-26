@@ -22,7 +22,7 @@ function topNutritionHtml(d) {
     : '目標' + mlFmt(bc.kcal) + 'kcalちょうど';
   const propHtml = !bc ? ''
     : bc.manual ? '<span class="rt-prop">手入力で固定中</span>'
-    : bc.auto && autoTargetDue() && r.ok && r.conf !== '高' ? '<span class="rt-prop">目標は維持中</span>'
+    : bc.auto && autoTargetDue() && r.ok && r.conf === '低' ? '<span class="rt-prop">目標は維持中</span>'
     : bc.auto && bc.autoDate ? '<span class="rt-prop">' + fmtD(bc.autoDate) + '更新' +
       (bc.autoPrev ? ' ' + (bc.kcal - bc.autoPrev >= 0 ? '+' : '−') + Math.abs(bc.kcal - bc.autoPrev) : '') + '</span>' /* 幅実測：前回は根拠側だけ（v470） */
     : '';

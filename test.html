@@ -71,24 +71,24 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v501';
+const APP_VER = 'v502';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 23656, hash: '7862dddd4b3c' },
   { name: 'app-core.js', size: 117708, hash: '789c2576daf1' },
   { name: 'foods-data.js', size: 128753, hash: '93ab5fa1fa01' },
-  { name: 'extras-common.js', size: 51409, hash: '4a52d758c992' },
+  { name: 'extras-common.js', size: 51452, hash: '9921e096b5d8' },
   { name: 'extras-analysis.js', size: 252682, hash: '1ca66e16174c' },
-  { name: 'extras-top.js', size: 76452, hash: '1c2b49052d79' },
+  { name: 'extras-top.js', size: 76452, hash: 'db8cbf17900f' },
   { name: 'extras-meal.js', size: 160142, hash: '3714abaf6dd8' },
   { name: 'extras-training.js', size: 68820, hash: '02b10993bcce' },
   { name: 'extras-home.js', size: 77286, hash: '2b3a1f6c27e3' },
-  { name: 'extras-body.js', size: 73265, hash: '7e0a54c5cde4' },
+  { name: 'extras-body.js', size: 76441, hash: 'a4284fc5c337' },
   { name: 'extras-tail.js', size: 59339, hash: '148d1313a297' },
   { name: 'theme.css', size: 246464, hash: '2498d6a517a3' },
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
-  { name: 'sw.js', size: 9835, hash: 'cd747de953ed' }
+  { name: 'sw.js', size: 9835, hash: 'e92d7d49f341' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -2273,7 +2273,7 @@ async function main() {
       w1.push({ d: iso(-31 + i), kg: 65 - 0.046 * i + 0.6 * Math.sin(i * 2.7) });
     }
     const mid = basis(d1, w1, { autoKcal: 2110, autoDate: iso(-2), autoGoal: 'cut', autoPace: 'std' });
-    if (!mid.includes('信頼度 中（高まであと誤差') || !mid.includes('自動更新はしません')) return false;
+    if (!mid.includes('信頼度 中（高まであと誤差') || !mid.includes('1回で変えるのは最大100kcalまでです')) return false;
     if (!mid.includes('食事カバー 100%（高は80%以上）') || !mid.includes('更新時の実TDEE約2,510kcalから減量・標準の400kcalを引いた')) return false;
     /* 高：週1回自動更新と書く。手入力では自動更新しないと書く */
     const d2 = {}, w2 = [];
@@ -2282,12 +2282,64 @@ async function main() {
       w2.push({ d: iso(-28 + i), kg: 80 - 0.1 * i });
     }
     const hi = basis(d2, w2, { autoKcal: 2110, autoDate: iso(0), autoGoal: 'cut', autoPace: 'std' });
-    if (!hi.includes('信頼度 高') || !hi.includes('目標は週1回、自動で更新します')) return false;
+    if (!hi.includes('信頼度 高') || !hi.includes('目標は週1回、100kcalの上限なしで自動更新します')) return false;
     const man = basis(d2, w2, { kcalManual: 1900 });
     if (!man.includes('手入力で固定中なので自動更新はしません')) return false;
     /* 記録不足：足りない分と高までの進み具合を出す */
     const few = basis({ [iso(-1)]: [{ items: [{ kcal: 2000 }] }] }, [{ d: iso(-1), kg: 65 }], {});
     return few.includes('まだ出せません') && few.includes('高まであと') && few.includes('誤差 記録がそろうと出ます');
+  });
+  test('自動目標の中は上限100kcal（v502）', () => {
+    const base = { heightCm: 170, age: 30, sex: 'm', life: 'mid', goal: 'cut', pace: 'std', targetKg: 60 };
+    const midDays = {}, midWs = [];
+    for (let i = 0; i < 31; i++) {
+      midDays[iso(-31 + i)] = [{ items: [{ kcal: 1974 }] }];
+      midWs.push({ d: iso(-31 + i), kg: 65 - 0.046 * i + 0.6 * Math.sin(i * 2.7) });
+    }
+    const swapMid = bd => T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {},
+      mealStore: { presets: [], recipes: [], days: midDays }, weightData: midWs,
+      bodyData: Object.assign({}, base, bd) });
+    /* 中：週1回、最大100kcalまで寄せる */
+    swapMid({ autoKcal: 2110, autoDate: iso(-7), autoGoal: 'cut', autoPace: 'std' });
+    if (!T.applyAutoTarget() || T.bodyCalc().kcal !== 2010) return false;
+    /* 中から開始：仮定の目標から最大100kcal寄せる */
+    swapMid({});
+    const before = T.bodyCalc().kcal;
+    if (!T.applyAutoTarget() || Math.abs(T.bodyCalc().kcal - before) !== 100) return false;
+    /* ペース変更：差分だけすぐ反映し、更新日は元のまま */
+    swapMid({ pace: 'slow', autoKcal: 2110, autoDate: iso(-2), autoGoal: 'cut', autoPace: 'std' });
+    if (!T.applyAutoTarget() || T.bodyCalc().kcal !== 2260 || T.bodyCalc().autoDate !== iso(-2)) return false;
+    /* 手入力中は変えない */
+    swapMid({ pace: 'slow', kcalManual: 1900, autoKcal: 2110, autoDate: iso(-2), autoGoal: 'cut', autoPace: 'std' });
+    if (T.applyAutoTarget() || T.bodyCalc().kcal !== 1900) return false;
+    /* 基礎代謝で止まる */
+    swapMid({ pace: 'fast', autoKcal: 1600, autoDate: iso(-2), autoGoal: 'cut', autoPace: 'std' });
+    if (!T.applyAutoTarget() || T.bodyCalc().kcal < T.bodyCalc().bmr || !T.bodyCalc().autoFloored) return false;
+    /* 根拠の文 */
+    swapMid({ autoKcal: 2110, autoDate: iso(-2), autoGoal: 'cut', autoPace: 'std' });
+    W.showRealTdeeBasis();
+    const m = W.document.getElementById('modal');
+    const txt = m ? m.textContent : '';
+    if (m) m.remove();
+    if (!txt.includes('信頼度が「中」の間は、目標を週1回見直します。1回で変えるのは最大100kcalまでです。')) return false;
+    if (!txt.includes('次回の') || !txt.includes('信頼度が中のままなら100kcalだけ寄せて、約2,010kcalにします。')) return false;
+    if (!txt.includes('信頼度が「高」に戻れば、100kcalの上限なしで自動更新します。')) return false;
+    /* 高：上限なしで自動更新 */
+    const hiDays = {}, hiWs = [];
+    for (let i = 0; i < 28; i++) {
+      hiDays[iso(-28 + i)] = [{ items: [{ kcal: 2400 }] }];
+      hiWs.push({ d: iso(-28 + i), kg: 80 - 0.1 * i });
+    }
+    T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {},
+      mealStore: { presets: [], recipes: [], days: hiDays }, weightData: hiWs,
+      bodyData: Object.assign({}, base, { autoKcal: 2110, autoDate: iso(-7), autoGoal: 'cut', autoPace: 'std' }) });
+    if (!T.applyAutoTarget() || T.bodyCalc().kcal !== 2770) return false;
+    /* 低：維持 */
+    const lowWs = hiWs.slice(0, 21);
+    T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {},
+      mealStore: { presets: [], recipes: [], days: hiDays }, weightData: lowWs,
+      bodyData: Object.assign({}, base, { autoKcal: 2110, autoDate: iso(-7), autoGoal: 'cut', autoPace: 'std' }) });
+    return !T.applyAutoTarget() && T.bodyCalc().kcal === 2110;
   });
   test('実TDEE途切れと区切り直し（v384）', () => {
     /* 食事が7日途切れた42日：途切れ日数・区間・区切り直し候補日が出て、区切り直すと前が入らない */

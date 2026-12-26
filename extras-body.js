@@ -167,7 +167,7 @@ function bodyCalc() {
   return { kg: kg, date: lw.d, avg: weeklyAvgWeight(), bmi: Math.round(kg / Math.pow(b.heightCm / 100, 2) * 10) / 10,
     bmr: Math.round(bmrOf(b, kg)), factor: act.f, maint: maint, goal: goal, pace: pace, kcal: kcal, manual: b.kcalManual > 0,
     auto: !(b.kcalManual > 0) && b.autoKcal > 0, autoDate: b.autoDate || null, autoPrev: b.autoPrev || null,
-    autoFloored: b.autoFloored === true, adj: b.adjKcal || 0,
+    autoFloored: b.autoFloored === true, autoGoal: b.autoGoal || null, autoPace: b.autoPace || null, adj: b.adjKcal || 0,
     pG: pG, fG: fG, cG: cG, trainWk: act.trainWk, cardioWk: act.cardioWk, targetKg: b.targetKg || 0 };
 }
 
@@ -326,17 +326,35 @@ function tdeeProposal(rt, bc) {
   return { goal: goal, pace: paceKey, adj: adj, proposal: proposal, floored: floored, diff: diff, same: same,
     paceLo: pace - paceHalf, paceHi: pace + paceHalf, weeks: weeks, nowWeeks: nowWeeks, plateau: plateau };
 }
-/* 自動目標の反映（v470）：信頼度「高」かつ手入力が空欄の時だけ、週1回まで目標を出し直す。
-   初回はその場で設定。プロフの目標・ペースを変えた時は週の途中でも出し直し、その日が次の起点になる。
-   信頼度が落ちている間は前回の目標を保つ（ここでは何もしない）。 */
+/* 自動目標の反映（v470、v502で中は上限つき）：
+   信頼度「高」は週1回そのまま自動更新、「中」は週1回最大100kcalまで寄せる、「低」は維持。
+   目標・ペースを変えた時は調整幅の差分だけすぐ反映し、実TDEEの見直しは元の更新日に行う。
+   高の時だけ、目標・ペース変更で週の途中でもそのまま出し直す。 */
 let autoTargetBusy = false;
+function autoSettingMismatch() {
+  return bodyData.autoKcal > 0 &&
+    (bodyData.autoGoal !== (BODY_GOALS[bodyData.goal] ? bodyData.goal : 'recomp') ||
+     (bodyData.autoPace || 'std') !== paceOf(bodyData));
+}
 function autoTargetDue() {
   if (bodyData.kcalManual > 0) return false;
   if (!(bodyData.autoKcal > 0)) return true; /* 未開始 */
-  if (bodyData.autoGoal !== (BODY_GOALS[bodyData.goal] ? bodyData.goal : 'recomp')) return true;
-  if ((bodyData.autoPace || 'std') !== paceOf(bodyData)) return true;
+  if (autoSettingMismatch()) return true;
   const today = dstr(new Date());
   return !bodyData.autoDate || bodyData.autoDate <= shiftDate(today, -7);
+}
+function applyGoalPaceDiff() {
+  const bc = bodyCalc();
+  if (!bc || bc.manual || !bc.auto || !autoSettingMismatch()) return null;
+  const oldAdj = goalAdj(bc.autoGoal || bc.goal, bc.autoPace || 'std');
+  const newAdj = goalAdj(bc.goal, bc.pace);
+  let next = bc.kcal + (newAdj - oldAdj), floored = false;
+  if (bc.goal === 'cut' && next < bc.bmr) { next = Math.ceil(bc.bmr / 10) * 10; floored = true; }
+  const ok = transact(['body'], () => {
+    bodyData = Object.assign({}, bodyData, { autoKcal: next, autoPrev: bc.kcal,
+      autoGoal: bc.goal, autoPace: bc.pace, autoFloored: floored });
+  });
+  return ok ? { from: bc.kcal, to: next, floored: floored } : null;
 }
 function applyAutoTarget() {
   try {
@@ -344,14 +362,23 @@ function applyAutoTarget() {
     const bc = bodyCalc();
     if (!bc || bc.manual) return false;
     const rt = realTdeeCalc();
-    if (!rt.ok || rt.conf !== '高') return false; /* 「高」の時だけ自動で変える */
+    if (autoSettingMismatch() && (!rt.ok || rt.conf !== '高')) {
+      autoTargetBusy = true;
+      const shifted = applyGoalPaceDiff();
+      autoTargetBusy = false;
+      return !!shifted;
+    }
+    if (!rt.ok || rt.conf === '低') return false;
     const p = tdeeProposal(rt, bc);
     if (!p) return false;
+    const next = rt.conf === '高' ? p.proposal
+      : bc.kcal + Math.max(-100, Math.min(100, p.proposal - bc.kcal));
     autoTargetBusy = true;
     const today = dstr(new Date());
     const ok = transact(['body'], () => {
-      bodyData = Object.assign({}, bodyData, { autoKcal: p.proposal, autoDate: today,
-        autoPrev: bc.kcal, autoGoal: p.goal, autoPace: p.pace, autoFloored: p.floored,
+      bodyData = Object.assign({}, bodyData, { autoKcal: next, autoDate: today,
+        autoPrev: bc.kcal, autoGoal: p.goal, autoPace: p.pace,
+        autoFloored: p.floored && next === p.proposal,
         adjKcal: 0, adjDate: today }); /* 自動補正の累積は0に戻して二重補正を防ぐ */
     });
     autoTargetBusy = false;
@@ -420,11 +447,12 @@ window.showRealTdeeBasis = function () {
   };
   const autoLine = () => {
     if (!bc) return;
-    if (bc.manual) lines.push('手入力で固定中なので自動更新はしません。身体データの目標カロリーを空欄にすると、信頼度が高の時に自動で更新されます。');
-    else if (r.ok && r.conf === '高') lines.push('目標は週1回、自動で更新します' +
+    if (bc.manual) lines.push('手入力で固定中なので自動更新はしません。身体データの目標カロリーを空欄にすると、信頼度が中以上で自動更新が始まります。');
+    else if (r.ok && r.conf === '高') lines.push('目標は週1回、100kcalの上限なしで自動更新します' +
       (bc.auto && bc.autoDate ? '。次回は' + fmtD(shiftDate(bc.autoDate, 7)) + '以降です。' : '。'));
-    else if (bc.auto) lines.push('自動更新はしません。今の目標' + nf(bc.kcal) + 'kcalを維持して、「高」に戻った日に更新します。');
-    else lines.push('自動更新はまだ始まっていません。信頼度が「高」になるまでは仮定の目標を使います。');
+    else if (r.ok && r.conf === '中') lines.push('信頼度が「中」の間は、目標を週1回見直します。1回で変えるのは最大100kcalまでです。');
+    else if (bc.auto) lines.push('自動更新はしません。今の目標' + nf(bc.kcal) + 'kcalを維持します。');
+    else lines.push('自動更新はまだ始まっていません。信頼度が「中」以上になると始まります。');
   };
   if (r.ok) {
     const wk = Math.round(r.slopeWeek * 10) / 10;
@@ -451,17 +479,29 @@ window.showRealTdeeBasis = function () {
         if (bc.autoFloored) {
           lines.push('目標は' + nf(bc.kcal) + 'kcalです（' + (bc.autoDate ? fmtD(bc.autoDate) + '更新、' : '') + prevTxt +
             '基礎代謝を下回らないよう、ここで止めています。' + nextTxt + '）');
+        } else if (bc.autoPrev && Math.abs(bc.kcal - bc.autoPrev) <= 100) {
+          lines.push('目標は' + nf(bc.kcal) + 'kcalです（' + (bc.autoDate ? fmtD(bc.autoDate) + '更新、' : '') +
+            '前回' + nf(bc.autoPrev) + 'kcalから' + nf(Math.abs(bc.kcal - bc.autoPrev)) + 'kcal' +
+            (bc.kcal >= bc.autoPrev ? '上げました' : '下げました') + '。' + nextTxt + '）');
         } else {
           const atUpdate = bc.kcal - adjOf;
           const how = adjOf === 0 ? '実TDEEそのままです'
             : '実TDEE約' + nf(atUpdate) + 'kcalから' + adjName + 'の' + nf(Math.abs(adjOf)) + 'kcalを' + (adjOf < 0 ? '引いた' : '足した') + 'ものです';
           lines.push('目標は' + nf(bc.kcal) + 'kcalです（' + (bc.autoDate ? fmtD(bc.autoDate) + 'の更新時の' : '') + how + '。' + prevTxt + nextTxt + '）');
         }
-        if (p && Math.abs(p.proposal - bc.kcal) >= 10) lines.push('今の実TDEEで出し直すと約' + nf(p.proposal) +
-          'kcalです（今の目標より' + nf(Math.abs(p.proposal - bc.kcal)) + 'kcal' + (p.proposal > bc.kcal ? '高い' : '低い') + '）。');
+        if (p && Math.abs(p.proposal - bc.kcal) >= 10) {
+          lines.push('今の実TDEEなら、目標は約' + nf(p.proposal) + 'kcalです。');
+          lines.push('今の目標' + nf(bc.kcal) + 'kcalとは' + nf(Math.abs(p.proposal - bc.kcal)) + 'kcal差があります。');
+          if (r.conf === '中') {
+            const capped = bc.kcal + Math.max(-100, Math.min(100, p.proposal - bc.kcal));
+            lines.push('次回の' + fmtD(shiftDate(bc.autoDate || dstr(new Date()), 7)) +
+              '以降に信頼度が中のままなら' + nf(Math.abs(capped - bc.kcal)) + 'kcalだけ寄せて、約' + nf(capped) + 'kcalにします。');
+            lines.push('信頼度が「高」に戻れば、100kcalの上限なしで自動更新します。');
+          }
+        }
       } else {
         lines.push('目標は' + nf(bc.kcal) + 'kcalです（仮定の計算です。仮定の維持は' + nf(bc.maint) + 'kcalで、実TDEEとの差は' +
-          (r.tdee - bc.maint >= 0 ? '+' : '−') + nf(Math.abs(r.tdee - bc.maint)) + 'kcalです。信頼度が高になると、実TDEE' +
+          (r.tdee - bc.maint >= 0 ? '+' : '−') + nf(Math.abs(r.tdee - bc.maint)) + 'kcalです。信頼度が中以上になると、実TDEE' +
           (adjOf === 0 ? 'そのまま' : (adjOf > 0 ? '＋' : '−') + adjName + nf(Math.abs(adjOf)) + 'kcal') + 'で自動で決まります）。');
       }
       /* 見込みは今の目標と今の実TDEEの差から出す（更新前の目標で計算しない。v501） */
@@ -758,7 +798,7 @@ function aiBody() {
     if (c) {
       lines.push('目標カロリーは' + nf(c.kcal) + 'kcal（P' + c.pG + 'g／F' + c.fG + 'g／C' + c.cG + 'g）。');
       if (c.manual) lines.push('目標カロリーは手入力で固定中です。空欄にすると、実TDEEの信頼度が高の時に自動で更新されます。');
-      else if (c.auto) lines.push('目標カロリーは実TDEEから自動で決まっています（' + (c.autoDate ? fmtD(c.autoDate) + '更新、' : '') + '週1回まで）。');
+      else if (c.auto) lines.push('目標カロリーは実TDEEから自動で決まっています（' + (c.autoDate ? fmtD(c.autoDate) + '更新、' : '') + '週1回まで。信頼度が中の間は最大100kcalまで寄せます）。');
       else if (c.adj) lines.push('体重の動きに合わせて、目標カロリーを' + (c.adj > 0 ? '+' : '') + c.adj + 'kcal補正中です。');
     }
     const rt = realTdeeCalc();
@@ -766,9 +806,11 @@ function aiBody() {
       const p = tdeeProposal(rt, c);
       lines.push('実TDEEは約' + nf(rt.tdee) + 'kcalです（信頼度' + rt.conf + '、' + fmtD(rt.start) + '〜' + fmtD(rt.end) + 'の記録から逆算' + (rt.from ? '、' + fmtD(rt.from) + 'から区切り直し済み' : '') + '）。' +
         (c && c.manual ? '目標は手入力で固定中です。'
-          : c && c.auto ? (autoTargetDue() && rt.conf !== '高' ? '信頼度が下がっているため、前回の目標を維持しています。' : '目標はこの実TDEEから自動で決まっています。')
-          : rt.conf === '高' ? '目標は実TDEEから自動で決まります。'
-          : '信頼度が高になると、目標は実TDEEから自動で決まります。'));
+          : c && c.auto ? (rt.conf === '低' ? '信頼度が低いため、前回の目標を維持しています。'
+              : rt.conf === '中' ? '信頼度が中の間は、週1回最大100kcalまで目標を寄せます。'
+              : '目標はこの実TDEEから自動で決まっています。')
+          : rt.conf === '低' ? '信頼度が中以上になると、目標は実TDEEから自動で決まります。'
+          : '目標は実TDEEから自動で決まります。'));
     } else {
       lines.push('実TDEEはまだ出せません（' + (rt.outOfRange ? '記録の確認が必要です' : rt.missing.join('・')) + '）。');
     }
@@ -931,7 +973,7 @@ function bodyPageHtml() {
     frow('目標体重', '<span class="set-unit"><input id="bdTarget" aria-label="目標体重（kg）" class="bd-input weight-input" type="text" readonly inputmode="none" value="' + f.target + '"><i>kg</i></span>') +
     frow('目標カロリー', '<span class="set-unit"><input id="bdKcal" aria-label="目標カロリー（kcal）" class="bd-input reps-input" type="text" readonly inputmode="none" placeholder="自動" value="' + f.kcal + '"><i>kcal</i></span>') +
     '<div class="bd-saverow"><button type="button" class="goal-btn" data-bd="save">設定を保存</button></div>' +
-    '<div class="ai-note">目標カロリーを空にすると自動になります。実TDEEの信頼度が高になると、その値から週1回まで目標を出し直します。手入力した間は固定され、自動更新も止まります。リコンプでは目標ペースによらず±0です。</div>';
+    '<div class="ai-note">目標カロリーを空にすると自動になります。実TDEEの信頼度が中以上になると週1回まで目標を見直し、中の間は最大100kcalまで寄せます。手入力した間は固定され、自動更新も止まります。リコンプでは目標ペースによらず±0です。</div>';
   /* 推奨 */
   h += '<div class="dt-sec">推奨</div>';
   if (c) {
@@ -1011,8 +1053,24 @@ async function onBodyClick(e) {
     if (bodyData.autoKcal > 0) { nb.autoKcal = bodyData.autoKcal; if (bodyData.autoDate) nb.autoDate = bodyData.autoDate;
       if (bodyData.autoPrev) nb.autoPrev = bodyData.autoPrev; if (bodyData.autoGoal) nb.autoGoal = bodyData.autoGoal;
       if (bodyData.autoPace) nb.autoPace = bodyData.autoPace; if (bodyData.autoFloored) nb.autoFloored = true; }
+    const settingChanged = nb.goal !== (BODY_GOALS[bodyData.goal] ? bodyData.goal : 'recomp') || nb.pace !== paceOf(bodyData);
     const ok = transact(['body'], () => { bodyData = nb; });
-    if (ok) { bodyState.form = { height: nb.heightCm || '', age: nb.age || '', sex: nb.sex || '', goal: nb.goal, pace: nb.pace, life: nb.life, target: nb.targetKg || '', kcal: nb.kcalManual || '' }; leaveBodyPage(); alert('設定を保存しました。'); } /* v458：保存できたら閉じてトップへ戻る（✕と同じ戻り方） */
+    if (ok) {
+      bodyState.form = { height: nb.heightCm || '', age: nb.age || '', sex: nb.sex || '', goal: nb.goal, pace: nb.pace, life: nb.life, target: nb.targetKg || '', kcal: nb.kcalManual || '' };
+      let msg = '設定を保存しました。';
+      if (settingChanged && bodyData.autoKcal > 0 && !(bodyData.kcalManual > 0)) {
+        const rt = realTdeeCalc();
+        if (rt.ok && rt.conf === '高') msg += '目標は自動更新します。';
+        else {
+          const shifted = applyGoalPaceDiff();
+          if (shifted) msg += '目標は' + nf(shifted.from) + 'kcalから' + nf(shifted.to) + 'kcalへ変えました。' +
+            '実TDEEの見直しは元の更新日に行います。';
+        }
+      } else if (settingChanged && bodyData.kcalManual > 0) {
+        msg += '手入力の目標を優先します。';
+      }
+      leaveBodyPage(); alert(msg);
+    } /* v458：保存できたら閉じてトップへ戻る（✕と同じ戻り方） */
     return;
   }
 }
