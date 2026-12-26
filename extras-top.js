@@ -22,7 +22,7 @@ function topNutritionHtml(d) {
     : '目標' + mlFmt(bc.kcal) + 'kcalちょうど';
   const propHtml = !bc ? ''
     : bc.manual ? '<span class="rt-prop">手入力で固定中</span>'
-    : bc.auto && autoTargetDue() && r.ok && r.conf === '低' ? '<span class="rt-prop">目標は維持中</span>'
+    : bc.auto && autoTargetDue() && r.ok && !r.autoEligible ? '<span class="rt-prop">目標は維持中</span>'
     : bc.auto && bc.autoDate ? '<span class="rt-prop">' + fmtD(bc.autoDate) + '更新' +
       (bc.autoPrev ? ' ' + (bc.kcal - bc.autoPrev >= 0 ? '+' : '−') + Math.abs(bc.kcal - bc.autoPrev) : '') + '</span>' /* 幅実測：前回は根拠側だけ（v470） */
     : '';
@@ -30,8 +30,7 @@ function topNutritionHtml(d) {
     ? '<div class="rt-num"><span class="rt-approx">約</span> <b>' + nf(r.tdee) + '</b> <span>kcal</span></div>'
     : '<div class="rt-num rt-none">まだ出せません</div>';
   const sub = r.ok
-    ? '<div class="rt-sub rt-subrow tc-sub"><span>信頼度 ' + r.conf + (r.conf === '低' ? '（参考値）' : '') +
-      '・食事' + r.mealN + '日／体重' + r.weightN + '件</span>' + propHtml + '</div>'
+    ? '<div class="rt-sub rt-subrow tc-sub"><span>食事' + r.mealN + '日／体重' + r.weightN + '件</span>' + propHtml + '</div>'
     : '<div class="rt-sub tc-sub">' + (r.outOfRange ? '記録の確認が必要です' : r.missing.join('・')) + '</div>';
   /* 案内は必要な時だけ（v384）：途切れ・古さがある時は区切り直しの場所を教え、
      区切り直し済みでまだ出せない時はその理由を出す */

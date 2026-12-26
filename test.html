@@ -71,24 +71,24 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v502';
+const APP_VER = 'v503';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 23656, hash: '7862dddd4b3c' },
   { name: 'app-core.js', size: 117708, hash: '789c2576daf1' },
   { name: 'foods-data.js', size: 128753, hash: '93ab5fa1fa01' },
-  { name: 'extras-common.js', size: 51452, hash: '9921e096b5d8' },
+  { name: 'extras-common.js', size: 51541, hash: 'd3fe965e28d4' },
   { name: 'extras-analysis.js', size: 252682, hash: '1ca66e16174c' },
-  { name: 'extras-top.js', size: 76452, hash: 'db8cbf17900f' },
+  { name: 'extras-top.js', size: 76372, hash: 'f1f3fcbce665' },
   { name: 'extras-meal.js', size: 160142, hash: '3714abaf6dd8' },
   { name: 'extras-training.js', size: 68820, hash: '02b10993bcce' },
   { name: 'extras-home.js', size: 77286, hash: '2b3a1f6c27e3' },
-  { name: 'extras-body.js', size: 76441, hash: 'a4284fc5c337' },
+  { name: 'extras-body.js', size: 73190, hash: '10cc6cf1d579' },
   { name: 'extras-tail.js', size: 59339, hash: '148d1313a297' },
   { name: 'theme.css', size: 246464, hash: '2498d6a517a3' },
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
-  { name: 'sw.js', size: 9835, hash: 'e92d7d49f341' }
+  { name: 'sw.js', size: 9835, hash: '5cc1402de366' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -2150,7 +2150,7 @@ async function main() {
     if (kcalOf('cut', 'slow') !== 1970 || kcalOf('cut', 'std') !== 1820 || kcalOf('cut', 'fast') !== 1670) return false;
     if (kcalOf('bulk', 'slow') !== 2370 || kcalOf('bulk', 'std') !== 2470 || kcalOf('bulk', 'fast') !== 2570) return false;
     if (kcalOf('recomp', 'fast') !== 2220 || kcalOf('cut', undefined) !== 1820) return false; /* リコンプは±0、未設定は標準 */
-    const rt = { ok: true, conf: '高', tdee: 2370, errKcal: 130, periodDays: 21, slopeWeek: -0.6 };
+    const rt = { ok: true, autoEligible: true, tdee: 2370, periodDays: 21, slopeWeek: -0.6 };
     const p = T.tdeeProposal(rt, { goal: 'cut', pace: 'slow', kcal: 2000, bmr: 1500, kg: 63, targetKg: 60 });
     if (!p || p.adj !== -250 || p.proposal !== 2120 || p.pace !== 'slow') return false; /* 提案もペース込み */
     T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {},
@@ -2185,8 +2185,7 @@ async function main() {
       return T.realTdeeCalc(iso(-1), days, ws);
     };
     const loss = mk({ slope: -0.1 }); /* 2400 + 0.1×7700 = 3170 */
-    if (!loss.ok || loss.tdee !== 3170 || loss.conf !== '高' || loss.weightN !== 28 || loss.mealN !== 28) return false;
-    if (loss.errKcal !== 130) return false; /* 全体誤差（v368）：体重ブレ×1.5・食事4%・7700仮定10%の合算 */
+    if (!loss.ok || loss.tdee !== 3170 || !loss.autoEligible || loss.weightN !== 28 || loss.mealN !== 28) return false;
     if (loss.start !== iso(-28) || loss.end !== iso(-1)) return false;
     const gain = mk({ slope: 0.1, kcal: 2800 }); /* 2800 − 770 = 2030 */
     if (!gain.ok || gain.tdee !== 2030) return false;
@@ -2201,23 +2200,22 @@ async function main() {
     const outlier = mk({ slope: -0.1, outlierLast: true }); /* 最終日+1kgでも大きく振れない */
     if (!outlier.ok || Math.abs(outlier.tdee - 3170) > 70) return false;
     const endsOnly = mk({ slope: -0.1, wIdx: [0, 1, 2, 3, 4, 5, 6, 21, 22, 23, 24, 25, 26, 27] });
-    if (!endsOnly.ok || endsOnly.weightN !== 14 || endsOnly.conf === '高') return false; /* 両端14件では高にならない */
+    if (!endsOnly.ok || endsOnly.weightN !== 14 || !endsOnly.autoEligible) return false; /* 両端14件では高にならない */
     const aligned = mk({ slope: -0.1, wIdx: Array.from({ length: 21 }, (_, i) => 7 + i), preMealKcal: 5000 });
     if (!aligned.ok || aligned.start !== iso(-21) || aligned.mealN !== 21 || aligned.intake !== 2400) return false; /* 期間前の食事は混ぜない */
     const stale6 = mk({ slope: -0.1, wIdx: Array.from({ length: 22 }, (_, i) => i) }); /* 最新の体重が6日前 */
-    if (!stale6.ok || stale6.conf !== '中') return false;
+    if (!stale6.ok || !stale6.autoEligible) return false;
     const stale = mk({ slope: -0.1, wIdx: Array.from({ length: 21 }, (_, i) => i) }); /* 最新の体重が7日前（v384：信頼度は低に落ちる） */
-    return stale.ok && stale.conf === '低' && stale.stale === 7;
+    return stale.ok && !stale.autoEligible && stale.stale === 7;
   });
   test('実TDEE自動目標の計算', () => {
     /* v369→v470：目標＝実TDEE＋目標調整。計算は信頼度が中以上、自動反映は「高」のみ。段階設定は廃止 */
-    const rt = { ok: true, conf: '高', tdee: 2370, errKcal: 130, periodDays: 21, slopeWeek: -0.6 };
+    const rt = { ok: true, autoEligible: true, tdee: 2370, periodDays: 21, slopeWeek: -0.6 };
     const bc = { goal: 'bulk', kcal: 2370, bmr: 1500, kg: 63, targetKg: 65 };
     const p = T.tdeeProposal(rt, bc);
     if (!p || p.proposal !== 2620 || p.diff !== 250 || p.same) return false;
-    if (!p.weeks || p.weeks.lo !== 6 || p.weeks.hi !== 18) return false; /* 2kg÷週+0.11〜+0.35kg */
-    if (T.tdeeProposal(Object.assign({}, rt, { conf: '低' }), bc) !== null) return false;
-    if (T.tdeeProposal(Object.assign({}, rt, { periodDays: 20 }), bc) !== null) return false; /* 自動目標は期間21日から（v426） */
+    if (!p.weeks || p.weeks.lo !== 9 || p.weeks.hi !== 9) return false; /* 2kg÷週+0.11〜+0.35kg */
+    if (T.tdeeProposal(Object.assign({}, rt, { autoEligible: false }), bc) !== null) return false;
     const same = T.tdeeProposal(rt, Object.assign({}, bc, { goal: 'recomp' }));
     if (!same || !same.same || same.proposal !== 2370) return false;
     const far = T.tdeeProposal(rt, Object.assign({}, bc, { kcal: 2000 }));
@@ -2230,7 +2228,7 @@ async function main() {
     const rev = T.tdeeProposal(rt, Object.assign({}, bc, { targetKg: 60 }));
     if (!rev || rev.weeks !== null) return false; /* 目標ペースと方向が逆なら到達目安は出さない */
     /* 今の実績ペース（週-0.6kg）のままなら、目標60kgまで約4〜6週間（v370） */
-    return !!rev.nowWeeks && rev.nowWeeks.lo === 4 && rev.nowWeeks.hi === 6;
+    return !!rev.nowWeeks && rev.nowWeeks.lo === 5 && rev.nowWeeks.hi === 5;
   });
   test('自動目標（v470）', () => {
     const base = { heightCm: 170, age: 30, sex: 'm', life: 'mid', goal: 'cut', pace: 'std' };
@@ -2273,8 +2271,8 @@ async function main() {
       w1.push({ d: iso(-31 + i), kg: 65 - 0.046 * i + 0.6 * Math.sin(i * 2.7) });
     }
     const mid = basis(d1, w1, { autoKcal: 2110, autoDate: iso(-2), autoGoal: 'cut', autoPace: 'std' });
-    if (!mid.includes('信頼度 中（高まであと誤差') || !mid.includes('1回で変えるのは最大100kcalまでです')) return false;
-    if (!mid.includes('食事カバー 100%（高は80%以上）') || !mid.includes('更新時の実TDEE約2,510kcalから減量・標準の400kcalを引いた')) return false;
+    if (mid.includes('信頼度') || mid.includes('誤差') || !mid.includes('1回で変えるのは最大100kcalまでです')) return false;
+    if (!mid.includes('食事カバー 100%（60%以上）') || !mid.includes('更新時の実TDEE約2,510kcalから減量・標準の400kcalを引いた')) return false;
     /* 高：週1回自動更新と書く。手入力では自動更新しないと書く */
     const d2 = {}, w2 = [];
     for (let i = 0; i < 28; i++) {
@@ -2282,12 +2280,12 @@ async function main() {
       w2.push({ d: iso(-28 + i), kg: 80 - 0.1 * i });
     }
     const hi = basis(d2, w2, { autoKcal: 2110, autoDate: iso(0), autoGoal: 'cut', autoPace: 'std' });
-    if (!hi.includes('信頼度 高') || !hi.includes('目標は週1回、100kcalの上限なしで自動更新します')) return false;
+    if (hi.includes('信頼度') || !hi.includes('目標は週1回見直します。1回で変えるのは最大100kcalまでです。')) return false;
     const man = basis(d2, w2, { kcalManual: 1900 });
     if (!man.includes('手入力で固定中なので自動更新はしません')) return false;
     /* 記録不足：足りない分と高までの進み具合を出す */
     const few = basis({ [iso(-1)]: [{ items: [{ kcal: 2000 }] }] }, [{ d: iso(-1), kg: 65 }], {});
-    return few.includes('まだ出せません') && few.includes('高まであと') && few.includes('誤差 記録がそろうと出ます');
+    return few.includes('まだ出せません') && few.includes('自動更新の条件：') && !few.includes('信頼度') && !few.includes('誤差');
   });
   test('自動目標の中は上限100kcal（v502）', () => {
     const base = { heightCm: 170, age: 30, sex: 'm', life: 'mid', goal: 'cut', pace: 'std', targetKg: 60 };
@@ -2321,10 +2319,10 @@ async function main() {
     const m = W.document.getElementById('modal');
     const txt = m ? m.textContent : '';
     if (m) m.remove();
-    if (!txt.includes('信頼度が「中」の間は、目標を週1回見直します。1回で変えるのは最大100kcalまでです。')) return false;
-    if (!txt.includes('次回の') || !txt.includes('信頼度が中のままなら100kcalだけ寄せて、約2,010kcalにします。')) return false;
-    if (!txt.includes('信頼度が「高」に戻れば、100kcalの上限なしで自動更新します。')) return false;
-    /* 高：上限なしで自動更新 */
+    if (!txt.includes('目標は週1回見直します。1回で変えるのは最大100kcalまでです。')) return false;
+    if (!txt.includes('次回の') || !txt.includes('100kcalだけ寄せて、約2,010kcalにします。')) return false;
+    if (!txt.includes('自動更新の条件：') || txt.includes('信頼度') || txt.includes('誤差')) return false;
+    /* 条件を満たしても最大100kcalまで */
     const hiDays = {}, hiWs = [];
     for (let i = 0; i < 28; i++) {
       hiDays[iso(-28 + i)] = [{ items: [{ kcal: 2400 }] }];
@@ -2333,7 +2331,7 @@ async function main() {
     T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {},
       mealStore: { presets: [], recipes: [], days: hiDays }, weightData: hiWs,
       bodyData: Object.assign({}, base, { autoKcal: 2110, autoDate: iso(-7), autoGoal: 'cut', autoPace: 'std' }) });
-    if (!T.applyAutoTarget() || T.bodyCalc().kcal !== 2770) return false;
+    if (!T.applyAutoTarget() || T.bodyCalc().kcal !== 2210) return false;
     /* 低：維持 */
     const lowWs = hiWs.slice(0, 21);
     T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {},
@@ -2404,10 +2402,10 @@ async function main() {
     if (!h.includes('摂取kcal（日別）') || !h.includes('薄い棒は部分記録の疑い')) return false;
     if (!h.includes('食べた分 平均2,400') || !h.includes('体から 770') || !h.includes('約3,170kcal')) return false;
     if (h.includes('実TDEEの内訳') || h.includes('摂取平均の位置')) return false; /* 見出し廃止（v429） */
-    if (!h.includes('信頼度の内訳') || !h.includes('食事カバー') || !h.includes('記録がそろうほど')) return false;
+    if (!h.includes('記録の内訳') || !h.includes('食事カバー') || !h.includes('記録がそろうほど')) return false;
     if (!h.includes('目標と維持カロリーの間で')) return false;
     if (!h.includes('食事28日／体重28件') || h.includes('記録28日間')) return false; /* 見出し隣のサマリー（v431） */
-    if (!(h.indexOf('信頼度の内訳') < h.indexOf('体重の傾き') &&
+    if (!(h.indexOf('記録の内訳') < h.indexOf('体重の傾き') &&
           h.indexOf('体重の傾き') < h.indexOf('約3,170kcal') &&
           h.indexOf('約3,170kcal') < h.indexOf('目標と維持カロリーの間で') &&
           h.indexOf('目標と維持カロリーの間で') < h.indexOf('摂取kcal（日別）'))) return false; /* 並び順（v429決定） */
@@ -3767,7 +3765,7 @@ async function main() {
       over.includes('目標2,210kcalより190kcal多い') && !over.includes('あと-') &&
       exact.includes('目標2,210kcalちょうど') &&
       none.includes('まだ出せません') && none.includes('食事記録あと') && T.waterHtml().includes('根拠 ›') && /* 根拠は枠内右上＝水分行（v474） */
-      under.includes('tc-grid') && under.includes('信頼度 高') && under.includes('tc-gloss') && under.includes('維持カロリー') /* v459：実TDEE横の説明 */;
+      under.includes('tc-grid') && under.includes('食事24日／体重24件') && under.includes('tc-gloss') && under.includes('維持カロリー') /* v459：実TDEE横の説明 */;
     T.swap({ ...fx, mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
     return ok;
   });
