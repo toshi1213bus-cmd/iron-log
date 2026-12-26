@@ -42,7 +42,7 @@ function topNutritionHtml(d) {
   } else if (!r.ok && r.from) {
     note = '<div class="rt-note">' + fmtD(r.from) + 'から区切り直し済みです。記録がそろうとここに出ます。</div>';
   } else if (!r.ok) {
-    note = '<div class="rt-note">あなたの記録から出すため、昨日までの42日の記録がそろうと、ここに内訳が出ます。</div>';
+    note = '<div class="rt-note">あなたの記録から出すため、記録がそろうと、ここに内訳が出ます。</div>';
   }
   /* 根拠は出せない時も常に出す（v384）：区切り直し・取り消しの導線を根拠の中に置くため */
   return '<div class="tc-grid"><div class="tc-lb">合計</div>' +

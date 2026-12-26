@@ -696,23 +696,29 @@ function graphPageHtml() {
   } else {
     const body = r.rawTdee - r.intake; /* 正＝体から出た分、負＝体に付いた分（逆算の内訳。v505） */
     const adj = r.tdee - r.rawTdee; /* 寄せ＋前回混ぜの調整分 */
-    const seg = (pct, cls, label) => '<div class="gd-seg ' + cls + '" style="width:' + f1(pct) + '%">' + label + '</div>';
+    /* 区画の中に文字は入れない（v506）：狭い区画で文字が切れるため、内訳はバーの下に1行の式で出す。
+       金の区画に対応する部分だけ金文字（.gd-total b）。調整を分けて出さない時は、
+       体から／体へを合計との差分で出して、式の合計が合うようにする */
+    const seg = (pct, cls) => '<div class="gd-seg ' + cls + '" style="width:' + f1(pct) + '%"></div>';
     if (body >= 10 && adj >= 10) {
-      secBreak += '<div class="gd-bar gd-bar-cal">' + seg(r.intake / r.tdee * 100, 'gd-seg-w', '食べた分 平均' + nf(r.intake)) +
-        seg(body / r.tdee * 100, 'gd-seg-g', '体から ' + nf(body)) +
-        seg(adj / r.tdee * 100, 'gd-seg-w', '調整 +' + nf(adj)) + '</div>' +
-        '<div class="gd-total"><b>約' + nf(r.tdee) + 'kcal</b></div>';
+      secBreak += '<div class="gd-bar gd-bar-cal">' + seg(r.intake / r.tdee * 100, 'gd-seg-w') +
+        seg(body / r.tdee * 100, 'gd-seg-g') +
+        seg(adj / r.tdee * 100, 'gd-seg-w') + '</div>' +
+        '<div class="gd-total">食べた分 平均' + nf(r.intake) + ' ＋ <b>体から' + nf(body) + '</b> ＋ 調整+' + nf(adj) +
+        ' ＝ <b>約' + nf(r.tdee) + 'kcal</b></div>';
     } else if (body >= 10) {
-      secBreak += '<div class="gd-bar gd-bar-cal">' + seg(r.intake / r.tdee * 100, 'gd-seg-w', '食べた分 平均' + nf(r.intake)) +
-        seg((r.tdee - r.intake) / r.tdee * 100, 'gd-seg-g', '体から ' + nf(body)) + '</div>' +
-        '<div class="gd-total"><b>約' + nf(r.tdee) + 'kcal</b></div>';
+      secBreak += '<div class="gd-bar gd-bar-cal">' + seg(r.intake / r.tdee * 100, 'gd-seg-w') +
+        seg((r.tdee - r.intake) / r.tdee * 100, 'gd-seg-g') + '</div>' +
+        '<div class="gd-total">食べた分 平均' + nf(r.intake) + ' ＋ <b>体から' + nf(r.tdee - r.intake) + '</b>' +
+        ' ＝ <b>約' + nf(r.tdee) + 'kcal</b></div>';
     } else if (body <= -10) {
-      secBreak += '<div class="gd-bar gd-bar-cal">' + seg(r.tdee / r.intake * 100, 'gd-seg-g', '実TDEE 約' + nf(r.tdee)) +
-        seg(-body / r.intake * 100, 'gd-seg-w', '体へ ' + nf(-body)) + '</div>' +
-        '<div class="gd-total"><b>約' + nf(r.tdee) + 'kcal</b></div>';
+      secBreak += '<div class="gd-bar gd-bar-cal">' + seg(r.tdee / r.intake * 100, 'gd-seg-g') +
+        seg((r.intake - r.tdee) / r.intake * 100, 'gd-seg-w') + '</div>' +
+        '<div class="gd-total"><b>実TDEE 約' + nf(r.tdee) + '</b> ＋ 体へ' + nf(r.intake - r.tdee) +
+        ' ＝ 食べた分 平均' + nf(r.intake) + 'kcal</div>';
     } else {
-      secBreak += '<div class="gd-bar gd-bar-cal">' + seg(100, 'gd-seg-g', '実TDEE 約' + nf(r.tdee)) + '</div>' +
-        '<div class="gd-total"><b>約' + nf(r.tdee) + 'kcal</b></div>';
+      secBreak += '<div class="gd-bar gd-bar-cal">' + seg(100, 'gd-seg-g') + '</div>' +
+        '<div class="gd-total"><b>実TDEE 約' + nf(r.tdee) + 'kcal</b></div>';
     }
   }
 

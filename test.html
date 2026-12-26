@@ -71,24 +71,24 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v505';
+const APP_VER = 'v506';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 23656, hash: '7862dddd4b3c' },
   { name: 'app-core.js', size: 117708, hash: '789c2576daf1' },
   { name: 'foods-data.js', size: 128753, hash: '93ab5fa1fa01' },
-  { name: 'extras-common.js', size: 51985, hash: 'f57b363638c8' },
+  { name: 'extras-common.js', size: 51997, hash: 'cf7466235810' },
   { name: 'extras-analysis.js', size: 252682, hash: '1ca66e16174c' },
-  { name: 'extras-top.js', size: 76372, hash: 'f1f3fcbce665' },
+  { name: 'extras-top.js', size: 76349, hash: 'cc57cd00172f' },
   { name: 'extras-meal.js', size: 160142, hash: '3714abaf6dd8' },
   { name: 'extras-training.js', size: 68820, hash: '02b10993bcce' },
   { name: 'extras-home.js', size: 77286, hash: '2b3a1f6c27e3' },
-  { name: 'extras-body.js', size: 81237, hash: '9eb9987728be' },
+  { name: 'extras-body.js', size: 81696, hash: '1f2cfea7844c' },
   { name: 'extras-tail.js', size: 59339, hash: '148d1313a297' },
   { name: 'theme.css', size: 246464, hash: '2498d6a517a3' },
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
-  { name: 'sw.js', size: 9835, hash: '1080f18609f2' }
+  { name: 'sw.js', size: 9835, hash: 'fc84640d4f47' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -2468,7 +2468,8 @@ async function main() {
     const h = T.graphPageHtml();
     if (!h.includes('体重の傾き') || !h.includes('傾き 週−0.7kg')) return false;
     if (!h.includes('摂取kcal（日別）') || !h.includes('薄い棒は部分記録の疑い')) return false;
-    if (!h.includes('食べた分 平均2,400') || !h.includes('体から 770') || !h.includes('約3,100kcal')) return false; /* v505：寄せ＋前回混ぜで3,170→3,100 */
+    if (!h.includes('食べた分 平均2,400 ＋ <b>体から700</b> ＝ <b>約3,100kcal</b>')) return false; /* v506：内訳はバーの下に1行の式。調整を分けない時は体からを差分で出し合計を合わせる */
+    if (/<div class="gd-seg [^"]*"[^>]*>[^<]/.test(h)) return false; /* v506：区画の中に文字を入れない */
     if (h.includes('実TDEEの内訳') || h.includes('摂取平均の位置')) return false; /* 見出し廃止（v429） */
     if (!h.includes('記録の内訳') || !h.includes('食事カバー') || !h.includes('記録がそろうほど')) return false;
     if (!h.includes('目標と維持カロリーの間で')) return false;
@@ -2483,7 +2484,7 @@ async function main() {
     T.swap({ mealStore: { presets: [], recipes: [], days: d2 }, weightData: w2,
       bodyData: { heightCm: 170, age: 35, sex: 'm', goal: 'bulk', life: 'mid', kcalManual: 3000, targetKg: 75 } });
     const h2 = T.graphPageHtml();
-    if (!h2.includes('実TDEE 約2,600') || !h2.includes('体へ 380') || !h2.includes('約2,600kcal')) return false; /* v505：前回混ぜで2,620→2,600 */
+    if (!h2.includes('<b>実TDEE 約2,600</b> ＋ 体へ400 ＝ 食べた分 平均3,000kcal')) return false; /* v506：増量側も1行の式で合計を合わせる */
     /* 未判定：点と棒は出て、内訳は不足分の案内 */
     const d3 = {}, w3 = [];
     for (let i = 0; i < 5; i++) { w3.push({ d: iso(-5 + i), kg: 70 }); d3[iso(-5 + i)] = [{ items: [{ kcal: 2000 }] }]; }
