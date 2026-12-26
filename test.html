@@ -71,7 +71,7 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v506';
+const APP_VER = 'v507';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 23656, hash: '7862dddd4b3c' },
   { name: 'app-core.js', size: 117708, hash: '789c2576daf1' },
@@ -82,13 +82,13 @@ const EXPECTED_FILES = [
   { name: 'extras-meal.js', size: 160142, hash: '3714abaf6dd8' },
   { name: 'extras-training.js', size: 68820, hash: '02b10993bcce' },
   { name: 'extras-home.js', size: 77286, hash: '2b3a1f6c27e3' },
-  { name: 'extras-body.js', size: 81696, hash: '1f2cfea7844c' },
+  { name: 'extras-body.js', size: 83713, hash: '1007d2b44551' },
   { name: 'extras-tail.js', size: 59339, hash: '148d1313a297' },
-  { name: 'theme.css', size: 246464, hash: '2498d6a517a3' },
+  { name: 'theme.css', size: 246598, hash: 'c0361544352c' },
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
-  { name: 'sw.js', size: 9835, hash: 'fc84640d4f47' }
+  { name: 'sw.js', size: 9835, hash: 'dd0842395445' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -2252,8 +2252,9 @@ async function main() {
     if ('autoKcal' in T.sanitizeBody({ autoKcal: 100 })) return false; /* 範囲外は落とす。無い旧データは未開始のまま */
     return true;
   });
-  test('実TDEE根拠の説明（v501・v504・v505）', () => {
+  test('実TDEE根拠の説明（v501・v504・v505・v507）', () => {
     const base = { heightCm: 170, age: 30, sex: 'm', life: 'mid', goal: 'cut', pace: 'std', targetKg: 60 };
+    let lastHtml = '';
     const basis = (days, ws, bd) => {
       T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {},
         mealStore: { presets: [], recipes: [], days: days }, weightData: ws,
@@ -2261,6 +2262,7 @@ async function main() {
       W.showRealTdeeBasis();
       const m = W.document.getElementById('modal');
       const txt = m ? m.textContent : '';
+      lastHtml = m ? m.innerHTML : '';
       if (m) m.remove();
       return txt;
     };
@@ -2276,7 +2278,16 @@ async function main() {
     if (!mid.includes('1 記録からの逆算') || !mid.includes('食事平均 約1,970kcal/日')) return false;
     if (!mid.includes('＋ 体重が減った分 約380kcal/日') || !mid.includes('＝ 記録からの逆算 約2,350kcal/日')) return false;
     if (!mid.includes('食事平均と体重の流れは、直近の記録を重視します')) return false;
-    if (!mid.includes('1の逆算 約2,350kcal/日 ＝ 実TDEE 約2,350kcal/日')) return false; /* そろってる時は2・3段落を出さない */
+    if (!mid.includes('1の逆算 約2,350kcal/日 ＝ 実TDEE 約2,350kcal/日')) return false;
+    /* v507：修正が無くても2・3段落を出し、実TDEE計算の見出しと空白を置く。順番も守る */
+    if (!mid.includes('2 記録が薄い分を寄せる') || !mid.includes('食事31/31日・体重31件で記録がそろっているため、寄せる分は0kcalです')) return false;
+    if (!mid.includes('3 前回と混ぜる') || !mid.includes('実TDEE計算')) return false;
+    if (!(mid.indexOf('1 記録からの逆算') < mid.indexOf('2 記録が薄い分を寄せる') &&
+      mid.indexOf('2 記録が薄い分を寄せる') < mid.indexOf('3 前回と混ぜる') &&
+      mid.indexOf('3 前回と混ぜる') < mid.indexOf('実TDEE計算') &&
+      mid.indexOf('実TDEE計算') < mid.indexOf('1の逆算 約2,350kcal/日') &&
+      mid.indexOf('1の逆算 約2,350kcal/日') < mid.indexOf('目標は週1回見直します'))) return false;
+    if (!lastHtml.includes('rt-basis-gap')) return false; /* 式と目標の説明の間の空白 */
     if (!mid.includes('31件全体の流れで見ると週に約0.3kg減るペースです')) return false;
     if (!mid.includes('体重が減った分は、週0.3kg × 7,700kcal ÷ 7日 ≒ 330kcal/日です（380kcalは、小数点以下まで使って計算しています）')) return false;
     /* 高：週1回自動更新と書く。手入力では自動更新しないと書く */
@@ -2306,6 +2317,30 @@ async function main() {
     if (!small.includes('31件全体の流れで見ると、週0.1kg未満の変化です')) return false;
     if (!small.includes('体重1kgの変化を7,700kcalの目安として、1日分に換算しています')) return false;
     if (small.includes('約0.0kg') || small.includes('× 7,700kcal')) return false;
+    /* v507：維持カロリー推定が出せない時は、その理由を2段落に書く */
+    const noMaint = basis(d1, w1, { heightCm: 0, age: 0, sex: '' });
+    if (!noMaint.includes('2 記録が薄い分を寄せる') ||
+      !noMaint.includes('維持カロリー推定が出せないため、今回は寄せていません（0kcal）')) return false;
+    /* v507：7日前が出せない時は3段落に理由を書き、小さい寄せ分は約表示で式の合計を合わせる */
+    const dShort = {}, wShort = [];
+    for (let i = 0; i < 14; i++) {
+      dShort[iso(-14 + i)] = [{ items: [{ kcal: 2330 }] }];
+      wShort.push({ d: iso(-14 + i), kg: 80 });
+    }
+    const short = basis(dShort, wShort, {});
+    if (!short.includes('今回は寄せる分が約+10kcalです（食事14/14日、体重14件）')) return false;
+    if (!short.includes('3 前回と混ぜる') ||
+      !short.includes('今回は7日前の実TDEEが出せないため、混ぜる分は0kcalです')) return false;
+    if (!short.includes('1の逆算 約2,330kcal/日 ＋2の+10kcal ＝ 実TDEE 約2,340kcal/日')) return false;
+    /* v507：前回と混ぜる分がある時は詳しい説明と式の3の分を出す */
+    const dPrev = {}, wPrev = [];
+    for (let i = 0; i < 35; i++) {
+      dPrev[iso(-35 + i)] = [{ items: [{ kcal: i < 28 ? 2000 : 3000 }] }];
+      wPrev.push({ d: iso(-35 + i), kg: 80 });
+    }
+    const prev = basis(dPrev, wPrev, {});
+    if (!prev.includes('3 前回と混ぜる') || !prev.includes('4分の1だけ混ぜます') ||
+      !prev.includes('実TDEE計算') || !prev.includes('＋3の')) return false;
     /* 記録不足：足りない分と高までの進み具合を出す */
     const few = basis({ [iso(-1)]: [{ items: [{ kcal: 2000 }] }] }, [{ d: iso(-1), kg: 65 }], {});
     return few.includes('まだ出せません') && few.includes('自動更新の条件：') && !few.includes('信頼度') && !few.includes('誤差');
@@ -2454,6 +2489,7 @@ async function main() {
     return txt.includes('2 記録が薄い分を寄せる') && txt.includes('不足記録％の半分') &&
       txt.includes('維持カロリー推定は、身体データページに入力してある') &&
       txt.includes('寄せるのは足りない分の半分までにしています') &&
+      txt.includes('3 前回と混ぜる') && txt.includes('実TDEE計算') &&
       txt.includes('1の逆算 約2,050kcal/日 ＋2の');
   });
   test('グラフ詳細ページ（v427）', () => {

@@ -492,18 +492,22 @@ window.showRealTdeeBasis = function () {
     condLines();
   };
   if (r.ok) {
-    /* 根拠は1逆算／2記録が薄い分を寄せる／3前回と混ぜるの3段落＋合計（v505決定の見本）。
-       影響が10kcal未満の段落は出さない。最終値の行は常に出す */
+    /* 根拠は1逆算／2記録が薄い分を寄せる／3前回と混ぜるの3段落＋実TDEE計算（v505決定の見本）。
+       2・3は修正が無い時も段落を出し、理由を短く書く（v507。番号が飛ぶと欠けたように見えるため）。
+       詳しい説明は影響が10kcal以上の時だけ。表示額は10kcal単位に丸め、合計が検算できる形を守る */
     const wk = Math.round(r.slopeWeek * 10) / 10;
     const r10 = v => Math.round(v / 10) * 10;
     const sgn = v => (v >= 0 ? '+' : '−') + nf(Math.abs(v));
     const dfmt = v => (v >= 0 ? nf(v) : '−' + nf(Math.abs(v)));
+    const amt = v => v === 0 ? '約0kcal' : '約' + sgn(v) + 'kcal';
     const intakeD = r10(r.intakeExact), rawD = r.rawTdee;
     const bodyD = rawD - intakeD; /* 正＝体重が減った分、負＝体重へ回った分 */
-    const showPrior = !!(r.maint && Math.abs(r.priorDelta) >= 10);
-    const priorD = showPrior ? r10(r.priorDelta) : 0;
-    const showPrev = !!(r.prevTdee !== null && Math.abs(r.prevDelta) >= 10);
-    const prevD = r.tdee - rawD - priorD; /* 合計が検算できるよう残りで出す */
+    const fullPrior = !!(r.maint && Math.abs(r.priorDelta) >= 10);
+    const priorD = r10(r.priorDelta); /* 維持カロリー推定が出せない時は priorDelta が0 */
+    const fullPrev = !!(r.prevTdee !== null && Math.abs(r.prevDelta) >= 10);
+    /* 前回と混ぜた時は合計が検算できるよう残りで出す。混ぜていない時は0で、
+       逆算（10kcal単位）＋2の表示額が実TDEEと一致する */
+    const prevD = r.prevTdee !== null ? r.tdee - rawD - priorD : 0;
     lines.push(fmtD(r.start) + '〜' + fmtD(r.end) + 'の' + r.periodDays + '日間から出しています。食事' + r.mealN + '日、体重' + r.weightN + '件です。');
     lines.push({ h: '1 記録からの逆算' });
     lines.push('食事平均 約' + nf(intakeD) + 'kcal/日');
@@ -522,9 +526,9 @@ window.showRealTdeeBasis = function () {
         '件全体の流れで見ると、週0.1kg未満の変化です。');
       lines.push('体重1kgの変化を7,700kcalの目安として、1日分に換算しています。');
     }
-    if (showPrior) {
+    lines.push({ h: '2 記録が薄い分を寄せる' });
+    if (fullPrior) {
       const pct = v => '約' + Math.round(v * 100) + '%';
-      lines.push({ h: '2 記録が薄い分を寄せる' });
       lines.push('逆算' + nf(rawD) + 'と維持カロリー推定' + nf(r.maint) + 'の差' +
         dfmt(r.maint - rawD) + ' × ' + pct(r.priorRate) + '（不足記録％の半分）＝ ' + sgn(priorD) + 'kcal');
       lines.push('食事記録は期間中（' + r.periodDays + '日）毎日で満点、体重記録は28件で満点です。');
@@ -533,19 +537,34 @@ window.showRealTdeeBasis = function () {
         'です。不足記録は' + pct(1 - r.thickness) + 'で、その半分が' + pct(r.priorRate) + 'です。');
       lines.push('維持カロリー推定は、身体データページに入力してある身長・年齢・性別・体重から基礎代謝を出し、日常の動きの設定と直近4週の運動量を掛けた目安です。');
       lines.push('記録が薄い時でも、実TDEEが推定そのものにならないよう、寄せるのは足りない分の半分までにしています。記録がそろうほど寄せる割合は小さくなり、逆算そのままに近づきます。');
+    } else if (!r.maint) {
+      lines.push('維持カロリー推定が出せないため、今回は寄せていません（0kcal）。身体データページで身長・年齢・性別がそろうと、記録が薄い時に推定へ不足分の半分まで寄せます。');
+    } else if (r.thickness >= 1) {
+      lines.push('今回は食事' + r.mealN + '/' + r.periodDays + '日・体重' + r.weightN +
+        '件で記録がそろっているため、寄せる分は0kcalです。記録が薄い時は、維持カロリー推定へ不足分の半分まで寄せます。');
+    } else {
+      lines.push('今回は寄せる分が' + amt(priorD) + 'です（食事' + r.mealN + '/' + r.periodDays +
+        '日、体重' + r.weightN + '件）。記録が薄い時は、維持カロリー推定へ不足分の半分まで寄せます。');
     }
-    if (showPrev) {
+    lines.push({ h: '3 前回と混ぜる' });
+    if (fullPrev) {
       const diffPrev = r.prevTdee - (rawD + priorD);
-      lines.push({ h: '3 前回と混ぜる' });
       lines.push('数値が大幅に変わらないように、7日前の実TDEE ' + nf(r.prevTdee) +
         'kcalとの差' + dfmt(diffPrev) + 'の、4分の1だけ混ぜます（' + sgn(prevD) + 'kcal）。');
       lines.push('混ぜる割合を4分の1に固定しているのは、跳ねを抑えつつ生活の変化に追いつけるようにするためです。半分混ぜると追いつくのが遅くなり、混ぜないと数字が跳ねます。差' +
         dfmt(diffPrev) + ' × 4分の1 ≒ ' + sgn(prevD) + 'kcalです。');
+    } else if (r.prevTdee === null) {
+      lines.push('今回は7日前の実TDEEが出せないため、混ぜる分は0kcalです。出せる時は、数値が大幅に変わらないよう差の4分の1を混ぜます。');
+    } else {
+      lines.push('7日前の実TDEE ' + nf(r.prevTdee) + 'kcalとの差が小さいため、混ぜる分は' + amt(prevD) +
+        'です。数値が大幅に変わらないよう、差の4分の1を混ぜています。');
     }
+    lines.push({ h: '実TDEE計算' });
     lines.push('1の逆算 約' + nf(rawD) + 'kcal/日' +
-      (showPrior ? ' ＋2の' + sgn(priorD) + 'kcal' : '') +
-      (showPrev ? ' ＋3の' + sgn(prevD) + 'kcal' : '') +
+      (fullPrior || priorD !== 0 ? ' ＋2の' + sgn(priorD) + 'kcal' : '') +
+      (fullPrev || prevD !== 0 ? ' ＋3の' + sgn(prevD) + 'kcal' : '') +
       ' ＝ 実TDEE 約' + nf(r.tdee) + 'kcal/日');
+    lines.push({ sp: 1 }); /* 式と目標の説明の間に空白を空ける（v507） */
     autoLine();
     p = tdeeProposal(r, bc);
     const fmtPace = v => (v > 0 ? '+' : v < 0 ? '−' : '±') + fmtKg(Math.abs(Math.round(v * 10) / 10));
@@ -632,7 +651,9 @@ window.showRealTdeeBasis = function () {
   o.setAttribute('aria-modal', 'true');
   o.setAttribute('aria-label', '実TDEEの根拠');
   o.innerHTML = '<div class="modal-box rt-basis-box"><div class="rt-basis-h">実TDEEの根拠</div>' +
-    lines.map(l => l && l.h ? '<div class="rt-basis-sec">' + l.h + '</div>' : '<div class="rt-basis-line">' + l + '</div>').join('') + resetBtns +
+    lines.map(l => l && l.h ? '<div class="rt-basis-sec">' + l.h + '</div>'
+      : l && l.sp ? '<div class="rt-basis-gap"></div>'
+      : '<div class="rt-basis-line">' + l + '</div>').join('') + resetBtns +
     '<div class="modal-actions"><button type="button" class="modal-danger">閉じる</button></div></div>';
   o.addEventListener('click', e => {
     if (e.target.closest('.rt-reset')) return; /* 区切り直し・取り消しは各ボタンの処理に任せる */

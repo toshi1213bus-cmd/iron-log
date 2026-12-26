@@ -1765,6 +1765,7 @@ body.at-top { overflow: hidden; }
 .rt-basis-h { font-size: 14px; font-weight: 500; color: var(--fuji); letter-spacing: .14em; margin-bottom: 12px; }
 .rt-basis-line { font-size: 14px; font-weight: 500; color: var(--text); line-height: 1.6; }
 .rt-basis-sec { font-size: 14px; font-weight: 500; color: var(--fuji); letter-spacing: .14em; margin: 18px 0 6px; }
+.rt-basis-gap { height: 18px; } /* 実TDEE計算の式と目標の説明の間の空白（v507。見出しの上余白と同寸） */
 /* グラフ詳細ページ（v427）：見出し藤紫14px・本文14px・補助11px。内訳バーは白と金のグラデーション */
 .gd-ttl { font-size: 14px; letter-spacing: .14em; font-weight: 500; color: var(--fuji); }
 .gd-body { padding-left: 16px; padding-right: 16px; }
