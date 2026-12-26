@@ -71,7 +71,7 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v497';
+const APP_VER = 'v498';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 23750, hash: 'a222300cf83a' },
   { name: 'app-core.js', size: 117708, hash: '789c2576daf1' },
@@ -79,16 +79,16 @@ const EXPECTED_FILES = [
   { name: 'extras-common.js', size: 51409, hash: '4a52d758c992' },
   { name: 'extras-analysis.js', size: 252682, hash: '1ca66e16174c' },
   { name: 'extras-top.js', size: 77060, hash: 'a2ac808712ed' },
-  { name: 'extras-meal.js', size: 159859, hash: '07d03d012985' },
+  { name: 'extras-meal.js', size: 160142, hash: '3714abaf6dd8' },
   { name: 'extras-training.js', size: 68720, hash: '67fdcbc32f42' },
   { name: 'extras-home.js', size: 77283, hash: 'bd3f1b99debd' },
   { name: 'extras-body.js', size: 69992, hash: '4ed2047964b5' },
   { name: 'extras-tail.js', size: 59339, hash: '148d1313a297' },
-  { name: 'theme.css', size: 245381, hash: 'c940e4b96eda' },
+  { name: 'theme.css', size: 249302, hash: '4ba26a8c8446' },
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
-  { name: 'sw.js', size: 9835, hash: '0055aaeeff96' }
+  { name: 'sw.js', size: 9835, hash: '708d08f72166' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -2927,7 +2927,7 @@ async function main() {
     const hub = T.hubMealHistoryHtml();
     const sm = T.sanitizeMeals({ presets: [], recipes: [], days: { [iso(-1)]: [
       { items: [it], src: 'recipe', srcName: '鍋' }, { items: [it], src: 'bad', srcName: 'x' }, { items: [it] }] } });
-    const ok = hub.includes('（今日）') && hub.includes('&lt;b&gt;朝&lt;/b&gt;') && !hub.includes('<b>朝</b>') &&
+    const ok = hub.includes(' 今日') && hub.includes('&lt;b&gt;朝&lt;/b&gt;') && !hub.includes('<b>朝</b>') &&
       hub.includes('チート推定') && hub.includes('個別記録') &&
       (hub.match(/hubMealHistCopyDay/g) || []).length === 1 &&
       (hub.match(/hubMealHistCopyEntry/g) || []).length === 1 &&
@@ -2949,7 +2949,7 @@ async function main() {
     const heads = [...W.document.querySelectorAll('#hubBody .hub-h, #hubBody .ml-listttl')].map(h => h.textContent);
     const hub = T.hubSuppHistoryHtml();
     let ok = heads.join('/') === '体重入力/睡眠入力/食事セット、Myレシピ一覧/食事履歴/サプリセット一覧/サプリ履歴' &&
-      hub.includes('（今日）') && hub.includes('&lt;b&gt;亜鉛&lt;/b&gt;') && !hub.includes('<b>亜鉛</b>') &&
+      hub.includes(' 今日') && hub.includes('&lt;b&gt;亜鉛&lt;/b&gt;') && !hub.includes('<b>亜鉛</b>') &&
       !hub.includes('古いサプリ') &&
       (hub.match(/hubSuppHistCopyDay/g) || []).length === 3 &&
       (hub.match(/hubSuppHistCopyEntry/g) || []).length === 4;
@@ -3942,6 +3942,97 @@ async function main() {
     T.swap({ ...fx, mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
     return ok;
   });
+  test('1行見出しは48px・赤注記は2行目で64px（v498）', async () => {
+    const item = { name: '白米', kcal: 252, p: 3.8, f: 0.5, c: 55.7, g: 150, label: '150g' };
+    const item2 = { name: '卵', kcal: 90, p: 7, f: 6, c: 0, g: 60, label: '60g' };
+    const miss = { name: '外食の丼もの', kcal: 850, p: 25, f: null, c: null, g: 0, label: '' };
+    const meals = { presets: [{ name: '朝', items: [item, item2] }],
+      recipes: [{ name: '鶏むね肉とブロッコリーの丼', items: [item], finishedG: 150, per100: { kcal: 110, p: 23.3, f: 1.3, c: 0, mi: Array(13).fill(0) } }],
+      days: { [iso(0)]: [{ items: [item, item2] }, { items: [item] }],
+              [iso(-1)]: [{ src: 'preset', srcName: 'いつもの昼ごはんセット', items: [miss] }] } };
+    const supps = { presets: [{ name: '朝', items: [{ name: 'ビタミン', g: 1 }] }],
+      days: { [iso(0)]: [{ items: [{ name: 'マルチビタミン＆ミネラル', g: 1 }, { name: 'オメガ3フィッシュオイル', g: 2 }] }],
+              [iso(-1)]: [{ items: [{ name: 'ビタミン', g: 1 }] }] } };
+    const keep = T.swap({ ...fx, mealStore: meals, suppStore: supps,
+      tplData: T.normTpl({ PUSH: { idx: 0, slots: [{ name: 'A', on: ['ベンチプレス'], off: [] }] } }),
+      myFoodStore: [{ id: 'mf1', name: '自家製ソース（にんにく醤油味）', unit: 'per100', g: 100, kcal: 120, p: 2, f: 8, c: 10, uses: 3 }],
+      cheatDays: {} });
+    const doc = W.document;
+    const bad = [];
+    const h = (sel, want) => { const e = doc.querySelector(sel); const v = !!e && Math.abs(e.getBoundingClientRect().height - want) <= 1; if (!v) bad.push(sel + '=' + (e ? Math.round(e.getBoundingClientRect().height) : 'none')); return v; };
+    let ok = true;
+    W.enterMealMode('home');
+    ok = ok && h('#hubBody [data-hubsec="m"]', 48);
+    W.hubSecToggle('m');
+    ok = ok && h('#hubBody [data-hubsec="m"]', 48) && h('#hubBody .ml-pcard .ml-hd', 48);
+    W.hubMealTabSet('recipe');
+    ok = ok && h('#hubBody .hub-rcard .ml-hd', 48);
+    W.hubSecToggle('s');
+    ok = ok && h('#hubBody [data-hubsec="s"]', 48) && h('#hubBody [data-hubsecb="s"] .ml-pcard .ml-hd', 48);
+    const dayRows = Array.from(doc.querySelectorAll('#hubBody .hub-histhd'));
+    if (!(dayRows.length === 4)) bad.push('dayRows=' + dayRows.length);
+    ok = ok && dayRows.length === 4 &&
+      Math.abs(dayRows[0].getBoundingClientRect().height - 48) <= 1 &&
+      Math.abs(dayRows[1].getBoundingClientRect().height - 64) <= 1 &&
+      Math.abs(dayRows[2].getBoundingClientRect().height - 48) <= 1 &&
+      dayRows[0].textContent.includes('総594kcal') && dayRows[0].textContent.includes('P15 F7 C111') &&
+      !dayRows[0].textContent.includes('総kcal:') && !dayRows[0].textContent.includes('総PFC:');
+    W.hubMealHistToggleDay(iso(-1));
+    const frame = doc.querySelector('#hubBody .hub-ent.has-note');
+    const note = frame && frame.querySelector('.hist-note');
+    const btns = frame && frame.querySelector('.hub-entbtns');
+    if (!note || !btns) bad.push('note/btns missing');
+    ok = ok && h('#hubBody .hub-ent.has-note', 64) && !!note && !!btns &&
+      note.getBoundingClientRect().top > btns.getBoundingClientRect().top &&
+      Math.abs(note.getBoundingClientRect().left - (frame.getBoundingClientRect().left + 2)) <= 1;
+    W.hubSuppHistToggleDay(iso(0));
+    if (!Array.from(doc.querySelectorAll('#hubBody .hub-histbd.show .hub-ent')).every(e => Math.abs(e.getBoundingClientRect().height - (e.classList.contains('has-note') ? 64 : 48)) <= 1)) bad.push('ents=' + Array.from(doc.querySelectorAll('#hubBody .hub-histbd.show .hub-ent')).map(e => Math.round(e.getBoundingClientRect().height)).join(','));
+    ok = ok && Array.from(doc.querySelectorAll('#hubBody .hub-histbd.show .hub-ent')).every(e =>
+      Math.abs(e.getBoundingClientRect().height - (e.classList.contains('has-note') ? 64 : 48)) <= 1);
+    W.enterMealMode('record'); T.mealDraftClear();
+    W.mealListToggle('preset');
+    ok = ok && h('#mealBody .ml-listhd[data-list="preset"]', 48) && h('#mealBody .ml-pcard .ml-hd', 48);
+    W.mealListToggle('recipe');
+    ok = ok && h('#mealBody .ml-listhd[data-list="recipe"]', 48) && h('#mealBody .ml-rcard .ml-hd', 48);
+    W.mealTab('supp');
+    W.suppListToggle('preset');
+    ok = ok && h('#mealSuppTab .ml-listhd[data-list="preset"]', 48) && h('#mealSuppTab .ml-pcard .ml-hd', 48);
+    W.openMyFoodPage();
+    ok = ok && h('#myFoodBody .mf-card .ml-hd', 48);
+    W.leaveMyFoodPage();
+    await new Promise(r => setTimeout(r, 800)); /* レイヤーの閉じる動きが終わるまで待つ */
+    W.exitMealMode();
+    W.enterFitness(); W.switchTab('home');
+    T.setViewSplit('PPL'); W.homeType('PUSH'); T.renderHome();
+    const exh = Array.from(doc.querySelectorAll('#tabContentHome .hm-ex .hm-exh')).find(e => e.textContent.includes('ベンチプレス')) ||
+      doc.querySelector('#tabContentHome .hm-ex .hm-exh');
+    if (exh) exh.click();
+    ok = ok && h('#tabContentHome .hm-past .dt-dh', 48);
+    W.switchTab('settings'); T.setAnPeriod('month'); T.renderAnalysis();
+    ok = ok && h('#analysisBody [data-musgrp] .mus-grp-hd', 48);
+    const grp = doc.querySelector('#analysisBody [data-musgrp] .mus-grp-hd');
+    if (grp) grp.click();
+    ok = ok && h('#analysisBody [data-musgrp].mus-open .mus-grp-hd', 48);
+    W.enterTop(); W.openSheet(iso(0));
+    const sheetHd = sel => doc.querySelector('#daySheet ' + sel + ' > div:first-child');
+    let sh = sheetHd('[data-id]');
+    if (sh) sh.click();
+    ok = ok && !!sh && Math.abs(sh.getBoundingClientRect().height - 48) <= 1;
+    sh = sheetHd('[data-mid]');
+    if (sh) sh.click();
+    ok = ok && !!sh && Math.abs(sh.getBoundingClientRect().height - 48) <= 1;
+    sh = sheetHd('[data-sid]');
+    if (sh) sh.click();
+    ok = ok && !!sh && Math.abs(sh.getBoundingClientRect().height - 48) <= 1;
+    W.closeSheet();
+    await new Promise(r => setTimeout(r, 800)); /* レイヤーの閉じる動きが終わるまで待つ */
+    T.setAnPeriod('week');
+    T.mealDraftClear();
+    T.restore(keep);
+    T.swap({ ...fx, mealStore: { presets: [], recipes: [], days: {} }, suppStore: { presets: [], days: {} }, myFoodStore: [], cheatDays: {} });
+    if (!ok) throw new Error('v498 bad: ' + bad.join(' / '));
+    return ok;
+  });
   /* ===== 食事ホームのアコーディオン＋タブ（v480） ===== */
   test('食事ホームのアコーディオン2個・タブ記憶・履歴常時表示・一覧の並び', async () => {
     const meals = { presets: [{ name: '朝セット', items: [{ name: '白米', kcal: 250, p: 4, f: 1, c: 55, g: 150, label: '150g' }] }],
@@ -3981,7 +4072,7 @@ async function main() {
       /* 記録してもアコーディオンは開いたままで、履歴に反映される */
       W.hubMealTabSet('preset');
       W.hubMealRegister(0);
-      ok = ok && !!hub().querySelector('.hub-tabs') && txt().includes('総kcal: 250 kcal');
+      ok = ok && !!hub().querySelector('.hub-tabs') && txt().includes('総250kcal');
       /* 食事モードを出たら両方閉じる（タブだけ覚える） */
       W.exitMealMode();
       W.enterMealMode('home');

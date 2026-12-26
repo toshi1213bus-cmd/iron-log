@@ -259,22 +259,26 @@ function hubMealHistoryHtml() {
       const s = mealPfcSum(e.items);
       const eopen = open && hubMealEntOpen === i;
       const label = hubMealSrcLabel(e);
-      return '<div class="hub-ent hub-ment" onclick="hubMealEntRowTap(event,\'' + d + '\',' + i + ')"><span class="ml-no">' + (i + 1) + '</span>' +
+      const note = pfcNoteText(s);
+      return '<div class="hub-ent hub-ment' + (note ? ' has-note' : '') + '" onclick="hubMealEntRowTap(event,\'' + d + '\',' + i + ')"><span class="ml-no">' + (i + 1) + '</span>' +
         (label ? '<span class="hist-vol hub-src">' + label + '</span>' : '') +
         '<span class="hist-vol">' + mlFmt(mealItemsKcal(e.items)) + ' kcal</span>' +
-        '<span class="hist-vol">' + pfcTripleText(s, ' ', Math.round, '') + pfcNoteHtml(s) + '</span>' +
+        '<span class="hist-vol">' + pfcTripleText(s, ' ', Math.round, '') + '</span>' +
         '<span class="hub-entbtns">' +
         (d < t && e.cheat !== 1 ? '<button type="button" class="ex-edit" onclick="hubMealHistCopyEntry(\'' + d + '\',' + i + ')">記録</button>' : '') +
-        '<button type="button" class="ml-chevbtn" onclick="hubMealHistToggleEntry(\'' + d + '\',' + i + ')" aria-label="枠の中身を開く"><span class="ex-toggle-icon' + (eopen ? ' is-open' : '') + '" id="hubMealEntIc' + hubMealHistId(d, i) + '"></span></button></span></div>' +
+        '<button type="button" class="ml-chevbtn" onclick="hubMealHistToggleEntry(\'' + d + '\',' + i + ')" aria-label="枠の中身を開く"><span class="ex-toggle-icon' + (eopen ? ' is-open' : '') + '" id="hubMealEntIc' + hubMealHistId(d, i) + '"></span></button></span>' +
+        (note ? '<span class="hist-note pfc-miss">' + note + '</span>' : '') + '</div>' +
         '<div class="ml-bd hub-entbd' + (eopen ? ' show' : '') + '" id="hubMealEntBd' + hubMealHistId(d, i) + '">' + (eopen ? hubMealEntItemsHtml(e, d, i) : '') + '</div>';
     }).join('');
-    return '<div class="hub-hist"><div class="hist-row hub-histhd" onclick="hubMealHistRowTap(event,\'' + d + '\')">' +
-      '<span class="hist-date">' + formatDate(d) + (d === t ? '（今日）' : '') + '</span>' +
-      '<span class="hist-vol">総kcal: ' + mlFmt(K) + ' kcal</span>' +
-      '<span class="hist-vol">総PFC: ' + pfcTripleText(dayS, ' ', Math.round, '') + pfcNoteHtml(dayS) + '</span>' +
+    const dayNote = pfcNoteText(dayS);
+    return '<div class="hub-hist"><div class="hist-row hub-histhd' + (dayNote ? ' has-note' : '') + '" onclick="hubMealHistRowTap(event,\'' + d + '\')">' +
+      '<span class="hist-date">' + formatDate(d) + (d === t ? ' 今日' : '') + '</span>' +
+      '<span class="hist-vol">総' + mlFmt(K) + 'kcal</span>' +
+      '<span class="hist-vol">' + pfcTripleText(dayS, ' ', Math.round, '') + '</span>' +
       '<span class="hub-entbtns">' +
       (copyable ? '<button type="button" class="ex-edit" onclick="hubMealHistCopyDay(\'' + d + '\')">記録</button>' : '') +
-      '<button type="button" class="ml-chevbtn" onclick="hubMealHistToggleDay(\'' + d + '\')" aria-label="この日の記録を開く"><span class="ex-toggle-icon hub-chev' + (open ? ' is-open' : '') + '" id="hubMealHistIc' + hubMealHistId(d) + '"></span></button></span></div>' +
+      '<button type="button" class="ml-chevbtn" onclick="hubMealHistToggleDay(\'' + d + '\')" aria-label="この日の記録を開く"><span class="ex-toggle-icon hub-chev' + (open ? ' is-open' : '') + '" id="hubMealHistIc' + hubMealHistId(d) + '"></span></button></span>' +
+      (dayNote ? '<span class="hist-note pfc-miss">' + dayNote + '</span>' : '') + '</div>' +
       '<div class="hub-histbd' + (open ? ' show' : '') + '" id="hubMealHistBd' + hubMealHistId(d) + '">' + body + '</div></div>';
   }).join('');
 }
@@ -325,12 +329,12 @@ function hubSuppHistoryHtml() {
     const open = hubSuppHistOpen === d;
     const body = entries.map((e, i) =>
       '<div class="hub-ent"><span class="ml-no">' + (i + 1) + '</span>' +
-      '<span class="hist-vol">' + escapeHtml(e.items.map(it => it.name).join('、')) + '</span>' +
+      '<span class="hist-vol hub-supp-names">' + escapeHtml(e.items.map(it => it.name).join('、')) + '</span>' +
       (d < t ? '<span class="hub-entbtns"><button type="button" class="ex-edit" onclick="hubSuppHistCopyEntry(\'' + d + '\',' + i + ')">記録</button></span>' : '') +
       '</div>').join('');
     return '<div class="hub-hist"><div class="hist-row hub-histhd" onclick="hubSuppHistRowTap(event,\'' + d + '\')">' +
-      '<span class="hist-date">' + formatDate(d) + (d === t ? '（今日）' : '') + '</span>' +
-      '<span class="hist-vol">' + escapeHtml(label) + '</span>' +
+      '<span class="hist-date">' + formatDate(d) + (d === t ? ' 今日' : '') + '</span>' +
+      '<span class="hist-vol hub-supp-names">' + escapeHtml(label) + '</span>' +
       '<span class="hub-entbtns">' +
       (d < t ? '<button type="button" class="ex-edit" onclick="hubSuppHistCopyDay(\'' + d + '\')">記録</button>' : '') +
       '<button type="button" class="ml-chevbtn" onclick="hubSuppHistToggleDay(\'' + d + '\')" aria-label="この日の記録を開く"><span class="ex-toggle-icon hub-chev' + (open ? ' is-open' : '') + '" id="hubSuppHistIc' + hubSuppHistId(d) + '"></span></button></span></div>' +

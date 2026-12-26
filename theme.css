@@ -2297,3 +2297,56 @@ button.hm-dt:active { transform: none; } /* 詳細ボタン（下線の色変化
    開閉で描き直すため、トレーニングホームと同じ回転再生で0.2秒回す） */
 .ml-listhd .ex-toggle-icon.chev-anim-open { animation: chevOpen .2s var(--ease-b); }
 .ml-listhd .ex-toggle-icon.chev-anim-close { animation: chevClose .2s var(--ease-b); }
+
+/* 1行見出しの縦幅を48pxにそろえる（v498。金膜の色・左右の端・左金線・
+   シェブロンの位置と回転・タップの動きは現行のまま。複数行の見出しは対象外） */
+/* 一覧見出し（食事ホーム・食事入力・サプリ入力）45→48px */
+.ml-listhd { box-sizing: border-box; height: 48px; }
+/* セット行・Myレシピ行・My辞書 56→48px（シェブロンボタン36px＋上下6px）。
+   名前が長い時は名前だけ省略し、kcal・ボタンは切らない */
+.ml-card.ml-pcard > .ml-hd { box-sizing: border-box; height: 48px; padding-top: 6px; padding-bottom: 6px; }
+.ml-card.ml-pcard .ml-pname { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ml-card.ml-pcard .ml-mk, .ml-card.ml-pcard .mr-fing { flex: none; }
+/* 食事・サプリ履歴の日行と枠行：注記なし48px、PFC未入力の赤注記ありは
+   注記を2行目左端に置いて64px。日行は「総594kcal」表記で1行に収める。
+   由来ラベル・サプリ名が長い時はその部分だけ省略し、数字・ボタンは切らない */
+.hub-histhd, .hub-ent { box-sizing: border-box; height: 48px; padding-top: 5px; padding-bottom: 5px; flex-wrap: wrap; align-content: center; row-gap: 2px; }
+.hub-histhd.has-note, .hub-ent.has-note { height: 64px; }
+.hub-histhd .hist-date, .hub-histhd .hist-vol, .hub-ent .hist-vol { white-space: nowrap; flex: none; }
+.hub-histhd .hub-supp-names, .hub-ent .hub-src, .hub-ent .hub-supp-names { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.hist-note { flex: 0 0 100%; line-height: 1.2; }
+/* トレーニング過去記録の日行 37→48px。要約が長い時は要約の中で折り返して
+   48pxの中に収める（数字は切らない） */
+.hm-past .dt-dh { box-sizing: border-box; height: 48px; padding-top: 2px; padding-bottom: 2px; }
+.hm-past .dt-sum { gap: 2px 8px; }
+.hm-past .dt-sum > span { white-space: nowrap; }
+/* 分析グループ見出し 23.4→48px。2つ目以降は上の余白12px分を吸収して
+   文字の中心位置を現行に保つ（先頭は上の案内と重なるため吸収しない） */
+.mus-grp { margin-top: -4px; padding-top: 0; }
+.mus-grid > .mus-grp:first-child { margin-top: 0; padding-top: 0; }
+.mus-grp-hd { box-sizing: border-box; height: 48px; }
+/* カレンダー日シートの記録行：開いた金膜49→48px（膜の上端を1px下げ、
+   文字位置は現行のまま）。狭い画面でも見出しは1行に保ち、名前だけ省略する */
+#daySheet [data-id] > div:first-child,
+#daySheet [data-mid] > div:first-child,
+#daySheet [data-sid] > div:first-child { flex-wrap: nowrap; }
+#daySheet [data-id] > div:first-child > div,
+#daySheet [data-mid] > div:first-child > div,
+#daySheet [data-sid] > div:first-child > div { gap: 6px; }
+#daySheet [data-id] > div:first-child > div:first-child,
+#daySheet [data-mid] > div:first-child > div:first-child,
+#daySheet [data-sid] > div:first-child > div:first-child { min-width: 0; }
+#daySheet [data-id] > div:first-child > div:last-child,
+#daySheet [data-mid] > div:first-child > div:last-child,
+#daySheet [data-sid] > div:first-child > div:last-child { flex: none; }
+#daySheet [data-id] > div:first-child > div:first-child > span,
+#daySheet [data-mid] > div:first-child > div:first-child > span,
+#daySheet [data-sid] > div:first-child > div:first-child > span { white-space: nowrap; }
+#daySheet [data-id] > div:first-child > div:first-child > span:first-child,
+#daySheet [data-mid] > div:first-child > div:first-child > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#daySheet [data-id]:has(> .ex-content:not(.hidden)) > div:first-child,
+#daySheet [data-mid]:has(> .ex-content:not(.hidden)) > div:first-child,
+#daySheet [data-sid]:has(> .ex-content:not(.hidden)) > div:first-child {
+  margin-top: -11px;
+  padding-top: 11px;
+}
