@@ -402,56 +402,98 @@ window.showRealTdeeBasis = function () {
   const lines = ['目標は今日食べる量の目安、実TDEEは維持カロリーの実測目安です。普段は目標までの残りを見てください。',
     '運動消費（有酸素を含む）は、目標カロリーにも実TDEEにも足していません。実TDEEは、食べた量と体重の変化から出しています。'];
   let p = null;
+  const cover = r.periodDays ? r.mealN / r.periodDays : 0;
+  const coverTxt = String(Math.round(cover * 1000) / 10).replace(/\.0$/, '') + '%';
+  const short = [];
+  if (cover < 0.8) short.push('食事カバー' + Math.ceil(0.8 * r.periodDays - r.mealN) + '日分');
+  if (r.weightN < 20) short.push('体重' + (20 - r.weightN) + '件');
+  if (r.periodDays < 21) short.push('期間' + (21 - r.periodDays) + '日');
+  if (r.ok && r.errKcal > 150) short.push('誤差' + (r.errKcal - 150) + 'kcal分');
+  if (r.stale !== null && r.stale > 3) short.push('最新の体重記録');
+  const confLines = () => {
+    lines.push('・食事カバー ' + coverTxt + '（高は80%以上）<br>　記録のない日が多いと平均が偏るため');
+    lines.push('・体重 ' + r.weightN + '件（高は20件以上）<br>　1日の上下ではなく全体の傾きを見るため');
+    lines.push('・期間 ' + r.periodDays + '日（高は21日以上）<br>　短いと体重の水分ブレで傾きが跳ねるため');
+    lines.push(r.ok ? '・誤差 ±' + nf(r.errKcal) + 'kcal（高は±150kcal以内）'
+      : '・誤差 記録がそろうと出ます（高は±150kcal以内）');
+    if (r.stale !== null && r.stale > 3) lines.push('・最新の体重 ' + fmtD(r.end) + '（高は3日以内）<br>　古い体重では今の傾きが読めないため');
+  };
+  const autoLine = () => {
+    if (!bc) return;
+    if (bc.manual) lines.push('手入力で固定中なので自動更新はしません。身体データの目標カロリーを空欄にすると、信頼度が高の時に自動で更新されます。');
+    else if (r.ok && r.conf === '高') lines.push('目標は週1回、自動で更新します' +
+      (bc.auto && bc.autoDate ? '。次回は' + fmtD(shiftDate(bc.autoDate, 7)) + '以降です。' : '。'));
+    else if (bc.auto) lines.push('自動更新はしません。今の目標' + nf(bc.kcal) + 'kcalを維持して、「高」に戻った日に更新します。');
+    else lines.push('自動更新はまだ始まっていません。信頼度が「高」になるまでは仮定の目標を使います。');
+  };
   if (r.ok) {
     const wk = Math.round(r.slopeWeek * 10) / 10;
-    lines.push(fmtD(r.start) + '〜' + fmtD(r.end) + '（' + r.periodDays + '日）、食事' + r.mealN + '日平均 ' + nf(r.intake) + 'kcal');
-    lines.push('体重' + r.weightN + '件全部から、週' + (wk > 0 ? '+' : '') + fmtKg(wk) + 'kgペース');
-    lines.push(nf(r.tdee - r.errKcal) + '〜' + nf(r.tdee + r.errKcal) + 'kcalくらいの幅で見てください');
-    if (bc && !bc.manual && !bc.auto) lines.push('仮定の維持' + nf(bc.maint) + 'kcalとの差は' +
-      (r.tdee - bc.maint >= 0 ? '+' : '−') + nf(Math.abs(r.tdee - bc.maint)) + 'kcal');
+    const bodyKcal = r.tdee - r.intake;
+    lines.push(fmtD(r.start) + '〜' + fmtD(r.end) + 'の' + r.periodDays + '日間から出しています。');
+    lines.push('実TDEE 約' + nf(r.tdee) + 'kcal ＝ 食事平均' + nf(r.intake) + 'kcal ' +
+      (bodyKcal >= 0 ? '＋ 体重が減った分 約' + nf(bodyKcal) + 'kcal'
+        : '− 体重へ回った分 約' + nf(Math.abs(bodyKcal)) + 'kcal'));
+    lines.push('体重は週' + (wk > 0 ? '+' : '') + fmtKg(wk) + 'kgペースです。誤差は±' + nf(r.errKcal) +
+      'kcalくらい（' + nf(r.tdee - r.errKcal) + '〜' + nf(r.tdee + r.errKcal) + 'kcal）で見てください。');
+    lines.push('信頼度 ' + r.conf + (short.length ? '（高まであと' + short.join('・') + '）' : ''));
+    autoLine();
+    confLines();
     p = tdeeProposal(r, bc);
     const fmtPace = v => (v > 0 ? '+' : v < 0 ? '−' : '±') + fmtKg(Math.abs(Math.round(v * 10) / 10));
-    /* 結論（v470）：目標がどう決まっているかを1行で。数字は実TDEEと目標だけに絞る */
     if (bc) {
       const adjOf = goalAdj(bc.goal, bc.pace);
-      const adjTxt = adjOf === 0 ? '実TDEEそのまま'
-        : '実TDEE' + (adjOf > 0 ? '＋' : '−') + BODY_GOALS[bc.goal].label + '・' + BODY_PACES[bc.pace].label + nf(Math.abs(adjOf)) + 'kcal';
+      const adjName = BODY_GOALS[bc.goal].label + '・' + BODY_PACES[bc.pace].label;
       if (bc.manual) {
-        lines.push('目標は' + nf(bc.kcal) + 'kcalです（手入力で固定中です。身体データの目標カロリーを空欄にすると、信頼度が高の時に自動で更新されます）');
+        lines.push('目標は' + nf(bc.kcal) + 'kcalです（手入力で固定中です）。');
       } else if (bc.auto) {
-        const prevTxt = bc.autoPrev ? '・前回' + (bc.kcal - bc.autoPrev >= 0 ? '+' : '−') + nf(Math.abs(bc.kcal - bc.autoPrev)) + 'kcal' : '';
-        const nextTxt = bc.autoDate ? '、次回は' + fmtD(shiftDate(bc.autoDate, 7)) + '以降' : '';
-        lines.push('目標は' + nf(bc.kcal) + 'kcalです（' + adjTxt + (bc.autoDate ? '、' + fmtD(bc.autoDate) + '更新' : '') + prevTxt + nextTxt + '）');
-        if (bc.autoFloored) lines.push('基礎代謝を下回らないよう、ここで止めています');
-        if (autoTargetDue() && r.conf !== '高') lines.push('信頼度が' + r.conf + 'のため、今週は更新せず前回の目標を維持しています');
+        const prevTxt = bc.autoPrev ? '前回' + (bc.kcal - bc.autoPrev >= 0 ? '+' : '−') + nf(Math.abs(bc.kcal - bc.autoPrev)) + 'kcal、' : '';
+        const nextTxt = bc.autoDate ? '次回は' + fmtD(shiftDate(bc.autoDate, 7)) + '以降です。' : '';
+        if (bc.autoFloored) {
+          lines.push('目標は' + nf(bc.kcal) + 'kcalです（' + (bc.autoDate ? fmtD(bc.autoDate) + '更新、' : '') + prevTxt +
+            '基礎代謝を下回らないよう、ここで止めています。' + nextTxt + '）');
+        } else {
+          const atUpdate = bc.kcal - adjOf;
+          const how = adjOf === 0 ? '実TDEEそのままです'
+            : '実TDEE約' + nf(atUpdate) + 'kcalから' + adjName + 'の' + nf(Math.abs(adjOf)) + 'kcalを' + (adjOf < 0 ? '引いた' : '足した') + 'ものです';
+          lines.push('目標は' + nf(bc.kcal) + 'kcalです（' + (bc.autoDate ? fmtD(bc.autoDate) + 'の更新時の' : '') + how + '。' + prevTxt + nextTxt + '）');
+        }
+        if (p && Math.abs(p.proposal - bc.kcal) >= 10) lines.push('今の実TDEEで出し直すと約' + nf(p.proposal) +
+          'kcalです（今の目標より' + nf(Math.abs(p.proposal - bc.kcal)) + 'kcal' + (p.proposal > bc.kcal ? '高い' : '低い') + '）。');
       } else {
-        lines.push('目標は' + nf(bc.kcal) + 'kcalです（仮定の計算です。信頼度が高になると、' + adjTxt + 'で自動で決まります）');
+        lines.push('目標は' + nf(bc.kcal) + 'kcalです（仮定の計算です。仮定の維持は' + nf(bc.maint) + 'kcalで、実TDEEとの差は' +
+          (r.tdee - bc.maint >= 0 ? '+' : '−') + nf(Math.abs(r.tdee - bc.maint)) + 'kcalです。信頼度が高になると、実TDEE' +
+          (adjOf === 0 ? 'そのまま' : (adjOf > 0 ? '＋' : '−') + adjName + nf(Math.abs(adjOf)) + 'kcal') + 'で自動で決まります）。');
+      }
+      /* 見込みは今の目標と今の実TDEEの差から出す（更新前の目標で計算しない。v501） */
+      const paceC = (bc.kcal - r.tdee) * 7 / 7700, paceH = r.errKcal * 7 / 7700;
+      lines.push('目標通りに食べると週' + fmtPace(paceC - paceH) + '〜' + fmtPace(paceC + paceH) + 'kgペースの見込みです。');
+      const diffKg = bc.targetKg > 0 ? bc.targetKg - bc.kg : 0;
+      if (Math.abs(diffKg) >= 0.1 && paceC !== 0 && (diffKg > 0) === (paceC > 0)) {
+        const magHi = Math.abs(paceC) + paceH, magLo = Math.abs(paceC) - paceH;
+        const lo = Math.max(1, Math.round(Math.abs(diffKg) / magHi));
+        const hi = magLo > 0 ? Math.max(1, Math.round(Math.abs(diffKg) / magLo)) : null;
+        lines.push('目標' + fmtKg(bc.targetKg) + 'kgまで約' + lo + (hi && hi !== lo ? '〜' + hi : '') + '週間の見込みです。');
       }
     }
-    if (p) {
-      lines.push('目標通りに食べると週' + fmtPace(p.paceLo) + '〜' + fmtPace(p.paceHi) + 'kgペースの見込みです');
-      if (p.weeks) lines.push('目標' + fmtKg(bc.targetKg) + 'kgまで約' + p.weeks.lo +
-        (p.weeks.hi && p.weeks.hi !== p.weeks.lo ? '〜' + p.weeks.hi : '') + '週間の見込みです');
-      if (p.nowWeeks) lines.push('今のペース（週' + fmtPace(r.slopeWeek) + 'kg）のままなら、目標' +
-        fmtKg(bc.targetKg) + 'kgまで約' + p.nowWeeks.lo +
-        (p.nowWeeks.hi && p.nowWeeks.hi !== p.nowWeeks.lo ? '〜' + p.nowWeeks.hi : '') + '週間の見込みです');
-      if (p.plateau) lines.push('体重が横ばいぎみです。水分で数日〜1週間ほど横ばいに見えることがあります。' +
-        '食事の付け忘れや活動量の変化でも止まって見えます。体重が減ると消費も少しずつ下がります');
-    } else if (bc && !bc.manual && !bc.auto && r.periodDays < 21) {
-      lines.push('自動の目標は、記録期間が21日になってから始まります');
-    }
+    if (p && p.nowWeeks) lines.push('今のペース（週' + fmtPace(r.slopeWeek) + 'kg）のままなら、目標' +
+      fmtKg(bc.targetKg) + 'kgまで約' + p.nowWeeks.lo +
+      (p.nowWeeks.hi && p.nowWeeks.hi !== p.nowWeeks.lo ? '〜' + p.nowWeeks.hi : '') + '週間の見込みです。');
+    if (p && p.plateau) lines.push('体重が横ばいぎみです。水分で数日〜1週間ほど横ばいに見えることがあります。' +
+      '食事の付け忘れや活動量の変化でも止まって見えます。体重が減ると消費も少しずつ下がります。');
   } else {
     lines.push(r.outOfRange
-      ? '記録の確認が必要です（数字が通常の範囲を外れています）'
-      : 'まだ出せません。' + r.missing.join('・') + 'が必要です');
-    if (r.mealN || r.weightN) lines.push(fmtD(r.start) + '〜' + fmtD(r.end) + '、食事' + r.mealN + '日・体重' + r.weightN + '件');
+      ? '記録の確認が必要です（数字が通常の範囲を外れています）。'
+      : 'まだ出せません。' + r.missing.join('・') + 'が必要です。');
+    if (r.mealN || r.weightN) lines.push(fmtD(r.start) + '〜' + fmtD(r.end) + '、食事' + r.mealN + '日・体重' + r.weightN + '件です。');
+    lines.push('信頼度はまだ出せません' + (short.length ? '（高まであと' + short.join('・') + '）' : '') + '。');
+    autoLine();
+    confLines();
   }
   /* 途切れの扱いを見せる（v384）。記録が何も無い時は途切れ扱いにしない */
   const hasRecord = !!(r.mealN || r.weightN || r.lowN);
   if (hasRecord && r.noMealN) lines.push('記録のない' + r.noMealN + '日は平均に入れていません');
   if (r.lowN) lines.push('部分記録の疑いで' + r.lowN + '日除きました');
   if (hasRecord && r.gap) lines.push(fmtD(r.gap.start) + '〜' + fmtD(r.gap.end) + 'の' + r.gap.len + '日間、記録が途切れています');
-  if (r.stale !== null && r.stale >= 7) lines.push('最新の体重記録は' + fmtD(r.end) + 'です。古いため信頼度は低（参考値）にしています');
   if (r.from) lines.push(fmtD(r.from) + 'から区切り直し済みです（それ前の記録は入れていません）');
   else if (hasRecord && r.gap) lines.push('途切れの前を入れずに区切り直すこともできます');
   if (r.ok) lines.push('水分でもぶれます。食事の付け忘れがあると低く出ます。活動量が変わると実TDEEはずれます。');

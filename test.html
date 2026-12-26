@@ -71,7 +71,7 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v500';
+const APP_VER = 'v501';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 23656, hash: '7862dddd4b3c' },
   { name: 'app-core.js', size: 117708, hash: '789c2576daf1' },
@@ -82,13 +82,13 @@ const EXPECTED_FILES = [
   { name: 'extras-meal.js', size: 160142, hash: '3714abaf6dd8' },
   { name: 'extras-training.js', size: 68820, hash: '02b10993bcce' },
   { name: 'extras-home.js', size: 77286, hash: '2b3a1f6c27e3' },
-  { name: 'extras-body.js', size: 69992, hash: '4ed2047964b5' },
+  { name: 'extras-body.js', size: 73265, hash: '7e0a54c5cde4' },
   { name: 'extras-tail.js', size: 59339, hash: '148d1313a297' },
   { name: 'theme.css', size: 246464, hash: '2498d6a517a3' },
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
-  { name: 'sw.js', size: 9835, hash: '67480efa426e' }
+  { name: 'sw.js', size: 9835, hash: 'cd747de953ed' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -2253,6 +2253,41 @@ async function main() {
     if (sb.autoKcal !== 2110 || sb.autoDate !== iso(-1) || sb.autoPrev !== 1980 || sb.autoGoal !== 'cut' || sb.autoFloored !== true) return false;
     if ('autoKcal' in T.sanitizeBody({ autoKcal: 100 })) return false; /* 範囲外は落とす。無い旧データは未開始のまま */
     return true;
+  });
+  test('実TDEE根拠の説明（v501）', () => {
+    const base = { heightCm: 170, age: 30, sex: 'm', life: 'mid', goal: 'cut', pace: 'std', targetKg: 60 };
+    const basis = (days, ws, bd) => {
+      T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {},
+        mealStore: { presets: [], recipes: [], days: days }, weightData: ws,
+        bodyData: Object.assign({}, base, bd) });
+      W.showRealTdeeBasis();
+      const m = W.document.getElementById('modal');
+      const txt = m ? m.textContent : '';
+      if (m) m.remove();
+      return txt;
+    };
+    /* 中：記録は全部あるが体重ブレで誤差が大きく、目標は更新時の実TDEEで説明する */
+    const d1 = {}, w1 = [];
+    for (let i = 0; i < 31; i++) {
+      d1[iso(-31 + i)] = [{ items: [{ kcal: 1974 }] }];
+      w1.push({ d: iso(-31 + i), kg: 65 - 0.046 * i + 0.6 * Math.sin(i * 2.7) });
+    }
+    const mid = basis(d1, w1, { autoKcal: 2110, autoDate: iso(-2), autoGoal: 'cut', autoPace: 'std' });
+    if (!mid.includes('信頼度 中（高まであと誤差') || !mid.includes('自動更新はしません')) return false;
+    if (!mid.includes('食事カバー 100%（高は80%以上）') || !mid.includes('更新時の実TDEE約2,510kcalから減量・標準の400kcalを引いた')) return false;
+    /* 高：週1回自動更新と書く。手入力では自動更新しないと書く */
+    const d2 = {}, w2 = [];
+    for (let i = 0; i < 28; i++) {
+      d2[iso(-28 + i)] = [{ items: [{ kcal: 2400 }] }];
+      w2.push({ d: iso(-28 + i), kg: 80 - 0.1 * i });
+    }
+    const hi = basis(d2, w2, { autoKcal: 2110, autoDate: iso(0), autoGoal: 'cut', autoPace: 'std' });
+    if (!hi.includes('信頼度 高') || !hi.includes('目標は週1回、自動で更新します')) return false;
+    const man = basis(d2, w2, { kcalManual: 1900 });
+    if (!man.includes('手入力で固定中なので自動更新はしません')) return false;
+    /* 記録不足：足りない分と高までの進み具合を出す */
+    const few = basis({ [iso(-1)]: [{ items: [{ kcal: 2000 }] }] }, [{ d: iso(-1), kg: 65 }], {});
+    return few.includes('まだ出せません') && few.includes('高まであと') && few.includes('誤差 記録がそろうと出ます');
   });
   test('実TDEE途切れと区切り直し（v384）', () => {
     /* 食事が7日途切れた42日：途切れ日数・区間・区切り直し候補日が出て、区切り直すと前が入らない */

@@ -17,7 +17,7 @@
 
 /* ★ アプリの版を表す唯一の場所。ファイルを更新したらここの数字だけを上げる（古い保存が全部消えて入れ替わる）。
    index.html 側の「?v=」は廃止した（この sw.js が「?」以降を外して保存するため、効果がなかった） */
-const CACHE_NAME = 'ppl-cache-v500';
+const CACHE_NAME = 'ppl-cache-v501';
 const FONT_CACHE_NAME = 'ppl-fonts-v1'; /* フォント専用の保存庫。版を上げても消さない（下の FONT_FILES 用） */
 const BG_CACHE_NAME = 'ppl-bg-v1'; /* 背景画像専用の保存庫。版を上げても消さない（v468でbg.css埋め込みから分離）。
    背景画像を差し替える時はここの版を上げる（v1→v2）。新しい保存庫は空なので全件取得し直し、
