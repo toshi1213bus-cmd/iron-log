@@ -171,15 +171,17 @@ function bodyCalc() {
     pG: pG, fG: fG, cG: cG, trainWk: act.trainWk, cardioWk: act.cardioWk, targetKg: b.targetKg || 0 };
 }
 
-/* ===== 実TDEE逆算（v304、v367で全件方式へ、v384で途切れ表示と区切り直し）：
-   昨日までの最大42日の記録から、実際の消費カロリーを逆算して表示だけする。
-   信頼度「高」の時だけ、週1回、目標kcalへ自動反映する（v470）。新しい入力は増やさない（区切り直しの起点日だけ身体設定に保存）。
+/* ===== 実TDEE逆算（v304、v367で全件方式へ、v384で途切れ表示と区切り直し、v505で計算見直し）：
+   昨日までの最大42日の記録から、実際の消費カロリーを逆算する。
    計算期間は体重記録の最初〜最後の日で区切り、食事平均も同じ期間にそろえる。
-   体重は期間内の全件から、変な1日に引っ張られない傾き（Huber回帰）で週あたりの変化を出す。
+   v505：食事平均と体重の傾き（Huber回帰）は直近の記録を重視する（半減期14日）。
+   記録が薄い時だけ維持カロリー推定へ少し寄せ（上限は不足分の半分）、
+   7日前の実TDEEと4分の1混ぜて跳ねを抑える。前回値は保存せず記録から再計算する。
    記録のない日は平均に入れず、その日数と7日以上の途切れ区間を根拠に出す。
    区切り直し（tdeeFrom）がある時は、その日より前の記録を計算に入れない。記録自体は消さない。
    今日は食事が途中のため含めない ===== */
-function realTdeeCalc(endDs, mealDays, weights, fromDs) {
+/* 1時点分の計算（直近重視＋維持カロリー推定へ寄せるまで）。前回値との混ぜは realTdeeCalc 側 */
+function realTdeeBaseCalc(endDs, mealDays, weights, fromDs, maint) {
   const endLimit = endDs || shiftDate(dstr(new Date()), -1);
   const winStart0 = shiftDate(endLimit, -41); /* 昨日までの最大42日（6週間で曜日を均等化。v426で28日から延長） */
   /* 起点日は通常呼び出し（引数なし）だけ身体設定から読む。診断が明示データを渡した時は読まない */
@@ -197,7 +199,7 @@ function realTdeeCalc(endDs, mealDays, weights, fromDs) {
   const span = ws.length ? dayNo(end) - dayNo(start) : 0;
   const periodDays = ws.length ? span + 1
     : (winStart <= endLimit ? dayNo(endLimit) - dayNo(winStart) + 1 : 0);
-  let mealN = 0, mealSum = 0, lowN = 0, noMealN = 0;
+  let mealN = 0, mealSum = 0, mealWKcal = 0, mealWSum = 0, lowN = 0, noMealN = 0;
   const dayKcals = [], dayMeals = [];
   for (let i = 0; i < periodDays; i++) {
     const ds = shiftDate(start, i), ents = days[ds];
@@ -216,7 +218,12 @@ function realTdeeCalc(endDs, mealDays, weights, fromDs) {
   dayMeals.forEach(dm => {
     if (dm.kcal === null) return;
     if (dm.kcal < lowTh) { lowN++; dm.excluded = true; } /* 部分記録の疑い：平均から外し、日数だけ内訳に出す */
-    else { mealN++; mealSum += dm.kcal; }
+    else {
+      mealN++; mealSum += dm.kcal;
+      /* 直近重視（v505）：期間の終わりから14日古くなるごとに重み半分。重みは日付で決める */
+      const rw = Math.pow(0.5, (dayNo(end) - dayNo(dm.d)) / 14);
+      mealWKcal += rw * dm.kcal; mealWSum += rw; dm.rw = rw;
+    }
   });
   /* 途切れ区間（v384）：窓の中で食事記録のない連続日。7日以上の最長区間だけを出す。
      区切り直しの候補日はその区間の翌日（再開した日）。候補が無い時は今日から */
@@ -244,8 +251,9 @@ function realTdeeCalc(endDs, mealDays, weights, fromDs) {
   let slope = null, weightErrKcal = null, slopeInter = null;
   if (ws.length >= 3 && span > 0) {
     const xs = ws.map(x => dayNo(x.d) - dayNo(start)), ys = ws.map(x => x.kg);
+    const recW = ws.map(x => Math.pow(0.5, (dayNo(end) - dayNo(x.d)) / 14)); /* 直近重視（v505） */
     const med = a => { const s = a.slice().sort((p, q) => p - q), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
-    let w = xs.map(() => 1), inter = ys[0], sigma = 0, sxx = 0;
+    let w = recW.slice(), inter = ys[0], sigma = 0, sxx = 0;
     slopeInter = inter;
     slope = 0;
     for (let it = 0; it < 10; it++) {
@@ -260,7 +268,7 @@ function realTdeeCalc(endDs, mealDays, weights, fromDs) {
       const rMed = med(resid);
       sigma = 1.4826 * med(resid.map(r => Math.abs(r - rMed)));
       const c = 1.345 * Math.max(sigma, 0.05);
-      w = resid.map(r => Math.abs(r) <= c ? 1 : c / Math.abs(r));
+      w = resid.map((r, i) => recW[i] * (Math.abs(r) <= c ? 1 : c / Math.abs(r))); /* 重み＝直近重視×外れ値（v505） */
     }
     if (slope !== null && sxx > 0) {
       /* 体重ブレ分の誤差：ブレ幅（下限0.1kg）から傾きの標準誤差をkcal換算する（全体誤差は下で合算） */
@@ -276,13 +284,59 @@ function realTdeeCalc(endDs, mealDays, weights, fromDs) {
   if (ws.length < 10) base.missing.push('体重記録あと' + (10 - ws.length) + '件');
   else if (periodDays < 14) base.missing.push('記録期間あと' + (14 - periodDays) + '日');
   if (base.missing.length || slope === null) return base;
-  const intake = mealSum / mealN;
-  const tdee = Math.round((intake - slope * 7700) / 10) * 10;
-  if (!(tdee >= 800 && tdee <= 6000)) { base.outOfRange = true; return base; }
+  const intake = mealWSum > 0 ? mealWKcal / mealWSum : mealSum / mealN;
+  const rawExact = intake - slope * 7700;
+  const rawTdee = Math.round(rawExact / 10) * 10;
+  if (!(rawTdee >= 800 && rawTdee <= 6000)) { base.outOfRange = true; return base; }
   const mealCover = mealN / periodDays;
   const autoEligible = mealCover >= 0.6 && ws.length >= 14 && periodDays >= 14 && stale !== null && stale < 7;
-  return Object.assign(base, { ok: true, tdee: tdee, mealCover: mealCover, autoEligible: autoEligible,
-    intake: Math.round(intake), slopeWeek: slope * 7 });
+  /* 記録が薄い時だけ維持カロリー推定へ寄せる（v505）。
+     厚さ＝食事カバー（未重み）×体重件数/28（上限1）。寄せる割合＝不足分の半分が上限。
+     維持カロリー推定が出せない（maint が無い）時は寄せない */
+  const weightCover = Math.min(1, ws.length / 28);
+  const thickness = mealCover * weightCover;
+  const priorRate = (maint > 0) ? 0.5 * (1 - thickness) : 0;
+  const priorDelta = (maint > 0) ? (maint - rawTdee) * priorRate : 0;
+  const afterPrior = rawTdee + priorDelta;
+  return Object.assign(base, { ok: true, tdee: Math.round(afterPrior / 10) * 10,
+    mealCover: mealCover, weightCover: weightCover, thickness: thickness,
+    autoEligible: autoEligible, intake: Math.round(intake), intakeExact: intake,
+    slopeWeek: slope * 7, rawTdee: rawTdee, rawExact: rawExact,
+    bodyKcal: -slope * 7700, maint: (maint > 0 ? maint : null),
+    priorRate: priorRate, priorDelta: priorDelta, afterPrior: afterPrior,
+    prevTdee: null, prevDelta: 0 });
+}
+/* 実TDEE本体（v505）：7日前の実TDEEと4分の1混ぜる。
+   前回値は保存せず、同じ混ぜ方で最大12週前まで古い週から順に1回ずつ再計算する。
+   7日前が出せない時・区切り直し起点より前へは混ぜない（各週も同じ起点日で切る）。
+   maint 引数：undefined＝身体データの維持カロリー推定を使う／null＝寄せない（診断用） */
+function realTdeeCalc(endDs, mealDays, weights, fromDs, maint) {
+  const endLimit = endDs || shiftDate(dstr(new Date()), -1);
+  let from = (fromDs !== undefined) ? fromDs
+    : (endDs === undefined && mealDays === undefined && weights === undefined &&
+       typeof bodyData !== 'undefined' && bodyData) ? bodyData.tdeeFrom : null;
+  if (!from || !/^\d{4}-\d{2}-\d{2}$/.test(from)) from = null;
+  let mnt = maint;
+  if (mnt === undefined) {
+    let bc = null;
+    try { bc = (typeof bodyCalc === 'function') ? bodyCalc() : null; } catch (e) { bc = null; }
+    mnt = (bc && bc.maint > 0) ? bc.maint : null;
+  }
+  let prevFinal = null, cur = null, prevUsed = null;
+  for (let k = 12; k >= 0; k--) {
+    const b = realTdeeBaseCalc(shiftDate(endLimit, -7 * k), mealDays, weights, from, mnt);
+    if (!b.ok) { prevFinal = null; if (k === 0) cur = b; continue; }
+    const finalExact = (prevFinal === null) ? b.afterPrior : 0.75 * b.afterPrior + 0.25 * prevFinal;
+    if (k === 0) { cur = b; prevUsed = prevFinal; cur.finalExact = finalExact; }
+    prevFinal = finalExact;
+  }
+  if (!cur || !cur.ok) return cur;
+  const tdee = Math.round(cur.finalExact / 10) * 10;
+  if (!(tdee >= 800 && tdee <= 6000)) { cur.ok = false; cur.outOfRange = true; return cur; }
+  cur.tdee = tdee;
+  cur.prevTdee = (prevUsed === null) ? null : Math.round(prevUsed / 10) * 10;
+  cur.prevDelta = (prevUsed === null) ? 0 : cur.finalExact - cur.afterPrior;
+  return cur;
 }
 
 /* ===== 自動目標の計算・ペース予測・停滞の説明（v369、v470で自動化）：
@@ -438,24 +492,60 @@ window.showRealTdeeBasis = function () {
     condLines();
   };
   if (r.ok) {
+    /* 根拠は1逆算／2記録が薄い分を寄せる／3前回と混ぜるの3段落＋合計（v505決定の見本）。
+       影響が10kcal未満の段落は出さない。最終値の行は常に出す */
     const wk = Math.round(r.slopeWeek * 10) / 10;
-    const bodyKcal = r.tdee - r.intake;
+    const r10 = v => Math.round(v / 10) * 10;
+    const sgn = v => (v >= 0 ? '+' : '−') + nf(Math.abs(v));
+    const dfmt = v => (v >= 0 ? nf(v) : '−' + nf(Math.abs(v)));
+    const intakeD = r10(r.intakeExact), rawD = r.rawTdee;
+    const bodyD = rawD - intakeD; /* 正＝体重が減った分、負＝体重へ回った分 */
+    const showPrior = !!(r.maint && Math.abs(r.priorDelta) >= 10);
+    const priorD = showPrior ? r10(r.priorDelta) : 0;
+    const showPrev = !!(r.prevTdee !== null && Math.abs(r.prevDelta) >= 10);
+    const prevD = r.tdee - rawD - priorD; /* 合計が検算できるよう残りで出す */
     lines.push(fmtD(r.start) + '〜' + fmtD(r.end) + 'の' + r.periodDays + '日間から出しています。食事' + r.mealN + '日、体重' + r.weightN + '件です。');
-    lines.push('実TDEE 約' + nf(r.tdee) + 'kcal/日 ＝ 食事平均' + nf(r.intake) + 'kcal/日 ' +
-      (bodyKcal >= 0 ? '＋ 体重が減った分 約' + nf(bodyKcal) + 'kcal/日'
-        : '− 体重へ回った分 約' + nf(Math.abs(bodyKcal)) + 'kcal/日'));
+    lines.push({ h: '1 記録からの逆算' });
+    lines.push('食事平均 約' + nf(intakeD) + 'kcal/日');
+    lines.push(bodyD >= 0 ? '＋ 体重が減った分 約' + nf(bodyD) + 'kcal/日'
+      : '− 体重へ回った分 約' + nf(Math.abs(bodyD)) + 'kcal/日');
+    lines.push('＝ 記録からの逆算 約' + nf(rawD) + 'kcal/日');
+    lines.push('食事平均と体重の流れは、直近の記録を重視します。最近の記録を重く見るのは、生活の変化に早く追いつくためです。');
     if (Math.abs(wk) >= 0.1) {
       lines.push('体重は最初と最後だけでなく、' + r.weightN + '件全体の流れで見ると週に約' +
         fmtKg(Math.abs(wk)) + 'kg' + (wk < 0 ? '減る' : '増える') + 'ペースです。');
-      lines.push('体重1kgの変化を7,700kcalの目安として、1日分に換算しています。');
-      lines.push(fmtKg(Math.abs(wk)) + 'kg × 7,700kcal ÷ 7日 ≒ ' +
-        nf(Math.round(Math.abs(wk) * 7700 / 7)) + 'kcal/日（' + nf(Math.abs(bodyKcal)) +
-        'kcalは、小数点以下まで使って計算しています）');
+      lines.push('体重が' + (wk < 0 ? '減った' : '増えた') + '分は、週' + fmtKg(Math.abs(wk)) +
+        'kg × 7,700kcal ÷ 7日 ≒ ' + nf(Math.round(Math.abs(wk) * 7700 / 7)) + 'kcal/日です（' +
+        nf(Math.abs(bodyD)) + 'kcalは、小数点以下まで使って計算しています）。');
     } else {
       lines.push('体重は最初と最後だけでなく、' + r.weightN +
         '件全体の流れで見ると、週0.1kg未満の変化です。');
       lines.push('体重1kgの変化を7,700kcalの目安として、1日分に換算しています。');
     }
+    if (showPrior) {
+      const pct = v => '約' + Math.round(v * 100) + '%';
+      lines.push({ h: '2 記録が薄い分を寄せる' });
+      lines.push('逆算' + nf(rawD) + 'と維持カロリー推定' + nf(r.maint) + 'の差' +
+        dfmt(r.maint - rawD) + ' × ' + pct(r.priorRate) + '（不足記録％の半分）＝ ' + sgn(priorD) + 'kcal');
+      lines.push('食事記録は期間中（' + r.periodDays + '日）毎日で満点、体重記録は28件で満点です。');
+      lines.push('現在の食事記録' + r.mealN + '/' + r.periodDays + '日（' + pct(r.mealCover) +
+        '）、体重記録' + r.weightN + '件（' + pct(r.weightCover) + '）、記録合計は' + pct(r.thickness) +
+        'です。不足記録は' + pct(1 - r.thickness) + 'で、その半分が' + pct(r.priorRate) + 'です。');
+      lines.push('維持カロリー推定は、身体データページに入力してある身長・年齢・性別・体重から基礎代謝を出し、日常の動きの設定と直近4週の運動量を掛けた目安です。');
+      lines.push('記録が薄い時でも、実TDEEが推定そのものにならないよう、寄せるのは足りない分の半分までにしています。記録がそろうほど寄せる割合は小さくなり、逆算そのままに近づきます。');
+    }
+    if (showPrev) {
+      const diffPrev = r.prevTdee - (rawD + priorD);
+      lines.push({ h: '3 前回と混ぜる' });
+      lines.push('数値が大幅に変わらないように、7日前の実TDEE ' + nf(r.prevTdee) +
+        'kcalとの差' + dfmt(diffPrev) + 'の、4分の1だけ混ぜます（' + sgn(prevD) + 'kcal）。');
+      lines.push('混ぜる割合を4分の1に固定しているのは、跳ねを抑えつつ生活の変化に追いつけるようにするためです。半分混ぜると追いつくのが遅くなり、混ぜないと数字が跳ねます。差' +
+        dfmt(diffPrev) + ' × 4分の1 ≒ ' + sgn(prevD) + 'kcalです。');
+    }
+    lines.push('1の逆算 約' + nf(rawD) + 'kcal/日' +
+      (showPrior ? ' ＋2の' + sgn(priorD) + 'kcal' : '') +
+      (showPrev ? ' ＋3の' + sgn(prevD) + 'kcal' : '') +
+      ' ＝ 実TDEE 約' + nf(r.tdee) + 'kcal/日');
     autoLine();
     p = tdeeProposal(r, bc);
     const fmtPace = v => (v > 0 ? '+' : v < 0 ? '−' : '±') + fmtKg(Math.abs(Math.round(v * 10) / 10));
@@ -604,11 +694,17 @@ function graphPageHtml() {
       (r.outOfRange ? '記録の確認が必要です（数字が通常の範囲を外れています）。'
         : 'まだ出せません。' + r.missing.join('・') + 'が必要です。') + '</span></div></div>';
   } else {
-    const body = r.tdee - r.intake; /* 正＝体から出た分、負＝体に付いた分 */
+    const body = r.rawTdee - r.intake; /* 正＝体から出た分、負＝体に付いた分（逆算の内訳。v505） */
+    const adj = r.tdee - r.rawTdee; /* 寄せ＋前回混ぜの調整分 */
     const seg = (pct, cls, label) => '<div class="gd-seg ' + cls + '" style="width:' + f1(pct) + '%">' + label + '</div>';
-    if (body >= 10) {
+    if (body >= 10 && adj >= 10) {
       secBreak += '<div class="gd-bar gd-bar-cal">' + seg(r.intake / r.tdee * 100, 'gd-seg-w', '食べた分 平均' + nf(r.intake)) +
-        seg(body / r.tdee * 100, 'gd-seg-g', '体から ' + nf(body)) + '</div>' +
+        seg(body / r.tdee * 100, 'gd-seg-g', '体から ' + nf(body)) +
+        seg(adj / r.tdee * 100, 'gd-seg-w', '調整 +' + nf(adj)) + '</div>' +
+        '<div class="gd-total"><b>約' + nf(r.tdee) + 'kcal</b></div>';
+    } else if (body >= 10) {
+      secBreak += '<div class="gd-bar gd-bar-cal">' + seg(r.intake / r.tdee * 100, 'gd-seg-w', '食べた分 平均' + nf(r.intake)) +
+        seg((r.tdee - r.intake) / r.tdee * 100, 'gd-seg-g', '体から ' + nf(body)) + '</div>' +
         '<div class="gd-total"><b>約' + nf(r.tdee) + 'kcal</b></div>';
     } else if (body <= -10) {
       secBreak += '<div class="gd-bar gd-bar-cal">' + seg(r.tdee / r.intake * 100, 'gd-seg-g', '実TDEE 約' + nf(r.tdee)) +
