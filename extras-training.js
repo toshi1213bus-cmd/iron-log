@@ -638,6 +638,7 @@ window.setViewSplit = function (id) {
   if (!SPLITS[id] || id === viewSplitId) return;
   viewSplitId = id;
   viewTypeSel = null; /* 見る分割を変えたら、ホームの表示タイプはその分割の今日へ戻す */
+  renderCalendar(); /* カレンダー下の回し方も表示中の分割へ揃える（v499） */
   renderTop();
   if (isShown('tabContentHome')) renderHome();
   if (document.getElementById('anSummary')) renderAnalysis();

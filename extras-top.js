@@ -66,7 +66,7 @@ window.topCardGo = function (kind, ev) {
     if (ev.key !== 'Enter' && ev.key !== ' ') return;
     ev.preventDefault();
   }
-  if (ev && ev.target && ev.target.closest && ev.target.closest('.tt-arrow, .tt-rest')) return; /* 矢印は部位切替専用、「休息日」はマーク専用（遅延・遷移・発光なし） */
+  if (ev && ev.target && ev.target.closest && ev.target.closest('.tt-arrow')) return; /* 矢印は部位切替専用（遅延・遷移・発光なし） */
   if (topCardBusy) return;
   topCardBusy = true;
   const card = document.getElementById({ split: 'topViewSplit', today: 'topToday', meal: 'topMeal', graph: 'topGraph', recovery: 'topRecovery' }[kind]);
@@ -81,11 +81,20 @@ window.topCardGo = function (kind, ev) {
     else enterMealMode();
   }, 230);
 };
-/* トップの枠見出し（v418）：fieldset の legend を枠の上辺の真ん中に食い込ませる原生の切り方。
-   背景色の patch で枠線を隠さないので、背景の上でも継ぎ目が出ない。
-   操作（切替・休息日・開く・週送り）は見出しの横に並べる。legend は fieldset の最初の子でないと効かない */
-function topLegendHtml(title, actsHtml, titleCls) {
-  return '<legend class="top-legend"><span class="' + (titleCls || 'mh-h') + '">' + title + '</span>' + (actsHtml || '') + '</legend>';
+/* トップの枠見出し（v499）：legend を枠の上辺いっぱいに広げ、見出しは左、操作は右へ置く。
+   legend が切る上辺は、見出しと操作の間の金線（.top-legend-line）でつなぎ直す。
+   背景色の patch で枠線を隠さない。legend は fieldset の最初の子でないと効かない */
+function topLegendHtml(title, actsHtml, titleCls, titleExtraHtml) {
+  return '<legend class="top-legend"><span class="top-legend-in"><span class="top-legend-line top-legend-edge" aria-hidden="true"></span>' +
+    '<span class="top-legend-title"><span class="' + (titleCls || 'mh-h') + '">' + title + '</span>' + (titleExtraHtml || '') + '</span>' +
+    '<span class="top-legend-line top-legend-mid" aria-hidden="true"></span>' +
+    '<span class="top-legend-acts">' + (actsHtml || '') + '</span>' +
+    '<span class="top-legend-line top-legend-edge" aria-hidden="true"></span></span></legend>';
+}
+/* 回し方（v499）：カレンダーの斜線凡例の下へ移した。今日の部位だけ金、反応なし */
+function topRotationHtml() {
+  const type = viewSplitId !== splitId ? todayTypeForView(viewSplitId) : todayType(true);
+  return '<div class="cal-rot" aria-hidden="true">' + viewDef().days.map(t => '<span class="cal-rot-day' + (t === type ? ' cur' : '') + '">' + (DAY_LINE_LABEL[t] || t) + '</span>').join('<span class="cal-rot-arrow"> → </span>') + '</div>';
 }
 /* サプリ残量の警告（旧・体重/睡眠/疲労度カードの最上段。v319でカード廃止に伴い回復量の上へ。
    v418で回復量が枠になったため、警告は枠の外・上（#topStockWarn）に出す） */
@@ -104,7 +113,7 @@ function stockWarnHtml() {
 /* トップの回復量セクション（v319、v418で枠＋legend見出し）：睡眠・疲労の表示は v418 で外した
    （記録・保存はそのまま。年明けの分析用）。円グラフは recoveryHtml */
 function topRecoveryHtml() {
-  return topLegendHtml('回復量', '<span class="top-sub">部位ごとの回復の目安</span><span class="top-act">開く ›</span>') + viewNoteHtml() + recoveryHtml();
+  return topLegendHtml('回復量', '<span class="top-act">開く ›</span>', null, '<span class="top-sub">部位ごとの回復の目安</span>') + viewNoteHtml() + recoveryHtml();
 }
 /* トップの体重・摂取kcal推移セクション（v319、v418で枠＋legend見出しに週送りを添える）：
    平均kcalと凡例を同じ行に */
@@ -140,7 +149,7 @@ const SPOT_STEPS = [
   { id: 'topStart', text: 'まずはここです。ホーム画面への追加と、ヘルプの場所が書いてあります。記録が入るとこのカードは消えます。' },
   { id: 'calendarCard', text: 'カレンダーです。日付を押すと、その日の記録を見たり直したりできます。金の斜線は記録の種類です。' },
   { id: 'topRecovery', text: '回復量です。部位ごとに、次に鍛えられる目安が出ます。押すと詳しく見られます。' },
-  { id: 'topSplitToday', text: '現在の分割と今日の部位です。ここを押すと、トレーニングの記録が始まります。' },
+  { id: 'topSplitToday', text: '分割法と今日の部位です。左を押すと表示する分割を切り替え、右を押すとトレーニングの記録が始まります。' },
   { id: 'topMeal', text: '今日の栄養摂取です。押すと食事の記録ができます。実TDEEや目標との比べ方もここに出ます。' },
   { id: 'topGraph', text: '体重・摂取kcalの推移です。記録が増えると、ここに流れが出ます。' },
   { id: 'topNav', text: '下のバーです。左から分析、プロフィール、カレンダー、設定です。右端は保存の状態です。' }
@@ -295,15 +304,9 @@ function renderTop() {
      セクション自体がボタン（enterFitness）なので、矢印は span にして伝播を止める（button の入れ子にしない）。
      出さない時も空きを残して部位名の位置を跳ねさせない */
   const arrowsOn = !viewing && !workouts.some(w => w.dateStr === today);
-  /* 休息日（v375）：見出し行の真ん中に「休息日」ボタン。今日が休息日の間は大きい表示を「休息日」にし、
-     小さい表示で止まっている部位（次は○○）を見せる。部位そのものは進めない（todayType は変えない）。
-     トレ・HIIT記録がある日は付けられないので無効表示。付いているマークは外せる */
-  const restMarked = !!restDays[today];
+  /* 休息日（v499）：トップのボタンは外し、記録はカレンダーの日シートで行う。
+     休息日の間は大きい表示を「休息日」にし、小さい表示で止まっている部位（次は○○）を見せる */
   const restToday = dayKind(today) === 'rest';
-  const restCan = restMarked || dayKind(today) !== 'train';
-  const restHtml = restCan
-    ? '<span class="tt-rest' + (restMarked ? ' on' : '') + '" role="button" aria-pressed="' + restMarked + '" aria-label="' + (restMarked ? '今日の休息日の記録を取り消す' : '今日を休息日として記録する') + '" onpointerdown="event.stopPropagation();document.getElementById(\'topToday\').classList.add(\'no-glow\')" onpointerup="document.getElementById(\'topToday\').classList.remove(\'no-glow\')" onpointercancel="document.getElementById(\'topToday\').classList.remove(\'no-glow\')" onpointerleave="document.getElementById(\'topToday\').classList.remove(\'no-glow\')" onclick="event.stopPropagation();toggleRestDay(\'' + today + '\')">休息日</span>'
-    : '<span class="tt-rest tt-rest-off" aria-hidden="true">休息日</span>';
   /* 矢印は常設（v305）。効かない時は薄表示で、押してもカード側の入口として働く */
   const arrowHtml = (dir, cls, label, glyph) => arrowsOn
     ? '<span class="tt-arrow ' + cls + '" role="button" aria-label="' + label + '" onpointerdown="event.stopPropagation();document.getElementById(\'topToday\').classList.add(\'no-glow\')" onpointerup="document.getElementById(\'topToday\').classList.remove(\'no-glow\')" onpointercancel="document.getElementById(\'topToday\').classList.remove(\'no-glow\')" onpointerleave="document.getElementById(\'topToday\').classList.remove(\'no-glow\')" onclick="event.stopPropagation();shiftTodayType(' + dir + ')">' + glyph + '</span>'
@@ -312,16 +315,16 @@ function renderTop() {
      全部完了したら進捗は消えて、同じ場所に完遂朱印が出る。
      メニューが空の時の入力の案内は、部位名と説明文の長さで横に付いたり折り返したりしないよう、
      どの分割でも必ず部位＋説明の下の行（グリッドの3行目）に置く */
-  frame.innerHTML = topLegendHtml('現在の分割・今日の部位', restHtml + '<span class="top-act" role="button" aria-label="表示する分割を切り替える" onclick="event.stopPropagation();topCardGo(\'split\',event)">切替 ⇄</span><span class="top-act tt-act">開く ›</span>') +
-    '<div class="ts-cells"><div id="topViewSplit" role="button" tabindex="0" aria-label="表示する分割を切り替える" onclick="topCardGo(\'split\',event)" onkeydown="topCardGo(\'split\',event)">' + viewSplitHtml() + '</div>' +
-    '<div id="topToday" role="button" tabindex="0" aria-label="トレーニングページを開く" onclick="topCardGo(\'today\',event)" onkeydown="topCardGo(\'today\',event)"><span class="tt-grid">' +
+  frame.innerHTML = '<fieldset id="topViewSplit" role="button" tabindex="0" aria-label="表示する分割を切り替える" onclick="topCardGo(\'split\',event)" onkeydown="topCardGo(\'split\',event)">' +
+    topLegendHtml('分割法', '<span class="top-act">切替 ⇄</span>') + viewSplitHtml() + '</fieldset>' +
+    '<fieldset id="topToday" role="button" tabindex="0" aria-label="トレーニングページを開く" onclick="topCardGo(\'today\',event)" onkeydown="topCardGo(\'today\',event)">' +
+    topLegendHtml('今日の部位', '<span class="top-act tt-act">開く ›</span>') + '<span class="tt-grid">' +
     arrowHtml(-1, 'tt-arrow-prev', '前の部位へ', '‹') +
     '<span class="tt-main"><span class="tt-part">' + (restToday ? '休息日' : (viewDef().labels && viewDef().labels[type] || dayLabelBr(type))) + '</span><span class="tt-sub">' + (restToday ? '次は' + (viewDef().labels && viewDef().labels[type] || dayLabel(type)) : (TT_SUB[type] || '')) + '</span>' +
     (names.length && !allDone && !restToday ? '<span class="tt-prog">' + doneN + '/' + names.length + ' 種目完了</span>' : '') + '</span>' +
     (allDone && !restToday ? TT_MEDAL_HTML : '') +
     arrowHtml(1, 'tt-arrow-next', '次の部位へ', '›') +
-    (names.length || restToday ? '' : '<span class="tt-prog tt-prog-empty">種目を入力してください</span>') + '</span></div></div>' +
-    '<div class="ts-rot" aria-hidden="true">' + viewDef().days.map(t => '<span class="ts-rot-day' + (t === type ? ' cur' : '') + '">' + (DAY_LINE_LABEL[t] || t) + '</span>').join('<span class="ts-rot-arrow"> → </span>') + '</div>'; /* 回し方（v422）：今日の部位だけ金。反応なし */
+    (names.length || restToday ? '' : '<span class="tt-prog tt-prog-empty">種目を入力してください</span>') + '</span></fieldset>';
   const sw = document.getElementById('topStockWarn');
   if (sw) sw.innerHTML = stockWarnHtml(); /* サプリ残量の警告は回復量の枠の外・上（v418） */
   const tr = document.getElementById('topRecovery');

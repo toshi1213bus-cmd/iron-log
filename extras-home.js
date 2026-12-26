@@ -514,7 +514,7 @@ function renderCalendar() {
   el.innerHTML = '<div class="cal-head"><button type="button" onclick="calShift(-1)" aria-label="' + (calOpen ? '前の月' : '前の週') + '">‹</button>' +
     '<button type="button" class="cal-title" onclick="calToggle()" aria-expanded="' + calOpen + '">' + title + '<span class="cal-chev">' + (calOpen ? '▲' : '▼') + '</span></button>' +
     '<button type="button" onclick="calShift(1)"' + (atCur ? ' disabled' : '') + ' aria-label="' + (calOpen ? '次の月' : '次の週') + '">›</button></div><div class="cal-grid">' + g +
-    '</div><div class="cal-legend"><span class="cal-legend-diag" aria-hidden="true"></span><span>左から 筋トレ・有酸素・HIIT・食事・サプリ</span></div>'; /* 凡例は斜線の図＋順番（v436）。「休」は文字で分かるため入れない */
+    '</div><div class="cal-legend"><span class="cal-legend-diag" aria-hidden="true"></span><span>左から 筋トレ・有酸素・HIIT・食事・サプリ</span></div>' + topRotationHtml(); /* 凡例は斜線の図＋順番（v436）。回し方はその下（v499） */
 }
 
 /* ===== 日付タップ：ボトムシート

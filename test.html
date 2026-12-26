@@ -71,24 +71,24 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v498';
+const APP_VER = 'v499';
 const EXPECTED_FILES = [
-  { name: 'index.html', size: 23750, hash: 'a222300cf83a' },
+  { name: 'index.html', size: 23656, hash: '7862dddd4b3c' },
   { name: 'app-core.js', size: 117708, hash: '789c2576daf1' },
   { name: 'foods-data.js', size: 128753, hash: '93ab5fa1fa01' },
   { name: 'extras-common.js', size: 51409, hash: '4a52d758c992' },
   { name: 'extras-analysis.js', size: 252682, hash: '1ca66e16174c' },
-  { name: 'extras-top.js', size: 77060, hash: 'a2ac808712ed' },
+  { name: 'extras-top.js', size: 76452, hash: '1c2b49052d79' },
   { name: 'extras-meal.js', size: 160142, hash: '3714abaf6dd8' },
-  { name: 'extras-training.js', size: 68720, hash: '67fdcbc32f42' },
-  { name: 'extras-home.js', size: 77283, hash: 'bd3f1b99debd' },
+  { name: 'extras-training.js', size: 68820, hash: '02b10993bcce' },
+  { name: 'extras-home.js', size: 77286, hash: '2b3a1f6c27e3' },
   { name: 'extras-body.js', size: 69992, hash: '4ed2047964b5' },
   { name: 'extras-tail.js', size: 59339, hash: '148d1313a297' },
-  { name: 'theme.css', size: 249302, hash: '4ba26a8c8446' },
+  { name: 'theme.css', size: 246456, hash: '2d68ebb86d0c' },
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
-  { name: 'sw.js', size: 9835, hash: '708d08f72166' }
+  { name: 'sw.js', size: 9835, hash: '297ae4d1fd8b' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -942,16 +942,17 @@ async function main() {
     const after = JSON.stringify(dumpStorage());
     return before === mid && mid === after && !Object.keys(dumpStorage()).some(k => k.toLowerCase().includes('view'));
   });
-  test('トップの現在の分割セクション', () => {
+  test('トップの分割法と今日の部位セクション', () => {
     T.setViewSplit('PPL'); T.renderTop();
     const doc = W.document;
     const sec = doc.getElementById('topViewSplit');
     const frame = doc.getElementById('topSplitToday');
-    const head = frame ? frame.querySelector('.top-legend .mh-h').textContent : '';
+    const head = frame ? Array.from(frame.querySelectorAll('.top-legend .mh-h')).map(e => e.textContent).join('/') : '';
     const pick = frame ? Array.from(frame.querySelectorAll('.top-legend .top-act')).map(e => e.textContent).join('/') : '';
     const nameP = sec ? sec.querySelector('.vs-name').textContent : '';
     const noteP = sec ? sec.querySelector('.vs-note').textContent : '';
-    const noLine = !sec.querySelector('.vs-line') && frame.querySelector('.ts-rot').textContent.includes('PUSH → PULL → LEGS → Other') && frame.querySelector('.ts-rot-day.cur').textContent === 'PUSH'; /* 回し方は下段1行・今日だけ金（v422） */
+    const rot = doc.querySelector('#calendarCard .cal-rot');
+    const noLine = !sec.querySelector('.vs-line') && !!rot && rot.textContent.includes('PUSH → PULL → LEGS → Other') && rot.querySelector('.cal-rot-day.cur').textContent === 'PUSH' && !frame.querySelector('.tt-rest'); /* 回し方はカレンダー下・今日だけ金、トップ休息日ボタンなし（v499） */
     const todayP = doc.getElementById('topToday').textContent;
     T.setViewSplit('UL'); T.renderTop();
     const secU = doc.getElementById('topViewSplit');
@@ -960,7 +961,7 @@ async function main() {
     const todayU = doc.getElementById('topToday').textContent;
     T.setViewSplit('PPL'); T.renderTop();
     const todayBack = doc.getElementById('topToday').textContent;
-    return head === '現在の分割・今日の部位' && pick === '切替 ⇄/開く ›' && !frame.querySelector('.top-legend button') && nameP === 'PPL' && noteP === '使用中' && noLine &&
+    return head === '分割法/今日の部位' && pick === '切替 ⇄/開く ›' && !frame.querySelector('.top-legend button') && nameP === 'PPL' && noteP === '使用中' && noLine &&
       nameU === 'Upper / Lower' && noteU === '表示中（記録は PPL）' &&
       todayP.includes('PUSH') && todayU.includes('UPPER') && todayP !== todayU && todayBack === todayP;
   });
@@ -988,7 +989,7 @@ async function main() {
     const doc = W.document;
     const sleep = ms => new Promise(r => setTimeout(r, ms));
     T.setViewSplit('PPL'); T.renderTop();
-    const cards = ['topSplitToday', 'topMeal'].map(id => doc.getElementById(id));
+    const cards = ['topViewSplit', 'topToday', 'topMeal'].map(id => doc.getElementById(id));
     const cardMeas = cards.map(c => { const cs = W.getComputedStyle(c);
       return { bw: cs.borderTopWidth, br: cs.borderRadius, sh: cs.boxShadow, tp: cs.transitionProperty }; });
     /* 枠1px・角10pxは端末の倍率で端数表記になりうるため数値で見る。常時無グローは「白い光の影が無い」ことで見る
@@ -1009,7 +1010,7 @@ async function main() {
     const legends = Array.from(doc.querySelectorAll('#topPage .top-legend')).map(l => l.textContent.trim());
     const okFrames = frameMeas.every(m => Math.abs(parseFloat(m.bw) - 1) < 0.6 && Math.abs(parseFloat(m.br) - 10) < 0.6) &&
       !!calCs && Math.abs(parseFloat(calCs.borderTopWidth) - 1) < 0.6 && Math.abs(parseFloat(calCs.borderRadius) - 10) < 0.6 &&
-      legends.length === 4 && legends[0] === '回復量部位ごとの回復の目安開く ›' /* v459：見出し横の説明 */ && legends[1].includes('現在の分割・今日の部位') && legends[1].includes('休息日') && legends[2].includes('今日の栄養摂取') && legends[3].includes('体重・摂取kcal推移') &&
+      legends.length === 5 && legends[0] === '回復量部位ごとの回復の目安開く ›' /* v459：見出し横の説明 */ && legends[1] === '分割法切替 ⇄' && legends[2] === '今日の部位開く ›' && legends[3].includes('今日の栄養摂取') && legends[4].includes('体重・摂取kcal推移') &&
       !doc.getElementById('topPage').textContent.includes('睡眠') && !doc.getElementById('topPage').textContent.includes('疲労');
     const chev = doc.querySelector('#topMeal .ml-chev');
     const chevDisp = chev ? W.getComputedStyle(chev).display : '(なし)';
@@ -1032,7 +1033,7 @@ async function main() {
     /* 食事カード内ゲージだけ白グラデ（右端が純白）、カード外の ml-bar は金グラデのまま（純白で終わらない） */
     const topProbe = doc.createElement('div');
     topProbe.className = 'ml-bar'; topProbe.innerHTML = '<i></i>';
-    cards[1].appendChild(topProbe);
+    cards[2].appendChild(topProbe);
     const topBg = W.getComputedStyle(topProbe.querySelector('i')).backgroundImage;
     topProbe.remove();
     const okTopWhite = topBg.includes('linear-gradient(90deg') && /rgb\(255,\s*255,\s*255\)/.test(topBg) &&
@@ -4098,9 +4099,9 @@ async function main() {
   test('今日の部位の見出しは進捗が消えても下がらず左カードと揃う', () => {
     const doc = W.document;
     const frame = doc.getElementById('topSplitToday');
-    const okStyle = frame.tagName === 'FIELDSET' && !!frame.querySelector(':scope > legend.top-legend'); /* v422：1枠の見出しは legend で枠の上辺に固定 */
+    const okStyle = ['topViewSplit', 'topToday'].every(id => { const f = doc.getElementById(id); return f && f.tagName === 'FIELDSET' && !!f.querySelector(':scope > legend.top-legend'); }); /* v499：別枠の見出しは legend で枠の上辺に固定 */
     const headDiff = () => {
-      const h = frame.querySelector('.top-legend .mh-h');
+      const h = doc.querySelector('#topToday .top-legend .mh-h');
       const part = doc.querySelector('#topToday .tt-part');
       return (h && part) ? Math.abs(part.getBoundingClientRect().top - frame.getBoundingClientRect().top) : 999;
     };
@@ -4148,7 +4149,7 @@ async function main() {
     const nav = doc.getElementById('topNav');
     const ok = all3(probe.querySelector('.modal-box')) && all3(probe.querySelector('.hiit-chip'))
       && all3(probe.querySelector('.smi-chip')) && all3(probe.querySelector('.mc-n')) && all3(probe.querySelector('.ml-namein'))
-      && rad(doc.getElementById('topSplitToday')).every(v => v === '10px') && all3(doc.getElementById('exerciseName')) /* トップ枠は角10px（v418） */
+      && ['topViewSplit', 'topToday'].every(id => rad(doc.getElementById(id)).every(v => v === '10px')) && all3(doc.getElementById('exerciseName')) /* トップ枠は角10px（v418） */
       && sheet[0] === '3px' && sheet[1] === '3px' && sheet[2] === '0px' && sheet[3] === '0px'
       && rad(nav).every(v => v === '24px');
     probe.remove();
