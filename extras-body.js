@@ -708,18 +708,7 @@ function graphPageHtml() {
     return h + '<div class="ai-card"><div class="ai-line"><span>体重・食事の記録がまだありません。記録が入ると、ここに傾きと摂取kcalが出ます。</span></div></div></div>';
   }
 
-  /* 1. 記録の内訳：食事カバー率・体重件数・期間 */
-  const cover = r.periodDays ? Math.round(r.mealN / r.periodDays * 100) : 0;
-  const gauge = (label, pct, val) => '<div class="gd-gauge"><span class="gd-glb">' + label + '</span>' +
-    '<span class="gd-gtrack"><i style="width:' + f1(Math.min(100, Math.max(0, pct))) + '%"></i></span>' +
-    '<span class="gd-gval">' + val + '</span></div>';
-  const secConf = '<div class="gd-h">記録の内訳</div>' +
-    gauge('食事カバー', cover, cover + '%') +
-    gauge('体重記録', r.weightN / 42 * 100, r.weightN + '件') +
-    gauge('記録期間', r.periodDays / 42 * 100, r.periodDays + '日') +
-    '<div class="gd-note">記録がそろうほど、実TDEEの数字は安定します。</div>';
-
-  /* 2. 体重の傾き：実測点＋Huber回帰の直線 */
+  /* 体重の傾き：実測点＋Huber回帰の直線（表示は進捗の次） */
   let secTrend = '';
   if (r.points.length >= 2 && r.slope !== null) {
     const W = 340, H = 150, L = 38, R = W - 6, T = 14, B = H - 24;
@@ -746,7 +735,7 @@ function graphPageHtml() {
       '<div class="gd-note">点は実測の体重、線は全体の傾きです。1日の上下ではなく、この傾きで出しています。</div>';
   }
 
-  /* 3. 目標体重までの進捗：身体データページと同じ開始体重→目標体重 */
+  /* 目標体重までの進捗：身体データページと同じ開始体重→目標体重（最上段・結論） */
   let secProg = '';
   const lw = latestWeight(), first = weightData[0];
   if (lw && first && bodyData.targetKg > 0 && first.kg !== bodyData.targetKg) {
@@ -765,7 +754,7 @@ function graphPageHtml() {
       (pace ? '。' + pace : '。') + '</div>';
   }
 
-  /* 4. 摂取kcalの日別棒：計算期間と同じ並び。除外日は薄く */
+  /* 摂取kcalの日別棒：計算期間と同じ並び。除外日は薄く */
   let secBars = '';
   if (hasMeal) {
     const W = 340, H = 116, B = H - 22, T = 20;
@@ -800,8 +789,9 @@ function graphPageHtml() {
       (r.lowN ? '<div class="gd-note">薄い棒は部分記録の疑いで平均から除いた日です。</div>' : '');
   }
 
-  /* 並び順（v508）：記録の内訳→傾き→進捗→日別棒（平均1行付き）。実TDEE内訳バーと平均位置の線は廃止 */
-  return h + secConf + secTrend + secProg + secBars + '</div>';
+  /* 並び順（v509）：進捗（結論）→傾き→日別棒（平均1行付き）。記録の内訳は根拠ダイアログと見出し横に残して廃止。
+     進捗が出ない時（目標未設定など）は傾きが最上段になる */
+  return h + secProg + secTrend + secBars + '</div>';
 }
 /* ===== 自動補正（第2弾）：体重の週平均の動きが目標の想定とずれたら、目標カロリーを少しずつ寄せる。
    「目標通りに食べている」前提の目安補正。1回 ±150kcal まで・週1回まで・累積 ±600kcal まで。

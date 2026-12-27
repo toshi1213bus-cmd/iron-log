@@ -71,7 +71,7 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v508';
+const APP_VER = 'v509';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 23656, hash: '7862dddd4b3c' },
   { name: 'app-core.js', size: 117708, hash: '789c2576daf1' },
@@ -82,13 +82,13 @@ const EXPECTED_FILES = [
   { name: 'extras-meal.js', size: 160142, hash: '3714abaf6dd8' },
   { name: 'extras-training.js', size: 68820, hash: '02b10993bcce' },
   { name: 'extras-home.js', size: 77286, hash: '2b3a1f6c27e3' },
-  { name: 'extras-body.js', size: 80830, hash: '7247fbb8444c' },
+  { name: 'extras-body.js', size: 80195, hash: 'd5ebb0cabe43' },
   { name: 'extras-tail.js', size: 59339, hash: '148d1313a297' },
   { name: 'theme.css', size: 245202, hash: '6921eae45ac4' },
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
-  { name: 'sw.js', size: 9835, hash: '41235f90fc35' }
+  { name: 'sw.js', size: 9835, hash: '29780f589527' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -2507,12 +2507,11 @@ async function main() {
     if (h.includes('食べた分 平均') || h.includes('gd-bar') || h.includes('gd-scale')) return false; /* v508：内訳バー・式・平均位置の線は廃止 */
     if (!h.includes('平均 2,400kcal（目標 2,210kcalより190kcal多い）')) return false; /* v508：平均だけ日別棒の下に1行 */
     if (h.includes('実TDEEの内訳') || h.includes('摂取平均の位置')) return false; /* 見出し廃止（v429） */
-    if (!h.includes('記録の内訳') || !h.includes('食事カバー') || !h.includes('記録がそろうほど')) return false;
+    if (h.includes('記録の内訳') || h.includes('食事カバー') || h.includes('記録期間')) return false; /* 記録の内訳は廃止（v509）。数字は根拠と見出し横に残る */
     if (!h.includes('食事28日／体重28件') || h.includes('記録28日間')) return false; /* 見出し隣のサマリー（v431） */
-    if (!(h.indexOf('記録の内訳') < h.indexOf('体重の傾き') &&
-          h.indexOf('体重の傾き') < h.indexOf('目標体重までの進捗') &&
-          h.indexOf('目標体重までの進捗') < h.indexOf('摂取kcal（日別）') &&
-          h.indexOf('摂取kcal（日別）') < h.indexOf('平均 2,400kcal'))) return false; /* 並び順（v508） */
+    if (!(h.indexOf('目標体重までの進捗') < h.indexOf('体重の傾き') &&
+          h.indexOf('体重の傾き') < h.indexOf('摂取kcal（日別）') &&
+          h.indexOf('摂取kcal（日別）') < h.indexOf('平均 2,400kcal'))) return false; /* 並び順：結論先（v509） */
     /* 増量中：平均が目標と同じ時の文面 */
     const d2 = {}, w2 = [];
     for (let i = 0; i < 28; i++) { w2.push({ d: iso(-28 + i), kg: 70 + 0.05 * i }); d2[iso(-28 + i)] = [{ items: [{ kcal: 3000 }] }]; }
@@ -2540,6 +2539,9 @@ async function main() {
     if (T.recCandidates('UL', 'UL_OTHER', candNames).join() !== '未設定種目') return false;
     T.swap({ mealStore: { presets: [], recipes: [], days: d3 }, weightData: w3, bodyData: {} });
     const h3 = T.graphPageHtml();
+    /* 目標未設定：進捗は出ず、傾きが最上段（v509） */
+    if (h3.includes('目標体重までの進捗') || h3.includes('記録の内訳')) return false;
+    if (!(h3.indexOf('体重の傾き') >= 0 && h3.indexOf('体重の傾き') < h3.indexOf('摂取kcal（日別）'))) return false;
     return h3.includes('摂取kcal（日別）') && !h3.includes('まだ出せません') && !h3.includes('平均 ');
   });
   test('回復量詳細（計算・未実施・結論）', () => {
