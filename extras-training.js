@@ -697,6 +697,36 @@ function applyUseSplit(id) {
 }
 let override = null;
 const dayList = () => [...new Set(workouts.map(w => w.dateStr))].sort();
+/* 回転の次の部位（v521「今日の一手」の入れ替え）：記録した部位の並び seq（古い順）から次を導出する。
+   基本は最後に記録した部位の次。直近2回が「1つ飛ばして記録した」並びなら、飛ばした部位が次に戻ってくる
+   （例 PULL→Other の次は LEGS）。直近2回が「入れ替えの組を消化した」並びなら、済んだ部位を飛ばす
+   （例 Other→LEGS の次は PUSH）。新しい保存キーは作らず、記録の削除・修正・休息日・分割変更にも
+   導出がそのまま追随する。Full Body（2部位）は判定が成り立たないので対象外で、常に最後の次 */
+function rotationNextType(def, seq) {
+  const days = def.days, n = days.length;
+  if (!seq.length) return days[0];
+  const i = days.indexOf(seq[seq.length - 1]);
+  if (i < 0) return days[0];
+  const next = days[(i + 1) % n];
+  if (n <= 2 || seq.length < 2) return next;
+  const s = seq[seq.length - 2];
+  /* 入れ替えの組を消化した直後（例 Other→LEGS→PUSH）：そのまま次の部位へ進む。
+     これを見ないと「LEGS→PUSHでOtherを飛ばした」と誤判定してOtherが戻ってきてしまう。
+     3部位のUpper/Lowerは組の判定（下）で成り立つので対象外 */
+  if (n >= 4 && seq.length >= 3) {
+    const t = seq[seq.length - 3], ti = days.indexOf(t);
+    if (ti >= 0 && s === days[(ti - 1 + n) % n] && seq[seq.length - 1] === days[(ti + 1) % n]) return next;
+  }
+  if (s === days[(i - 2 + n) % n]) return days[(i - 1 + n) % n];
+  if (s === next) return days[(i + 2) % n];
+  return next;
+}
+/* 導出に使う記録部位の並び：anchor 以降で、その分割の並びに含まれる記録日だけ（今日より前） */
+function rotationSeq(id, def, anchor, today) {
+  return dayList()
+    .filter(d => d < today && (!anchor || d >= anchor) && def.days.includes(typeForSplit(pplOf(d), id)))
+    .map(d => typeForSplit(pplOf(d), id));
+}
 function todayType(noOverride) {
   const today = dstr(new Date());
   if (!noOverride && override && override.day === today) return override.type; /* ホームの閲覧切替（homeType）はトップの「今日の部位」には効かせない */
@@ -708,11 +738,8 @@ function todayType(noOverride) {
      記録しなければ翌日以降の導出には効かない（導出は記録した日だけを見るため） */
   if (def.days.includes(typeForSplit(dayPplMap[today], splitId))) return typeForSplit(dayPplMap[today], splitId);
   /* anchor（分割が有効になった日）があるときは、それ以降の記録日だけから導出する。anchor 以降に記録が無ければ分割の初日。
-     anchor が無い（従来の利用者）は従来どおり全記録日から導出する */
-  const last = days.filter(d => d < today && (!splitAnchor || d >= splitAnchor) && def.days.includes(typeForSplit(pplOf(d), splitId))).pop();
-  if (!last) return def.days[0];
-  const i = def.days.indexOf(typeForSplit(pplOf(last), splitId));
-  return i >= 0 ? def.days[(i + 1) % def.days.length] : def.days[0];
+     anchor が無い（従来の利用者）は従来どおり全記録日から導出する。入れ替えの導出は rotationNextType（v521） */
+  return rotationNextType(def, rotationSeq(splitId, def, splitAnchor, today));
 }
 window.todayType = todayType; /* index.html の saveWorkout が、保存前に今日の部位を決めるのに使う */
 /* 見る切り替え用：指定した分割での「今日のタイプ」導出。使う側の todayType は変えず、こちらは
@@ -724,9 +751,7 @@ function todayTypeForView(id) {
   const days = dayList();
   if (days.includes(today) && def.days.includes(typeForSplit(pplOf(today), id))) return typeForSplit(pplOf(today), id);
   const anchor = splitAnchors[id] || null;
-  const last = days.filter(d => d < today && (!anchor || d >= anchor) && def.days.includes(typeForSplit(pplOf(d), id))).pop();
-  if (!last) return def.days[0];
-  return def.days[(def.days.indexOf(typeForSplit(pplOf(last), id)) + 1) % def.days.length];
+  return rotationNextType(def, rotationSeq(id, def, anchor, today));
 }
 /* トップの矢印で今日の部位を切り替える（dir は -1＝前の部位／+1＝次の部位。回し方の並びの中で一周する）。
    選んだ部位は今日のラベルとして先行登録するだけ（新しい保存キーは作らない）。記録すればそのまま確定し、

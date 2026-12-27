@@ -114,7 +114,37 @@ function stockWarnHtml() {
    見出し横は薄灰補助をやめて「根拠 ›」（v512。実TDEEと置き場所をそろえる）。右の「開く ›」は残す */
 function topRecoveryHtml() {
   return topLegendHtml('回復量', '<span class="top-act">開く ›</span>', null,
-    '<button type="button" class="rt-basis" aria-label="回復量の根拠" onclick="event.stopPropagation();showRecoveryBasis()">根拠 ›</button>') + viewNoteHtml() + recoveryHtml();
+    '<button type="button" class="rt-basis" aria-label="回復量の根拠" onclick="event.stopPropagation();showRecoveryBasis()">根拠 ›</button>') + viewNoteHtml() + recoveryHtml() + todayMoveHtml();
+}
+/* 今日の一手（v521）：回復量の円の下に1文。今日の部位の回復％で強度を言い（90%以上通常・70〜89%控えめ・
+   70%未満軽め、円の色分けと同じ基準）、疲労感が強い日は一段下げて理由を添える。「休む」とは言わない。
+   入れ替え提案は今日の部位が70%未満の時だけ、次の部位（Other含む）が回復90%以上の時に出す。
+   疲労で軽めになった日（70〜89%）は提案しない（疲労は全身の話で、部位を替えても解けないため）。
+   Full Bodyは提案なしで強度だけ。黙る時：見る分割中・今日記録済み・休息日・今日の部位がOther・未実施。
+   回復％は時刻で進むので、文は日中に変わってよい（基準はトップのヘルプ「数字の見方」） */
+function todayMoveHtml() {
+  if (viewSplitId !== splitId) return '';
+  const today = dstr(new Date());
+  if (workouts.some(w => w.dateStr === today)) return '';
+  if (dayKind(today) === 'rest') return '';
+  const def = splitDef(), type = todayType(true);
+  if (isOtherType(type)) return '';
+  const calc = recoveryCalc();
+  const cur = calc.find(r => r.type === type);
+  if (!cur || cur.pct === null) return '';
+  const label = t => (def.labels && def.labels[t]) || dayLabel(t);
+  const strong = typeof fatigueOn === 'function' && fatigueOn(today) === 2;
+  let level = cur.pct >= 90 ? 0 : cur.pct >= 70 ? 1 : 2; /* 0通常・1控えめ・2軽め */
+  const lowered = strong && level < 2;
+  if (lowered) level++;
+  const words = ['通常で大丈夫です', '控えめが無難です', '軽めが無難です'];
+  let s = label(type) + ' 回復' + cur.pct + '％。' + (lowered ? '疲労感が強いので、' : '') + words[level];
+  if (cur.pct < 70 && def.days.length > 2) {
+    const nx = def.days[(def.days.indexOf(type) + 1) % def.days.length];
+    const nr = calc.find(r => r.type === nx);
+    if (nr && nr.pct !== null && nr.pct >= 90) s += '。替えるなら' + label(nx) + 'と入れ替えもできます';
+  }
+  return '<div class="today-move">' + s + '</div>';
 }
 /* トップの体重・摂取kcal推移セクション（v319、v418で枠＋legend見出しに週送りを添える）：
    平均kcalと凡例を同じ行に */
@@ -645,10 +675,7 @@ function recConclusionHtml(calc) {
   else if (calc.every(r => r.pct === null)) base = '記録がまだありません';
   else if (calc.some(r => r.pct === null)) base = '記録のある部位は、回復済';
   else base = '全部位、回復済';
-  /* 疲労感は％に入れず、今日「強い」時だけ結論に添える（v512） */
-  if (typeof fatigueOn === 'function' && fatigueOn(dstr(new Date())) === 2) {
-    base += '。疲労感が強い記録があるので、今日は軽めが無難です';
-  }
+  /* 疲労感の「軽め」はv521でトップの今日の一手へ移した。ここは一番遅れてる部位の状態だけに絞る */
   return base;
 }
 function recFaceHas(type, view) {

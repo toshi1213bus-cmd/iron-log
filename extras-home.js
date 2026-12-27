@@ -450,14 +450,21 @@ window.calShift = function (d) {
   requestRender({ view: 'calendar' });
 };
 /* 未来日の回転予定：今日の部位（見る分割）から数えるだけ。保存しないので記録しなければ翌日も同じ部位にずれる。
-   今日が休息日なら部位は進めないので、未来日の表示は1日分ずらす（明日＝今日の部位、明後日＝次の部位。v375） */
+   今日が休息日なら部位は進めないので、未来日の表示は1日分ずらす（明日＝今日の部位、明後日＝次の部位。v375）。
+   入れ替え（v521）でも予定が実際と合うよう、記録の並びに今日以降の予定部位を仮に足して
+   rotationNextType の導出を繰り返す（単純に並びを数えると入れ替えの翌日・翌々日が食い違う） */
 function calPartOf(ds, today) {
   const vd = viewDef();
   const cur = viewSplitId !== splitId ? todayTypeForView(viewSplitId) : todayType(true);
-  const i = vd.days.indexOf(cur);
   const off = Math.round((new Date(ds + 'T00:00:00') - new Date(today + 'T00:00:00')) / 86400000) - (dayKind(today) === 'rest' ? 1 : 0);
-  const t = vd.days[(((i < 0 ? 0 : i) + off) % vd.days.length + vd.days.length) % vd.days.length];
-  return t === 'SHOULDER' ? 'Shoulder' : t === 'FULL' ? 'FULL' : t;
+  let t = cur;
+  if (off > 0) {
+    const anchor = viewSplitId !== splitId ? (splitAnchors[viewSplitId] || null) : splitAnchor;
+    const seq = rotationSeq(viewSplitId, vd, anchor, today);
+    seq.push(cur); /* 今日の部位（記録済み・先行登録・導出のいずれも）を今日の記録として仮に置く */
+    for (let k = 0; k < off; k++) { t = rotationNextType(vd, seq); seq.push(t); }
+  }
+  return t === 'SHOULDER' ? 'Shoulder' : t === 'FULL' ? 'FULL' : isOtherType(t) ? 'Other' : t; /* Otherの内部名（PPL_OTHER等）を出さない */
 }
 function renderCalendar() {
   const el = document.getElementById('calendarCard');

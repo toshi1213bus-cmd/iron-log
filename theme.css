@@ -2071,6 +2071,7 @@ body .p-3\.5 { padding-top: 8px; padding-bottom: 8px; }
 #topStockWarn .tc-warn { margin: 0; }
 #topRecovery .hm-sub { padding: 0 0 6px !important; } /* 見る分割の注記は枠の中の左端に揃える */
 .rc-circs { margin: 2px 0 0; } /* 円は枠の内側に収める（枠の左右端とは揃えない） */
+.today-move { margin: 6px 0 2px; font-size: 14px; font-weight: 500; letter-spacing: .02em; line-height: 1.6; color: var(--text); } /* 今日の一手（v521）：本文14px・白・文章の行間1.6。円の下、枠の左右端に揃える */
 #topGraph .combo-stats { margin-top: 0; }
 /* 今日の部位：見出し行が legend へ移った分、部位の行を1行目へ上げる */
 .top-duo #topToday .tt-grid { grid-template-rows: auto auto; }

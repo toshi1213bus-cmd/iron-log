@@ -71,24 +71,24 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v520';
+const APP_VER = 'v521';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 23656, hash: '7862dddd4b3c' },
   { name: 'app-core.js', size: 117979, hash: 'ed9425f55be5' },
   { name: 'foods-data.js', size: 128753, hash: '93ab5fa1fa01' },
-  { name: 'extras-common.js', size: 60269, hash: 'e87716a21f35' },
-  { name: 'extras-analysis.js', size: 276985, hash: '04928c76f70d' },
-  { name: 'extras-top.js', size: 80211, hash: '1ae6998262be' },
+  { name: 'extras-common.js', size: 61044, hash: 'd0342ef2a1a7' },
+  { name: 'extras-analysis.js', size: 276931, hash: 'ef0a7341f050' },
+  { name: 'extras-top.js', size: 82231, hash: '35cb1f3d939d' },
   { name: 'extras-meal.js', size: 157580, hash: '14fd5ad10d3c' },
-  { name: 'extras-training.js', size: 68820, hash: '02b10993bcce' },
-  { name: 'extras-home.js', size: 77286, hash: '2b3a1f6c27e3' },
+  { name: 'extras-training.js', size: 70472, hash: '7ecf818d99e6' },
+  { name: 'extras-home.js', size: 77909, hash: '6f0299961cc0' },
   { name: 'extras-body.js', size: 90255, hash: 'c8e11befbea9' },
-  { name: 'extras-tail.js', size: 59339, hash: '148d1313a297' },
-  { name: 'theme.css', size: 244744, hash: 'aa723f0a3f6f' },
+  { name: 'extras-tail.js', size: 59405, hash: '8d0a0ea4f394' },
+  { name: 'theme.css', size: 244989, hash: 'b622122ae40a' },
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
-  { name: 'sw.js', size: 9835, hash: '0c209272851c' }
+  { name: 'sw.js', size: 9835, hash: '63513740ba8d' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -441,7 +441,8 @@ async function main() {
     const onAnchor = T.todayType(true);
     T.setSplit('PPL', null);
     T.swap(fx);
-    return noAnchor === 'PPL_OTHER' && afterAnchor === 'PUSH' && onAnchor === 'PPL_OTHER';
+    /* v521：PUSH→LEGSと1つ飛ばして記録したら、飛ばしたPULLが次に戻ってくる（入れ替え導出） */
+    return noAnchor === 'PULL' && afterAnchor === 'PUSH' && onAnchor === 'PPL_OTHER'; /* anchor日以降はLEGSだけなので次はOther */
   });
   test('バックアップに分割が含まれる', () => { const b = T.buildBackupData(); return b.split === 'PPL' && 'splitAnchor' in b && b.splitAnchor === null && eq(b.splitAnchors, { PPL: null, UL: null, FB: null, BRO: null }); });
   test('曜日タイプの検証（UPPER/LOWER）', () => eq(T.sanitizeDayPpl({ '2026-01-05': 'UPPER', '2026-01-06': 'LOWER', '2026-01-07': 'XXX' }), { '2026-01-05': 'UPPER', '2026-01-06': 'LOWER' }));
@@ -2793,13 +2794,83 @@ async function main() {
     T.swap({ workouts: [{ id: 'z2', name: 'ベンチプレス', dateStr: iso(-2), setList: [{ weight: 60, reps: 8 }] }],
       cardios: [], dayPplMap: { [iso(-2)]: 'PUSH' }, goalsData: {}, sleepData: [],
       fatigueData: [{ d: iso(0), f: 2 }] });
-    const okFatigue = T.recConclusionHtml(T.recoveryCalc()).includes('疲労感が強い記録があるので、今日は軽めが無難です');
+    const okFatigue = !T.recConclusionHtml(T.recoveryCalc()).includes('疲労感が強い'); /* v521：疲労の「軽め」は今日の一手へ移し、詳細結論には出さない */
     T.swap({ workouts: [{ id: 'z2', name: 'ベンチプレス', dateStr: iso(-2), setList: [{ weight: 60, reps: 8 }] }],
       cardios: [], dayPplMap: { [iso(-2)]: 'PUSH' }, goalsData: {}, sleepData: [],
       fatigueData: [{ d: iso(0), f: 1 }] });
     const okFatigue1 = !T.recConclusionHtml(T.recoveryCalc()).includes('疲労感が強い');
     T.swap(fx);
     return okCalc && okSame && okSub && okBasis && okNoSleep && okFatigue && okFatigue1;
+  });
+  test('今日の一手（強度・疲労・入れ替え提案・黙る条件）', () => {
+    /* v521：円の下の1文。今日の部位は先行登録で固定し、回復％の帯が時刻でぶれない日付で組む */
+    const keepStore = T.store.get('simple_day_ppl');
+    T.setSplit('PPL', null); T.setViewSplit('PPL');
+    const wk = (id, d) => ({ id: id, name: '種目' + id, dateStr: iso(d), setList: [{ weight: 60, reps: 8 }] });
+    const run = (workouts, map, fatigue, rest) => {
+      T.swap({ workouts: workouts, cardios: [], dayPplMap: map, goalsData: {}, sleepData: [],
+        fatigueData: fatigue || [], restDays: rest || {} });
+      return T.todayMoveHtml();
+    };
+    /* 軽め＋入れ替え提案：LEGS昨日（70%未満）、Otherは4日前（100%） */
+    const okSwap = run([wk('m1', -4), wk('m2', -1)], { [iso(-4)]: 'PPL_OTHER', [iso(-1)]: 'LEGS', [iso(0)]: 'LEGS' })
+      .includes('LEGS 回復') && run([wk('m1', -4), wk('m2', -1)], { [iso(-4)]: 'PPL_OTHER', [iso(-1)]: 'LEGS', [iso(0)]: 'LEGS' })
+      .includes('軽めが無難です。替えるならOtherと入れ替えもできます');
+    /* 軽めだけ：PUSH昨日（70%未満）、次のPULLは2日前（90%未満）なので提案なし */
+    const light = run([wk('m3', -2), wk('m4', -1)], { [iso(-2)]: 'PULL', [iso(-1)]: 'PUSH', [iso(0)]: 'PUSH' });
+    const okLight = light.includes('軽めが無難です') && !light.includes('入れ替え');
+    /* 通常と疲労で一段下げ：PUSH4日前は100% */
+    const okNormal = run([wk('m5', -4)], { [iso(-4)]: 'PUSH', [iso(0)]: 'PUSH' }).includes('PUSH 回復100％。通常で大丈夫です');
+    const okFatigue = run([wk('m5', -4)], { [iso(-4)]: 'PUSH', [iso(0)]: 'PUSH' }, [{ d: iso(0), f: 2 }])
+      .includes('PUSH 回復100％。疲労感が強いので、控えめが無難です');
+    /* 70%未満＋疲労強い：軽めのままで理由は添えない */
+    const okFatigueLight = !run([wk('m1', -4), wk('m2', -1)], { [iso(-4)]: 'PPL_OTHER', [iso(-1)]: 'LEGS', [iso(0)]: 'LEGS' }, [{ d: iso(0), f: 2 }])
+      .includes('疲労感が強いので');
+    /* 黙る条件：今日記録済み・休息日・Otherの日・未実施・見る分割中 */
+    const okDone = run([wk('m6', 0)], { [iso(0)]: 'PUSH' }) === '';
+    const okRest = run([wk('m5', -4)], { [iso(-4)]: 'PUSH', [iso(0)]: 'PUSH' }, [], { [iso(0)]: 1 }) === '';
+    const okOther = run([wk('m1', -4)], { [iso(-4)]: 'PPL_OTHER', [iso(0)]: 'PPL_OTHER' }) === '';
+    const okNone = run([], { [iso(0)]: 'PUSH' }) === '';
+    run([wk('m5', -4)], { [iso(-4)]: 'PUSH', [iso(0)]: 'PUSH' });
+    T.setViewSplit('UL');
+    const okView = T.todayMoveHtml() === '';
+    T.setViewSplit('PPL');
+    /* 矢印で部位を変えたら文も判定し直す：LEGS（提案あり）→Other（黙る）→LEGS（戻る） */
+    run([wk('m1', -4), wk('m2', -1)], { [iso(-4)]: 'PPL_OTHER', [iso(-1)]: 'LEGS', [iso(0)]: 'LEGS' });
+    const before = T.todayMoveHtml();
+    T.shiftTodayType(1);
+    const okArrow = before.includes('入れ替えもできます') && T.todayType(true) === 'PPL_OTHER' && T.todayMoveHtml() === '';
+    T.shiftTodayType(-1);
+    const okArrowBack = T.todayType(true) === 'LEGS' && T.todayMoveHtml().includes('入れ替えもできます');
+    if (keepStore === null) T.store.remove('simple_day_ppl'); else T.store.set('simple_day_ppl', keepStore);
+    T.swap(fx); T.renderTop();
+    return okSwap && okLight && okNormal && okFatigue && okFatigueLight && okDone && okRest && okOther && okNone && okView && okArrow && okArrowBack;
+  });
+  test('入れ替え導出（飛ばした部位が戻る・組を消化する・未来表示）', () => {
+    /* v521：新しい保存キーは作らず、記録した部位の並びから導出する */
+    const wk = (id, d) => ({ id: id, name: '種目' + id, dateStr: iso(d), setList: [{ weight: 60, reps: 8 }] });
+    const run = (types, split) => {
+      const map = {}; types.forEach((t, i) => { map[iso(i - types.length)] = t; });
+      T.swap({ workouts: types.map((t, i) => wk('s' + i, i - types.length)), cardios: [], dayPplMap: map, goalsData: {}, restDays: {} });
+      T.setSplit(split || 'PPL', null); T.setViewSplit(split || 'PPL');
+      return T.todayType(true);
+    };
+    const okSkip = run(['PULL', 'PPL_OTHER']) === 'LEGS'; /* LEGSを飛ばしてOther→次はLEGS */
+    const okCal = T.calPartOf(iso(1), iso(0)) === 'PUSH' && T.calPartOf(iso(2), iso(0)) === 'PULL' &&
+      T.calPartOf(iso(3), iso(0)) === 'LEGS' && T.calPartOf(iso(4), iso(0)) === 'Other'; /* 未来表示も入れ替えに合い、Otherの内部名を出さない */
+    const okPair = run(['PPL_OTHER', 'LEGS']) === 'PUSH'; /* Other→LEGSの組を消化→次はPUSH */
+    const okNormal = run(['PUSH', 'PULL']) === 'LEGS';
+    const okUl = run(['UPPER', 'UL_OTHER'], 'UL') === 'LOWER' && run(['UL_OTHER', 'LOWER'], 'UL') === 'UPPER';
+    const okFb = run(['FULL', 'FB_OTHER'], 'FB') === 'FULL' && run(['FB_OTHER', 'FULL'], 'FB') === 'FB_OTHER'; /* FBは対象外で現行通り */
+    /* 休息日を挟んでも入れ替えは残る（今日の部位は進まない） */
+    run(['PULL', 'PPL_OTHER']);
+    T.swap({ workouts: [wk('s0', -2), wk('s1', -1)], cardios: [], dayPplMap: { [iso(-2)]: 'PULL', [iso(-1)]: 'PPL_OTHER' }, goalsData: {}, restDays: { [iso(0)]: 1 } });
+    const okRest = T.todayType(true) === 'LEGS';
+    /* 記録を消したら導出が戻る：PULL→Other→LEGSの次はPUSH、LEGSを消すと次はLEGS */
+    const okDel = run(['PULL', 'PPL_OTHER', 'LEGS']) === 'PUSH' && run(['PULL', 'PPL_OTHER']) === 'LEGS';
+    T.setSplit('PPL', null); T.setViewSplit('PPL');
+    T.swap(fx); T.renderTop();
+    return okSkip && okCal && okPair && okNormal && okUl && okFb && okRest && okDel;
   });
   test('直近4週の結論（9パターン・境界・記録不足・目標の一言）', () => {
     /* v514：直近4週の前半2週・後半2週比較。記録条件を満たせば常時表示、見出し「結論（直近4週）」、段落分け */
@@ -2905,7 +2976,7 @@ async function main() {
     const aLines = runBd({ sleep: mkSleep(6.6, 5.8), fatigue: mkFatigue(10, 6), meals: mkMeals(2020, 2020) });
     const a = bdOf(aLines);
     const okA = aLines[1] === '' && aLines[2] === a && aLines[3] === '' && aLines[5] === '' && aLines[6].startsWith('前半2週と後半2週の比較です') &&
-      aLines[4] === '今週の舵取りは、まず睡眠を戻すことです。負荷量は少し落として大丈夫です。' &&
+      aLines[4] === '今週の舵取りは、まず睡眠を戻すことです。量は少し落として大丈夫です。' &&
       a.indexOf('1位 疲労') >= 0 && a.indexOf('1位 疲労') < a.indexOf('2位 食べ不足') &&
       a.indexOf('2位 食べ不足') < a.indexOf('3位 刺激不足') &&
       a.includes('睡眠平均5.8時間（前半6.6時間）') && a.includes('記録10件中6件') &&
@@ -2915,7 +2986,7 @@ async function main() {
     const b = bdOf(bLines);
     const okB = b.indexOf('1位 食べ不足') >= 0 && b.indexOf('1位 食べ不足') < b.indexOf('2位 刺激不足') &&
       b.indexOf('2位 刺激不足') < b.indexOf('3位 疲労') && b.includes('目標−320kcal') && !b.includes('試すなら') &&
-      bLines.includes('今週の舵取りは、目標まで食べることです。負荷量は維持で大丈夫です。');
+      bLines.includes('今週の舵取りは、目標まで食べることです。量は維持で大丈夫です。');
     /* C：刺激不足1位（脚のセット減、睡眠6.8、摂取目標どおり） */
     const cTr = [];
     [-27, -25, -21, -17].forEach(d => { cTr.push(mkSets('ベンチプレス', d, 5, 250)); cTr.push(mkSets('スクワット', d, 5, 250)); });
@@ -3002,31 +3073,31 @@ async function main() {
     /* 行き過ぎ：減量で体重増・摂取+320（前半より悪化で3点） */
     const overLines = runSt({ goal: 'cut', wB: 64.8, meals: mkMeals(2200, 2520) });
     const okOver = bdOf2(overLines).includes('1位 kcalの行き過ぎ') &&
-      stOf(overLines) === '今週の舵取りは、kcalを目標に戻すことです。負荷量は維持で大丈夫です。';
+      stOf(overLines) === '今週の舵取りは、kcalを目標に戻すことです。量は維持で大丈夫です。';
     /* 行き過ぎと言わない：増量で体重横ばい・摂取+320 */
     const okOverNo = stOf(runSt({ goal: 'bulk', meals: mkMeals(2200, 2520) })) === '今週の舵取りは、このまま維持です。';
     /* 悪い結論パターン：体重増・負荷減は候補が弱くても維持と言わない */
     const downTr = [...[-27, -25, -21, -17].map(d => mkSets('ベンチプレス', d, 10, 250)),
       ...[-13, -11, -6, -2].map(d => mkSets('ベンチプレス', d, 10, 200))];
     const okBad1 = stOf(runSt({ tr: downTr, wB: 64.8 })) ===
-      '今週の舵取りは、kcalを目標に戻すことです。負荷量は維持で大丈夫です。';
+      '今週の舵取りは、kcalを目標に戻すことです。量は維持で大丈夫です。';
     const okBad2 = stOf(runSt({ tr: downTr })) ===
-      '今週の舵取りは、負荷を戻すことです。負荷量は維持で大丈夫です。';
+      '今週の舵取りは、負荷を戻すことです。量は維持で大丈夫です。';
     const okBad3 = stOf(runSt({ tr: downTr, wB: 63.2 })) ===
-      '今週の舵取りは、目標まで食べることです。負荷量は維持で大丈夫です。';
+      '今週の舵取りは、目標まで食べることです。量は維持で大丈夫です。';
     /* 負荷が伸びていても強い問題は拾う（理由を添える） */
     const upTr = [...[-27, -25, -21, -17].map(d => mkSets('ベンチプレス', d, 10, 250)),
       ...[-13, -11, -6, -2].map(d => mkSets('ベンチプレス', d, 10, 270))];
     const upLines = runSt({ tr: upTr, sleep: mkSleep(7.2, 5.6), fatigue: mkFatigue(10, 6) });
     const okUpStrong = bdOf2(upLines) === '' && stOf(upLines) ===
-      '今週の舵取りは、負荷は伸びていますが、まず睡眠を戻すことです（後半の睡眠平均5.6時間）。負荷量は少し落として大丈夫です。';
+      '今週の舵取りは、負荷は伸びていますが、まず睡眠を戻すことです（後半の睡眠平均5.6時間）。量は少し落として大丈夫です。';
     /* 量の守り：目安上限超えの大筋群は増やさせない */
     const capTr = [];
     [-27, -25, -21, -17].forEach(d => { capTr.push(mkSets('スクワット', d, 25, 250)); capTr.push(mkSets('ベンチプレス', d, 5, 250)); });
     [-13, -11, -6, -2].forEach(d => { capTr.push(mkSets('スクワット', d, 18, 326)); capTr.push(mkSets('ベンチプレス', d, 5, 326)); });
     const okCap = stOf(runSt({ tr: capTr })) ===
       '今週の舵取りは、重さか回数のどちらかを少し上げることです。kcalは維持で大丈夫です。';
-    /* 負荷量の守り：週あたり総セット数が少ない時は負荷量を落とさせない */
+    /* 量の守り：週あたり総セット数が少ない時は量を落とさせない */
     const okLowVol = stOf(runSt({ tr: flatTr(5, 500), sleep: mkSleep(6.6, 5.8), fatigue: mkFatigue(10, 6) })) ===
       '今週の舵取りは、まず睡眠を戻すことです。次回を軽めにすると大丈夫です。';
     /* チートデイ除外：後半のチート3日（5000kcal）を除くと摂取は目標どおり */

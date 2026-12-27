@@ -516,7 +516,7 @@ window.PPLTest = {
   splitState: function () { return { id: splitId, anchor: splitAnchor, anchors: Object.assign({}, splitAnchors) }; },
   setSplit: function (id, anchor) { splitId = sanitizeSplitId(id); splitAnchors[splitId] = sanitizeSplitAnchor(anchor); splitAnchor = splitAnchors[splitId]; }, /* 診断用：メモリだけ差し替える（保存はしない） */
   applyUseSplit: applyUseSplit, /* 診断用：使う分割の変更の保存そのもの（再読み込みはしない） */
-  todayType: todayType, todayTypeForView: todayTypeForView, normMenu: normMenu, normTpl: normTpl,
+  todayType: todayType, todayTypeForView: todayTypeForView, rotationNextType: rotationNextType, todayMoveHtml: todayMoveHtml, normMenu: normMenu, normTpl: normTpl,
   shiftTodayType: window.shiftTodayType, daysLineOf: daysLineOf, /* 診断用：矢印の切り替えと並びの組み立て */
   menuKey: menuKey, MENU_KEYS: MENU_KEYS, waterHtml: waterHtml, /* 診断用：メニューキー一般化と水分の確認 */
   viewDef: viewDef, getViewSplit: function () { return viewSplitId; },
