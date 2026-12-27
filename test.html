@@ -71,14 +71,14 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v523';
+const APP_VER = 'v524';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 23656, hash: '7862dddd4b3c' },
   { name: 'app-core.js', size: 117979, hash: 'ed9425f55be5' },
   { name: 'foods-data.js', size: 128753, hash: '93ab5fa1fa01' },
-  { name: 'extras-common.js', size: 61062, hash: '525c55606a22' },
+  { name: 'extras-common.js', size: 61124, hash: '33370087e21e' },
   { name: 'extras-analysis.js', size: 276985, hash: '04928c76f70d' },
-  { name: 'extras-top.js', size: 82231, hash: '35cb1f3d939d' },
+  { name: 'extras-top.js', size: 82240, hash: 'd9654ddeb749' },
   { name: 'extras-meal.js', size: 157580, hash: '14fd5ad10d3c' },
   { name: 'extras-training.js', size: 70472, hash: '7ecf818d99e6' },
   { name: 'extras-home.js', size: 77909, hash: '6f0299961cc0' },
@@ -88,7 +88,7 @@ const EXPECTED_FILES = [
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
-  { name: 'sw.js', size: 9835, hash: '126cc2d9e563' }
+  { name: 'sw.js', size: 9835, hash: 'ae8c908a8f18' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -2815,17 +2815,17 @@ async function main() {
     /* 軽め＋入れ替え提案：LEGS昨日（70%未満）、Otherは4日前（100%） */
     const okSwap = run([wk('m1', -4), wk('m2', -1)], { [iso(-4)]: 'PPL_OTHER', [iso(-1)]: 'LEGS', [iso(0)]: 'LEGS' })
       .includes('LEGS 回復') && run([wk('m1', -4), wk('m2', -1)], { [iso(-4)]: 'PPL_OTHER', [iso(-1)]: 'LEGS', [iso(0)]: 'LEGS' })
-      .includes('軽めが無難です。替えるならOtherと入れ替えもできます');
+      .includes('／強度：軽め／入替候補：Other');
     /* 軽めだけ：PUSH昨日（70%未満）、次のPULLは2日前（90%未満）なので提案なし */
     const light = run([wk('m3', -2), wk('m4', -1)], { [iso(-2)]: 'PULL', [iso(-1)]: 'PUSH', [iso(0)]: 'PUSH' });
-    const okLight = light.includes('軽めが無難です') && !light.includes('入れ替え');
+    const okLight = light.includes('／強度：軽め') && !light.includes('入替候補');
     /* 通常と疲労で一段下げ：PUSH4日前は100% */
-    const okNormal = run([wk('m5', -4)], { [iso(-4)]: 'PUSH', [iso(0)]: 'PUSH' }).includes('PUSH 回復100％。通常で大丈夫です');
+    const okNormal = run([wk('m5', -4)], { [iso(-4)]: 'PUSH', [iso(0)]: 'PUSH' }).includes('PUSH 回復100％／強度：通常');
     const okFatigue = run([wk('m5', -4)], { [iso(-4)]: 'PUSH', [iso(0)]: 'PUSH' }, [{ d: iso(0), f: 2 }])
-      .includes('PUSH 回復100％。疲労感が強いので、控えめが無難です');
+      .includes('PUSH 回復100％／強度：控えめ／理由：疲労感（強）');
     /* 70%未満＋疲労強い：軽めのままで理由は添えない */
     const okFatigueLight = !run([wk('m1', -4), wk('m2', -1)], { [iso(-4)]: 'PPL_OTHER', [iso(-1)]: 'LEGS', [iso(0)]: 'LEGS' }, [{ d: iso(0), f: 2 }])
-      .includes('疲労感が強いので');
+      .includes('理由：疲労感');
     /* 黙る条件：今日記録済み・休息日・Otherの日・未実施・見る分割中 */
     const okDone = run([wk('m6', 0)], { [iso(0)]: 'PUSH' }) === '';
     const okRest = run([wk('m5', -4)], { [iso(-4)]: 'PUSH', [iso(0)]: 'PUSH' }, [], { [iso(0)]: 1 }) === '';
@@ -2839,9 +2839,9 @@ async function main() {
     run([wk('m1', -4), wk('m2', -1)], { [iso(-4)]: 'PPL_OTHER', [iso(-1)]: 'LEGS', [iso(0)]: 'LEGS' });
     const before = T.todayMoveHtml();
     T.shiftTodayType(1);
-    const okArrow = before.includes('入れ替えもできます') && T.todayType(true) === 'PPL_OTHER' && T.todayMoveHtml() === '';
+    const okArrow = before.includes('入替候補：Other') && T.todayType(true) === 'PPL_OTHER' && T.todayMoveHtml() === '';
     T.shiftTodayType(-1);
-    const okArrowBack = T.todayType(true) === 'LEGS' && T.todayMoveHtml().includes('入れ替えもできます');
+    const okArrowBack = T.todayType(true) === 'LEGS' && T.todayMoveHtml().includes('入替候補：Other');
     if (keepStore === null) T.store.remove('simple_day_ppl'); else T.store.set('simple_day_ppl', keepStore);
     T.swap(fx); T.renderTop();
     return okSwap && okLight && okNormal && okFatigue && okFatigueLight && okDone && okRest && okOther && okNone && okView && okArrow && okArrowBack;

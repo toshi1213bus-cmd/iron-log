@@ -137,12 +137,12 @@ function todayMoveHtml() {
   let level = cur.pct >= 90 ? 0 : cur.pct >= 70 ? 1 : 2; /* 0通常・1控えめ・2軽め */
   const lowered = strong && level < 2;
   if (lowered) level++;
-  const words = ['通常で大丈夫です', '控えめが無難です', '軽めが無難です'];
-  let s = label(type) + ' 回復' + cur.pct + '％。' + (lowered ? '疲労感が強いので、' : '') + words[level];
+  const words = ['通常', '控えめ', '軽め']; /* v524：システム的な項目並び（強度／入替候補／理由） */
+  let s = label(type) + ' 回復' + cur.pct + '％／強度：' + words[level] + (lowered ? '／理由：疲労感（強）' : '');
   if (cur.pct < 70 && def.days.length > 2) {
     const nx = def.days[(def.days.indexOf(type) + 1) % def.days.length];
     const nr = calc.find(r => r.type === nx);
-    if (nr && nr.pct !== null && nr.pct >= 90) s += '。替えるなら' + label(nx) + 'と入れ替えもできます';
+    if (nr && nr.pct !== null && nr.pct >= 90) s += '／入替候補：' + label(nx);
   }
   return '<div class="today-move">' + s + '</div>';
 }
