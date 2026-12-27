@@ -478,7 +478,7 @@ button:not(:disabled):active { transform: scale(.98); }
 .cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
 .cal-head button { width: 44px; height: 36px; font-size: 22px; line-height: 1; color: var(--gold); }
 .cal-head button:disabled { color: var(--disabled); }
-.cal-title { font-family: var(--num); font-size: 20px; font-weight: 500; letter-spacing: 0.08em; }
+.cal-title { font-family: var(--num); font-size: 16px; font-weight: 500; letter-spacing: 0.08em; line-height: 1.2; } /* v523：トップを1画面に収めるため年月20→16px */
 .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; text-align: center; background: rgba(236, 232, 221, .35); margin: 0; padding: 0; border: 1px solid rgba(236, 232, 221, .75); border-radius: 10px; overflow: hidden; } /* v418：マス目だけを白の細線で囲む（年月は枠の上・凡例は枠の下）。中の格子線も白系に揃える。列は印に押し広げられないよう均等固定 */
 .cal-w { min-width: 0; font-size: 11px; color: var(--muted); padding: 4px 0 6px; letter-spacing: 0.08em; background: var(--surface); }
 .cal-d { min-width: 0; padding: 5px 0 4px; background: var(--surface); display: flex; flex-direction: column; align-items: center; gap: 3px; font-family: var(--num); font-size: 16px; line-height: 1; }
@@ -1629,8 +1629,8 @@ body input::placeholder, body textarea::placeholder { font-weight: 500 !importan
 
 /* ===== トップ詰め（v306）：カレンダー際まで・実TDEE一箱・矢印縦伸ばし・保存表示1行 ===== */
 #calendarCard { padding-top: 4px !important; padding-bottom: 2px !important; }
-.cal-head { margin-bottom: 2px; }
-.cal-head button { height: 28px; }
+.cal-head { margin-bottom: 0; }
+.cal-head button { height: 24px; } /* v523 */
 #topCond { margin-top: 6px; } /* 凡例との間は他の枠同士と同じ10px */
 .tc-sub { display: inline; margin-left: 4px; }
 .top-duo #topToday .tt-arrow { height: 60px; font-size: 30px; align-self: stretch; }
@@ -2046,11 +2046,11 @@ body .p-3\.5 { padding-top: 8px; padding-bottom: 8px; }
    見出しは左、操作は右。legend が切る上辺は間の金線でつなぎ、背景色の patch は使わない ===== */
 #calendarCard { margin: 0 8px; padding: 4px 0 2px; border: none; background: transparent; }
 #topPage fieldset { min-width: 0; }
-#topRecovery { margin: 12px 8px 0; padding: 0 10px 4px; border: 1px solid var(--gold); border-radius: 10px; background: rgba(var(--bg-rgb), .35); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .12s var(--ease-b), border-color .12s var(--ease-b); } /* v443：タップで回復量詳細へ（押下グローは他の枠と同じ） */
-#topGraph { margin: 12px 8px 0; padding: 2px 10px 6px; border: 1px solid var(--gold); border-radius: 10px; background: rgba(var(--bg-rgb), .35); }
+#topRecovery { margin: 12px 8px 0; padding: 0 10px 2px; border: 1px solid var(--gold); border-radius: 10px; background: rgba(var(--bg-rgb), .35); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .12s var(--ease-b), border-color .12s var(--ease-b); } /* v443：タップで回復量詳細へ（押下グローは他の枠と同じ） */
+#topGraph { margin: 10px 8px 0; padding: 2px 10px 6px; border: 1px solid var(--gold); border-radius: 10px; background: rgba(var(--bg-rgb), .35); }
 .top-duo { margin: 12px 8px 0; }
 .top-duo #topViewSplit, .top-duo #topToday { margin: 0; min-height: 108px; box-sizing: border-box; padding-top: 4px; } /* v420：見出しが上辺へ移った分の下余白を詰めた（中身実測108px） */
-#topMeal { margin: 12px 8px 0; padding: 4px 10px; }
+#topMeal { margin: 10px 8px 0; padding: 4px 10px; }
 #topViewSplit:focus-visible, #topToday:focus-visible, #topMeal:focus-visible, #topRecovery:focus-visible, #topGraph:focus-visible { outline: none; border-color: #fff; } /* 白枠は出さない既存の決まり（v374） */
 .top-legend { width: calc(100% + var(--top-legend-pad, 10px) * 2 - 14px); margin: 0 0 0 calc(7px - var(--top-legend-pad, 10px)); padding: 0; white-space: nowrap; line-height: 1.2; }
 .top-legend-in { display: flex; align-items: center; width: 100%; }
@@ -2067,11 +2067,11 @@ body .p-3\.5 { padding-top: 8px; padding-bottom: 8px; }
 .top-legend .mh-spans { display: inline-flex; gap: 8px; margin: 0; vertical-align: middle; }
 #topStockWarn { margin: 12px 8px 0; }
 #topStockWarn:empty { display: none; }
-#topStockWarn:empty + #topRecovery { margin-top: 10px; } /* カレンダーの凡例の下余白2pxと合わせて枠の間12px */
+#topStockWarn:empty + #topRecovery { margin-top: 8px; } /* v523：枠の間は10px（凡例の下余白2pxと合わせて10px） */
 #topStockWarn .tc-warn { margin: 0; }
 #topRecovery .hm-sub { padding: 0 0 6px !important; } /* 見る分割の注記は枠の中の左端に揃える */
 .rc-circs { margin: 2px 0 0; } /* 円は枠の内側に収める（枠の左右端とは揃えない） */
-.today-move { margin: 6px 0 2px; font-size: 14px; font-weight: 500; letter-spacing: .02em; line-height: 1.6; color: var(--text); } /* 今日の一手（v521）：本文14px・白・文章の行間1.6。円の下、枠の左右端に揃える */
+.today-move { margin: 4px 0 2px; font-size: 14px; font-weight: 500; letter-spacing: .02em; line-height: 1.4; color: var(--text); } /* 今日の一手（v521）：本文14px・白・文章の行間1.6。円の下、枠の左右端に揃える */
 #topGraph .combo-stats { margin-top: 0; }
 /* 今日の部位：見出し行が legend へ移った分、部位の行を1行目へ上げる */
 .top-duo #topToday .tt-grid { grid-template-rows: auto auto; }
@@ -2090,7 +2090,7 @@ body .p-3\.5 { padding-top: 8px; padding-bottom: 8px; }
 /* ===== 分割法と今日の部位を別枠にする（v499）：左＝分割法、右＝今日の部位。
    回し方はカレンダーの斜線凡例の下へ移し、トップの休息日ボタンは外した。
    押下光は押した枠だけに、他のトップ枠と同じ仕組みで出す ===== */
-#topSplitToday { margin: 12px 8px 0; display: grid; grid-template-columns: minmax(0, .86fr) minmax(0, 1.14fr); gap: 10px; align-items: stretch; }
+#topSplitToday { margin: 10px 8px 0; display: grid; grid-template-columns: minmax(0, .86fr) minmax(0, 1.14fr); gap: 10px; align-items: stretch; }
 #topSplitToday #topViewSplit, #topSplitToday #topToday { --top-legend-pad: 16px; position: relative; margin: 0; width: auto; min-height: 0; padding: 6px 16px 10px; box-sizing: border-box; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 #topSplitToday .vs-main { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: center; column-gap: 10px; margin: 4px 0 0; text-align: center; }
 #topSplitToday .vs-name { font-size: 26px; font-weight: 700; letter-spacing: .1em; line-height: 1.2; color: var(--text); white-space: nowrap; }
@@ -2107,7 +2107,7 @@ body .p-3\.5 { padding-top: 8px; padding-bottom: 8px; }
 #topSplitToday .tt-medal { position: absolute; left: calc(50% - 32px); top: calc(50% - 32px); opacity: .9; pointer-events: none; transform: rotate(-6deg); }
 #topSplitToday .tt-medal .seal { width: 64px; height: 64px; }
 #topSplitToday .tt-medal .hm-medal-lb { display: none; }
-.cal-rot { margin-top: 3px; pointer-events: none; text-align: center; font-size: 14px; line-height: 1.5; letter-spacing: .02em; color: rgba(255,255,255,.75); white-space: nowrap; }
+.cal-rot { margin-top: 2px; pointer-events: none; text-align: center; font-size: 14px; line-height: 1.2; letter-spacing: .02em; color: rgba(255,255,255,.75); white-space: nowrap; }
 .cal-rot-day.cur { color: var(--gold); }
 @media (max-width: 380px) {
   #topSplitToday #topViewSplit, #topSplitToday #topToday { --top-legend-pad: 6px; padding-left: 6px; padding-right: 6px; }
