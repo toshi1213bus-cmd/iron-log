@@ -71,13 +71,13 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v512';
+const APP_VER = 'v513';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 23656, hash: '7862dddd4b3c' },
   { name: 'app-core.js', size: 117708, hash: '789c2576daf1' },
   { name: 'foods-data.js', size: 128753, hash: '93ab5fa1fa01' },
-  { name: 'extras-common.js', size: 52484, hash: '43fd38ca474a' },
-  { name: 'extras-analysis.js', size: 252682, hash: '1ca66e16174c' },
+  { name: 'extras-common.js', size: 52679, hash: 'aa3b9b8ed097' },
+  { name: 'extras-analysis.js', size: 255631, hash: 'b4891c26864e' },
   { name: 'extras-top.js', size: 80211, hash: '1ae6998262be' },
   { name: 'extras-meal.js', size: 157580, hash: '14fd5ad10d3c' },
   { name: 'extras-training.js', size: 68820, hash: '02b10993bcce' },
@@ -88,7 +88,7 @@ const EXPECTED_FILES = [
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
-  { name: 'sw.js', size: 9835, hash: 'd5f543d12c90' }
+  { name: 'sw.js', size: 9835, hash: '91f2362c15ca' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -2648,6 +2648,37 @@ async function main() {
     const okFatigue1 = !T.recConclusionHtml(T.recoveryCalc()).includes('疲労感が強い');
     T.swap(fx);
     return okCalc && okSame && okSub && okBasis && okNoSleep && okFatigue && okFatigue1;
+  });
+  test('リコンプ検知（境界・記録不足・目標によらない）', () => {
+    /* v513：直近4週の前半2週・後半2週比較。体重横ばい/緩やか減×総負荷+3%以上で分析冒頭に結論 */
+    const mkW = (a, b, n1, n2) => [
+      ...[-27, -20, -14].slice(0, n1 === undefined ? 3 : n1).map(d => ({ d: iso(d), kg: a })),
+      ...[-13, -7, 0].slice(0, n2 === undefined ? 3 : n2).map(d => ({ d: iso(d), kg: b }))];
+    const mkT = (v1, v2, d1, d2) => [
+      ...[-26, -24, -20, -16].slice(0, d1 === undefined ? 2 : d1).map((d, i) => ({ id: 'r1' + i, name: 'ベンチプレス', dateStr: iso(d), setList: [{ weight: v1 / 50, reps: 50 }] })),
+      ...[-12, -10, -5, -1].slice(0, d2 === undefined ? 2 : d2).map((d, i) => ({ id: 'r2' + i, name: 'ベンチプレス', dateStr: iso(d), setList: [{ weight: v2 / 50, reps: 50 }] }))];
+    const run = (w, tr, goal) => {
+      T.swap({ workouts: tr, cardios: [], dayPplMap: {}, goalsData: {}, weightData: w,
+        bodyData: { heightCm: 170, age: 30, sex: 'm', goal: goal || 'cut', life: 'mid', targetKg: 60 } });
+      const secs = T.aiReport();
+      return secs.length && secs[0].t === '結論' ? secs[0].lines.join(' ') : '';
+    };
+    /* 境界：+0.5横ばい・-0.5横ばい・-1.5緩やか減、総負荷ちょうど+3% */
+    const okFlat1 = run(mkW(64, 64.5), mkT(5000, 5150)).includes('体重は横ばい（64.0kg→64.5kg）で、総負荷は＋3％。リコンプの兆候があります。');
+    const okFlat2 = run(mkW(64, 63.5), mkT(5000, 5150)).includes('体重は横ばい');
+    const okDown = run(mkW(64, 62.5), mkT(5000, 5150)).includes('体重は緩やかに減っていて（64.0kg→62.5kg）');
+    /* 幅の外・+3%未満は出ない */
+    const okOut1 = run(mkW(64, 64.6), mkT(5000, 6000)) === '';
+    const okOut2 = run(mkW(64, 62.4), mkT(5000, 6000)) === '';
+    const okPct = run(mkW(64, 64), mkT(5000, 5145)) === '';
+    /* 記録が薄い・トレ日数減少は出ない */
+    const okThinW = run(mkW(64, 64, 2, 3), mkT(5000, 6000)) === '';
+    const okThinD = run(mkW(64, 64), mkT(5000, 12000, 2, 1)) === '';
+    const okDrop = run(mkW(64, 64), mkT(2500, 6000, 4, 2)) === '';
+    /* 目標によらず出る（減量・増量・リコンプ） */
+    const okGoals = ['cut', 'bulk', 'recomp'].every(g => run(mkW(64, 63.8), mkT(5000, 5300), g).includes('リコンプの兆候があります'));
+    T.swap(fx);
+    return okFlat1 && okFlat2 && okDown && okOut1 && okOut2 && okPct && okThinW && okThinD && okDrop && okGoals;
   });
   test('回復量詳細の部位→日の対応', () => {
     /* v443：musGroups から引く。null（Other）は残り全部、FBのOtherは属する部位なし */

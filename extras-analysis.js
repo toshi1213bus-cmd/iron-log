@@ -1291,6 +1291,49 @@ function aiMeal(inCur, inPrev, P, PP) {
     return lines;
   } catch (e) { return []; }
 }
+/* リコンプ検知（v513）：直近4週を前半2週・後半2週に分け、体重平均の変化と総負荷量（1週あたり平均）の変化を比べる。
+   体重が横ばい（-0.5〜+0.5kg）か緩やかに減ってて（-1.5〜-0.5kg）、総負荷が+3%以上なら兆候あり。
+   後半のトレ日数が前半より2日以上少ない時、前半・後半それぞれ体重記録3件未満またはトレ日数2日未満の時は出さない。
+   目標の選択によらず出す。推定1RMは使わない。断定しない文言にする */
+function recompCalc() {
+  const today = dstr(new Date());
+  const d0 = shiftDate(today, -27), d1 = shiftDate(today, -14), d2 = shiftDate(today, -13);
+  const inF = d => d >= d0 && d <= d1, inB = d => d >= d2 && d <= today;
+  const wF = (weightData || []).filter(x => inF(x.d) && x.kg > 0), wB = (weightData || []).filter(x => inB(x.d) && x.kg > 0);
+  const vol = volByDay();
+  const daysF = new Set(), daysB = new Set();
+  let volF = 0, volB = 0;
+  workouts.forEach(w => {
+    if (inF(w.dateStr)) daysF.add(w.dateStr);
+    else if (inB(w.dateStr)) daysB.add(w.dateStr);
+  });
+  /* volByDay は日合計なので、総負荷は日単位で足す */
+  Object.keys(vol).forEach(d => { if (inF(d)) volF += vol[d]; else if (inB(d)) volB += vol[d]; });
+  const avg = a => a.reduce((s, x) => s + x.kg, 0) / a.length;
+  const r = { wN1: wF.length, wN2: wB.length, days1: daysF.size, days2: daysB.size,
+    w1: wF.length ? avg(wF) : null, w2: wB.length ? avg(wB) : null,
+    vol1: volF / 2, vol2: volB / 2, hit: false, kind: null, dw: null, pct: null };
+  if (r.wN1 < 3 || r.wN2 < 3 || r.days1 < 2 || r.days2 < 2) return r;
+  if (r.days2 <= r.days1 - 2) return r;
+  if (!(r.vol1 > 0)) return r;
+  r.dw = r.w2 - r.w1;
+  r.pct = (r.vol2 - r.vol1) / r.vol1 * 100;
+  const eps = 1e-9;
+  if (r.pct < 3 - eps) return r;
+  if (r.dw >= -0.5 - eps && r.dw <= 0.5 + eps) { r.hit = true; r.kind = 'flat'; }
+  else if (r.dw >= -1.5 - eps && r.dw < -0.5 - eps) { r.hit = true; r.kind = 'down'; }
+  return r;
+}
+function recompLines() {
+  const r = recompCalc();
+  if (!r.hit) return [];
+  const wTxt = r.w1.toFixed(1) + 'kg→' + r.w2.toFixed(1) + 'kg';
+  const head = r.kind === 'flat'
+    ? '直近4週、体重は横ばい（' + wTxt + '）で、総負荷は＋' + Math.round(r.pct) + '％。リコンプの兆候があります。'
+    : '直近4週、体重は緩やかに減っていて（' + wTxt + '）、総負荷は＋' + Math.round(r.pct) + '％。リコンプの兆候があります。';
+  const basis = '前半2週と後半2週の比較です。体重記録は前半' + r.wN1 + '件・後半' + r.wN2 + '件、トレ日数は前半' + r.days1 + '日・後半' + r.days2 + '日、総負荷は週平均' + nf(Math.round(r.vol1)) + 'kg→' + nf(Math.round(r.vol2)) + 'kgです。';
+  return [head, basis];
+}
 function aiReport() {
   if (!workouts.length && !cardios.length) {
     const out0 = [];
@@ -1326,6 +1369,8 @@ function aiReport() {
     Object.keys(vol).forEach(d => { if (inCur(d) && vol[d] > bv) { bv = vol[d]; bd = d; } });
     if (bd) sum.push((cur.days > 1 ? 'ベストデーは' : '実施日は') + fmtD(bd) + '（総負荷' + nf(Math.round(bv)) + 'kg）。');
   }
+  const rc = recompLines();
+  if (rc.length) secs.push({ t: '結論', lines: rc });
   secs.push({ t: '期間サマリー', lines: sum });
   if (active) {
     if (cur.days > 0) {
