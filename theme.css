@@ -1486,7 +1486,7 @@ button.ml-item-main:focus-visible{outline:none;} /* 白枠は出さない既存�
 .hub-fat { display: flex; gap: 6px; margin-top: 6px; } /* チップ自体は .hiit-chip 共通（疲労感・有酸素種目・HIITプリセットで統一） */
 #hubBody .ml-pname { flex: 1; min-width: 0; }
 
-/* 入力ハブの履歴アコーディオン：食事は今日＋過去3日（v409）・サプリは今日のみ。番号つき登録一覧・シェブロン回転 */
+/* 入力ハブの履歴アコーディオン：食事・サプリとも今日＋昨日（v510）。番号つき登録一覧・シェブロン回転 */
 .hub-histhd { width: calc(100% + 32px); background: none; border: none; border-bottom: 1px solid var(--line-soft); font: inherit; color: inherit; text-align: left; cursor: pointer; }
 #hubBody .hub-chev { margin-left: auto; }
 .hub-histbd { display: none; }
@@ -2171,17 +2171,11 @@ body.mf-open #mealNav, body.mf-open #bottomNav, body.mf-open #topNav { display: 
 .ml-listhd .ex-toggle-icon{margin-left:auto;}
 .ml-listhd.open{background:rgba(var(--gold-rgb),.20); box-shadow:inset 2px 0 0 var(--gold);
   margin-left:-8px; margin-right:-16px; width:calc(100% + 24px); padding-left:10px; padding-right:18px;}
-/* 食事ホームの見出し行（v480）：文字位置を体重入力などの見出し（左24px）に揃え、開いた金線は画面端から8px・膜は右端まで */
-#hubBody .hub-listhd{padding-left:0; margin-top:0;}
-#hubBody .hub-listhd.open{margin-left:-16px; margin-right:-24px; width:calc(100% + 40px); padding-left:16px; padding-right:26px;}
-#hubBody .hm-ord{margin-left:-24px; margin-right:-24px; padding-left:24px; padding-right:24px;} /* タブの下線も画面端まで（v480） */
+#hubBody .hm-ord{margin-left:-24px; margin-right:-24px; padding-left:24px; padding-right:24px;} /* 上タブの下線は画面端まで（v480→v510） */
 
 /* 下タブはsvh基準に固定（v481）：表示領域の高さが変わっても位置が動かない。svhならツールバー表示中も隠れない */
 #bottomNav, #mealNav { top: 100vh; top: 100svh; bottom: auto; transform: translate(-50%, calc(-100% - 10px - env(safe-area-inset-bottom, 0px))); }
 #topNav { top: 100vh; top: 100svh; bottom: auto; transform: translateY(calc(-100% - 10px - env(safe-area-inset-bottom, 0px))); }
-/* 食事ホームのアコーディオン中身（v481）：高さ200ms・動きの型で伸び縮み。シェブロンの回転（.2s）と同速 */
-.hub-secb { overflow: hidden; } /* v494：開閉アニメーション廃止 */
-
 /* 開閉で表示幅とスクロール位置が揺れないように（v482）：
    スクロールバーの溝を常時確保して幅を固定し、下タブの幅は画面幅基準、
    スクロール位置の自動調整（アンカリング）は止める */
@@ -2203,7 +2197,6 @@ html, body { overflow-x: hidden; overflow-x: clip; }
    数値は412px幅の実測から（シェブロンは回転した見かけの右端で合わせた） */
 /* 一覧見出し（食事ホーム・食事入力・サプリ入力） */
 .ml-listhd.open { margin-left: -16px; margin-right: -16px; width: calc(100% + 32px); padding-left: 18px; padding-right: 18px; }
-#hubBody .hub-listhd.open { margin-left: -16px; margin-right: -16px; width: calc(100% + 32px); padding-left: 16px; padding-right: 18px; }
 .ml-listhd .ex-toggle-icon { margin-right: -0.3px; }
 /* 食事ホーム履歴の日行（一段目）と枠行（二段目） */
 .hub-histhd { padding-right: 9.7px; }
@@ -2249,12 +2242,8 @@ button.mc-phead:active, button.help-idx-row:active, button.mf-namebtn:active {
 }
 button.hm-dt:active { transform: none; } /* 詳細ボタン（下線の色変化は残す） */
 
-/* 残量チェッカーのシェブロンは枠内の右端、食事ホーム二段目の金膜は切らない（v496）
-   残量チェッカーは枠があるので、シェブロンは枠の内側の右端（編集ボタンの右端と同じ線）に置く。
-   食事ホームの開閉中身（hub-secb）は overflow:hidden で、二段目の金膜の右端が
-   器の内側（396px）で切れて見えていた。開閉は即表示なので切る必要がない */
+/* 残量チェッカーのシェブロンは枠内の右端（v496） */
 .stock-hd .ex-toggle-icon { right: 7.7px; }
-.hub-secb { overflow: visible; }
 /* 回復ページのシェブロンの回り方を他とそろえる（v496：閉45deg→開-135deg、0.2秒） */
 .rec-chev { transition: transform .2s var(--ease-b); }
 .rec-row.open .rec-chev { transform: rotate(-135deg); }
