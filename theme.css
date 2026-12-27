@@ -1240,8 +1240,6 @@ body:has(#mealPage:not([hidden])) #topNav, body:has(#setPage:not([hidden])) #top
 #topToday .tt-act { grid-column: 4 / span 2; grid-row: 1; justify-self: end; align-self: center; } /* 見出しの左端は部位名の左端に揃える。段の間隔は row-gap が持つので下余白は消す */
 #topToday .tt-grid .tt-main { grid-column: 2; grid-row: 2; align-self: baseline; display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 8px; min-width: 0; } /* 部位名＋説明文＋進捗。入りきらない時は進捗が下の行へ回る。空メニューの案内はここに入れず3行目へ置く */
 #topToday .tt-medal { grid-column: 3; grid-row: 1 / span 2; align-self: center; }
-#topToday .tt-prog { white-space: nowrap; font-size: 13px; font-weight: 500; letter-spacing: 0.02em; color: var(--text); } /* 進捗は説明文の右（朱印と同じ場所）。全部完了したら消えて朱印に替わる */
-#topToday .tt-prog-empty { grid-column: 2; grid-row: 3; } /* 空メニューの案内は全分割で部位＋説明の下の行に統一（部位名の左端に揃う） */
 #topToday .tt-arrow { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: -4px -7px; font-size: 30px; line-height: 1; font-weight: 700; color: var(--gold); cursor: pointer; -webkit-tap-highlight-color: transparent; align-self: center; justify-self: center; } /* 金色の山形。列は30pxでもタップ範囲は44×44を確保する（負マージンで列の外へ広げる） */
 #topToday .tt-arrow-prev { grid-column: 1; grid-row: 2; }
 #topToday .tt-arrow-next { grid-column: 5; grid-row: 2; }
@@ -1617,8 +1615,6 @@ body input::placeholder, body textarea::placeholder { font-weight: 500 !importan
 .top-duo #topToday .tt-grid .tt-main { grid-column: 2; grid-row: 2; display: block; }
 .top-duo #topToday .tt-part { font-size: 22px; letter-spacing: .06em; }
 .top-duo #topToday .tt-sub { display: block; margin-top: 2px; }
-.top-duo #topToday .tt-prog { display: block; margin-top: 2px; font-size: 11px; }
-.top-duo #topToday .tt-prog-empty { grid-column: 2; grid-row: 3; }
 .top-duo #topToday .tt-arrow { width: 36px; height: 44px; margin: 0 -6px; font-size: 24px; }
 .top-duo #topToday .tt-arrow-prev { grid-column: 1; grid-row: 2; }
 .top-duo #topToday .tt-arrow-next { grid-column: 3; grid-row: 2; }
@@ -1643,7 +1639,7 @@ body input::placeholder, body textarea::placeholder { font-weight: 500 !importan
 .top-duo #topToday .tt-arrow { transform: scaleY(1.7); }
 /* 実TDEEより上の補助文字は白文字（v307、ひでぴ指示） */
 .tc-date, .tc-none,
-.top-duo #topToday .tt-sub, .top-duo #topToday .tt-prog,
+.top-duo #topToday .tt-sub,
 #topMeal .mh-water, #topMeal .ml-slb, #topMeal .ml-kcal { color: var(--text); }
 
 /* ===== 栄養カード左寄せ・実TDEEカード廃止（v308） ===== */
@@ -2077,7 +2073,6 @@ body .p-3\.5 { padding-top: 8px; padding-bottom: 8px; }
 .top-duo #topToday .tt-grid { grid-template-rows: auto auto; }
 .top-duo #topToday .tt-grid .tt-main { grid-row: 1; }
 .top-duo #topToday .tt-arrow-prev, .top-duo #topToday .tt-arrow-next { grid-row: 1; }
-.top-duo #topToday .tt-prog-empty { grid-row: 2; }
 
 .top-duo #topToday { display: block; } /* v418：legend を flex の子にすると見出しが折り返すため block に戻す（見出しは上辺に固定） */
 @media (max-width: 380px) {
@@ -2099,8 +2094,6 @@ body .p-3\.5 { padding-top: 8px; padding-bottom: 8px; }
 #topSplitToday .tt-grid .tt-main { grid-column: 2; grid-row: 1; display: block; text-align: center; min-width: 0; }
 #topSplitToday .tt-part { font-size: 26px; letter-spacing: .06em; margin-right: -.06em; } /* 字間の右余りを相殺して中心を合わせる（v424） */
 #topSplitToday .tt-sub { display: block; margin-top: 2px; font-size: 14px; color: var(--text); }
-#topSplitToday .tt-prog { display: inline-block; margin: 2px 0 0 8px; font-size: 14px; } /* 進捗は説明の横（高さを増やさない） */
-#topSplitToday .tt-prog-empty { grid-column: 2; grid-row: 2; margin-left: 0; text-align: center; }
 #topSplitToday .tt-arrow { width: 36px; height: 60px; margin: 0 -6px; font-size: 30px; transform: scaleY(1.7); align-self: center; justify-self: center; }
 #topSplitToday .tt-arrow-prev { grid-column: 1; grid-row: 1; }
 #topSplitToday .tt-arrow-next { grid-column: 3; grid-row: 1; }
@@ -2109,6 +2102,7 @@ body .p-3\.5 { padding-top: 8px; padding-bottom: 8px; }
 #topSplitToday .tt-medal .hm-medal-lb { display: none; }
 .cal-rot { margin-top: 2px; pointer-events: none; text-align: center; font-size: 14px; line-height: 1.2; letter-spacing: .02em; color: rgba(255,255,255,.75); white-space: nowrap; }
 .cal-rot-day.cur { color: var(--gold); }
+.cal-rot-prog { margin-left: 10px; color: var(--text); } /* v525：進捗・種目未設定は回し方の後ろ */
 @media (max-width: 380px) {
   #topSplitToday #topViewSplit, #topSplitToday #topToday { --top-legend-pad: 6px; padding-left: 6px; padding-right: 6px; }
   .cal-rot { font-size: 13px; }

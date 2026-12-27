@@ -71,24 +71,24 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v524';
+const APP_VER = 'v525';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 23656, hash: '7862dddd4b3c' },
   { name: 'app-core.js', size: 117979, hash: 'ed9425f55be5' },
   { name: 'foods-data.js', size: 128753, hash: '93ab5fa1fa01' },
   { name: 'extras-common.js', size: 61124, hash: '33370087e21e' },
   { name: 'extras-analysis.js', size: 276985, hash: '04928c76f70d' },
-  { name: 'extras-top.js', size: 82240, hash: 'd9654ddeb749' },
+  { name: 'extras-top.js', size: 82440, hash: 'dfe0c5901abc' },
   { name: 'extras-meal.js', size: 157580, hash: '14fd5ad10d3c' },
   { name: 'extras-training.js', size: 70472, hash: '7ecf818d99e6' },
   { name: 'extras-home.js', size: 77909, hash: '6f0299961cc0' },
   { name: 'extras-body.js', size: 90255, hash: 'c8e11befbea9' },
   { name: 'extras-tail.js', size: 59405, hash: '8d0a0ea4f394' },
-  { name: 'theme.css', size: 245083, hash: 'ab0454c0a6b9' },
+  { name: 'theme.css', size: 244319, hash: '5126d7051c3e' },
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
-  { name: 'sw.js', size: 9835, hash: 'ae8c908a8f18' }
+  { name: 'sw.js', size: 9835, hash: '850255d08417' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -1212,16 +1212,13 @@ async function main() {
     return eq(chipsU, ['UPPER', 'LOWER', 'Other']) && htmlU.includes('homeViewType(') && !htmlU.includes('homeFill(') && !htmlU.includes('homeWarmup(') &&
       home.innerHTML === homeP && before === after;
   });
-  test('空メニューは入力の案内になる', () => {
-    /* UL のメニューは診断環境では空：トップでは部位＋説明の下の行に、ホームの空カードにも「種目を入力してください」が出る（空の進捗・記録できる旨は出ない）。
-       案内の位置は分割で変わらないよう、部位名の下・中央揃え（v421）であることまで実測する */
+  test('空メニューは種目未設定になる', () => {
+    /* UL のメニューは診断環境では空：トップではカレンダー下の回し方の後ろに「種目未設定」（v525）、
+       ホームの空カードには入力の案内が出る（空の進捗・記録できる旨は出ない） */
     const doc = W.document;
-    T.setViewSplit('UL'); T.renderTop(); T.renderHome();
-    const prog = doc.querySelector('#topToday .tt-prog');
-    const part = doc.querySelector('#topToday .tt-part');
-    const okTop = !!prog && prog.textContent.includes('種目を入力してください') && prog.classList.contains('tt-prog-empty') &&
-      !!part && prog.getBoundingClientRect().top >= part.getBoundingClientRect().bottom - 2 &&
-      Math.abs((prog.getBoundingClientRect().left + prog.getBoundingClientRect().right) / 2 - (part.getBoundingClientRect().left + part.getBoundingClientRect().right) / 2) <= 4; /* v422：字間ぶんの中心ずれを許容 */
+    T.setViewSplit('UL'); T.renderTop(); T.renderCalendar(); T.renderHome();
+    const prog = doc.querySelector('.cal-rot .cal-rot-prog');
+    const okTop = !!prog && prog.textContent === '種目未設定' && !doc.querySelector('#topToday .tt-prog');
     const home = doc.getElementById('tabContentHome');
     const btns = Array.from(home.querySelectorAll('.hm-empty-btn'));
     const okHome = home.textContent.includes('すぐ1セット記録するか、先にメニューを作るか選べます。') &&
@@ -3242,24 +3239,24 @@ async function main() {
     T.swap(fx); T.renderTop();
     return okLine && okNoLine;
   });
-  test('進捗は説明文の下にあり、全完了で消えて朱印が部位名に重なる', () => {
+  test('進捗は回し方の後ろにあり、全完了で消えて朱印が部位名に重なる', () => {
     const doc = W.document;
     const top = doc.getElementById('topToday');
     T.swap({ workouts: [{ id: 'k1', name: '腹筋', dateStr: iso(-1), setList: [{ weight: 0, reps: 20 }] }], cardios: [], dayPplMap: { [iso(-1)]: 'OTHER' }, goalsData: {} });
-    T.setSplit('PPL', null); T.setViewSplit('PPL'); T.renderTop(); T.renderHome();
+    T.setSplit('PPL', null); T.setViewSplit('PPL'); T.renderTop(); T.renderCalendar(); T.renderHome();
     const names = Array.from(doc.querySelectorAll('#tabContentHome .hm-en')).map(e => e.textContent.trim());
-    const prog = top.querySelector('.tt-prog'), subEl = top.querySelector('.tt-sub');
+    const prog = doc.querySelector('.cal-rot .cal-rot-prog');
     if (!names.length) {
-      const okEmpty = !!prog && prog.textContent.includes('種目を入力してください') && !top.querySelector('.tt-medal');
+      const okEmpty = !!prog && prog.textContent === '種目未設定' && !top.querySelector('.tt-medal');
       T.swap(fx); T.renderTop();
       return okEmpty;
     }
-    const okProg = prog.textContent === '0/' + names.length + ' 種目完了' && !top.querySelector('.tt-medal') &&
-      prog.getBoundingClientRect().top >= subEl.getBoundingClientRect().bottom - 2;
+    const okProg = !!prog && prog.textContent === '0/' + names.length + ' 種目完了' && !top.querySelector('.tt-medal');
     T.swap({ workouts: names.map((n, i) => ({ id: 'kd' + i, name: n, dateStr: iso(0), setList: [{ weight: 10, reps: 10 }] })), cardios: [], dayPplMap: { [iso(0)]: 'PUSH' }, goalsData: {} });
     T.renderTop();
+    T.renderCalendar();
     const medal = top.querySelector('.tt-medal');
-    const okDone = !top.querySelector('.tt-prog') && !!medal &&
+    const okDone = !doc.querySelector('.cal-rot .cal-rot-prog') && !!medal &&
       W.getComputedStyle(medal).position === 'absolute'; /* 部位名への重ね押し（v305） */
     T.swap(fx); T.renderTop();
     return okProg && okDone;
@@ -4863,7 +4860,7 @@ async function main() {
     if (!names.length) { T.swap(fx); T.renderTop(); return okStyle && okProg; }
     T.swap({ workouts: names.map((n, i) => ({ id: 'kd' + i, name: n, dateStr: iso(0), setList: [{ weight: 10, reps: 10 }] })), cardios: [], dayPplMap: { [iso(0)]: 'PUSH' }, goalsData: {} });
     T.renderTop();
-    const okDone = !doc.querySelector('#topToday .tt-prog') && Math.abs(headDiff() - progTop) <= 1; /* 完遂で進捗が消えても部位名は動かない */
+    const okDone = Math.abs(headDiff() - progTop) <= 1; /* 完遂で進捗が消えても部位名は動かない */
     T.swap(fx); T.renderTop();
     return okStyle && okProg && okDone;
   });

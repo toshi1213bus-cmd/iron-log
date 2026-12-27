@@ -91,10 +91,22 @@ function topLegendHtml(title, actsHtml, titleCls, titleExtraHtml) {
     '<span class="top-legend-acts">' + (actsHtml || '') + '</span>' +
     '<span class="top-legend-line top-legend-edge" aria-hidden="true"></span></span></legend>';
 }
-/* 回し方（v499）：カレンダーの斜線凡例の下へ移した。今日の部位だけ金、反応なし */
+/* 回し方（v499）：カレンダーの斜線凡例の下へ移した。今日の部位だけ金、反応なし。
+   v525：種目の進捗・未設定表示は今日の部位枠から回し方の後ろへ移した（枠の下余白を消すため）。
+   全部完了の日は進捗を出さず、完遂朱印が今日の部位枠に出る。休息日も出さない */
 function topRotationHtml() {
   const type = viewSplitId !== splitId ? todayTypeForView(viewSplitId) : todayType(true);
-  return '<div class="cal-rot" aria-hidden="true">' + viewDef().days.map(t => '<span class="cal-rot-day' + (t === type ? ' cur' : '') + '">' + (DAY_LINE_LABEL[t] || t) + '</span>').join('<span class="cal-rot-arrow"> → </span>') + '</div>';
+  const today = dstr(new Date());
+  let prog = '';
+  if (dayKind(today) !== 'rest') {
+    ensureMenu();
+    const names = menuData[menuKey(viewSplitId, type)].on;
+    const doneN = names.filter(n => workouts.some(w => w.dateStr === today && w.name.trim() === n)).length;
+    if (!names.length) prog = '種目未設定';
+    else if (doneN < names.length) prog = doneN + '/' + names.length + ' 種目完了';
+  }
+  return '<div class="cal-rot" aria-hidden="true">' + viewDef().days.map(t => '<span class="cal-rot-day' + (t === type ? ' cur' : '') + '">' + (DAY_LINE_LABEL[t] || t) + '</span>').join('<span class="cal-rot-arrow"> → </span>') +
+    (prog ? '<span class="cal-rot-prog">' + prog + '</span>' : '') + '</div>';
 }
 /* サプリ残量の警告（旧・体重/睡眠/疲労度カードの最上段。v319でカード廃止に伴い回復量の上へ。
    v418で回復量が枠になったため、警告は枠の外・上（#topStockWarn）に出す） */
@@ -342,20 +354,18 @@ function renderTop() {
   const arrowHtml = (dir, cls, label, glyph) => arrowsOn
     ? '<span class="tt-arrow ' + cls + '" role="button" aria-label="' + label + '" onpointerdown="event.stopPropagation();document.getElementById(\'topToday\').classList.add(\'no-glow\')" onpointerup="document.getElementById(\'topToday\').classList.remove(\'no-glow\')" onpointercancel="document.getElementById(\'topToday\').classList.remove(\'no-glow\')" onpointerleave="document.getElementById(\'topToday\').classList.remove(\'no-glow\')" onclick="event.stopPropagation();shiftTodayType(' + dir + ')">' + glyph + '</span>'
     : '<span class="tt-arrow ' + cls + ' tt-arrow-off" aria-hidden="true">' + glyph + '</span>';
-  /* 進捗「○/○ 種目完了」は部位の説明文（例：胸・肩・三頭）の右に出す（見出し行の右端に進捗と完遂朱印が並ぶとゴチャゴチャするため）。
-     全部完了したら進捗は消えて、同じ場所に完遂朱印が出る。
-     メニューが空の時の入力の案内は、部位名と説明文の長さで横に付いたり折り返したりしないよう、
-     どの分割でも必ず部位＋説明の下の行（グリッドの3行目）に置く */
+  /* 進捗「○/○ 種目完了」と空メニューの「種目未設定」はカレンダー下の回し方の後ろに出す（v525）。
+     全部完了したら進捗は消えて、完遂朱印が部位名に重なる */
   frame.innerHTML = '<fieldset id="topViewSplit" role="button" tabindex="0" aria-label="表示する分割を切り替える" onclick="topCardGo(\'split\',event)" onkeydown="topCardGo(\'split\',event)">' +
     topLegendHtml('分割法', '<span class="top-act">切替 ⇄</span>') + viewSplitHtml() + '</fieldset>' +
     '<fieldset id="topToday" role="button" tabindex="0" aria-label="トレーニングページを開く" onclick="topCardGo(\'today\',event)" onkeydown="topCardGo(\'today\',event)">' +
     topLegendHtml('今日の部位', '<span class="top-act tt-act">開く ›</span>') + '<span class="tt-grid">' +
     arrowHtml(-1, 'tt-arrow-prev', '前の部位へ', '‹') +
     '<span class="tt-main"><span class="tt-part">' + (restToday ? '休息日' : (viewDef().labels && viewDef().labels[type] || dayLabelBr(type))) + '</span><span class="tt-sub">' + (restToday ? '次は' + (viewDef().labels && viewDef().labels[type] || dayLabel(type)) : (TT_SUB[type] || '')) + '</span>' +
-    (names.length && !allDone && !restToday ? '<span class="tt-prog">' + doneN + '/' + names.length + ' 種目完了</span>' : '') + '</span>' +
+    '</span>' +
     (allDone && !restToday ? TT_MEDAL_HTML : '') +
     arrowHtml(1, 'tt-arrow-next', '次の部位へ', '›') +
-    (names.length || restToday ? '' : '<span class="tt-prog tt-prog-empty">種目を入力してください</span>') + '</span></fieldset>';
+    '</span></fieldset>';
   const sw = document.getElementById('topStockWarn');
   if (sw) sw.innerHTML = stockWarnHtml(); /* サプリ残量の警告は回復量の枠の外・上（v418） */
   const tr = document.getElementById('topRecovery');
