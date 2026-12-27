@@ -71,13 +71,13 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v521';
+const APP_VER = 'v522';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 23656, hash: '7862dddd4b3c' },
   { name: 'app-core.js', size: 117979, hash: 'ed9425f55be5' },
   { name: 'foods-data.js', size: 128753, hash: '93ab5fa1fa01' },
-  { name: 'extras-common.js', size: 61044, hash: 'd0342ef2a1a7' },
-  { name: 'extras-analysis.js', size: 276931, hash: 'ef0a7341f050' },
+  { name: 'extras-common.js', size: 61062, hash: '525c55606a22' },
+  { name: 'extras-analysis.js', size: 276985, hash: '04928c76f70d' },
   { name: 'extras-top.js', size: 82231, hash: '35cb1f3d939d' },
   { name: 'extras-meal.js', size: 157580, hash: '14fd5ad10d3c' },
   { name: 'extras-training.js', size: 70472, hash: '7ecf818d99e6' },
@@ -88,7 +88,7 @@ const EXPECTED_FILES = [
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
-  { name: 'sw.js', size: 9835, hash: '63513740ba8d' }
+  { name: 'sw.js', size: 9835, hash: '40c59826c29a' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -2976,7 +2976,7 @@ async function main() {
     const aLines = runBd({ sleep: mkSleep(6.6, 5.8), fatigue: mkFatigue(10, 6), meals: mkMeals(2020, 2020) });
     const a = bdOf(aLines);
     const okA = aLines[1] === '' && aLines[2] === a && aLines[3] === '' && aLines[5] === '' && aLines[6].startsWith('前半2週と後半2週の比較です') &&
-      aLines[4] === '今週の舵取りは、まず睡眠を戻すことです。量は少し落として大丈夫です。' &&
+      aLines[4] === '今週の舵取りは、まず睡眠を戻すことです。負荷量は少し落として大丈夫です。' &&
       a.indexOf('1位 疲労') >= 0 && a.indexOf('1位 疲労') < a.indexOf('2位 食べ不足') &&
       a.indexOf('2位 食べ不足') < a.indexOf('3位 刺激不足') &&
       a.includes('睡眠平均5.8時間（前半6.6時間）') && a.includes('記録10件中6件') &&
@@ -2986,7 +2986,7 @@ async function main() {
     const b = bdOf(bLines);
     const okB = b.indexOf('1位 食べ不足') >= 0 && b.indexOf('1位 食べ不足') < b.indexOf('2位 刺激不足') &&
       b.indexOf('2位 刺激不足') < b.indexOf('3位 疲労') && b.includes('目標−320kcal') && !b.includes('試すなら') &&
-      bLines.includes('今週の舵取りは、目標まで食べることです。量は維持で大丈夫です。');
+      bLines.includes('今週の舵取りは、目標まで食べることです。負荷量は維持で大丈夫です。');
     /* C：刺激不足1位（脚のセット減、睡眠6.8、摂取目標どおり） */
     const cTr = [];
     [-27, -25, -21, -17].forEach(d => { cTr.push(mkSets('ベンチプレス', d, 5, 250)); cTr.push(mkSets('スクワット', d, 5, 250)); });
@@ -3073,24 +3073,24 @@ async function main() {
     /* 行き過ぎ：減量で体重増・摂取+320（前半より悪化で3点） */
     const overLines = runSt({ goal: 'cut', wB: 64.8, meals: mkMeals(2200, 2520) });
     const okOver = bdOf2(overLines).includes('1位 kcalの行き過ぎ') &&
-      stOf(overLines) === '今週の舵取りは、kcalを目標に戻すことです。量は維持で大丈夫です。';
+      stOf(overLines) === '今週の舵取りは、kcalを目標に戻すことです。負荷量は維持で大丈夫です。';
     /* 行き過ぎと言わない：増量で体重横ばい・摂取+320 */
     const okOverNo = stOf(runSt({ goal: 'bulk', meals: mkMeals(2200, 2520) })) === '今週の舵取りは、このまま維持です。';
     /* 悪い結論パターン：体重増・負荷減は候補が弱くても維持と言わない */
     const downTr = [...[-27, -25, -21, -17].map(d => mkSets('ベンチプレス', d, 10, 250)),
       ...[-13, -11, -6, -2].map(d => mkSets('ベンチプレス', d, 10, 200))];
     const okBad1 = stOf(runSt({ tr: downTr, wB: 64.8 })) ===
-      '今週の舵取りは、kcalを目標に戻すことです。量は維持で大丈夫です。';
+      '今週の舵取りは、kcalを目標に戻すことです。負荷量は維持で大丈夫です。';
     const okBad2 = stOf(runSt({ tr: downTr })) ===
-      '今週の舵取りは、負荷を戻すことです。量は維持で大丈夫です。';
+      '今週の舵取りは、負荷を戻すことです。負荷量は維持で大丈夫です。';
     const okBad3 = stOf(runSt({ tr: downTr, wB: 63.2 })) ===
-      '今週の舵取りは、目標まで食べることです。量は維持で大丈夫です。';
+      '今週の舵取りは、目標まで食べることです。負荷量は維持で大丈夫です。';
     /* 負荷が伸びていても強い問題は拾う（理由を添える） */
     const upTr = [...[-27, -25, -21, -17].map(d => mkSets('ベンチプレス', d, 10, 250)),
       ...[-13, -11, -6, -2].map(d => mkSets('ベンチプレス', d, 10, 270))];
     const upLines = runSt({ tr: upTr, sleep: mkSleep(7.2, 5.6), fatigue: mkFatigue(10, 6) });
     const okUpStrong = bdOf2(upLines) === '' && stOf(upLines) ===
-      '今週の舵取りは、負荷は伸びていますが、まず睡眠を戻すことです（後半の睡眠平均5.6時間）。量は少し落として大丈夫です。';
+      '今週の舵取りは、負荷は伸びていますが、まず睡眠を戻すことです（後半の睡眠平均5.6時間）。負荷量は少し落として大丈夫です。';
     /* 量の守り：目安上限超えの大筋群は増やさせない */
     const capTr = [];
     [-27, -25, -21, -17].forEach(d => { capTr.push(mkSets('スクワット', d, 25, 250)); capTr.push(mkSets('ベンチプレス', d, 5, 250)); });
