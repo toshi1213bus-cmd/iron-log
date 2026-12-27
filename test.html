@@ -71,24 +71,24 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v529';
+const APP_VER = 'v530';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 23656, hash: '7862dddd4b3c' },
   { name: 'app-core.js', size: 117979, hash: 'ed9425f55be5' },
   { name: 'foods-data.js', size: 128753, hash: '93ab5fa1fa01' },
   { name: 'extras-common.js', size: 59198, hash: 'e0e3a395524e' },
-  { name: 'extras-analysis.js', size: 285771, hash: 'ad25199ac4e2' },
+  { name: 'extras-analysis.js', size: 285954, hash: 'ca382ad4d91c' },
   { name: 'extras-top.js', size: 82440, hash: 'dfe0c5901abc' },
   { name: 'extras-meal.js', size: 157580, hash: '14fd5ad10d3c' },
   { name: 'extras-training.js', size: 70472, hash: '7ecf818d99e6' },
   { name: 'extras-home.js', size: 77909, hash: '6f0299961cc0' },
-  { name: 'extras-body.js', size: 86838, hash: 'c29ce6d900ee' },
+  { name: 'extras-body.js', size: 86978, hash: '9bf95d6a2ad6' },
   { name: 'extras-tail.js', size: 59399, hash: '616b7c17b473' },
   { name: 'theme.css', size: 245355, hash: 'bea956ddcbd5' },
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
-  { name: 'sw.js', size: 9835, hash: 'cae420f6f6e7' }
+  { name: 'sw.js', size: 9835, hash: 'f9e6e7588ebb' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -2489,6 +2489,24 @@ async function main() {
     /* 増量の守り：摂取が目標−200kcalで深くする方向（上げる）へ寄せない */
     swapAll({ goal: 'bulk', autoKcal: 2600, autoDate: iso(-7), autoGoal: 'bulk', autoPace: 'std' }, 2400, wFlat(64), tr(1000, 1000));
     if (!T.applyAutoTarget() || T.bodyCalc().kcal !== 2600 || !T.bodyCalc().autoHold) return false;
+    /* 守りの両方向（v530）：目標まで食べていないのに下げる／目標より食べているのに上げる、を止める。
+       実TDEEが目標の向こう側にある形（前半の摂取で実TDEEが動き、直近は目標から離れている） */
+    const meals2 = (oldK, newK) => { const d = {}; for (let i = 0; i < 42; i++) d[iso(-42 + i)] = [{ items: [{ kcal: i < 28 ? oldK : newK }] }]; return { days: d, presets: [], recipes: [] }; };
+    const wFlat42 = kg => Array.from({ length: 43 }, (_, i) => ({ d: iso(-42 + i), kg: kg }));
+    const swap2 = (bd, oldK, newK) => T.swap({ workouts: tr(1000, 1000), cardios: [], dayPplMap: {}, goalsData: {},
+      mealStore: meals2(oldK, newK), weightData: wFlat42(64), bodyData: Object.assign({}, base, bd) });
+    swap2({ autoKcal: 2100, autoDate: iso(-7), autoGoal: 'cut', autoPace: 'std' }, 2600, 1900);
+    if (!T.applyAutoTarget() || T.bodyCalc().kcal !== 2100 || !T.bodyCalc().autoHold) return false;
+    /* 境界：目標−150kcalちょうどは守り、−149kcalなら通常通り下げる */
+    swap2({ autoKcal: 2100, autoDate: iso(-7), autoGoal: 'cut', autoPace: 'std' }, 2600, 1950);
+    if (!T.applyAutoTarget() || T.bodyCalc().kcal !== 2100 || !T.bodyCalc().autoHold) return false;
+    swap2({ autoKcal: 2100, autoDate: iso(-7), autoGoal: 'cut', autoPace: 'std' }, 2600, 1951);
+    if (!T.applyAutoTarget() || T.bodyCalc().kcal !== 2000 || T.bodyCalc().autoHold) return false;
+    /* 増量の反対側：摂取が目標＋200kcalで深くする方向（上げる）へ寄せない。＋149kcalなら通常通り */
+    swap2({ goal: 'bulk', autoKcal: 2600, autoDate: iso(-7), autoGoal: 'bulk', autoPace: 'std' }, 2000, 2800);
+    if (!T.applyAutoTarget() || T.bodyCalc().kcal !== 2600 || !T.bodyCalc().autoHold) return false;
+    swap2({ goal: 'bulk', autoKcal: 2600, autoDate: iso(-7), autoGoal: 'bulk', autoPace: 'std' }, 2000, 2749);
+    if (!T.applyAutoTarget() || T.bodyCalc().kcal !== 2620 || T.bodyCalc().autoHold) return false;
     /* 記録条件不足：確定せず維持（既存の印も目標もそのまま） */
     T.swap({ workouts: tr(1000, 1100), cardios: [], dayPplMap: {}, goalsData: {},
       mealStore: { days: { [iso(-1)]: [{ items: [{ kcal: 2400 }] }] }, presets: [], recipes: [] },
@@ -3298,6 +3316,8 @@ async function main() {
       const thinText = W.consultTextBuild('next');
       const okThin = thinText.includes('結論は出せません') &&
         thinText.includes('食事の記録は28日中0日、睡眠は0日、疲労感は0日です。');
+      /* 実TDEEの出し方（v530）：相談文に算出方法と期間が入る */
+      const okTdeeLine = thinText.includes('実TDEEは、昨日までの最大42日の摂取と体重の変化から逆算した目安です。');
       /* 記録ゼロ：入口ボタンを出さず、文の組み立ても落ちない */
       T.swap({ workouts: [], cardios: [], hiitDays: [], dayPplMap: {}, goalsData: {}, bodyData: {}, weightData: [],
         sleepData: [], fatigueData: [], mealStore: { days: {}, presets: [], recipes: [] }, cheatDays: {}, muscleData: {} });
@@ -3333,7 +3353,7 @@ async function main() {
         help.includes('名前や日付ごとの生記録、食品名は入りません');
       T.swap(fx);
       return okRec1 && okOpts && okPreview && okShareBtn && okCopyFail && okClosed && okRec2 &&
-        okThin && okZero && okEntry && okEmpty && okFilled && okCustom && okNoSave && okHelp;
+        okThin && okTdeeLine && okZero && okEntry && okEmpty && okFilled && okCustom && okNoSave && okHelp;
     } finally {
       cleanup();
       W.alert = origAlert;

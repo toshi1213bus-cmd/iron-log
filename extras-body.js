@@ -195,16 +195,18 @@ function intakeAvgRecent() {
     return vB.reduce((a, k) => a + k, 0) / vB.length;
   } catch (e) { return null; }
 }
-/* 停滞の守りの材料（v517）：停滞・逆行で、摂取平均が目標から150kcal以上離れていて、
-   かつ今の目標が実TDEEより目標方向にある時だけ、深くする方向へ寄せない */
+/* 停滞の守りの材料（v517、v530で両方向に）：停滞・逆行で、摂取平均が目標から150kcal以上
+   離れていて（多い側でも少ない側でも）、かつ今の目標が実TDEEより目標方向にある時だけ、
+   深くする方向へ寄せない。目標まで食べていないのに目標を下げる、を止めるため */
 function holdMaterial(goal, bc, rt, mat) {
   if (!bc || !rt || !rt.ok || !mat || !mat.stall) return false;
   if (goal !== 'cut' && goal !== 'bulk') return false;
   const avg = intakeAvgRecent();
   if (avg === null) return false;
   const eps = 1e-9;
-  if (goal === 'cut') return avg >= bc.kcal + 150 - eps && bc.kcal < rt.tdee;
-  return avg <= bc.kcal - 150 + eps && bc.kcal > rt.tdee;
+  if (Math.abs(avg - bc.kcal) < 150 - eps) return false;
+  if (goal === 'cut') return bc.kcal < rt.tdee;
+  return bc.kcal > rt.tdee;
 }
 /* 行き先計算に使う印：自動目標開始後は確定状態、開始前は次の更新で確定する材料 */
 function proposalMarks(bc, rt, mat) {
