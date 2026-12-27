@@ -1295,7 +1295,6 @@ body.at-meal #bottomNav { display: none; }
 .mh-water{display:flex; align-items:center; justify-content:space-between;}
 .mh-water>*{white-space:nowrap;}
 .mh-water-note{font-size:11px; color:var(--muted); letter-spacing:.08em; white-space:nowrap;}
-#topMeal .mh-water .rt-basis{margin-left:auto;}
 .mh-note{font-size:12px; color:var(--muted); padding:8px 0 2px;}
 #mealSuppTab .stock-acts{display:flex; justify-content:flex-end;}
 #mealSuppTab .stock-acts .ml-go{flex:0 0 calc((100% - 8px) / 2); box-sizing:border-box; padding:10px 26px;}
@@ -2063,6 +2062,7 @@ body .p-3\.5 { padding-top: 8px; padding-bottom: 8px; }
 .top-legend .mh-h, #topToday .top-legend .tt-h { display: inline; margin: 0; }
 .top-legend .top-act { margin-left: 0; }
 .top-legend .top-sub { margin-left: 8px; font-size: 11px; font-weight: 500; letter-spacing: .08em; color: var(--muted); } /* 見出し横の説明（v459）：薄灰11px */
+.top-legend .rt-basis { margin: 0 0 0 4px; padding: 0 4px 2px; line-height: 1.2; position: relative; top: -2px; } /* 見出し横の根拠（v512）：白文字＋金下線12px、開くと同じ高さにそろえる */
 .tc-gloss { margin-left: 6px; font-size: 11px; font-weight: 500; letter-spacing: .08em; color: var(--muted); } /* 実TDEE横の説明（v459）：薄灰11px */
 .top-legend .mh-spans { display: inline-flex; gap: 8px; margin: 0; vertical-align: middle; }
 #topStockWarn { margin: 12px 8px 0; }

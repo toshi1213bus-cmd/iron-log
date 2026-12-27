@@ -66,6 +66,7 @@ window.topCardGo = function (kind, ev) {
     ev.preventDefault();
   }
   if (ev && ev.target && ev.target.closest && ev.target.closest('.tt-arrow')) return; /* 矢印は部位切替専用（遅延・遷移・発光なし） */
+  if (ev && ev.target && ev.target.closest && ev.target.closest('.rt-basis')) return; /* 見出し横の根拠ボタンは枠タップと干渉させない（v512。キーボード操作含む） */
   if (topCardBusy) return;
   topCardBusy = true;
   const card = document.getElementById({ split: 'topViewSplit', today: 'topToday', meal: 'topMeal', graph: 'topGraph', recovery: 'topRecovery' }[kind]);
@@ -109,10 +110,11 @@ function stockWarnHtml() {
   }
   return warns.length ? '<div class="tc-warn">' + warns.join('・') + '</div>' : '';
 }
-/* トップの回復量セクション（v319、v418で枠＋legend見出し）：睡眠・疲労の表示は v418 で外した
-   （記録・保存はそのまま。年明けの分析用）。円グラフは recoveryHtml */
+/* トップの回復量セクション（v319、v418で枠＋legend見出し）：円グラフは recoveryHtml。
+   見出し横は薄灰補助をやめて「根拠 ›」（v512。実TDEEと置き場所をそろえる）。右の「開く ›」は残す */
 function topRecoveryHtml() {
-  return topLegendHtml('回復量', '<span class="top-act">開く ›</span>', null, '<span class="top-sub">部位ごとの回復の目安</span>') + viewNoteHtml() + recoveryHtml();
+  return topLegendHtml('回復量', '<span class="top-act">開く ›</span>', null,
+    '<button type="button" class="rt-basis" aria-label="回復量の根拠" onclick="event.stopPropagation();showRecoveryBasis()">根拠 ›</button>') + viewNoteHtml() + recoveryHtml();
 }
 /* トップの体重・摂取kcal推移セクション（v319、v418で枠＋legend見出しに週送りを添える）：
    平均kcalと凡例を同じ行に */
@@ -333,7 +335,8 @@ function renderTop() {
   const pb = document.getElementById('topProfBadge');
   if (pb) { const nn = achNewCount(achievements()); pb.textContent = nn > 0 ? '＋' + nn : ''; pb.style.display = nn > 0 ? '' : 'none'; }
   const tm = document.getElementById('topMeal');
-  if (tm) tm.innerHTML = topLegendHtml('今日の栄養摂取', '<span class="top-act">開く ›</span>') + waterHtml() + topNutritionHtml(dstr(new Date())); /* 水分量はトップへ移動。合計と実TDEEは対比表示（v425） */
+  if (tm) tm.innerHTML = topLegendHtml('今日の栄養摂取', '<span class="top-act">開く ›</span>', null,
+    '<button type="button" class="rt-basis" aria-label="実TDEEの根拠" onclick="event.stopPropagation();showRealTdeeBasis()">根拠 ›</button>') + waterHtml() + topNutritionHtml(dstr(new Date())); /* 水分量はトップへ移動。合計と実TDEEは対比表示（v425）。根拠は見出し横へ（v512） */
 }
 function enterTop() {
   calResetWeek(); /* トップを開き直したら必ず1週間表示から（v319） */
@@ -489,8 +492,26 @@ window.mealTab = function (tab, d0) {
 const REC_LABEL = { FULL: 'FULL', UPPER: 'Upper', LOWER: 'Lower', CHEST: 'Chest', BACK: 'Back', LEG: 'Legs', SHOULDER: 'Shoulder & Arms' };
 const recLabel = t => isOtherType(t) ? 'Other' : (REC_LABEL[t] || t);
 /* 回復計算の共通化（v443）：トップの円と回復量詳細は同じ結果を読む（画面で数字が食い違わないため）。
-   式は従来どおり：前回実施日の21:00起点、％＝min(100, floor(経過÷目安×100))、あと＝max(0, ceil(目安−経過))。
-   記録が無い日は last/pct/remain/elapsed が null（「未実施」。従来の100%・回復済表示は廃止） */
+   前回実施日の21:00起点、％＝min(100, floor(経過÷目安×100))、あと＝max(0, ceil(目安−経過))。
+   目安は睡眠で伸縮する（v512）：実施日から今日までの睡眠平均（記録なし日は除外）を固定7時間と比べ、
+   段階制の係数を目安時間に掛ける。期間内に睡眠記録が無ければ係数×1（時間のみ）。
+   記録が無い日は last/pct/remain/elapsed が null（「未実施」） */
+function recSleepCoef(avg) {
+  if (avg === null) return 1;
+  if (avg >= 8) return 0.9;
+  if (avg >= 7) return 0.95;
+  if (avg >= 6) return 1;
+  if (avg >= 5) return 1.1;
+  return 1.2;
+}
+function recSleepAvg(last) {
+  const today = dstr(new Date());
+  const ents = (typeof sleepData !== 'undefined' && Array.isArray(sleepData) ? sleepData : [])
+    .filter(x => x && x.d >= last && x.d <= today && typeof x.h === 'number' && x.h > 0);
+  if (!ents.length) return { avg: null, n: 0 };
+  return { avg: ents.reduce((a, x) => a + x.h, 0) / ents.length, n: ents.length };
+}
+const recFmtH = v => String(Math.round(v * 10) / 10); /* 52.8／57／48 の形（末尾の .0 は出さない） */
 function recoveryCalc() {
   const vd = viewDef();
   return vd.days.map(t => {
@@ -499,14 +520,46 @@ function recoveryCalc() {
       if (typeMatchesSplitDay(pplOf(w.dateStr), t, viewSplitId) && (!last || w.dateStr > last)) last = w.dateStr;
     });
     const recH = vd.recH[t];
-    if (!last) return { type: t, last: null, pct: null, remain: null, elapsed: null, recH: recH, eta: null };
+    if (!last) return { type: t, last: null, pct: null, remain: null, elapsed: null, recH: recH, target: recH, coef: 1, sleepAvg: null, sleepN: 0, eta: null };
+    const sl = recSleepAvg(last);
+    const coef = recSleepCoef(sl.avg);
+    const target = recH * coef;
     const start = new Date(last + 'T21:00:00').getTime();
     const elapsed = Math.max(0, (Date.now() - start) / 3600000); /* 実施日の21:00起点（目安） */
-    return { type: t, last: last, pct: Math.min(100, Math.floor(elapsed / recH * 100)),
-      remain: Math.max(0, Math.ceil(recH - elapsed)), elapsed: elapsed, recH: recH,
-      eta: new Date(start + recH * 3600000) };
+    return { type: t, last: last, pct: Math.min(100, Math.floor(elapsed / target * 100)),
+      remain: Math.max(0, Math.ceil(target - elapsed)), elapsed: elapsed, recH: recH, target: target,
+      coef: coef, sleepAvg: sl.avg, sleepN: sl.n,
+      eta: new Date(start + target * 3600000) };
   });
 }
+/* 回復量の根拠（v512）：見出し横の「根拠 ›」から、実TDEEの根拠と同じダイアログで部位ごとに出す */
+function recBasisLine(r) {
+  const nm = recLabel(r.type);
+  if (!r.last) return nm + '：記録がまだありません。目安' + r.recH + '時間です。';
+  if (r.sleepAvg === null) return nm + '：睡眠記録がないため、時間のみで計算しています。目安' + r.recH + '時間です。';
+  const avg = recFmtH(r.sleepAvg);
+  if (r.coef === 1) return nm + '：実施日から睡眠平均' + avg + '時間。目安' + r.recH + '時間のまま計算しています。';
+  return nm + '：実施日から睡眠平均' + avg + '時間。' + (r.coef > 1 ? '7時間を下回るため' : '7時間以上のため') +
+    '目安' + r.recH + '時間を' + r.coef + '倍、' + recFmtH(r.target) + '時間として計算しています。';
+}
+window.showRecoveryBasis = function () {
+  if (document.getElementById('modal')) return;
+  const lines = recoveryCalc().map(recBasisLine);
+  const o = document.createElement('div');
+  o.id = 'modal';
+  o.setAttribute('role', 'dialog');
+  o.setAttribute('aria-modal', 'true');
+  o.setAttribute('aria-label', '回復量の根拠');
+  o.innerHTML = '<div class="modal-box rt-basis-box"><div class="rt-basis-h">回復量の根拠</div>' +
+    lines.map(l => '<div class="rt-basis-line">' + l + '</div>').join('') +
+    '<div class="modal-actions"><button type="button" class="modal-danger">閉じる</button></div></div>';
+  o.addEventListener('click', e => {
+    if (e.target === o || e.target.closest('button')) { o.remove(); restoreModalFocus(); }
+  });
+  document.body.appendChild(o);
+  focusModal(o, '.modal-actions button:last-child', { preventScroll: true });
+  const rbox = o.querySelector('.rt-basis-box'); if (rbox) rbox.scrollTop = 0;
+};
 function recoveryHtml() {
   const vd = viewDef();
   const LB = { FULL: 'FULL', UPPER: 'Upper', LOWER: 'Lower', CHEST: 'Chest', BACK: 'Back', LEG: 'Legs', PPL_OTHER: 'Other', UL_OTHER: 'Other', FB_OTHER: 'Other', BRO_OTHER: 'Other' };
@@ -587,10 +640,16 @@ function recSlowest(calc) {
 }
 function recConclusionHtml(calc) {
   const slow = recSlowest(calc);
-  if (slow) return '一番遅れてるのは <b>' + recLabel(slow.type) + '</b>、あと' + slow.remain + '時間';
-  if (calc.every(r => r.pct === null)) return '記録がまだありません';
-  if (calc.some(r => r.pct === null)) return '記録のある部位は、回復済';
-  return '全部位、回復済';
+  let base;
+  if (slow) base = '一番遅れてるのは <b>' + recLabel(slow.type) + '</b>、あと' + slow.remain + '時間';
+  else if (calc.every(r => r.pct === null)) base = '記録がまだありません';
+  else if (calc.some(r => r.pct === null)) base = '記録のある部位は、回復済';
+  else base = '全部位、回復済';
+  /* 疲労感は％に入れず、今日「強い」時だけ結論に添える（v512） */
+  if (typeof fatigueOn === 'function' && fatigueOn(dstr(new Date())) === 2) {
+    base += '。疲労感が強い記録があるので、今日は軽めが無難です';
+  }
+  return base;
 }
 function recFaceHas(type, view) {
   const ms = recMusclesOf(type);
@@ -629,7 +688,7 @@ function recSubMuscles(r) {
       if (mp[id] > 0 && (!best[id] || mp[id] > best[id])) best[id] = mp[id];
     });
   });
-  return Object.keys(best).map(id => ({ id: id, coef: best[id], target: Math.ceil(r.recH * best[id]) }))
+  return Object.keys(best).map(id => ({ id: id, coef: best[id], target: Math.ceil(r.target * best[id]) })) /* 睡眠係数込みの目安（r.target）に部位係数を掛ける（v512） */
     .sort((a, b) => b.coef - a.coef || MUSCLES.findIndex(m => m.id === a.id) - MUSCLES.findIndex(m => m.id === b.id));
 }
 function recSubHtml(r) {
@@ -669,10 +728,10 @@ function recRowHtml(r, todayTypeStr) {
     line2 = '記録がまだありません・目安' + r.recH + '時間';
   } else if (r.pct >= 100) {
     pctTxt = r.pct + '%'; stTxt = '回復済'; stCls = 'gold';
-    line2 = '前回 ' + formatDate(r.last) + '（' + recDaysAgo(r.last) + '）・経過' + Math.floor(r.elapsed) + '／目安' + r.recH + '時間';
+    line2 = '前回 ' + formatDate(r.last) + '（' + recDaysAgo(r.last) + '）・経過' + Math.floor(r.elapsed) + '／目安' + recFmtH(r.target) + '時間';
   } else {
     pctTxt = r.pct + '%'; stTxt = 'あと' + r.remain + '時間'; stCls = r.pct < 70 ? 'red' : '';
-    line2 = '前回 ' + formatDate(r.last) + '（' + recDaysAgo(r.last) + '）・経過' + Math.floor(r.elapsed) + '／目安' + r.recH + '時間・予定 ' +
+    line2 = '前回 ' + formatDate(r.last) + '（' + recDaysAgo(r.last) + '）・経過' + Math.floor(r.elapsed) + '／目安' + recFmtH(r.target) + '時間・予定 ' +
       (r.eta.getMonth() + 1) + '/' + r.eta.getDate() + ' ' + r.eta.getHours() + '時ごろ';
   }
   const aria = recLabel(r.type) + ' ' + sub + ' ' + (r.pct === null ? '未実施' : pctTxt + ' ' + stTxt) +
@@ -722,7 +781,7 @@ function recPageHtml() {
     '<button type="button" data-rec-view="back" aria-pressed="' + (recView === 'back') + '" class="' + (recView === 'back' ? 'on' : '') + '">背面</button></div>' +
     '<div class="rec-rows">' + rows + '</div>' +
     viewNoteHtml() +
-    '<div class="rec-note">前回実施日の21時を起点にした固定の目安です。部位ごとの目安は、その日の目安時間に係数を掛けたものです。睡眠と疲労感はまだ入っていません。</div>' +
+    '<div class="rec-note">前回実施日の21時を起点にした目安です。目安時間は、実施日から今日までの睡眠平均で伸び縮みします。部位ごとの目安は、その日の目安時間に係数を掛けたものです。疲労感は計算に入れず、強い時だけ結論に添えます。</div>' +
     '</div>';
 }
 /* 選択・面の切替は画面を作り直さずその場で更新する（発光の遷移を殺さないため） */
@@ -826,10 +885,9 @@ function waterHtml() {
   suppEntriesOn(today).forEach(e => e.items.forEach(it => names.push(it.name)));
   if (names.some(n => n.includes('クレアチン'))) ml += 500;
   if (names.some(n => (n.includes('カフェイン') || n.includes('プレワークアウト') || n.includes('コーヒー')) && !n.includes('レス') && !n.includes('デカフェ'))) ml += 200; /* コーヒーもカフェイン分（v474。デカフェ・カフェインレスは除く） */
-  /* 根拠は枠内右上（v474）：実TDEEと水分量の両方の説明への入口 */
+  /* 根拠は「今日の栄養摂取」見出し横へ移動（v512。実TDEEと水分量の両方の説明への入口） */
   return '<div class="mh-water"><span>奨励水分量（目安）</span><b>' + mlFmt(ml) + ' ml</b>' +
-    '<span class="mh-water-note">体重×40＋運動分</span>' +
-    '<button type="button" class="rt-basis" onclick="event.stopPropagation();showRealTdeeBasis()">根拠 ›</button></div>';
+    '<span class="mh-water-note">体重×40＋運動分</span></div>';
 }
 function weightFormHtml() {
   const d = bodyState.date || dstr(new Date());

@@ -71,24 +71,24 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v511';
+const APP_VER = 'v512';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 23656, hash: '7862dddd4b3c' },
   { name: 'app-core.js', size: 117708, hash: '789c2576daf1' },
   { name: 'foods-data.js', size: 128753, hash: '93ab5fa1fa01' },
-  { name: 'extras-common.js', size: 51953, hash: 'c67c7f5f0628' },
+  { name: 'extras-common.js', size: 52484, hash: '43fd38ca474a' },
   { name: 'extras-analysis.js', size: 252682, hash: '1ca66e16174c' },
-  { name: 'extras-top.js', size: 76312, hash: '0676be96946b' },
+  { name: 'extras-top.js', size: 80211, hash: '1ae6998262be' },
   { name: 'extras-meal.js', size: 157580, hash: '14fd5ad10d3c' },
   { name: 'extras-training.js', size: 68820, hash: '02b10993bcce' },
   { name: 'extras-home.js', size: 77286, hash: '2b3a1f6c27e3' },
   { name: 'extras-body.js', size: 80195, hash: 'd5ebb0cabe43' },
   { name: 'extras-tail.js', size: 59339, hash: '148d1313a297' },
-  { name: 'theme.css', size: 244573, hash: 'a401de8393e3' },
+  { name: 'theme.css', size: 244744, hash: 'aa723f0a3f6f' },
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
-  { name: 'sw.js', size: 9835, hash: '1ef6286cac4c' }
+  { name: 'sw.js', size: 9835, hash: 'd5f543d12c90' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -1010,7 +1010,7 @@ async function main() {
     const legends = Array.from(doc.querySelectorAll('#topPage .top-legend')).map(l => l.textContent.trim());
     const okFrames = frameMeas.every(m => Math.abs(parseFloat(m.bw) - 1) < 0.6 && Math.abs(parseFloat(m.br) - 10) < 0.6) &&
       !!calCs && Math.abs(parseFloat(calCs.borderTopWidth) - 1) < 0.6 && Math.abs(parseFloat(calCs.borderRadius) - 10) < 0.6 &&
-      legends.length === 5 && legends[0] === '回復量部位ごとの回復の目安開く ›' /* v459：見出し横の説明 */ && legends[1] === '分割法切替 ⇄' && legends[2] === '今日の部位開く ›' && legends[3].includes('今日の栄養摂取') && legends[4].includes('体重・摂取kcal推移') &&
+      legends.length === 5 && legends[0] === '回復量根拠 ›開く ›' /* v512：見出し横は薄灰補助でなく根拠 */ && legends[1] === '分割法切替 ⇄' && legends[2] === '今日の部位開く ›' && legends[3] === '今日の栄養摂取根拠 ›開く ›' /* v512：実TDEEの根拠も見出し横 */ && legends[4].includes('体重・摂取kcal推移') && !doc.querySelector('#topMeal .mh-water .rt-basis') &&
       !doc.getElementById('topPage').textContent.includes('睡眠') && !doc.getElementById('topPage').textContent.includes('疲労');
     const chev = doc.querySelector('#topMeal .ml-chev');
     const chevDisp = chev ? W.getComputedStyle(chev).display : '(なし)';
@@ -2550,7 +2550,7 @@ async function main() {
     T.swap({ workouts: [
       { id: 'r1', name: 'ベンチプレス', dateStr: iso(-4), setList: [{ weight: 60, reps: 8 }] },
       { id: 'r2', name: 'スクワット', dateStr: iso(-2), setList: [{ weight: 100, reps: 5 }] }
-    ], cardios: [], dayPplMap: { [iso(-4)]: 'PUSH', [iso(-2)]: 'LEGS' }, goalsData: {} });
+    ], cardios: [], dayPplMap: { [iso(-4)]: 'PUSH', [iso(-2)]: 'LEGS' }, goalsData: {}, sleepData: [], fatigueData: [] });
     const calc = T.recoveryCalc();
     const by = {}; calc.forEach(r => { by[r.type] = r; });
     const okCalc = by.PUSH.pct === 100 && by.PULL.pct === null && by.PPL_OTHER.pct === null &&
@@ -2558,10 +2558,10 @@ async function main() {
     const okConcl = T.recConclusionHtml(calc).includes('一番遅れてるのは <b>LEGS</b>');
     const h = T.recPageHtml();
     const okPage = h.includes('未実施') && h.includes('gorilla-front.webp') && h.includes('一番遅れてるのは') &&
-      h.includes('21時を起点') && h.includes('睡眠と疲労感はまだ入っていません') && (h.match(/rec-row/g) || []).length >= 4;
+      h.includes('21時を起点') && h.includes('睡眠平均で伸び縮みします') && !h.includes('まだ入っていません') && (h.match(/rec-row/g) || []).length >= 4;
     const top = T.recoveryHtml();
     const okTop = top.includes('未実施') && top.includes('>—</text>') && !top.includes('PULL 100%');
-    T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {} });
+    T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {}, sleepData: [], fatigueData: [] });
     const okEmpty = T.recConclusionHtml(T.recoveryCalc()) === '記録がまだありません';
     T.swap(fx);
     return okCalc && okConcl && okPage && okTop && okEmpty;
@@ -2575,7 +2575,7 @@ async function main() {
       { id: 's3', name: '係数なし種目', dateStr: iso(-2), setList: [{ weight: 10, reps: 10 }] }
     ], cardios: [], dayPplMap: { [iso(-2)]: 'PUSH' }, goalsData: {},
       muscleData: { 'ベンチプレス': { chest: 1, triceps: 0.5, deltFront: 0.3 },
-        'インクラインダンベルプレス': { upperChest: 0.7, chest: 0.5, triceps: 0.3 } } });
+        'インクラインダンベルプレス': { upperChest: 0.7, chest: 0.5, triceps: 0.3 } }, sleepData: [], fatigueData: [] });
     const calc = T.recoveryCalc();
     const push = calc.find(r => r.type === 'PUSH');
     const subs = T.recSubMuscles(push);
@@ -2587,6 +2587,67 @@ async function main() {
       h.includes('部位ごとの目安は、その日の目安時間に係数を掛けたものです');
     T.swap(fx);
     return okAgg && okPage;
+  });
+  test('回復量の睡眠係数（段階境界・記録なし・平均の除外）', () => {
+    /* v512：実施日から今日までの睡眠平均を固定7時間と比べ、目安時間を段階制で伸縮する */
+    T.setViewSplit('PPL');
+    const base = { workouts: [{ id: 'z1', name: 'ベンチプレス', dateStr: iso(-2), setList: [{ weight: 60, reps: 8 }] }],
+      cardios: [], dayPplMap: { [iso(-2)]: 'PUSH' }, goalsData: {}, fatigueData: [] };
+    const pushOf = sleep => { T.swap({ ...base, sleepData: sleep }); return T.recoveryCalc().find(r => r.type === 'PUSH'); };
+    const cases = [[8, 0.9], [7.9, 0.95], [7, 0.95], [6.9, 1], [6, 1], [5.9, 1.1], [5, 1.1], [4.9, 1.2]];
+    const okBounds = cases.every(([h, c]) => pushOf([{ d: iso(-2), h: h }]).coef === c);
+    const none = pushOf([]);
+    const okNone = none.coef === 1 && none.sleepAvg === null && none.target === 48;
+    /* 記録なし日は平均から除外し、実施日より前の睡眠は入れない */
+    const excl = pushOf([{ d: iso(-3), h: 2 }, { d: iso(-2), h: 5 }]);
+    const okExcl = excl.sleepAvg === 5 && excl.sleepN === 1 && excl.coef === 1.1 && Math.abs(excl.target - 52.8) < 1e-9;
+    const avg2 = pushOf([{ d: iso(-2), h: 4 }, { d: iso(0), h: 6 }]);
+    const okAvg = avg2.sleepAvg === 5 && avg2.sleepN === 2 && avg2.coef === 1.1;
+    T.swap(fx);
+    return okBounds && okNone && okExcl && okAvg;
+  });
+  test('回復量の睡眠反映（トップと詳細と内訳の一致・根拠・疲労感）', () => {
+    /* v512：トップの円・詳細の行・16部位内訳は同じ目安（睡眠係数込み）で計算する */
+    T.setViewSplit('PPL');
+    T.swap({ workouts: [{ id: 'z2', name: 'ベンチプレス', dateStr: iso(-2), setList: [{ weight: 60, reps: 8 }] }],
+      cardios: [], dayPplMap: { [iso(-2)]: 'PUSH' }, goalsData: {},
+      muscleData: { 'ベンチプレス': { chest: 1 } },
+      sleepData: [{ d: iso(-2), h: 5 }, { d: iso(-1), h: 5.4 }], fatigueData: [] });
+    const calc = T.recoveryCalc();
+    const push = calc.find(r => r.type === 'PUSH');
+    const okCalc = Math.abs(push.sleepAvg - 5.2) < 1e-9 && push.coef === 1.1 && Math.abs(push.target - 52.8) < 1e-9 &&
+      push.pct === Math.min(100, Math.floor(push.elapsed / 52.8 * 100)) &&
+      push.remain === Math.max(0, Math.ceil(52.8 - push.elapsed));
+    const top = T.recoveryHtml(), page = T.recPageHtml();
+    const okSame = top.includes('>' + push.pct + '%</text>') && page.includes('<span class="rec-pct">' + push.pct + '%</span>') &&
+      page.includes('／目安52.8時間');
+    const subs = T.recSubMuscles(push);
+    const okSub = subs.length === 1 && subs[0].target === 53; /* ceil(52.8×1.0) */
+    /* 根拠ダイアログ：部位ごとの文言（記録あり・未実施） */
+    W.showRecoveryBasis();
+    const modal = W.document.getElementById('modal');
+    const okBasis = !!modal && modal.textContent.includes('回復量の根拠') &&
+      modal.textContent.includes('PUSH：実施日から睡眠平均5.2時間。7時間を下回るため目安48時間を1.1倍、52.8時間として計算しています。') &&
+      modal.textContent.includes('PULL：記録がまだありません。目安60時間です。');
+    if (modal) modal.querySelector('.modal-actions button').click();
+    /* 睡眠記録なしの根拠文言 */
+    T.swap({ workouts: [{ id: 'z2', name: 'ベンチプレス', dateStr: iso(-2), setList: [{ weight: 60, reps: 8 }] }],
+      cardios: [], dayPplMap: { [iso(-2)]: 'PUSH' }, goalsData: {}, sleepData: [], fatigueData: [] });
+    W.showRecoveryBasis();
+    const modal2 = W.document.getElementById('modal');
+    const okNoSleep = !!modal2 && modal2.textContent.includes('PUSH：睡眠記録がないため、時間のみで計算しています。目安48時間です。');
+    if (modal2) modal2.querySelector('.modal-actions button').click();
+    /* 疲労感「強い」だけ結論に添える */
+    T.swap({ workouts: [{ id: 'z2', name: 'ベンチプレス', dateStr: iso(-2), setList: [{ weight: 60, reps: 8 }] }],
+      cardios: [], dayPplMap: { [iso(-2)]: 'PUSH' }, goalsData: {}, sleepData: [],
+      fatigueData: [{ d: iso(0), f: 2 }] });
+    const okFatigue = T.recConclusionHtml(T.recoveryCalc()).includes('疲労感が強い記録があるので、今日は軽めが無難です');
+    T.swap({ workouts: [{ id: 'z2', name: 'ベンチプレス', dateStr: iso(-2), setList: [{ weight: 60, reps: 8 }] }],
+      cardios: [], dayPplMap: { [iso(-2)]: 'PUSH' }, goalsData: {}, sleepData: [],
+      fatigueData: [{ d: iso(0), f: 1 }] });
+    const okFatigue1 = !T.recConclusionHtml(T.recoveryCalc()).includes('疲労感が強い');
+    T.swap(fx);
+    return okCalc && okSame && okSub && okBasis && okNoSleep && okFatigue && okFatigue1;
   });
   test('回復量詳細の部位→日の対応', () => {
     /* v443：musGroups から引く。null（Other）は残り全部、FBのOtherは属する部位なし */
@@ -3870,7 +3931,7 @@ async function main() {
     const ok = under.includes('目標2,210kcalまであと410kcal') && under.includes('約') && under.includes('2,390') /* v505：薄い記録の寄せ＋前回混ぜで2,410→2,390 */ &&
       over.includes('目標2,210kcalより190kcal多い') && !over.includes('あと-') &&
       exact.includes('目標2,210kcalちょうど') &&
-      none.includes('まだ出せません') && none.includes('食事記録あと') && T.waterHtml().includes('根拠 ›') && /* 根拠は枠内右上＝水分行（v474） */
+      none.includes('まだ出せません') && none.includes('食事記録あと') && !T.waterHtml().includes('根拠 ›') && /* 根拠は見出し横へ移動し水分行には無い（v512） */
       under.includes('tc-grid') && under.includes('食事24日／体重24件') && under.includes('tc-gloss') && under.includes('維持カロリー') /* v459：実TDEE横の説明 */;
     T.swap({ ...fx, mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
     return ok;
@@ -4051,7 +4112,7 @@ async function main() {
       set('mealKcal', '150');
       const applying2 = W.mealItemEditApply();
       await tick();
-      const modal = doc.getElementById('modal');
+      const modal = W.document.getElementById('modal');
       ok = ok && !!modal && modal.textContent.includes('上書きしますか');
       if (modal) modal.querySelector('[data-v="alt"]').click();
       await applying2;
@@ -4545,7 +4606,7 @@ async function main() {
       await W.mealAddManual();
       const destP = W.mealDest('recipe');
       await new Promise(r => setTimeout(r, 30));
-      const modal = doc.getElementById('modal');
+      const modal = W.document.getElementById('modal');
       ok = ok && !!modal && modal.textContent.includes('材料の合計は200gです');
       modal.querySelector('[data-v="ok"]').click();
       await destP;
@@ -5110,7 +5171,7 @@ async function main() {
       W.hubMfOpen(iso(0), 0, 1); await sleep(30);
       const pr = W.mfSubmit();
       await sleep(30);
-      const modal = doc.getElementById('modal');
+      const modal = W.document.getElementById('modal');
       ok = ok && !!modal && modal.textContent.includes('過去の記録 1件');
       modal.querySelector('[data-v="cancel"]').click();
       await pr;
@@ -5137,7 +5198,7 @@ async function main() {
     const del = async id => {
       const pr = W.mfDel(id);
       await sleep(30);
-      const modal = doc.getElementById('modal');
+      const modal = W.document.getElementById('modal');
       if (!modal) return false;
       modal.querySelector('[data-v="1"]').click();
       await pr;
@@ -5397,7 +5458,7 @@ async function main() {
         T.mealState().draft.length === 0; /* フォームも追加リストもそのまま */
       const p2 = W.mealDest('recipe');
       await new Promise(r => setTimeout(r, 30));
-      const modal = doc.getElementById('modal');
+      const modal = W.document.getElementById('modal');
       ok = ok && modal.textContent.includes('材料の合計は200gです');
       modal.querySelector('[data-v="ok"]').click();
       await p2;
