@@ -1297,9 +1297,11 @@ function aiMeal(inCur, inPrev, P, PP) {
    リコンプ兆候は従来判定（体重横ばいか緩やかな減り-1.5〜-0.5kgで総負荷+3%以上。ちょうど+3%でも兆候を出す）。
    目標の一言は方向だけ（ペース判定なし）。目標未設定・不正値は出さず、リコンプ設定で兆候ありの時は重なるので付けない。
    後半のトレ日数が前半より2日以上少ない時、前半・後半それぞれ体重記録3件未満またはトレ日数2日未満の時、
-   前半の総負荷が0の時は出さない。推定1RMは使わない。断定しない文言にする */
-function recompCalc() {
-  const today = dstr(new Date());
+   前半の総負荷が0の時は出さない。推定1RMは使わない。断定しない文言にする。
+   v518：28日は今日を除いて昨日までで判定する（今日はまだ終わっていない日なので材料に入れない）。
+   昨日までの窓で条件を外れたら終了日を遡り、直近7日以内で最後に出せた結論を出しっぱなしにする */
+function recompCalc(endDate) {
+  const today = endDate || shiftDate(dstr(new Date()), -1);
   const d0 = shiftDate(today, -27), d1 = shiftDate(today, -14), d2 = shiftDate(today, -13);
   const inF = d => d >= d0 && d <= d1, inB = d => d >= d2 && d <= today;
   const wF = (weightData || []).filter(x => inF(x.d) && x.kg > 0), wB = (weightData || []).filter(x => inB(x.d) && x.kg > 0);
@@ -1313,7 +1315,7 @@ function recompCalc() {
   /* volByDay は日合計なので、総負荷は日単位で足す */
   Object.keys(vol).forEach(d => { if (inF(d)) volF += vol[d]; else if (inB(d)) volB += vol[d]; });
   const avg = a => a.reduce((s, x) => s + x.kg, 0) / a.length;
-  const r = { wN1: wF.length, wN2: wB.length, days1: daysF.size, days2: daysB.size,
+  const r = { end: today, wN1: wF.length, wN2: wB.length, days1: daysF.size, days2: daysB.size,
     w1: wF.length ? avg(wF) : null, w2: wB.length ? avg(wB) : null,
     vol1: volF / 2, vol2: volB / 2, ok: false, hit: false, kind: null, dw: null, pct: null };
   if (r.wN1 < 3 || r.wN2 < 3 || r.days1 < 2 || r.days2 < 2) return r;
@@ -1329,6 +1331,28 @@ function recompCalc() {
   }
   return r;
 }
+/* 結論の材料（v518）：昨日までの窓を優先し、外れたら終了日を1日ずつ遡って
+   直近7日以内（昨日〜7日前）で最後に出せたものを返す。どれも出せなければ昨日の窓（理由表示用） */
+function recompCalcLatest() {
+  const today = dstr(new Date());
+  let first = null;
+  for (let i = 1; i <= 7; i++) {
+    const r = recompCalc(shiftDate(today, -i));
+    if (!first) first = r;
+    if (r.ok) return r;
+  }
+  return first;
+}
+/* 結論が出せない理由（v518）：外れた条件を数字でまとめて1文にする */
+function recompReasonLine(r) {
+  const parts = [];
+  if (r.wN1 < 3 || r.wN2 < 3) parts.push('体重記録は前半' + r.wN1 + '件・後半' + r.wN2 + '件（各3件以上必要）');
+  if (r.days1 < 2 || r.days2 < 2) parts.push('トレ日数は前半' + r.days1 + '日・後半' + r.days2 + '日（各2日以上必要）');
+  else if (r.days2 <= r.days1 - 2) parts.push('後半のトレ日数は' + r.days2 + '日で、前半の' + r.days1 + '日より2日以上少ないこと');
+  if (!(r.vol1 > 0)) parts.push('前半の総負荷は0であること');
+  if (!parts.length) return '材料が足りないため、結論は出せません。';
+  return parts.join('、') + 'ため、結論は出せません。';
+}
 /* 停滞の切り分け（v515）：総負荷が横ばい・低下（+3%以下）の時だけ、結論段落と根拠段落の間に
    疲労・食べ不足・刺激不足の3候補を点数順（各0〜4点、同点は疲労＞食べ不足＞刺激不足）に並べる。
    判定は絶対基準＋前半2週との比較の両方。点数そのものは文に出さず、基準はヘルプに書く。
@@ -1343,7 +1367,7 @@ const PLATEAU_GROUPS = [
 function plateauBreakdown(r) {
   try {
     if (!r || !r.ok || r.pct > 3 + 1e-9) return '';
-    const today = dstr(new Date());
+    const today = r.end || shiftDate(dstr(new Date()), -1); /* 結論と同じ窓（v518：今日を除く・出しっぱなし時はその時点） */
     const d0 = shiftDate(today, -27), d1 = shiftDate(today, -14), d2 = shiftDate(today, -13), d7 = shiftDate(today, -6);
     const inF = d => d >= d0 && d <= d1, inB = d => d >= d2 && d <= today;
     const eps = 1e-9;
@@ -1388,7 +1412,7 @@ function plateauBreakdown(r) {
     };
     const recF = [], recB = [];
     for (let i = 0; i < 14; i++) { const k = dayKcal(shiftDate(d0, i)); if (k !== null) recF.push(k); }
-    for (let i = 0; i < 13; i++) { const k = dayKcal(shiftDate(d2, i)); if (k !== null) recB.push(k); } /* 今日は食事の途中なので除く */
+    for (let i = 1; i < 14; i++) { const k = dayKcal(shiftDate(d2, i)); if (k !== null) recB.push(k); } /* 後半13日。摂取平均（intakeAvgRecent）と同じ数え方にそろえる */
     const allRec = recF.concat(recB).slice().sort((a, b) => a - b);
     const median = allRec.length ? (allRec.length % 2 ? allRec[(allRec.length - 1) / 2]
       : (allRec[allRec.length / 2 - 1] + allRec[allRec.length / 2]) / 2) : 0;
@@ -1464,8 +1488,8 @@ function plateauBreakdown(r) {
   } catch (e) { return ''; }
 }
 function recompLines() {
-  const r = recompCalc();
-  if (!r.ok) return [];
+  const r = recompCalcLatest();
+  if (!r.ok) return [recompReasonLine(r)]; /* 7日遡っても出せない時は理由を出す（v518） */
   const eps = 1e-9;
   const wDir = r.dw > 0.5 + eps ? 'up' : (r.dw < -0.5 - eps ? 'down' : 'flat');
   const pDir = r.pct > 3 + eps ? 'up' : (r.pct < -3 - eps ? 'down' : 'flat');
@@ -1503,7 +1527,9 @@ function recompLines() {
   /* 調整の1文（v517）：理由は結論にだけ。計算は実TDEEの根拠側で出す */
   const adjLine = (typeof targetAdjustLine === 'function') ? targetAdjustLine(r) : '';
   const head = '体重は' + dwTxt + '、総負荷は' + pctTxt + '。' + concl + goalLine + adjLine;
-  const basis = '前半2週と後半2週の比較です。体重記録は前半' + r.wN1 + '件・後半' + r.wN2 + '件、トレ日数は前半' + r.days1 + '日・後半' + r.days2 + '日、総負荷は週平均' + nf(Math.round(r.vol1)) + 'kg→' + nf(Math.round(r.vol2)) + 'kgです。';
+  const stale = r.end !== shiftDate(dstr(new Date()), -1); /* 出しっぱなしの時は時点を添える（v518） */
+  const basis = (stale ? fmtD(r.end) + '時点の比較です。' : '前半2週と後半2週の比較です。') +
+    '体重記録は前半' + r.wN1 + '件・後半' + r.wN2 + '件、トレ日数は前半' + r.days1 + '日・後半' + r.days2 + '日、総負荷は週平均' + nf(Math.round(r.vol1)) + 'kg→' + nf(Math.round(r.vol2)) + 'kgです。';
   const bd = plateauBreakdown(r);
   return bd ? [head, '', bd, '', basis] : [head, '', basis];
 }

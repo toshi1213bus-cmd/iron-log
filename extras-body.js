@@ -153,6 +153,7 @@ function adjMaterial(goal, pace, r) {
 }
 function freshMaterial(goal, pace) {
   let r = null;
+  /* 結論と同じ窓：今日を除いて昨日までの材料で判定する（v518。出しっぱなしの古い結論は材料に使わない） */
   try { r = (typeof recompCalc === 'function') ? recompCalc() : null; } catch (e) { r = null; }
   return adjMaterial(goal, pace, r);
 }
