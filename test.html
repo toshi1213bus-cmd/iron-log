@@ -71,12 +71,12 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v527';
+const APP_VER = 'v528';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 23656, hash: '7862dddd4b3c' },
   { name: 'app-core.js', size: 117979, hash: 'ed9425f55be5' },
   { name: 'foods-data.js', size: 128753, hash: '93ab5fa1fa01' },
-  { name: 'extras-common.js', size: 61956, hash: '96ac98de77c3' },
+  { name: 'extras-common.js', size: 58434, hash: 'a7cd57c593ce' },
   { name: 'extras-analysis.js', size: 273628, hash: 'a05f6701476f' },
   { name: 'extras-top.js', size: 82440, hash: 'dfe0c5901abc' },
   { name: 'extras-meal.js', size: 157580, hash: '14fd5ad10d3c' },
@@ -88,7 +88,7 @@ const EXPECTED_FILES = [
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
-  { name: 'sw.js', size: 9835, hash: 'e87c418685ca' }
+  { name: 'sw.js', size: 9835, hash: '83fc934c3cf1' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -2437,8 +2437,8 @@ async function main() {
     if (sb.autoWeaken !== 'fast' || sb.autoHold !== true) return false;
     if ('autoWeaken' in T.sanitizeBody({ autoWeaken: 'x' })) return false;
     const help = JSON.stringify(T.HELP_PAGES.ai || {});
-    return help.includes('0.5kg以上速く') && help.includes('目標+150kcal以上') &&
-      help.includes('次回更新まで固定') && help.includes('記録自体は変わっていません');
+    return help.includes('0.5kg以上速く') && help.includes('150kcal以上離れている') &&
+      help.includes('次回更新まで固定') && help.includes('実TDEEと目標kcal');
   });
   test('実TDEE×目標の更新・固定・守り（v517）', () => {
     const base = { heightCm: 170, age: 30, sex: 'm', life: 'mid', goal: 'cut', pace: 'std', targetKg: 60 };
@@ -3033,7 +3033,7 @@ async function main() {
     const help = JSON.stringify(T.HELP_PAGES.ai || {});
     const okHelp = help.includes('停滞の切り分け') && help.includes('0〜4点') && help.includes('6時間未満で3点') &&
       help.includes('−400kcal未満で3点') && help.includes('同点は疲労、kcal、刺激不足の順') &&
-      help.includes('今週の舵取り') && help.includes('チートデイとして記録した日も平均から外します');
+      help.includes('今週の舵取り') && help.includes('チートデイは平均から外します');
     return okA && okB && okC && okD && okUp && okTie && okBoundK && okBoundS && okToday && okOnly && okHelp;
   });
   test('今週の舵取り（維持・段階・行き過ぎ・悪い結論・守り・チート除外）（v519）', () => {
@@ -3141,8 +3141,8 @@ async function main() {
     const okReason = secOf(dropTr, wDaily(-28, -1))
       .includes('後半のトレ日数は2日で、前半の14日より2日以上少ないことため、結論は出せません');
     const help = JSON.stringify(T.HELP_PAGES.ai || {});
-    const okHelp = help.includes('今日を除いて昨日までで判定し') && help.includes('直近7日以内で最後に出せた結論を出しっぱなし') &&
-      help.includes('結論に時点の一言を添えます');
+    const okHelp = help.includes('今日は除いて昨日までが材料です') && help.includes('直近7日以内で最後に出せた結論を時点の一言つきで出しっぱなし') &&
+      help.includes('結論の出し方');
     T.swap(fx);
     return okToday && okStale && okReason && okHelp;
   });
