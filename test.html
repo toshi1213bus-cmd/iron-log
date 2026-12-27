@@ -71,7 +71,7 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v510';
+const APP_VER = 'v511';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 23656, hash: '7862dddd4b3c' },
   { name: 'app-core.js', size: 117708, hash: '789c2576daf1' },
@@ -84,11 +84,11 @@ const EXPECTED_FILES = [
   { name: 'extras-home.js', size: 77286, hash: '2b3a1f6c27e3' },
   { name: 'extras-body.js', size: 80195, hash: 'd5ebb0cabe43' },
   { name: 'extras-tail.js', size: 59339, hash: '148d1313a297' },
-  { name: 'theme.css', size: 244033, hash: 'aa505cf6a7f7' },
+  { name: 'theme.css', size: 244573, hash: 'a401de8393e3' },
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
-  { name: 'sw.js', size: 9835, hash: 'a39e2b18629c' }
+  { name: 'sw.js', size: 9835, hash: '1ef6286cac4c' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -4247,6 +4247,18 @@ async function main() {
         txt().indexOf('食事履歴') < txt().indexOf('体重入力') &&
         txt().indexOf('体重入力') < txt().indexOf('睡眠入力') &&
         !txt().includes('二日前');
+      /* 一段目の見た目（v511）：上タブは見出し直下、番号は左16px、シェブロンは8px・金で右端は画面右端から16px、
+         開いた金膜と左金線は画面左端まで */
+      const tabsEl = hub().querySelector('.hub-tabs'), rowEl = hub().querySelector('.ml-pcard .ml-hd');
+      const chevEl = hub().querySelector('.ml-pcard .ex-toggle-icon'), chevCs = W.getComputedStyle(chevEl);
+      ok = ok && Math.abs(tabsEl.getBoundingClientRect().top - hub().getBoundingClientRect().top) <= 1 &&
+        Math.abs(hub().querySelector('.ml-no').getBoundingClientRect().left - 16) <= 1 &&
+        chevCs.width === '8px' && chevCs.borderRightColor === 'rgb(201, 169, 106)' &&
+        Math.abs(chevEl.getBoundingClientRect().right - (W.innerWidth - 16)) <= 1;
+      W.hubTogglePreset('m', 0);
+      ok = ok && Math.abs(rowEl.getBoundingClientRect().left) <= 1 &&
+        Math.abs(hub().querySelector('.ml-no').getBoundingClientRect().left - 16) <= 1;
+      W.hubTogglePreset('m', 0);
       /* タブ切り替え：1つだけ表示され、選択が保存される。サプリでは履歴もサプリ側になる */
       W.hubMealTabSet('recipe');
       ok = ok && txt().includes('鶏むね丼') && !txt().includes('朝セット') && txt().includes('食事履歴') &&

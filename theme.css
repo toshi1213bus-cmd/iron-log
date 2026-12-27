@@ -1466,7 +1466,7 @@ button.ml-item-main:focus-visible{outline:none;} /* 白枠は出さない既存�
 .hist-row{width:auto; margin-left:-16px; margin-right:-16px; padding-left:18px; padding-right:18px;}
 
 /* 入力ハブ：見出し＋画面端までの金の線区切り。#hubBody の左右16pxに負マージンで線だけ端まで伸ばす */
-#hubBody { padding: 18px 16px calc(96px + env(safe-area-inset-bottom, 0px)); scrollbar-width: none; }
+#hubBody { padding: 0 16px calc(96px + env(safe-area-inset-bottom, 0px)); /* 上タブが先頭になったので上余白なし（v511） */ scrollbar-width: none; }
 #hubBody::-webkit-scrollbar { width: 0; height: 0; } /* スクロールバーの溝が右端を食うのを防ぐ＝食事ページと同方式。アコーディオン開閉で右端が縮む不具合の修正 */
 .hub-sec { margin-top: 4px; }
 .hub-sec + .hub-sec { margin: 8px -16px 0; padding: 8px 16px 0; } /* 食事ホームの金仕切り線廃止（v434。まとめと同じ余白だけの区切り） */
@@ -2202,8 +2202,13 @@ html, body { overflow-x: hidden; overflow-x: clip; }
 .hub-histhd { padding-right: 9.7px; }
 .hub-hist:has(> .hub-histbd.show) > .hub-histhd { width: calc(100% + 32px); margin-left: -16px; margin-right: -16px; padding-left: 18px; padding-right: 9.7px; }
 .hub-ent { margin-right: -16px; padding-right: 8.2px; }
-/* セット行・Myレシピ行（二段目。食事ホーム・食事入力・サプリ入力） */
+/* セット行・Myレシピ行（二段目。食事入力・サプリ入力） */
 .ml-card.ml-pcard .ml-hd { margin-right: -16px; padding-right: 8.2px; }
+/* 食事ホームのセット行・Myレシピ行は上タブ化で一段目（v511）：金膜と左金線は画面左端まで、
+   番号は見出しと同じ左16px、シェブロンは8px・金で右端は画面右端から16px */
+#hubBody .ml-card.ml-pcard .ml-hd { margin-left: -16px; padding-left: 16px; }
+body #hubBody .ml-card.ml-pcard .ex-toggle-icon { width: 8px; height: 8px; margin-right: 7px;
+  border-right: 1.5px solid var(--gold); border-bottom: 1.5px solid var(--gold); }
 #mealBody .ml-card.ml-pcard .ml-hd, #mealSuppTab .ml-card.ml-pcard .ml-hd { padding-right: 8.2px; } /* 入力ページの padding-right:0 指定に勝つ */
 /* My辞書の行（一段目） */
 #myFoodBody .mf-card .ml-hd { margin-right: -16px; padding-right: 9.7px; }
