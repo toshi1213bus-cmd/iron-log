@@ -170,13 +170,14 @@ function appliedMarks(bc) {
 }
 /* 直近14日の摂取平均（今日を除く）。数え方は停滞の切り分けと同じ：
    前半14日＋後半13日（今日除く）の中央値で付け忘れ疑い（800kcal未満・中央値の半分未満）を外し、
-   後半の有効日が7日以上の時だけ平均を出す */
+   後半の有効日が7日以上の時だけ平均を出す。チートデイは平均から外す（v519、切り分け・舵取りと統一） */
 function intakeAvgRecent() {
   try {
     const today = dstr(new Date());
     const d0 = shiftDate(today, -27), d2 = shiftDate(today, -13);
     const mealDays = (typeof mealStore !== 'undefined' && mealStore && mealStore.days) || {};
     const dayKcal = d => {
+      if (typeof cheatDays !== 'undefined' && cheatDays && cheatDays[d]) return null; /* チートデイは平均から外す（v519） */
       const ents = mealDays[d];
       if (!ents || !ents.length) return null;
       let kcal = 0;

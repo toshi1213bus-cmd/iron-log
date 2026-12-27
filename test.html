@@ -71,24 +71,24 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v518';
+const APP_VER = 'v519';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 23656, hash: '7862dddd4b3c' },
   { name: 'app-core.js', size: 117979, hash: 'ed9425f55be5' },
   { name: 'foods-data.js', size: 128753, hash: '93ab5fa1fa01' },
-  { name: 'extras-common.js', size: 57552, hash: 'f771d356361a' },
-  { name: 'extras-analysis.js', size: 270314, hash: 'b48b6e918ead' },
+  { name: 'extras-common.js', size: 60251, hash: '12c9f9031e0a' },
+  { name: 'extras-analysis.js', size: 276931, hash: 'ef0a7341f050' },
   { name: 'extras-top.js', size: 80211, hash: '1ae6998262be' },
   { name: 'extras-meal.js', size: 157580, hash: '14fd5ad10d3c' },
   { name: 'extras-training.js', size: 68820, hash: '02b10993bcce' },
   { name: 'extras-home.js', size: 77286, hash: '2b3a1f6c27e3' },
-  { name: 'extras-body.js', size: 90031, hash: '9d07c078e203' },
+  { name: 'extras-body.js', size: 90255, hash: 'c8e11befbea9' },
   { name: 'extras-tail.js', size: 59339, hash: '148d1313a297' },
   { name: 'theme.css', size: 244744, hash: 'aa723f0a3f6f' },
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
-  { name: 'sw.js', size: 9835, hash: 'b4a07029a5ba' }
+  { name: 'sw.js', size: 9835, hash: '77fde9a61bac' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -2541,7 +2541,9 @@ async function main() {
     const d = {};
     for (let i = 0; i < 28; i++) d[iso(-28 + i)] = [{ items: [{ kcal: 2400 }] }];
     d[iso(-2)] = [{ items: [{ kcal: 300 }] }]; d[iso(0)] = [{ items: [{ kcal: 5000 }] }];
-    T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {},
+    d[iso(-3)] = [{ items: [{ kcal: 5000 }] }]; /* チートデイは平均から外す（v519） */
+    const cheatFx = {}; cheatFx[iso(-3)] = { m: 2, k: 0 };
+    T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {}, cheatDays: cheatFx,
       mealStore: { days: d, presets: [], recipes: [] }, weightData: wFlat(64), bodyData: Object.assign({}, base, {}) });
     const avgOk = W.intakeAvgRecent() === 2400;
     T.swap({ ...fx, bodyData: {}, weightData: [], mealStore: { days: {}, presets: [], recipes: [] } });
@@ -2817,7 +2819,8 @@ async function main() {
     /* 数字の形と段落分けと根拠 */
     const sec0 = runSec(mkW(64, 62.2), mkT(5000, 5400));
     const okHead = !!sec0 && sec0.lines[0].startsWith('体重は−1.8kg、総負荷は＋8％。') && sec0.lines[1] === '' &&
-      sec0.lines[2] === '前半2週と後半2週の比較です。体重記録は前半3件・後半3件、トレ日数は前半2日・後半2日、総負荷は週平均5,000kg→5,400kgです。';
+      sec0.lines[2].startsWith('今週の舵取りは、') && sec0.lines[3] === '' &&
+      sec0.lines[4] === '前半2週と後半2週の比較です。体重記録は前半3件・後半3件、トレ日数は前半2日・後半2日、総負荷は週平均5,000kg→5,400kgです。';
     /* 9パターン全部 */
     const ok9 =
       run(mkW(64, 65), mkT(5000, 5500)).includes('増量が進んでいる兆候があります') &&
@@ -2901,23 +2904,26 @@ async function main() {
     /* A：疲労1位（睡眠5.8・前半6.6・強い6/10、摂取−180、セット同程度） */
     const aLines = runBd({ sleep: mkSleep(6.6, 5.8), fatigue: mkFatigue(10, 6), meals: mkMeals(2020, 2020) });
     const a = bdOf(aLines);
-    const okA = aLines[1] === '' && aLines[2] === a && aLines[3] === '' && aLines[4].startsWith('前半2週と後半2週の比較です') &&
+    const okA = aLines[1] === '' && aLines[2] === a && aLines[3] === '' && aLines[5] === '' && aLines[6].startsWith('前半2週と後半2週の比較です') &&
+      aLines[4] === '今週の舵取りは、まず睡眠を戻すことです。量は少し落として大丈夫です。' &&
       a.indexOf('1位 疲労') >= 0 && a.indexOf('1位 疲労') < a.indexOf('2位 食べ不足') &&
       a.indexOf('2位 食べ不足') < a.indexOf('3位 刺激不足') &&
       a.includes('睡眠平均5.8時間（前半6.6時間）') && a.includes('記録10件中6件') &&
-      a.includes('目標−180kcal') && a.endsWith('試すなら、まず睡眠を戻すところからです。');
+      a.includes('目標−180kcal') && !a.includes('試すなら');
     /* B：食べ不足1位（摂取−320で前半より悪化、睡眠7.2、セット同程度） */
-    const b = bdOf(runBd({ sleep: mkSleep(7.2, 7.2), fatigue: mkFatigue(10, 0), meals: mkMeals(2200, 1880) }));
+    const bLines = runBd({ sleep: mkSleep(7.2, 7.2), fatigue: mkFatigue(10, 0), meals: mkMeals(2200, 1880) });
+    const b = bdOf(bLines);
     const okB = b.indexOf('1位 食べ不足') >= 0 && b.indexOf('1位 食べ不足') < b.indexOf('2位 刺激不足') &&
-      b.indexOf('2位 刺激不足') < b.indexOf('3位 疲労') && b.includes('目標−320kcal') &&
-      b.endsWith('試すなら、目標まで食べるところからです。');
+      b.indexOf('2位 刺激不足') < b.indexOf('3位 疲労') && b.includes('目標−320kcal') && !b.includes('試すなら') &&
+      bLines.includes('今週の舵取りは、目標まで食べることです。量は維持で大丈夫です。');
     /* C：刺激不足1位（脚のセット減、睡眠6.8、摂取目標どおり） */
     const cTr = [];
     [-27, -25, -21, -17].forEach(d => { cTr.push(mkSets('ベンチプレス', d, 5, 250)); cTr.push(mkSets('スクワット', d, 5, 250)); });
     [-13, -11, -6, -2].forEach(d => { cTr.push(mkSets('ベンチプレス', d, 5, 312.5)); cTr.push(mkSets('スクワット', d, 3, 312.5)); });
-    const c = bdOf(runBd({ tr: cTr, sleep: mkSleep(6.8, 6.8), fatigue: mkFatigue(10, 0), meals: mkMeals(2200, 2200) }));
-    const okC = c.indexOf('1位 刺激不足') >= 0 && c.includes('減った大筋群は脚です') &&
-      c.includes('疲労抜きの期間でなければ、脚のセットを少し増やすところからです');
+    const cLines = runBd({ tr: cTr, sleep: mkSleep(6.8, 6.8), fatigue: mkFatigue(10, 0), meals: mkMeals(2200, 2200) });
+    const c = bdOf(cLines);
+    const okC = c.indexOf('1位 刺激不足') >= 0 && c.includes('減った大筋群は脚です') && !c.includes('試すなら') &&
+      cLines.includes('今週の舵取りは、脚のセットを少し増やすことです。kcalは維持で大丈夫です。');
     /* D：材料不足あり（睡眠2件だけ） */
     const d = bdOf(runBd({ sleep: mkSleep(7, 7, 0, 2), meals: mkMeals(1940, 1940) }));
     const okD = d.indexOf('1位 食べ不足') >= 0 && d.indexOf('2位 刺激不足') > d.indexOf('1位 食べ不足') &&
@@ -2925,7 +2931,9 @@ async function main() {
     /* 負荷+8%では出ない */
     const upTr = [...[-27, -25, -21, -17].map(x => mkSets('ベンチプレス', x, 10, 250)),
       ...[-13, -11, -6, -2].map(x => mkSets('ベンチプレス', x, 10, 270))];
-    const okUp = bdOf(runBd({ tr: upTr, sleep: mkSleep(5.8, 5.8), meals: mkMeals(1800, 1800) })) === '';
+    const upLines = runBd({ tr: upTr, sleep: mkSleep(5.8, 5.8), meals: mkMeals(1800, 1800) });
+    const okUp = bdOf(upLines) === '' &&
+      upLines.includes('今週の舵取りは、このまま維持で大丈夫です。気になる所は睡眠です（後半の睡眠平均5.8時間）。');
     /* 同点は疲労＞食べ不足（睡眠6.2で2点、摂取−300で2点） */
     const tie = bdOf(runBd({ sleep: mkSleep(6.2, 6.2), fatigue: mkFatigue(10, 0), meals: mkMeals(1900, 1900) }));
     const okTie = tie.indexOf('1位 疲労') >= 0 && tie.indexOf('1位 疲労') < tie.indexOf('2位 食べ不足');
@@ -2943,15 +2951,99 @@ async function main() {
     const today = bdOf(runBd({ sleep: mkSleep(7.2, 7.2), meals: mkMeals(2200, 1880, 5000) }));
     const okToday = today.includes('目標−320kcal');
     /* 判定できる候補が1つだけ：順位なし・一手なし */
-    const only = bdOf(runBd({ sleep: [], meals: { days: {}, presets: [], recipes: [] } }));
+    const onlyLines = runBd({ sleep: [], meals: { days: {}, presets: [], recipes: [] } });
+    const only = bdOf(onlyLines);
     const okOnly = only.includes('材料不足のため順位は付けられません') && only.includes('判定できるのは刺激不足だけ') &&
       only.includes('疲労は睡眠記録が少ないため判定できません。') &&
-      only.includes('食べ不足は食事記録が少ないため判定できません。') && !only.includes('試すなら');
+      only.includes('食べ不足は食事記録が少ないため判定できません。') && !only.includes('試すなら') &&
+      onlyLines.includes('今週の舵取りは、判定できる範囲では、このまま維持です。');
     /* ヘルプに点数の基準がある */
     const help = JSON.stringify(T.HELP_PAGES.ai || {});
     const okHelp = help.includes('停滞の切り分け') && help.includes('0〜4点') && help.includes('6時間未満で3点') &&
-      help.includes('−400kcal未満で3点') && help.includes('同点は疲労、食べ不足、刺激不足の順');
+      help.includes('−400kcal未満で3点') && help.includes('同点は疲労、kcal、刺激不足の順') &&
+      help.includes('今週の舵取り') && help.includes('チートデイとして記録した日も平均から外します');
     return okA && okB && okC && okD && okUp && okTie && okBoundK && okBoundS && okToday && okOnly && okHelp;
+  });
+  test('今週の舵取り（維持・段階・行き過ぎ・悪い結論・守り・チート除外）（v519）', () => {
+    const offs = (a, b) => { const o = []; for (let i = a; i <= b; i++) o.push(i); return o; };
+    const mkSleep = (fH, bH) => [...offs(-28, -19).map(d => ({ d: iso(d), h: fH })),
+      ...offs(-14, -3).map(d => ({ d: iso(d), h: bH }))];
+    const mkFatigue = (n, strong) => offs(-13, -13 + n - 1).map((d, i) => ({ d: iso(d), f: i < strong ? 2 : 0 }));
+    const mkMeals = (fK, bK) => {
+      const days = {};
+      offs(-28, -19).forEach(d => { days[iso(d)] = [{ items: [{ kcal: fK }] }]; });
+      offs(-14, -1).forEach(d => { days[iso(d)] = [{ items: [{ kcal: bK }] }]; });
+      return { days: days, presets: [], recipes: [] };
+    };
+    const mkSets = (name, off, n, volPer) => ({ id: name + off, name: name, dateStr: iso(off),
+      setList: Array.from({ length: n }, () => ({ weight: volPer, reps: 1 })) });
+    const flatTr = (n, volPer) => [...[-27, -25, -21, -17], ...[-13, -11, -6, -2]]
+      .map(d => mkSets('ベンチプレス', d, n || 10, volPer || 250));
+    const runSt = (o) => {
+      const keep = T.swap({ workouts: o.tr || flatTr(), cardios: [], dayPplMap: {}, goalsData: {},
+        weightData: [...[-28, -21, -15].map(d => ({ d: iso(d), kg: o.wF || 64 })),
+          ...[-14, -8, -1].map(d => ({ d: iso(d), kg: o.wB || 64 }))],
+        bodyData: { heightCm: 170, age: 30, sex: 'm', goal: o.goal || 'recomp', life: 'mid', targetKg: 64, kcalManual: 2200 },
+        sleepData: o.sleep || mkSleep(7.2, 7.2), fatigueData: o.fatigue || mkFatigue(10, 0),
+        mealStore: o.meals || mkMeals(2200, 2200), cheatDays: o.cheat || {},
+        muscleData: { 'ベンチプレス': { chest: 1 }, 'スクワット': { quads: 1 } } });
+      const secs = T.aiReport();
+      T.restore(keep);
+      const sec = secs.length && secs[0].t === '結論（直近4週）' ? secs[0] : null;
+      return sec ? sec.lines : [];
+    };
+    const stOf = lines => lines.find(l => l.includes('今週の舵取り')) || '';
+    const bdOf2 = lines => lines.find(l => l.includes('停滞の切り分け')) || '';
+    /* 維持：問題なし */
+    const okKeep = stOf(runSt({})) === '今週の舵取りは、このまま維持です。';
+    /* 2点は弱く：睡眠6.4時間続き（切り分けありなので理由は添えない） */
+    const okWeak = stOf(runSt({ sleep: mkSleep(6.4, 6.4) })) ===
+      '今週の舵取りは、このまま維持で大丈夫です。気になる所は睡眠です。';
+    /* 行き過ぎ：減量で体重増・摂取+320（前半より悪化で3点） */
+    const overLines = runSt({ goal: 'cut', wB: 64.8, meals: mkMeals(2200, 2520) });
+    const okOver = bdOf2(overLines).includes('1位 kcalの行き過ぎ') &&
+      stOf(overLines) === '今週の舵取りは、kcalを目標に戻すことです。量は維持で大丈夫です。';
+    /* 行き過ぎと言わない：増量で体重横ばい・摂取+320 */
+    const okOverNo = stOf(runSt({ goal: 'bulk', meals: mkMeals(2200, 2520) })) === '今週の舵取りは、このまま維持です。';
+    /* 悪い結論パターン：体重増・負荷減は候補が弱くても維持と言わない */
+    const downTr = [...[-27, -25, -21, -17].map(d => mkSets('ベンチプレス', d, 10, 250)),
+      ...[-13, -11, -6, -2].map(d => mkSets('ベンチプレス', d, 10, 200))];
+    const okBad1 = stOf(runSt({ tr: downTr, wB: 64.8 })) ===
+      '今週の舵取りは、kcalを目標に戻すことです。量は維持で大丈夫です。';
+    const okBad2 = stOf(runSt({ tr: downTr })) ===
+      '今週の舵取りは、負荷を戻すことです。量は維持で大丈夫です。';
+    const okBad3 = stOf(runSt({ tr: downTr, wB: 63.2 })) ===
+      '今週の舵取りは、目標まで食べることです。量は維持で大丈夫です。';
+    /* 負荷が伸びていても強い問題は拾う（理由を添える） */
+    const upTr = [...[-27, -25, -21, -17].map(d => mkSets('ベンチプレス', d, 10, 250)),
+      ...[-13, -11, -6, -2].map(d => mkSets('ベンチプレス', d, 10, 270))];
+    const upLines = runSt({ tr: upTr, sleep: mkSleep(7.2, 5.6), fatigue: mkFatigue(10, 6) });
+    const okUpStrong = bdOf2(upLines) === '' && stOf(upLines) ===
+      '今週の舵取りは、負荷は伸びていますが、まず睡眠を戻すことです（後半の睡眠平均5.6時間）。量は少し落として大丈夫です。';
+    /* 量の守り：目安上限超えの大筋群は増やさせない */
+    const capTr = [];
+    [-27, -25, -21, -17].forEach(d => { capTr.push(mkSets('スクワット', d, 25, 250)); capTr.push(mkSets('ベンチプレス', d, 5, 250)); });
+    [-13, -11, -6, -2].forEach(d => { capTr.push(mkSets('スクワット', d, 18, 326)); capTr.push(mkSets('ベンチプレス', d, 5, 326)); });
+    const okCap = stOf(runSt({ tr: capTr })) ===
+      '今週の舵取りは、重さか回数のどちらかを少し上げることです。kcalは維持で大丈夫です。';
+    /* 量の守り：週あたり総セット数が少ない時は量を落とさせない */
+    const okLowVol = stOf(runSt({ tr: flatTr(5, 500), sleep: mkSleep(6.6, 5.8), fatigue: mkFatigue(10, 6) })) ===
+      '今週の舵取りは、まず睡眠を戻すことです。次回を軽めにすると大丈夫です。';
+    /* チートデイ除外：後半のチート3日（5000kcal）を除くと摂取は目標どおり */
+    const cheatMeals = mkMeals(2200, 2200);
+    const cheat = {};
+    [-13, -12, -11].forEach(d => { cheatMeals.days[iso(d)] = [{ items: [{ kcal: 5000 }] }]; cheat[iso(d)] = { m: 2, k: 0 }; });
+    const cheatLines = runSt({ goal: 'cut', wB: 64.8, meals: cheatMeals, cheat: cheat });
+    const okCheat = bdOf2(cheatLines).includes('目標±0kcal') && !stOf(cheatLines).includes('kcalを目標に戻す');
+    /* 結論が出ない時は舵取りも出ない */
+    const keep2 = T.swap({ workouts: flatTr(), cardios: [], dayPplMap: {}, goalsData: {},
+      weightData: [{ d: iso(-1), kg: 64 }], bodyData: { heightCm: 170, age: 30, sex: 'm', goal: 'cut', life: 'mid' },
+      sleepData: [], fatigueData: [], mealStore: { days: {}, presets: [], recipes: [] }, cheatDays: {} });
+    const noSec = T.aiReport();
+    T.restore(keep2);
+    const okNoConcl = !(noSec.length && noSec[0].lines.join(' ').includes('今週の舵取り'));
+    return okKeep && okWeak && okOver && okOverNo && okBad1 && okBad2 && okBad3 &&
+      okUpStrong && okCap && okLowVol && okCheat && okNoConcl;
   });
   test('結論は今日を除いて判定し7日出しっぱなし（v518）', () => {
     const daily = (a, b, vol) => { const o = []; for (let d = a; d <= b; d++) o.push({ id: 'd' + d, name: 'ベンチプレス', dateStr: iso(d), setList: [{ weight: vol || 100, reps: 50 }] }); return o; };

@@ -1354,19 +1354,22 @@ function recompReasonLine(r) {
   return parts.join('、') + 'ため、結論は出せません。';
 }
 /* 停滞の切り分け（v515）：総負荷が横ばい・低下（+3%以下）の時だけ、結論段落と根拠段落の間に
-   疲労・食べ不足・刺激不足の3候補を点数順（各0〜4点、同点は疲労＞食べ不足＞刺激不足）に並べる。
+   疲労・kcal（食べ不足／行き過ぎ）・刺激不足の3候補を点数順（各0〜4点、同点は疲労＞kcal＞刺激不足）に並べる。
    判定は絶対基準＋前半2週との比較の両方。点数そのものは文に出さず、基準はヘルプに書く。
    材料不足の候補は順位に入れず理由を明記し、判定できる候補が1つだけなら順位を付けない。
-   大筋群は胸・背中・脚・肩腕の固定4つ（16部位は裏の集計だけ、刺激不足の根拠に使う）。因果は断定しない */
+   大筋群は胸・背中・脚・肩腕の固定4つ（16部位は裏の集計だけ、刺激不足の根拠に使う）。因果は断定しない。
+   v519：点数計算（plateauCands）を切り分け表示と「今週の舵取り」の両方から使う形に分けた。
+   舵取りは負荷が伸びている時も同じ点数で判定し、切り分け末尾の「試すなら」は舵取り段落に吸収した。
+   摂取平均はチートデイを除く（intakeAvgRecent と同じ数え方） */
 const PLATEAU_GROUPS = [
   ['胸', ['chest', 'upperChest']],
   ['背中', ['lats', 'upperBack', 'erector']],
   ['脚', ['quads', 'hams', 'glutes', 'calves']],
   ['肩腕', ['deltFront', 'deltSide', 'deltRear', 'triceps', 'biceps', 'forearm']]
 ];
-function plateauBreakdown(r) {
+function plateauCands(r) {
   try {
-    if (!r || !r.ok || r.pct > 3 + 1e-9) return '';
+    if (!r || !r.ok) return null;
     const today = r.end || shiftDate(dstr(new Date()), -1); /* 結論と同じ窓（v518：今日を除く・出しっぱなし時はその時点） */
     const d0 = shiftDate(today, -27), d1 = shiftDate(today, -14), d2 = shiftDate(today, -13), d7 = shiftDate(today, -6);
     const inF = d => d >= d0 && d <= d1, inB = d => d >= d2 && d <= today;
@@ -1396,14 +1399,15 @@ function plateauBreakdown(r) {
       if (ftB.length >= 5) reason += '、疲労感「強い」は後半の記録' + ftB.length + '件中' + strongN + '件';
       else reason += '、疲労感の記録は少ないため睡眠だけで見ています';
       cands.push({ key: 'fatigue', name: '疲労', order: 0, score: clamp4(score), reason: reason,
-        action: avgB >= 6.5 - eps && strongRatio !== null && strongRatio >= 0.3 - eps
-          ? '試すなら、次回を軽めにするところからです。' : '試すなら、まず睡眠を戻すところからです。' });
+        avgB: avgB, strongN: strongN, ftN: ftB.length,
+        lightMain: avgB >= 6.5 - eps && strongRatio !== null && strongRatio >= 0.3 - eps });
     } else {
       cands.push({ key: 'fatigue', name: '疲労', order: 0, score: null, lacking: '疲労は睡眠記録が少ないため判定できません。' });
     }
-    /* --- 食べ不足：今日を除く摂取平均と目標kcalの差＋前半比較（部分記録日は除外） --- */
+    /* --- kcal：今日を除く摂取平均と目標kcalの差＋前半比較（部分記録日とチートデイは除外。v519） --- */
     const mealDays = (typeof mealStore !== 'undefined' && mealStore && mealStore.days) || {};
     const dayKcal = d => {
+      if (typeof cheatDays !== 'undefined' && cheatDays && cheatDays[d]) return null; /* チートデイは普段の食べ方ではないので平均から外す */
       const ents = mealDays[d];
       if (!ents || !ents.length) return null;
       let kcal = 0;
@@ -1423,17 +1427,33 @@ function plateauBreakdown(r) {
     if (vB.length >= 7 && target !== null) {
       const avgB = vB.reduce((s, k) => s + k, 0) / vB.length;
       const diffB = avgB - target;
-      let score = diffB >= -100 - eps ? 0 : diffB >= -250 - eps ? 1 : diffB >= -400 - eps ? 2 : 3;
-      if (vF.length >= 7) {
-        const diffF = vF.reduce((s, k) => s + k, 0) / vF.length - target;
-        if (diffB <= diffF - 100 + eps) score += 1;
-        else if (diffB >= diffF + 100 - eps) score -= 1;
+      const diffF = vF.length >= 7 ? vF.reduce((s, k) => s + k, 0) / vF.length - target : null;
+      /* 行き過ぎ（v519）：不足と対称の基準。ただし体重の動きが「もっと食べる必要がある」状態では点にしない。
+         減量は体重横ばい・増、リコンプは体重増、増量は体重増かつ負荷横ばい・低下の時だけ。目標未設定は判定しない */
+      const goal = (typeof bodyData !== 'undefined' && bodyData) ? bodyData.goal : null;
+      const overOk = (goal === 'cut' && r.dw >= -0.5 - eps) || (goal === 'recomp' && r.dw > 0.5 + eps) ||
+        (goal === 'bulk' && r.dw > 0.5 + eps && r.pct <= 3 + eps);
+      let score = 0, dir = null;
+      if (diffB < -100 - eps) {
+        dir = 'under';
+        score = diffB >= -250 - eps ? 1 : diffB >= -400 - eps ? 2 : 3;
+        if (diffF !== null) {
+          if (diffB <= diffF - 100 + eps) score += 1;
+          else if (diffB >= diffF + 100 - eps) score -= 1;
+        }
+      } else if (diffB > 100 + eps && overOk) {
+        dir = 'over';
+        score = diffB <= 250 + eps ? 1 : diffB <= 400 + eps ? 2 : 3;
+        if (diffF !== null) {
+          if (diffB >= diffF + 100 - eps) score += 1;
+          else if (diffB <= diffF - 100 + eps) score -= 1;
+        }
       }
       const dR = Math.round(diffB);
       const reason = '摂取平均は目標' + (dR > 0 ? '＋' + nf(dR) : dR < 0 ? '−' + nf(-dR) : '±0') + 'kcal（平均' +
         nf(Math.round(avgB)) + 'kcal・目標' + nf(Math.round(target)) + 'kcal）';
-      cands.push({ key: 'food', name: '食べ不足', order: 1, score: clamp4(score), reason: reason,
-        action: '試すなら、目標まで食べるところからです。' });
+      cands.push({ key: 'food', name: dir === 'over' ? 'kcalの行き過ぎ' : '食べ不足', order: 1,
+        score: clamp4(score), reason: reason, dir: dir, diffB: diffB });
     } else {
       cands.push({ key: 'food', name: '食べ不足', order: 1, score: null,
         lacking: target === null && vB.length >= 7 ? '食べ不足は目標kcalが出せないため判定できません。'
@@ -1456,7 +1476,10 @@ function plateauBreakdown(r) {
         PLATEAU_GROUPS.forEach(g => {
           const gF = g[1].reduce((s, id) => s + (aggF[id] || 0), 0) / 2;
           const gB = g[1].reduce((s, id) => s + (aggB[id] || 0), 0) / 2;
-          if (gF >= 5 - eps && gB <= gF * 0.8 + eps) dropped.push({ name: g[0], chg: (gB - gF) / gF * 100 });
+          /* 量の守り（v519）：大筋群内のどれか1部位でも後半が週20セット以上（部位別目安10〜20の上限超え）なら
+             「セットを増やす」とは言わない対象として印を付ける */
+          const overCap = g[1].some(id => (aggB[id] || 0) / 2 >= 20 - eps);
+          if (gF >= 5 - eps && gB <= gF * 0.8 + eps) dropped.push({ name: g[0], chg: (gB - gF) / gF * 100, overCap: overCap });
         });
         dropped.sort((a, b) => a.chg - b.chg);
         dropped = dropped.slice(0, 2);
@@ -1470,21 +1493,86 @@ function plateauBreakdown(r) {
       if (dropped.length) reason += '、減った大筋群は' + dropped.map(g => g.name).join('・') + 'です';
       if (setsB < setsF && perSetUp) reason += '、1セットあたりの負荷は上がっています';
       cands.push({ key: 'stimulus', name: '刺激不足', order: 2, score: clamp4(score), reason: reason,
-        action: dropped.length
-          ? '試すなら、疲労抜きの期間でなければ、' + dropped.map(g => g.name).join('か') + 'のセットを少し増やすところからです。'
-          : '試すなら、疲労抜きの期間でなければ、重さか回数のどちらかを少し上げるところからです。' });
+        dropped: dropped, wkF: wkF, wkB: wkB });
     } else {
-      cands.push({ key: 'stimulus', name: '刺激不足', order: 2, score: null, lacking: '刺激不足はトレーニング記録が少ないため判定できません。' });
+      cands.push({ key: 'stimulus', name: '刺激不足', order: 2, score: null, wkB: setsB / 2,
+        lacking: '刺激不足はトレーニング記録が少ないため判定できません。' });
     }
+    return cands;
+  } catch (e) { return null; }
+}
+/* 切り分け段落（v515、v519で試すならを舵取りへ吸収）：総負荷が横ばい・低下の時だけ順位と根拠を出す */
+function plateauBreakdown(r, cands) {
+  if (!r || !r.ok || r.pct > 3 + 1e-9 || !cands) return '';
+  const avail = cands.filter(c => c.score !== null).sort((a, b) => b.score - a.score || a.order - b.order);
+  const lacking = cands.filter(c => c.score === null).sort((a, b) => a.order - b.order).map(c => c.lacking).join('');
+  if (!avail.length) return '停滞の切り分けは、材料不足のため順位は付けられません。' + lacking;
+  if (avail.length === 1) {
+    return '停滞の切り分けは、材料不足のため順位は付けられません。判定できるのは' + avail[0].name +
+      'だけで、' + avail[0].reason + 'です。' + lacking;
+  }
+  const ranked = avail.map((c, i) => (i + 1) + '位 ' + c.name + '（' + c.reason + '）').join('、');
+  return '停滞の切り分けは、' + ranked + '。' + lacking;
+}
+/* 今週の舵取り（v519、ロードマップ1位＋4位「増やすか休むか」吸収）：切り分けと同じ3候補の点数から
+   今週の優先を1段落で言う。3点以上は強く、2点は維持の添えに弱く、1点以下は維持。
+   結論パターンが悪い形（体重増・負荷減／体重減・負荷減／体重横ばい・負荷減）の時は維持と言わず
+   パターンで優先を決める。切り分け段落がある時は理由を添えない（根拠がもう出ているため）。
+   量の守り：目安上限超えの大筋群は増やさせない、週あたり総セット数が20未満の時は量を落とさせず
+   次回を軽めに止める、刺激優先でも疲労2点以上なら量を増やさせない */
+function steeringLine(r, cands, hasBd) {
+  try {
+    if (!r || !r.ok || !cands) return '';
+    const eps = 1e-9;
+    const wDir = r.dw > 0.5 + eps ? 'up' : (r.dw < -0.5 - eps ? 'down' : 'flat');
+    const pDir = r.pct > 3 + eps ? 'up' : (r.pct < -3 - eps ? 'down' : 'flat');
     const avail = cands.filter(c => c.score !== null).sort((a, b) => b.score - a.score || a.order - b.order);
-    const lacking = cands.filter(c => c.score === null).sort((a, b) => a.order - b.order).map(c => c.lacking).join('');
-    if (!avail.length) return '停滞の切り分けは、材料不足のため順位は付けられません。' + lacking;
-    if (avail.length === 1) {
-      return '停滞の切り分けは、材料不足のため順位は付けられません。判定できるのは' + avail[0].name +
-        'だけで、' + avail[0].reason + 'です。' + lacking;
+    const lackingN = cands.filter(c => c.score === null).length;
+    const top = avail.length ? avail[0] : null;
+    const stim = cands.find(c => c.key === 'stimulus');
+    const wkB = stim && typeof stim.wkB === 'number' ? stim.wkB : 0;
+    const fatigue = cands.find(c => c.key === 'fatigue');
+    const fatigueScore = fatigue && fatigue.score !== null ? fatigue.score : 0;
+    const h1 = v => (Math.round(v * 10) / 10).toFixed(1);
+    const shortReason = c => {
+      if (c.key === 'fatigue') return c.lightMain
+        ? '疲労感「強い」は後半の記録' + c.ftN + '件中' + c.strongN + '件'
+        : '後半の睡眠平均' + h1(c.avgB) + '時間';
+      if (c.key === 'food') {
+        const dR = Math.round(c.diffB);
+        return '摂取平均は目標' + (dR > 0 ? '＋' + nf(dR) : '−' + nf(-dR)) + 'kcal';
+      }
+      const usable = (c.dropped || []).filter(g => !g.overCap);
+      if (usable.length && fatigueScore < 2) return usable.map(g => g.name).join('・') + 'のセット数が減っています';
+      return '週あたりセット数は前半' + (Math.round(c.wkF * 10) / 10) + 'セット→後半' + (Math.round(c.wkB * 10) / 10) + 'セット';
+    };
+    const paren = c => hasBd ? '' : '（' + shortReason(c) + '）';
+    const strongText = c => {
+      const lead = '今週の舵取りは、' + (pDir === 'up' ? '負荷は伸びていますが、' : '');
+      if (c.key === 'fatigue') {
+        if (c.lightMain) return lead + (wkB >= 20 - eps ? '量を少し落とすことです' : '次回を軽めにすることです') + paren(c) + '。';
+        return lead + 'まず睡眠を戻すことです' + paren(c) + '。' +
+          (wkB >= 20 - eps ? '量は少し落として大丈夫です。' : '次回を軽めにすると大丈夫です。');
+      }
+      if (c.key === 'food') return lead + (c.dir === 'over' ? 'kcalを目標に戻すことです' : '目標まで食べることです') +
+        paren(c) + '。量は維持で大丈夫です。';
+      const usable = (c.dropped || []).filter(g => !g.overCap);
+      if (usable.length && fatigueScore < 2) return lead + usable.map(g => g.name).join('か') +
+        'のセットを少し増やすことです' + paren(c) + '。kcalは維持で大丈夫です。';
+      return lead + '重さか回数のどちらかを少し上げることです' + paren(c) + '。kcalは維持で大丈夫です。';
+    };
+    if (top && top.score >= 3) return strongText(top);
+    /* 悪い結論パターンでは維持と言わない（候補が弱い時。強い候補がある時はそちらが優先） */
+    if (pDir === 'down' && wDir === 'up') return '今週の舵取りは、kcalを目標に戻すことです。量は維持で大丈夫です。';
+    if (pDir === 'down' && wDir === 'down') return '今週の舵取りは、目標まで食べることです。量は維持で大丈夫です。';
+    if (pDir === 'down' && wDir === 'flat') return '今週の舵取りは、負荷を戻すことです。量は維持で大丈夫です。';
+    if (top && top.score === 2) {
+      const worry = top.key === 'fatigue' ? (top.lightMain ? '疲労感' : '睡眠')
+        : top.key === 'food' ? top.name : '刺激不足';
+      return '今週の舵取りは、このまま維持で大丈夫です。気になる所は' + worry + 'です' + paren(top) + '。';
     }
-    const ranked = avail.map((c, i) => (i + 1) + '位 ' + c.name + '（' + c.reason + '）').join('、');
-    return '停滞の切り分けは、' + ranked + '。' + lacking + avail[0].action;
+    if (lackingN > 0) return '今週の舵取りは、判定できる範囲では、このまま維持です。';
+    return '今週の舵取りは、このまま維持です。';
   } catch (e) { return ''; }
 }
 function recompLines() {
@@ -1530,8 +1618,14 @@ function recompLines() {
   const stale = r.end !== shiftDate(dstr(new Date()), -1); /* 出しっぱなしの時は時点を添える（v518） */
   const basis = (stale ? fmtD(r.end) + '時点の比較です。' : '前半2週と後半2週の比較です。') +
     '体重記録は前半' + r.wN1 + '件・後半' + r.wN2 + '件、トレ日数は前半' + r.days1 + '日・後半' + r.days2 + '日、総負荷は週平均' + nf(Math.round(r.vol1)) + 'kg→' + nf(Math.round(r.vol2)) + 'kgです。';
-  const bd = plateauBreakdown(r);
-  return bd ? [head, '', bd, '', basis] : [head, '', basis];
+  const cands = plateauCands(r);
+  const bd = plateauBreakdown(r, cands);
+  const steer = steeringLine(r, cands, !!bd);
+  const lines = [head];
+  if (bd) lines.push('', bd);
+  if (steer) lines.push('', steer);
+  lines.push('', basis);
+  return lines;
 }
 function aiReport() {
   if (!workouts.length && !cardios.length) {
