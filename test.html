@@ -71,12 +71,12 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v515';
+const APP_VER = 'v516';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 23656, hash: '7862dddd4b3c' },
   { name: 'app-core.js', size: 117708, hash: '789c2576daf1' },
   { name: 'foods-data.js', size: 128753, hash: '93ab5fa1fa01' },
-  { name: 'extras-common.js', size: 55453, hash: '184cd90aa212' },
+  { name: 'extras-common.js', size: 55429, hash: '4d2f191d11bd' },
   { name: 'extras-analysis.js', size: 268052, hash: 'b054372788e7' },
   { name: 'extras-top.js', size: 80211, hash: '1ae6998262be' },
   { name: 'extras-meal.js', size: 157580, hash: '14fd5ad10d3c' },
@@ -88,7 +88,7 @@ const EXPECTED_FILES = [
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
-  { name: 'sw.js', size: 9835, hash: '26370de18a4a' }
+  { name: 'sw.js', size: 9835, hash: '06b9bf731191' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -2795,7 +2795,7 @@ async function main() {
       only.includes('疲労は睡眠記録が少ないため判定できません。') &&
       only.includes('食べ不足は食事記録が少ないため判定できません。') && !only.includes('試すなら');
     /* ヘルプに点数の基準がある */
-    const help = JSON.stringify(T.HELP_PAGES.summary || {});
+    const help = JSON.stringify(T.HELP_PAGES.ai || {});
     const okHelp = help.includes('停滞の切り分け') && help.includes('0〜4点') && help.includes('6時間未満で3点') &&
       help.includes('−400kcal未満で3点') && help.includes('同点は疲労、食べ不足、刺激不足の順');
     return okA && okB && okC && okD && okUp && okTie && okBoundK && okBoundS && okToday && okOnly && okHelp;
