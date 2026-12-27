@@ -1291,10 +1291,13 @@ function aiMeal(inCur, inPrev, P, PP) {
     return lines;
   } catch (e) { return []; }
 }
-/* リコンプ検知（v513）：直近4週を前半2週・後半2週に分け、体重平均の変化と総負荷量（1週あたり平均）の変化を比べる。
-   体重が横ばい（-0.5〜+0.5kg）か緩やかに減ってて（-1.5〜-0.5kg）、総負荷が+3%以上なら兆候あり。
-   後半のトレ日数が前半より2日以上少ない時、前半・後半それぞれ体重記録3件未満またはトレ日数2日未満の時は出さない。
-   目標の選択によらず出す。推定1RMは使わない。断定しない文言にする */
+/* 直近4週の結論（v513リコンプ検知→v514で常時表示に拡張）：直近4週を前半2週・後半2週に分け、
+   体重平均の変化と総負荷量（1週あたり平均）の変化を比べる。記録条件を満たせば兆候の有無によらず出す。
+   結論は体重（増+0.5kg超／横ばい±0.5kg／減-0.5kg未満）×負荷（増+3%超／変化なし±3%以内／減-3%未満）の9パターン。
+   リコンプ兆候は従来判定（体重横ばいか緩やかな減り-1.5〜-0.5kgで総負荷+3%以上。ちょうど+3%でも兆候を出す）。
+   目標の一言は方向だけ（ペース判定なし）。目標未設定・不正値は出さず、リコンプ設定で兆候ありの時は重なるので付けない。
+   後半のトレ日数が前半より2日以上少ない時、前半・後半それぞれ体重記録3件未満またはトレ日数2日未満の時、
+   前半の総負荷が0の時は出さない。推定1RMは使わない。断定しない文言にする */
 function recompCalc() {
   const today = dstr(new Date());
   const d0 = shiftDate(today, -27), d1 = shiftDate(today, -14), d2 = shiftDate(today, -13);
@@ -1312,27 +1315,60 @@ function recompCalc() {
   const avg = a => a.reduce((s, x) => s + x.kg, 0) / a.length;
   const r = { wN1: wF.length, wN2: wB.length, days1: daysF.size, days2: daysB.size,
     w1: wF.length ? avg(wF) : null, w2: wB.length ? avg(wB) : null,
-    vol1: volF / 2, vol2: volB / 2, hit: false, kind: null, dw: null, pct: null };
+    vol1: volF / 2, vol2: volB / 2, ok: false, hit: false, kind: null, dw: null, pct: null };
   if (r.wN1 < 3 || r.wN2 < 3 || r.days1 < 2 || r.days2 < 2) return r;
   if (r.days2 <= r.days1 - 2) return r;
   if (!(r.vol1 > 0)) return r;
+  r.ok = true;
   r.dw = r.w2 - r.w1;
   r.pct = (r.vol2 - r.vol1) / r.vol1 * 100;
   const eps = 1e-9;
-  if (r.pct < 3 - eps) return r;
-  if (r.dw >= -0.5 - eps && r.dw <= 0.5 + eps) { r.hit = true; r.kind = 'flat'; }
-  else if (r.dw >= -1.5 - eps && r.dw < -0.5 - eps) { r.hit = true; r.kind = 'down'; }
+  if (r.pct >= 3 - eps) {
+    if (r.dw >= -0.5 - eps && r.dw <= 0.5 + eps) { r.hit = true; r.kind = 'flat'; }
+    else if (r.dw >= -1.5 - eps && r.dw < -0.5 - eps) { r.hit = true; r.kind = 'down'; }
+  }
   return r;
 }
 function recompLines() {
   const r = recompCalc();
-  if (!r.hit) return [];
-  const wTxt = r.w1.toFixed(1) + 'kg→' + r.w2.toFixed(1) + 'kg';
-  const head = r.kind === 'flat'
-    ? '直近4週、体重は横ばい（' + wTxt + '）で、総負荷は＋' + Math.round(r.pct) + '％。リコンプの兆候があります。'
-    : '直近4週、体重は緩やかに減っていて（' + wTxt + '）、総負荷は＋' + Math.round(r.pct) + '％。リコンプの兆候があります。';
+  if (!r.ok) return [];
+  const eps = 1e-9;
+  const wDir = r.dw > 0.5 + eps ? 'up' : (r.dw < -0.5 - eps ? 'down' : 'flat');
+  const pDir = r.pct > 3 + eps ? 'up' : (r.pct < -3 - eps ? 'down' : 'flat');
+  const dwR = Math.round(r.dw * 10) / 10, pctR = Math.round(r.pct);
+  const dwTxt = dwR === 0 ? '±0.0kg' : (dwR > 0 ? '＋' : '−') + Math.abs(dwR).toFixed(1) + 'kg';
+  const pctTxt = pctR === 0 ? '±0％' : (pctR > 0 ? '＋' : '−') + Math.abs(pctR) + '％';
+  let concl;
+  if (wDir === 'up' && pDir === 'up') concl = '増量が進んでいる兆候があります。';
+  else if (wDir === 'up' && pDir === 'flat') concl = '体重は増えていますが、負荷は横ばいです。';
+  else if (wDir === 'up') concl = '体重が増えて負荷が下がっています。脂肪が増えている可能性があります。';
+  else if (wDir === 'flat' && (pDir === 'up' || r.hit)) concl = 'リコンプの兆候があります。';
+  else if (wDir === 'flat' && pDir === 'flat') concl = '体重も負荷も横ばいです。';
+  else if (wDir === 'flat') concl = '体重は横ばいで、負荷が下がっています。';
+  else if (pDir === 'up') concl = '減量しながら負荷が上がっています。';
+  else if (pDir === 'flat') concl = '減量が進んでいて、負荷は維持できています。';
+  else concl = '体重と負荷が下がっています。筋肉も落ちている可能性があります。';
+  /* 緩やかな減りで兆候ありの時は併記（ちょうど+3%で負荷「変化なし」の時も従来通り兆候を出す） */
+  if (r.hit && wDir === 'down') concl += 'リコンプの兆候もあります。';
+  /* 目標の一言（方向だけ）。身体データの目標設定 cut/bulk/recomp を読み、未設定・不正値は出さない */
+  const goal = (typeof bodyData !== 'undefined' && bodyData) ? bodyData.goal : null;
+  const goalLabel = { cut: '減量', bulk: '増量', recomp: 'リコンプ' }[goal];
+  let goalLine = '';
+  if (goalLabel && !(goal === 'recomp' && r.hit)) {
+    if (goal === 'recomp') {
+      goalLine = wDir === 'flat' ? 'リコンプの目標に沿った動きです。'
+        : 'リコンプの目標に対して、体重は' + (wDir === 'up' ? '増えています。' : '減っています。');
+    } else if ((goal === 'cut' && wDir === 'down') || (goal === 'bulk' && wDir === 'up')) {
+      goalLine = goalLabel + 'の目標に沿った動きです。';
+    } else if (wDir === 'flat') {
+      goalLine = goalLabel + 'の目標に対して、体重は横ばいです。';
+    } else {
+      goalLine = goalLabel + 'の目標とは逆に、体重が' + (wDir === 'up' ? '増えています。' : '減っています。');
+    }
+  }
+  const head = '体重は' + dwTxt + '、総負荷は' + pctTxt + '。' + concl + goalLine;
   const basis = '前半2週と後半2週の比較です。体重記録は前半' + r.wN1 + '件・後半' + r.wN2 + '件、トレ日数は前半' + r.days1 + '日・後半' + r.days2 + '日、総負荷は週平均' + nf(Math.round(r.vol1)) + 'kg→' + nf(Math.round(r.vol2)) + 'kgです。';
-  return [head, basis];
+  return [head, '', basis];
 }
 function aiReport() {
   if (!workouts.length && !cardios.length) {
@@ -1370,7 +1406,7 @@ function aiReport() {
     if (bd) sum.push((cur.days > 1 ? 'ベストデーは' : '実施日は') + fmtD(bd) + '（総負荷' + nf(Math.round(bv)) + 'kg）。');
   }
   const rc = recompLines();
-  if (rc.length) secs.push({ t: '結論', lines: rc });
+  if (rc.length) secs.push({ t: '結論（直近4週）', lines: rc });
   secs.push({ t: '期間サマリー', lines: sum });
   if (active) {
     if (cur.days > 0) {
@@ -1419,7 +1455,7 @@ function aiPageHtml() {
     '<button type="button" class="dt-x" data-ai="close" aria-label="閉じる">✕</button></div>' +
     '<div class="dt-body">' + viewNoteHtml() + '<div class="ai-per">' +
     ['week', 'month'].map(p => '<button type="button" class="gr-btn' + (anPeriod === p ? ' on' : '') + '" data-ai="per" data-p="' + p + '">' + (p === 'week' ? '週間' : '月間') + '</button>').join('') + '</div>' + confHtml +
-    aiReport().map(s => (s.t ? '<div class="dt-sec">' + s.t + '</div>' : '') + '<div class="ai-card">' + s.lines.map(t => '<div class="ai-line"><span class="ai-dot">◆</span><span>' + t + '</span></div>').join('') + '</div>').join('') +
+    aiReport().map(s => (s.t ? '<div class="dt-sec">' + s.t + '</div>' : '') + '<div class="ai-card">' + s.lines.map(t => t === '' ? '<div style="height:14px"></div>' : '<div class="ai-line"><span class="ai-dot">◆</span><span>' + t + '</span></div>').join('') + '</div>').join('') +
     '<div class="ai-note">この分析は端末内の記録だけから自動生成しています（外部AI・通信は使っていません）。</div></div>';
 }
 window.openAiAnalysis = function () {

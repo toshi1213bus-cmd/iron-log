@@ -71,13 +71,13 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v513';
+const APP_VER = 'v514';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 23656, hash: '7862dddd4b3c' },
   { name: 'app-core.js', size: 117708, hash: '789c2576daf1' },
   { name: 'foods-data.js', size: 128753, hash: '93ab5fa1fa01' },
-  { name: 'extras-common.js', size: 52679, hash: 'aa3b9b8ed097' },
-  { name: 'extras-analysis.js', size: 255631, hash: 'b4891c26864e' },
+  { name: 'extras-common.js', size: 53022, hash: '1cca33e5f42b' },
+  { name: 'extras-analysis.js', size: 258573, hash: '921b8cac6738' },
   { name: 'extras-top.js', size: 80211, hash: '1ae6998262be' },
   { name: 'extras-meal.js', size: 157580, hash: '14fd5ad10d3c' },
   { name: 'extras-training.js', size: 68820, hash: '02b10993bcce' },
@@ -88,7 +88,7 @@ const EXPECTED_FILES = [
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
-  { name: 'sw.js', size: 9835, hash: '91f2362c15ca' }
+  { name: 'sw.js', size: 9835, hash: '16b835afa5d0' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -2649,36 +2649,70 @@ async function main() {
     T.swap(fx);
     return okCalc && okSame && okSub && okBasis && okNoSleep && okFatigue && okFatigue1;
   });
-  test('リコンプ検知（境界・記録不足・目標によらない）', () => {
-    /* v513：直近4週の前半2週・後半2週比較。体重横ばい/緩やか減×総負荷+3%以上で分析冒頭に結論 */
+  test('直近4週の結論（9パターン・境界・記録不足・目標の一言）', () => {
+    /* v514：直近4週の前半2週・後半2週比較。記録条件を満たせば常時表示、見出し「結論（直近4週）」、段落分け */
     const mkW = (a, b, n1, n2) => [
       ...[-27, -20, -14].slice(0, n1 === undefined ? 3 : n1).map(d => ({ d: iso(d), kg: a })),
       ...[-13, -7, 0].slice(0, n2 === undefined ? 3 : n2).map(d => ({ d: iso(d), kg: b }))];
     const mkT = (v1, v2, d1, d2) => [
       ...[-26, -24, -20, -16].slice(0, d1 === undefined ? 2 : d1).map((d, i) => ({ id: 'r1' + i, name: 'ベンチプレス', dateStr: iso(d), setList: [{ weight: v1 / 50, reps: 50 }] })),
       ...[-12, -10, -5, -1].slice(0, d2 === undefined ? 2 : d2).map((d, i) => ({ id: 'r2' + i, name: 'ベンチプレス', dateStr: iso(d), setList: [{ weight: v2 / 50, reps: 50 }] }))];
-    const run = (w, tr, goal) => {
+    const runSec = (w, tr, goal) => {
       T.swap({ workouts: tr, cardios: [], dayPplMap: {}, goalsData: {}, weightData: w,
-        bodyData: { heightCm: 170, age: 30, sex: 'm', goal: goal || 'cut', life: 'mid', targetKg: 60 } });
+        bodyData: { heightCm: 170, age: 30, sex: 'm', goal: goal === undefined ? 'cut' : goal, life: 'mid', targetKg: 60 } });
       const secs = T.aiReport();
-      return secs.length && secs[0].t === '結論' ? secs[0].lines.join(' ') : '';
+      return secs.length && secs[0].t === '結論（直近4週）' ? secs[0] : null;
     };
-    /* 境界：+0.5横ばい・-0.5横ばい・-1.5緩やか減、総負荷ちょうど+3% */
-    const okFlat1 = run(mkW(64, 64.5), mkT(5000, 5150)).includes('体重は横ばい（64.0kg→64.5kg）で、総負荷は＋3％。リコンプの兆候があります。');
-    const okFlat2 = run(mkW(64, 63.5), mkT(5000, 5150)).includes('体重は横ばい');
-    const okDown = run(mkW(64, 62.5), mkT(5000, 5150)).includes('体重は緩やかに減っていて（64.0kg→62.5kg）');
-    /* 幅の外・+3%未満は出ない */
-    const okOut1 = run(mkW(64, 64.6), mkT(5000, 6000)) === '';
-    const okOut2 = run(mkW(64, 62.4), mkT(5000, 6000)) === '';
-    const okPct = run(mkW(64, 64), mkT(5000, 5145)) === '';
-    /* 記録が薄い・トレ日数減少は出ない */
+    const run = (w, tr, goal) => { const sec = runSec(w, tr, goal); return sec ? sec.lines.join(' ') : ''; };
+    /* 数字の形と段落分けと根拠 */
+    const sec0 = runSec(mkW(64, 62.2), mkT(5000, 5400));
+    const okHead = !!sec0 && sec0.lines[0].startsWith('体重は−1.8kg、総負荷は＋8％。') && sec0.lines[1] === '' &&
+      sec0.lines[2] === '前半2週と後半2週の比較です。体重記録は前半3件・後半3件、トレ日数は前半2日・後半2日、総負荷は週平均5,000kg→5,400kgです。';
+    /* 9パターン全部 */
+    const ok9 =
+      run(mkW(64, 65), mkT(5000, 5500)).includes('増量が進んでいる兆候があります') &&
+      run(mkW(64, 65), mkT(5000, 5000)).includes('体重は増えていますが、負荷は横ばいです') &&
+      run(mkW(64, 65), mkT(5000, 4500)).includes('体重が増えて負荷が下がっています。脂肪が増えている可能性があります') &&
+      run(mkW(64, 64.2), mkT(5000, 5500)).includes('リコンプの兆候があります') &&
+      run(mkW(64, 64.2), mkT(5000, 5000)).includes('体重も負荷も横ばいです') &&
+      run(mkW(64, 64.2), mkT(5000, 4500)).includes('体重は横ばいで、負荷が下がっています') &&
+      run(mkW(64, 63.2), mkT(5000, 5500)).includes('減量しながら負荷が上がっています。リコンプの兆候もあります') &&
+      run(mkW(64, 62), mkT(5000, 5500)).includes('減量しながら負荷が上がっています') &&
+      !run(mkW(64, 62), mkT(5000, 5500)).includes('リコンプの兆候') &&
+      run(mkW(64, 62), mkT(5000, 5000)).includes('減量が進んでいて、負荷は維持できています') &&
+      run(mkW(64, 62), mkT(5000, 4500)).includes('体重と負荷が下がっています。筋肉も落ちている可能性があります');
+    /* 境界：±0.5kgは横ばい、ちょうど+3%は負荷「変化なし」だが従来通りリコンプ兆候を出す、-1.5kgは緩やかな減り */
+    const okB1 = run(mkW(64, 64.5), mkT(5000, 5150)).includes('体重は＋0.5kg、総負荷は＋3％。リコンプの兆候があります');
+    const okB2 = run(mkW(64, 63.5), mkT(5000, 5150)).includes('リコンプの兆候があります');
+    const okB3 = run(mkW(64, 62.5), mkT(5000, 5150)).includes('減量が進んでいて、負荷は維持できています。リコンプの兆候もあります');
+    const okB4 = run(mkW(64, 64.6), mkT(5000, 5500)).includes('増量が進んでいる兆候があります');
+    const okB5 = run(mkW(64, 65), mkT(5000, 4850)).includes('体重は増えていますが、負荷は横ばいです');
+    const okB6 = run(mkW(64, 65), mkT(5000, 4845)).includes('脂肪が増えている可能性があります');
+    const okB7 = run(mkW(64, 64), mkT(5000, 5145)).includes('体重は±0.0kg') && run(mkW(64, 64), mkT(5000, 5145)).includes('体重も負荷も横ばいです');
+    /* 記録が薄い・トレ日数減少・前半総負荷0は出ない */
     const okThinW = run(mkW(64, 64, 2, 3), mkT(5000, 6000)) === '';
+    const okThinW2 = run(mkW(64, 64, 3, 2), mkT(5000, 6000)) === '';
     const okThinD = run(mkW(64, 64), mkT(5000, 12000, 2, 1)) === '';
     const okDrop = run(mkW(64, 64), mkT(2500, 6000, 4, 2)) === '';
-    /* 目標によらず出る（減量・増量・リコンプ） */
-    const okGoals = ['cut', 'bulk', 'recomp'].every(g => run(mkW(64, 63.8), mkT(5000, 5300), g).includes('リコンプの兆候があります'));
+    const okVol0 = run(mkW(64, 64), mkT(0, 6000)) === '';
+    /* 目標の一言：沿う／横ばい／逆／リコンプ／重複回避／未設定・不正値 */
+    const okGoal =
+      run(mkW(64, 62), mkT(5000, 5500), 'cut').includes('減量の目標に沿った動きです') &&
+      run(mkW(64, 64.2), mkT(5000, 5000), 'cut').includes('減量の目標に対して、体重は横ばいです') &&
+      run(mkW(64, 65), mkT(5000, 5500), 'cut').includes('減量の目標とは逆に、体重が増えています') &&
+      run(mkW(64, 65), mkT(5000, 5500), 'bulk').includes('増量の目標に沿った動きです') &&
+      run(mkW(64, 64.2), mkT(5000, 5000), 'bulk').includes('増量の目標に対して、体重は横ばいです') &&
+      run(mkW(64, 62), mkT(5000, 5500), 'bulk').includes('増量の目標とは逆に、体重が減っています') &&
+      run(mkW(64, 64.2), mkT(5000, 5000), 'recomp').includes('リコンプの目標に沿った動きです') &&
+      run(mkW(64, 65), mkT(5000, 5500), 'recomp').includes('リコンプの目標に対して、体重は増えています') &&
+      run(mkW(64, 62), mkT(5000, 5500), 'recomp').includes('リコンプの目標に対して、体重は減っています') &&
+      !run(mkW(64, 64.2), mkT(5000, 5500), 'recomp').includes('目標に沿った') &&
+      !run(mkW(64, 63.2), mkT(5000, 5500), 'recomp').includes('リコンプの目標') &&
+      !run(mkW(64, 62), mkT(5000, 5500), null).includes('目標') &&
+      !run(mkW(64, 62), mkT(5000, 5500), 'x').includes('目標');
     T.swap(fx);
-    return okFlat1 && okFlat2 && okDown && okOut1 && okOut2 && okPct && okThinW && okThinD && okDrop && okGoals;
+    return okHead && ok9 && okB1 && okB2 && okB3 && okB4 && okB5 && okB6 && okB7 &&
+      okThinW && okThinW2 && okThinD && okDrop && okVol0 && okGoal;
   });
   test('回復量詳細の部位→日の対応', () => {
     /* v443：musGroups から引く。null（Other）は残り全部、FBのOtherは属する部位なし */
