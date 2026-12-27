@@ -1329,6 +1329,140 @@ function recompCalc() {
   }
   return r;
 }
+/* 停滞の切り分け（v515）：総負荷が横ばい・低下（+3%以下）の時だけ、結論段落と根拠段落の間に
+   疲労・食べ不足・刺激不足の3候補を点数順（各0〜4点、同点は疲労＞食べ不足＞刺激不足）に並べる。
+   判定は絶対基準＋前半2週との比較の両方。点数そのものは文に出さず、基準はヘルプに書く。
+   材料不足の候補は順位に入れず理由を明記し、判定できる候補が1つだけなら順位を付けない。
+   大筋群は胸・背中・脚・肩腕の固定4つ（16部位は裏の集計だけ、刺激不足の根拠に使う）。因果は断定しない */
+const PLATEAU_GROUPS = [
+  ['胸', ['chest', 'upperChest']],
+  ['背中', ['lats', 'upperBack', 'erector']],
+  ['脚', ['quads', 'hams', 'glutes', 'calves']],
+  ['肩腕', ['deltFront', 'deltSide', 'deltRear', 'triceps', 'biceps', 'forearm']]
+];
+function plateauBreakdown(r) {
+  try {
+    if (!r || !r.ok || r.pct > 3 + 1e-9) return '';
+    const today = dstr(new Date());
+    const d0 = shiftDate(today, -27), d1 = shiftDate(today, -14), d2 = shiftDate(today, -13), d7 = shiftDate(today, -6);
+    const inF = d => d >= d0 && d <= d1, inB = d => d >= d2 && d <= today;
+    const eps = 1e-9;
+    const clamp4 = v => Math.max(0, Math.min(4, v));
+    const cands = [];
+    /* --- 疲労：睡眠平均の絶対基準＋前半比較＋疲労感「強い」の割合 --- */
+    const slF = (typeof sleepData !== 'undefined' && Array.isArray(sleepData) ? sleepData : []).filter(x => x && inF(x.d) && x.h > 0);
+    const slB = (typeof sleepData !== 'undefined' && Array.isArray(sleepData) ? sleepData : []).filter(x => x && inB(x.d) && x.h > 0);
+    const slRecent = slB.filter(x => x.d >= d7).length;
+    if (slB.length >= 5 && slRecent >= 2) {
+      const avgB = slB.reduce((s, x) => s + x.h, 0) / slB.length;
+      const avgF = slF.length >= 5 ? slF.reduce((s, x) => s + x.h, 0) / slF.length : null;
+      let score = avgB >= 7 - eps ? 0 : avgB >= 6.5 - eps ? 1 : avgB >= 6 - eps ? 2 : 3;
+      const worsened = avgF !== null && avgB <= avgF - 0.5 + eps;
+      if (worsened) score += 1;
+      else if (avgF !== null && avgB >= avgF + 0.5 - eps) score -= 1;
+      const ftB = (typeof fatigueData !== 'undefined' && Array.isArray(fatigueData) ? fatigueData : []).filter(x => x && inB(x.d) && (x.f === 0 || x.f === 1 || x.f === 2));
+      const strongN = ftB.filter(x => x.f === 2).length;
+      const strongRatio = ftB.length >= 5 ? strongN / ftB.length : null;
+      if (strongRatio !== null && strongRatio >= 0.3 - eps) score += 1;
+      if (strongRatio !== null && strongRatio >= 0.5 - eps) score += 1;
+      if (!worsened && (strongRatio === null || strongRatio < 0.3 - eps)) score = Math.min(score, 2);
+      const h1 = v => (Math.round(v * 10) / 10).toFixed(1);
+      let reason = '後半の睡眠平均' + h1(avgB) + '時間';
+      if (avgF !== null) reason += '（前半' + h1(avgF) + '時間）';
+      if (ftB.length >= 5) reason += '、疲労感「強い」は後半の記録' + ftB.length + '件中' + strongN + '件';
+      else reason += '、疲労感の記録は少ないため睡眠だけで見ています';
+      cands.push({ key: 'fatigue', name: '疲労', order: 0, score: clamp4(score), reason: reason,
+        action: avgB >= 6.5 - eps && strongRatio !== null && strongRatio >= 0.3 - eps
+          ? '試すなら、次回を軽めにするところからです。' : '試すなら、まず睡眠を戻すところからです。' });
+    } else {
+      cands.push({ key: 'fatigue', name: '疲労', order: 0, score: null, lacking: '疲労は睡眠記録が少ないため判定できません。' });
+    }
+    /* --- 食べ不足：今日を除く摂取平均と目標kcalの差＋前半比較（部分記録日は除外） --- */
+    const mealDays = (typeof mealStore !== 'undefined' && mealStore && mealStore.days) || {};
+    const dayKcal = d => {
+      const ents = mealDays[d];
+      if (!ents || !ents.length) return null;
+      let kcal = 0;
+      ents.forEach(e => (e.items || []).forEach(it => { kcal += Math.round(it.kcal || 0); }));
+      return kcal;
+    };
+    const recF = [], recB = [];
+    for (let i = 0; i < 14; i++) { const k = dayKcal(shiftDate(d0, i)); if (k !== null) recF.push(k); }
+    for (let i = 0; i < 13; i++) { const k = dayKcal(shiftDate(d2, i)); if (k !== null) recB.push(k); } /* 今日は食事の途中なので除く */
+    const allRec = recF.concat(recB).slice().sort((a, b) => a - b);
+    const median = allRec.length ? (allRec.length % 2 ? allRec[(allRec.length - 1) / 2]
+      : (allRec[allRec.length / 2 - 1] + allRec[allRec.length / 2]) / 2) : 0;
+    const valid = a => a.filter(k => k >= 800 && k >= median / 2);
+    const vF = valid(recF), vB = valid(recB);
+    const bc = (typeof bodyCalc === 'function') ? bodyCalc() : null;
+    const target = bc && bc.kcal > 0 ? bc.kcal : null;
+    if (vB.length >= 7 && target !== null) {
+      const avgB = vB.reduce((s, k) => s + k, 0) / vB.length;
+      const diffB = avgB - target;
+      let score = diffB >= -100 - eps ? 0 : diffB >= -250 - eps ? 1 : diffB >= -400 - eps ? 2 : 3;
+      if (vF.length >= 7) {
+        const diffF = vF.reduce((s, k) => s + k, 0) / vF.length - target;
+        if (diffB <= diffF - 100 + eps) score += 1;
+        else if (diffB >= diffF + 100 - eps) score -= 1;
+      }
+      const dR = Math.round(diffB);
+      const reason = '摂取平均は目標' + (dR > 0 ? '＋' + nf(dR) : dR < 0 ? '−' + nf(-dR) : '±0') + 'kcal（平均' +
+        nf(Math.round(avgB)) + 'kcal・目標' + nf(Math.round(target)) + 'kcal）';
+      cands.push({ key: 'food', name: '食べ不足', order: 1, score: clamp4(score), reason: reason,
+        action: '試すなら、目標まで食べるところからです。' });
+    } else {
+      cands.push({ key: 'food', name: '食べ不足', order: 1, score: null,
+        lacking: target === null && vB.length >= 7 ? '食べ不足は目標kcalが出せないため判定できません。'
+          : '食べ不足は食事記録が少ないため判定できません。' });
+    }
+    /* --- 刺激不足：週あたり総セット数の変化＋減った大筋群（部位対応率70%以上だけ） --- */
+    let setsF = 0, setsB = 0, mappedB = 0;
+    workouts.forEach(w => {
+      const n = (w.setList || []).length;
+      if (inF(w.dateStr)) setsF += n;
+      else if (inB(w.dateStr)) { setsB += n; if (muscleData[w.name.trim()]) mappedB += n; }
+    });
+    if (setsF > 0) {
+      const wkF = setsF / 2, wkB = setsB / 2;
+      const chg = (wkB - wkF) / wkF * 100;
+      let score = chg <= -15 + eps ? 3 : chg <= -5 + eps ? 2 : chg <= 5 + eps ? 1 : 0;
+      let dropped = [];
+      if (setsB > 0 && mappedB / setsB >= 0.7 - eps) {
+        const aggF = muscleAgg(inF).tot, aggB = muscleAgg(inB).tot;
+        PLATEAU_GROUPS.forEach(g => {
+          const gF = g[1].reduce((s, id) => s + (aggF[id] || 0), 0) / 2;
+          const gB = g[1].reduce((s, id) => s + (aggB[id] || 0), 0) / 2;
+          if (gF >= 5 - eps && gB <= gF * 0.8 + eps) dropped.push({ name: g[0], chg: (gB - gF) / gF * 100 });
+        });
+        dropped.sort((a, b) => a.chg - b.chg);
+        dropped = dropped.slice(0, 2);
+        if (dropped.length) score += 1;
+      }
+      const perSetUp = setsB > 0 && r.vol1 > 0 && (r.vol2 / setsB) >= (r.vol1 / setsF) * 1.1 - eps;
+      if (setsB < setsF && perSetUp) score -= 1;
+      const chgR = Math.round(chg);
+      let reason = '週あたりセット数は前半' + (Math.round(wkF * 10) / 10) + 'セット→後半' + (Math.round(wkB * 10) / 10) +
+        'セット（' + (chgR > 0 ? '＋' + chgR : chgR < 0 ? '−' + (-chgR) : '±0') + '％）';
+      if (dropped.length) reason += '、減った大筋群は' + dropped.map(g => g.name).join('・') + 'です';
+      if (setsB < setsF && perSetUp) reason += '、1セットあたりの負荷は上がっています';
+      cands.push({ key: 'stimulus', name: '刺激不足', order: 2, score: clamp4(score), reason: reason,
+        action: dropped.length
+          ? '試すなら、疲労抜きの期間でなければ、' + dropped.map(g => g.name).join('か') + 'のセットを少し増やすところからです。'
+          : '試すなら、疲労抜きの期間でなければ、重さか回数のどちらかを少し上げるところからです。' });
+    } else {
+      cands.push({ key: 'stimulus', name: '刺激不足', order: 2, score: null, lacking: '刺激不足はトレーニング記録が少ないため判定できません。' });
+    }
+    const avail = cands.filter(c => c.score !== null).sort((a, b) => b.score - a.score || a.order - b.order);
+    const lacking = cands.filter(c => c.score === null).sort((a, b) => a.order - b.order).map(c => c.lacking).join('');
+    if (!avail.length) return '停滞の切り分けは、材料不足のため順位は付けられません。' + lacking;
+    if (avail.length === 1) {
+      return '停滞の切り分けは、材料不足のため順位は付けられません。判定できるのは' + avail[0].name +
+        'だけで、' + avail[0].reason + 'です。' + lacking;
+    }
+    const ranked = avail.map((c, i) => (i + 1) + '位 ' + c.name + '（' + c.reason + '）').join('、');
+    return '停滞の切り分けは、' + ranked + '。' + lacking + avail[0].action;
+  } catch (e) { return ''; }
+}
 function recompLines() {
   const r = recompCalc();
   if (!r.ok) return [];
@@ -1368,7 +1502,8 @@ function recompLines() {
   }
   const head = '体重は' + dwTxt + '、総負荷は' + pctTxt + '。' + concl + goalLine;
   const basis = '前半2週と後半2週の比較です。体重記録は前半' + r.wN1 + '件・後半' + r.wN2 + '件、トレ日数は前半' + r.days1 + '日・後半' + r.days2 + '日、総負荷は週平均' + nf(Math.round(r.vol1)) + 'kg→' + nf(Math.round(r.vol2)) + 'kgです。';
-  return [head, '', basis];
+  const bd = plateauBreakdown(r);
+  return bd ? [head, '', bd, '', basis] : [head, '', basis];
 }
 function aiReport() {
   if (!workouts.length && !cardios.length) {
