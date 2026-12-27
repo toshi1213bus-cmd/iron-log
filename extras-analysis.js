@@ -1518,8 +1518,8 @@ function plateauBreakdown(r, cands) {
    今週の優先を1段落で言う。3点以上は強く、2点は維持の添えに弱く、1点以下は維持。
    結論パターンが悪い形（体重増・負荷減／体重減・負荷減／体重横ばい・負荷減）の時は維持と言わず
    パターンで優先を決める。切り分け段落がある時は理由を添えない（根拠がもう出ているため）。
-   量の守り：目安上限超えの大筋群は増やさせない、週あたり総セット数が20未満の時は量を落とさせず
-   次回を軽めに止める、刺激優先でも疲労2点以上なら量を増やさせない */
+   負荷量の守り：目安上限超えの大筋群は増やさせない、週あたり総セット数が20未満の時は負荷量を落とさせず
+   次回を軽めに止める、刺激優先でも疲労2点以上なら負荷量を増やさせない */
 function steeringLine(r, cands, hasBd) {
   try {
     if (!r || !r.ok || !cands) return '';
@@ -1550,12 +1550,12 @@ function steeringLine(r, cands, hasBd) {
     const strongText = c => {
       const lead = '今週の舵取りは、' + (pDir === 'up' ? '負荷は伸びていますが、' : '');
       if (c.key === 'fatigue') {
-        if (c.lightMain) return lead + (wkB >= 20 - eps ? '量を少し落とすことです' : '次回を軽めにすることです') + paren(c) + '。';
+        if (c.lightMain) return lead + (wkB >= 20 - eps ? '負荷量を少し落とすことです' : '次回を軽めにすることです') + paren(c) + '。';
         return lead + 'まず睡眠を戻すことです' + paren(c) + '。' +
-          (wkB >= 20 - eps ? '量は少し落として大丈夫です。' : '次回を軽めにすると大丈夫です。');
+          (wkB >= 20 - eps ? '負荷量は少し落として大丈夫です。' : '次回を軽めにすると大丈夫です。');
       }
       if (c.key === 'food') return lead + (c.dir === 'over' ? 'kcalを目標に戻すことです' : '目標まで食べることです') +
-        paren(c) + '。量は維持で大丈夫です。';
+        paren(c) + '。負荷量は維持で大丈夫です。';
       const usable = (c.dropped || []).filter(g => !g.overCap);
       if (usable.length && fatigueScore < 2) return lead + usable.map(g => g.name).join('か') +
         'のセットを少し増やすことです' + paren(c) + '。kcalは維持で大丈夫です。';
@@ -1563,9 +1563,9 @@ function steeringLine(r, cands, hasBd) {
     };
     if (top && top.score >= 3) return strongText(top);
     /* 悪い結論パターンでは維持と言わない（候補が弱い時。強い候補がある時はそちらが優先） */
-    if (pDir === 'down' && wDir === 'up') return '今週の舵取りは、kcalを目標に戻すことです。量は維持で大丈夫です。';
-    if (pDir === 'down' && wDir === 'down') return '今週の舵取りは、目標まで食べることです。量は維持で大丈夫です。';
-    if (pDir === 'down' && wDir === 'flat') return '今週の舵取りは、負荷を戻すことです。量は維持で大丈夫です。';
+    if (pDir === 'down' && wDir === 'up') return '今週の舵取りは、kcalを目標に戻すことです。負荷量は維持で大丈夫です。';
+    if (pDir === 'down' && wDir === 'down') return '今週の舵取りは、目標まで食べることです。負荷量は維持で大丈夫です。';
+    if (pDir === 'down' && wDir === 'flat') return '今週の舵取りは、負荷を戻すことです。負荷量は維持で大丈夫です。';
     if (top && top.score === 2) {
       const worry = top.key === 'fatigue' ? (top.lightMain ? '疲労感' : '睡眠')
         : top.key === 'food' ? top.name : '刺激不足';
