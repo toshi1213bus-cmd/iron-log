@@ -1500,7 +1500,9 @@ function recompLines() {
       goalLine = goalLabel + 'の目標とは逆に、体重が' + (wDir === 'up' ? '増えています。' : '減っています。');
     }
   }
-  const head = '体重は' + dwTxt + '、総負荷は' + pctTxt + '。' + concl + goalLine;
+  /* 調整の1文（v517）：理由は結論にだけ。計算は実TDEEの根拠側で出す */
+  const adjLine = (typeof targetAdjustLine === 'function') ? targetAdjustLine(r) : '';
+  const head = '体重は' + dwTxt + '、総負荷は' + pctTxt + '。' + concl + goalLine + adjLine;
   const basis = '前半2週と後半2週の比較です。体重記録は前半' + r.wN1 + '件・後半' + r.wN2 + '件、トレ日数は前半' + r.days1 + '日・後半' + r.days2 + '日、総負荷は週平均' + nf(Math.round(r.vol1)) + 'kg→' + nf(Math.round(r.vol2)) + 'kgです。';
   const bd = plateauBreakdown(r);
   return bd ? [head, '', bd, '', basis] : [head, '', basis];

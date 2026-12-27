@@ -71,24 +71,24 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v516';
+const APP_VER = 'v517';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 23656, hash: '7862dddd4b3c' },
-  { name: 'app-core.js', size: 117708, hash: '789c2576daf1' },
+  { name: 'app-core.js', size: 117979, hash: 'ed9425f55be5' },
   { name: 'foods-data.js', size: 128753, hash: '93ab5fa1fa01' },
-  { name: 'extras-common.js', size: 55429, hash: '4d2f191d11bd' },
-  { name: 'extras-analysis.js', size: 268052, hash: 'b054372788e7' },
+  { name: 'extras-common.js', size: 57122, hash: '31338de4f70c' },
+  { name: 'extras-analysis.js', size: 268248, hash: '7a2cf810685d' },
   { name: 'extras-top.js', size: 80211, hash: '1ae6998262be' },
   { name: 'extras-meal.js', size: 157580, hash: '14fd5ad10d3c' },
   { name: 'extras-training.js', size: 68820, hash: '02b10993bcce' },
   { name: 'extras-home.js', size: 77286, hash: '2b3a1f6c27e3' },
-  { name: 'extras-body.js', size: 80195, hash: 'd5ebb0cabe43' },
+  { name: 'extras-body.js', size: 89877, hash: 'e71532a742b8' },
   { name: 'extras-tail.js', size: 59339, hash: '148d1313a297' },
   { name: 'theme.css', size: 244744, hash: 'aa723f0a3f6f' },
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
-  { name: 'sw.js', size: 9835, hash: '06b9bf731191' }
+  { name: 'sw.js', size: 9835, hash: 'b3febb5b84f9' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -2396,6 +2396,156 @@ async function main() {
       mealStore: { presets: [], recipes: [], days: hiDays }, weightData: lowWs,
       bodyData: Object.assign({}, base, { autoKcal: 2110, autoDate: iso(-7), autoGoal: 'cut', autoPace: 'std' }) });
     return !T.applyAutoTarget() && T.bodyCalc().kcal === 2110;
+  });
+  test('実TDEE×目標の材料判定（v517）', () => {
+    /* 境界：ちょうど0.5kg速い・ちょうど+3%で行き過ぎ。少しでも外れたら弱めない */
+    const expCut = -400 * 14 / 7700;
+    const m1 = W.adjMaterial('cut', 'std', { ok: true, dw: expCut - 0.5, pct: 3, hit: false });
+    if (!m1.fast || m1.weaken !== 'fast') return false;
+    if (W.adjMaterial('cut', 'std', { ok: true, dw: expCut - 0.49, pct: 0, hit: false }).weaken !== null) return false;
+    if (W.adjMaterial('cut', 'std', { ok: true, dw: expCut - 0.5, pct: 3.01, hit: false }).weaken !== null) return false;
+    /* 兆候だけならリコンプ、両方なら行き過ぎ優先（弱めるのは100kcalだけは提案側で確認） */
+    if (W.adjMaterial('cut', 'std', { ok: true, dw: 0, pct: 6, hit: true }).weaken !== 'recomp') return false;
+    if (W.adjMaterial('cut', 'std', { ok: true, dw: expCut - 0.6, pct: 3, hit: true }).weaken !== 'fast') return false;
+    const expBulk = 250 * 14 / 7700;
+    if (W.adjMaterial('bulk', 'std', { ok: true, dw: expBulk + 0.5, pct: 0, hit: false }).weaken !== 'fast') return false;
+    if (W.adjMaterial('bulk', 'std', { ok: true, dw: 0, pct: 6, hit: true }).weaken !== 'recomp') return false;
+    /* リコンプ設定は調整±0なので弱めない。停滞は±0.5kg超だけ */
+    const mr = W.adjMaterial('recomp', 'std', { ok: true, dw: 0.6, pct: 6, hit: true });
+    if (mr.weaken !== null || !mr.stall) return false;
+    if (W.adjMaterial('recomp', 'std', { ok: true, dw: 0.5, pct: 0, hit: false }).stall) return false;
+    /* 停滞・逆行の境界 */
+    if (!W.adjMaterial('cut', 'std', { ok: true, dw: -0.5, pct: 0, hit: false }).stall) return false;
+    if (W.adjMaterial('cut', 'std', { ok: true, dw: -0.51, pct: 0, hit: false }).stall) return false;
+    if (!W.adjMaterial('bulk', 'std', { ok: true, dw: 0.5, pct: 0, hit: false }).stall) return false;
+    if (W.adjMaterial('bulk', 'std', { ok: true, dw: 0.51, pct: 0, hit: false }).stall) return false;
+    /* 提案：弱めた幅・守り・下限 */
+    const rt = { ok: true, autoEligible: true, tdee: 2400, periodDays: 28, slopeWeek: 0 };
+    const bcCut = { goal: 'cut', pace: 'std', kcal: 2100, bmr: 1500, kg: 64, targetKg: 60, auto: true, autoGoal: 'cut', autoPace: 'std', autoWeaken: 'recomp' };
+    const pw = T.tdeeProposal(rt, bcCut);
+    if (!pw || pw.baseAdj !== -400 || pw.adj !== -300 || pw.proposal !== 2100) return false;
+    const bcBulk = { goal: 'bulk', pace: 'std', kcal: 2600, bmr: 1500, kg: 64, targetKg: 68, auto: true, autoGoal: 'bulk', autoPace: 'std', autoWeaken: 'fast' };
+    const pb = T.tdeeProposal(rt, bcBulk);
+    if (!pb || pb.adj !== 150 || pb.proposal !== 2550) return false;
+    const ph = T.tdeeProposal(rt, Object.assign({}, bcCut, { autoWeaken: null, autoHold: true }));
+    if (!ph || !ph.hold || ph.rawProposal !== 2000 || ph.proposal !== 2100) return false; /* 深くする方向は止める */
+    const ph2 = T.tdeeProposal(Object.assign({}, rt, { tdee: 2600 }), Object.assign({}, bcCut, { autoWeaken: null, autoHold: true }));
+    if (!ph2 || ph2.hold || ph2.proposal !== 2200) return false; /* 浅くする方向は止めない */
+    const pf = T.tdeeProposal(Object.assign({}, rt, { tdee: 1750 }), Object.assign({}, bcCut, { kcal: 1700 }));
+    if (!pf || !pf.floored || pf.proposal !== 1500) return false; /* 弱めても基礎代謝の下限が勝つ */
+    /* 印の検証：正しい値だけ残り、無い旧データはそのまま */
+    const sb = T.sanitizeBody({ autoWeaken: 'fast', autoHold: true });
+    if (sb.autoWeaken !== 'fast' || sb.autoHold !== true) return false;
+    if ('autoWeaken' in T.sanitizeBody({ autoWeaken: 'x' })) return false;
+    const help = JSON.stringify(T.HELP_PAGES.ai || {});
+    return help.includes('0.5kg以上速く') && help.includes('目標+150kcal以上') &&
+      help.includes('次回更新まで固定') && help.includes('記録自体は変わっていません');
+  });
+  test('実TDEE×目標の更新・固定・守り（v517）', () => {
+    const base = { heightCm: 170, age: 30, sex: 'm', life: 'mid', goal: 'cut', pace: 'std', targetKg: 60 };
+    const meals = kcal => { const d = {}; for (let i = 0; i < 28; i++) d[iso(-28 + i)] = [{ items: [{ kcal: kcal }] }]; return { days: d, presets: [], recipes: [] }; };
+    const wFlat = kg => Array.from({ length: 29 }, (_, i) => ({ d: iso(-28 + i), kg: kg }));
+    const tr = (v1, v2) => [...[-26, -24, -20, -16].map((d, i) => ({ id: 'a' + i, name: 'ベンチプレス', dateStr: iso(d), setList: [{ weight: v1, reps: 1 }] })),
+      ...[-12, -10, -5, -1].map((d, i) => ({ id: 'b' + i, name: 'ベンチプレス', dateStr: iso(d), setList: [{ weight: v2, reps: 1 }] }))];
+    const swapAll = (bd, mealKcal, ws, workouts) => T.swap({ workouts: workouts, cardios: [], dayPplMap: {}, goalsData: {},
+      mealStore: meals(mealKcal), weightData: ws, bodyData: Object.assign({}, base, bd) });
+    /* リコンプ兆候で弱める確定：行き先2100へ100kcalだけ寄せ、印が付く */
+    swapAll({ autoKcal: 2300, autoDate: iso(-7), autoGoal: 'cut', autoPace: 'std' }, 2400, wFlat(64), tr(1000, 1100));
+    if (!T.applyAutoTarget() || T.bodyCalc().kcal !== 2200 || T.bodyCalc().autoWeaken !== 'recomp') return false;
+    /* 判定固定：週途中で材料が消えても確定状態のまま（結論も行き先も揺れない） */
+    const keptBody = T.data().bodyData;
+    swapAll(keptBody, 2400, wFlat(64), tr(1000, 1000));
+    const concl = (T.aiReport().find(s => s.t === '結論（直近4週）') || { lines: [] }).lines.join(' ');
+    if (!concl.includes('今の目標は、調整を100kcal弱めた幅で決まっています')) return false;
+    const rt = { ok: true, autoEligible: true, tdee: 2400, periodDays: 28, slopeWeek: 0 };
+    if (T.tdeeProposal(rt, T.bodyCalc()).adj !== -300) return false;
+    /* 根拠は計算だけ：弱めた幅が明記される */
+    W.showRealTdeeBasis();
+    let modal = W.document.getElementById('modal');
+    let txt = modal ? modal.textContent : '';
+    if (modal) modal.remove();
+    if (!txt.includes('400kcalを100kcal弱めて300kcal')) return false;
+    /* 週途中の新しい材料：結論は予告だけ、行き先は確定状態（素の幅）のまま */
+    swapAll({ autoKcal: 2300, autoDate: iso(0), autoGoal: 'cut', autoPace: 'std' }, 2400, wFlat(64), tr(1000, 1100));
+    const concl2 = (T.aiReport().find(s => s.t === '結論（直近4週）') || { lines: [] }).lines.join(' ');
+    if (!concl2.includes('次回の更新で調整を100kcal弱める材料があります')) return false;
+    if (T.tdeeProposal(rt, T.bodyCalc()).adj !== -400) return false;
+    /* 停滞の守り：摂取2400・目標2100・実TDEE約2400で深くしない */
+    swapAll({ autoKcal: 2100, autoDate: iso(-7), autoGoal: 'cut', autoPace: 'std' }, 2400, wFlat(64), tr(1000, 1000));
+    if (!T.applyAutoTarget() || T.bodyCalc().kcal !== 2100 || !T.bodyCalc().autoHold) return false;
+    W.showRealTdeeBasis();
+    modal = W.document.getElementById('modal');
+    txt = modal ? modal.textContent : '';
+    if (modal) modal.remove();
+    if (!txt.includes('行き先は今の目標2,100kcalで止めています')) return false;
+    /* 守りの境界：ちょうど150kcal離れたら守る、149kcalなら通常通り下げる */
+    swapAll({ autoKcal: 2100, autoDate: iso(-7), autoGoal: 'cut', autoPace: 'std' }, 2250, wFlat(64), tr(1000, 1000));
+    if (!T.applyAutoTarget() || T.bodyCalc().kcal !== 2100 || !T.bodyCalc().autoHold) return false;
+    swapAll({ autoKcal: 2100, autoDate: iso(-7), autoGoal: 'cut', autoPace: 'std' }, 2249, wFlat(64), tr(1000, 1000));
+    if (!T.applyAutoTarget() || T.bodyCalc().kcal !== 2000 || T.bodyCalc().autoHold) return false;
+    /* 守りの実TDEE条件：目標が実TDEEより上なら守らず下げる（逆行で増えている時） */
+    const wGain = Array.from({ length: 29 }, (_, i) => ({ d: iso(-28 + i), kg: 64 + 0.05 * i }));
+    swapAll({ autoKcal: 2400, autoDate: iso(-7), autoGoal: 'cut', autoPace: 'std' }, 2600, wGain, tr(1000, 1000));
+    if (!T.applyAutoTarget() || T.bodyCalc().kcal !== 2300 || T.bodyCalc().autoHold) return false;
+    /* 増量の守り：摂取が目標−200kcalで深くする方向（上げる）へ寄せない */
+    swapAll({ goal: 'bulk', autoKcal: 2600, autoDate: iso(-7), autoGoal: 'bulk', autoPace: 'std' }, 2400, wFlat(64), tr(1000, 1000));
+    if (!T.applyAutoTarget() || T.bodyCalc().kcal !== 2600 || !T.bodyCalc().autoHold) return false;
+    /* 記録条件不足：確定せず維持（既存の印も目標もそのまま） */
+    T.swap({ workouts: tr(1000, 1100), cardios: [], dayPplMap: {}, goalsData: {},
+      mealStore: { days: { [iso(-1)]: [{ items: [{ kcal: 2400 }] }] }, presets: [], recipes: [] },
+      weightData: wFlat(64),
+      bodyData: Object.assign({}, base, { autoKcal: 2200, autoDate: iso(-7), autoGoal: 'cut', autoPace: 'std', autoWeaken: 'recomp' }) });
+    if (T.applyAutoTarget() || T.bodyCalc().kcal !== 2200 || T.bodyCalc().autoWeaken !== 'recomp') return false;
+    T.swap({ ...fx, bodyData: {}, weightData: [], mealStore: { days: {}, presets: [], recipes: [] } });
+    return true;
+  });
+  test('実TDEE×目標の設定変更と結論文（v517）', () => {
+    const base = { heightCm: 170, age: 30, sex: 'm', life: 'mid', goal: 'cut', pace: 'std', targetKg: 60 };
+    const meals = kcal => { const d = {}; for (let i = 0; i < 28; i++) d[iso(-28 + i)] = [{ items: [{ kcal: kcal }] }]; return { days: d, presets: [], recipes: [] }; };
+    const wFlat = kg => Array.from({ length: 29 }, (_, i) => ({ d: iso(-28 + i), kg: kg }));
+    const tr = (v1, v2) => [...[-26, -24, -20, -16].map((d, i) => ({ id: 'a' + i, name: 'ベンチプレス', dateStr: iso(d), setList: [{ weight: v1, reps: 1 }] })),
+      ...[-12, -10, -5, -1].map((d, i) => ({ id: 'b' + i, name: 'ベンチプレス', dateStr: iso(d), setList: [{ weight: v2, reps: 1 }] }))];
+    const swapAll = (bd, mealKcal, ws, workouts) => T.swap({ workouts: workouts, cardios: [], dayPplMap: {}, goalsData: {},
+      mealStore: meals(mealKcal), weightData: ws, bodyData: Object.assign({}, base, bd) });
+    /* 設定変更：弱めた幅同士の差分（標準−300→速め−450で−150）＋その場で再判定 */
+    swapAll({ pace: 'fast', autoKcal: 2100, autoDate: iso(-2), autoGoal: 'cut', autoPace: 'std', autoWeaken: 'recomp' },
+      2400, wFlat(64), tr(1000, 1100));
+    if (!T.applyAutoTarget() || T.bodyCalc().kcal !== 1950 || T.bodyCalc().autoWeaken !== 'recomp') return false;
+    if (T.bodyCalc().autoDate !== iso(-2)) return false; /* 見直し日は元のまま */
+    /* 設定変更で行き過ぎに変わる：標準（兆候で−300）→ゆっくり（行き過ぎで−150）差分+150 */
+    const wDown = [...[-27, -20, -14].map(d => ({ d: iso(d), kg: 65 })), ...[-13, -7, 0].map(d => ({ d: iso(d), kg: 64 }))];
+    swapAll({ pace: 'slow', autoKcal: 2100, autoDate: iso(-2), autoGoal: 'cut', autoPace: 'std', autoWeaken: 'recomp' },
+      2400, wDown, tr(1000, 1000));
+    if (!T.applyAutoTarget() || T.bodyCalc().kcal !== 2250 || T.bodyCalc().autoWeaken !== 'fast') return false;
+    /* 手入力固定：設定変更でも動かさず、結論は理由だけ */
+    swapAll({ pace: 'fast', kcalManual: 1900, autoKcal: 2100, autoDate: iso(-2), autoGoal: 'cut', autoPace: 'std' },
+      2400, wFlat(64), tr(1000, 1100));
+    if (T.applyAutoTarget() || T.bodyCalc().kcal !== 1900) return false;
+    if (!W.targetAdjustLine({ ok: true, dw: 0, pct: 10, hit: true }).includes('手入力で固定中のため目標は動かしませんが、調整を100kcal弱める材料があります')) return false;
+    /* 停滞の文は実際の行き先との差で出す */
+    swapAll({ autoKcal: 2100, autoDate: iso(0), autoGoal: 'cut', autoPace: 'std' }, 2100, wFlat(64), tr(1000, 1000));
+    if (W.targetAdjustLine({ ok: true, dw: 0, pct: 0, hit: false }) !== '次回の更新で目標を100kcal下げます。') return false;
+    /* 差が小さい時は大きく動かない（リコンプで行き先＝今の目標） */
+    swapAll({ goal: 'recomp', autoKcal: 2390, autoDate: iso(0), autoGoal: 'recomp', autoPace: 'std' }, 2400, wFlat(64), tr(1000, 1000));
+    if (!W.targetAdjustLine({ ok: true, dw: 1.0, pct: 0, hit: false }).includes('大きくは動きません')) return false;
+    /* 下限時はその旨 */
+    swapAll({ autoKcal: 1750, autoDate: iso(0), autoGoal: 'cut', autoPace: 'std' }, 1800, wFlat(64), tr(1000, 1000));
+    if (!W.targetAdjustLine({ ok: true, dw: 0, pct: 0, hit: false }).includes('基礎代謝の下限に当たっているため')) return false;
+    /* 記録条件不足は維持の文、順調な時は追加なし */
+    T.swap({ workouts: tr(1000, 1000), cardios: [], dayPplMap: {}, goalsData: {},
+      mealStore: { days: {}, presets: [], recipes: [] }, weightData: wFlat(64),
+      bodyData: Object.assign({}, base, { autoKcal: 2100, autoDate: iso(0), autoGoal: 'cut', autoPace: 'std' }) });
+    if (!W.targetAdjustLine({ ok: true, dw: 0, pct: 0, hit: false }).includes('記録条件を満たしていないため、目標は維持します')) return false;
+    if (W.targetAdjustLine({ ok: true, dw: -0.7, pct: 0, hit: false }) !== '') return false;
+    /* 摂取平均の数え方：今日を除き、付け忘れ疑いの日を外す */
+    const d = {};
+    for (let i = 0; i < 28; i++) d[iso(-28 + i)] = [{ items: [{ kcal: 2400 }] }];
+    d[iso(-2)] = [{ items: [{ kcal: 300 }] }]; d[iso(0)] = [{ items: [{ kcal: 5000 }] }];
+    T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {},
+      mealStore: { days: d, presets: [], recipes: [] }, weightData: wFlat(64), bodyData: Object.assign({}, base, {}) });
+    const avgOk = W.intakeAvgRecent() === 2400;
+    T.swap({ ...fx, bodyData: {}, weightData: [], mealStore: { days: {}, presets: [], recipes: [] } });
+    return avgOk;
   });
   test('実TDEE途切れと区切り直し（v384）', () => {
     /* 食事が7日途切れた42日：途切れ日数・区間・区切り直し候補日が出て、区切り直すと前が入らない */

@@ -123,7 +123,7 @@ function requestPersist() {
 
 
 /* ===== 身体データ（トップの下バーから開く専用ページ）
-   simple_body … 設定 { heightCm, age, sex, goal, pace, life, targetKg, kcalManual, adjKcal, adjDate, tdeeFrom, autoKcal, autoDate, autoPrev, autoGoal, autoPace, autoFloored }
+   simple_body … 設定 { heightCm, age, sex, goal, pace, life, targetKg, kcalManual, adjKcal, adjDate, tdeeFrom, autoKcal, autoDate, autoPrev, autoGoal, autoPace, autoFloored, autoWeaken, autoHold }
    simple_weight … 体重ログ [{ d, kg }]（1日1件・日付順）
    計算は目安：基礎代謝（ミフリン式）×活動量（日常の動き＋直近4週の運動量）→ 維持カロリー → 目標タイプで調整 → PFC配分 ===== */
 /* 目標ペース（v392）：方向は目標、幅はペースが決める。標準は従来値（減量-400／増量+250／リコンプ±0）で、未設定・不正値は標準扱い＝今まで通り */
@@ -131,6 +131,121 @@ const BODY_PACES = { slow: { label: 'ゆっくり' }, std: { label: '標準' }, 
 const BODY_GOALS = { cut: { label: '減量', adj: { slow: -250, std: -400, fast: -550 } }, bulk: { label: '増量', adj: { slow: 150, std: 250, fast: 350 } }, recomp: { label: 'リコンプ', adj: { slow: 0, std: 0, fast: 0 } } };
 function paceOf(b) { return (b && BODY_PACES[b.pace]) ? b.pace : 'std'; }
 function goalAdj(goal, pace) { return BODY_GOALS[BODY_GOALS[goal] ? goal : 'recomp'].adj[BODY_PACES[pace] ? pace : 'std']; }
+
+/* ===== kcal調整の材料と有効な調整幅（v517）：調整幅の計算はここに一本化する。
+   弱める判定（リコンプ兆候／行き過ぎ）と停滞の守りは週1回更新時に確定して
+   bodyData.autoWeaken（'fast'|'recomp'）／autoHold（true）に印だけ保存し、次回更新まで固定する。
+   週の途中の新しい材料は結論の予告文だけに使い、行き先・根拠は確定状態で出す。
+   設定変更時はその場で判定し直す。自動補正と仮定計算には入れない ===== */
+function adjMaterial(goal, pace, r) {
+  const base = goalAdj(goal, pace);
+  const eps = 1e-9;
+  const expected = base * 14 / 7700; /* 前半・後半の中心は14日離れている */
+  let fast = false;
+  if (r && r.ok && base !== 0 && r.pct <= 3 + eps) {
+    if (goal === 'cut') fast = r.dw <= expected - 0.5 + eps;
+    else if (goal === 'bulk') fast = r.dw >= expected + 0.5 - eps;
+  }
+  const weaken = base === 0 ? null : (fast ? 'fast' : (r && r.hit ? 'recomp' : null)); /* 理由は行き過ぎ優先、両方でも100kcalだけ */
+  const stall = !!(r && r.ok && ((goal === 'cut' && r.dw >= -0.5 - eps) ||
+    (goal === 'bulk' && r.dw <= 0.5 + eps) || (goal === 'recomp' && Math.abs(r.dw) > 0.5 + eps)));
+  return { base: base, expected: expected, fast: fast, weaken: weaken, stall: stall };
+}
+function freshMaterial(goal, pace) {
+  let r = null;
+  try { r = (typeof recompCalc === 'function') ? recompCalc() : null; } catch (e) { r = null; }
+  return adjMaterial(goal, pace, r);
+}
+/* 有効な調整幅（唯一の計算場所）：弱める時は維持寄りに100kcalだけ、±0を超えない */
+function effectiveAdj(goal, pace, weakenReason) {
+  const base = goalAdj(goal, pace);
+  if (!weakenReason || base === 0) return base;
+  return base - Math.sign(base) * Math.min(100, Math.abs(base));
+}
+/* 確定済みの印は、確定した時の目標・ペースと今の設定が同じ時だけ有効 */
+function appliedMarks(bc) {
+  if (!bc || !bc.auto || bc.autoGoal !== bc.goal || (bc.autoPace || 'std') !== bc.pace) return { weaken: null, hold: false };
+  return { weaken: bc.autoWeaken || null, hold: bc.autoHold === true };
+}
+/* 直近14日の摂取平均（今日を除く）。数え方は停滞の切り分けと同じ：
+   前半14日＋後半13日（今日除く）の中央値で付け忘れ疑い（800kcal未満・中央値の半分未満）を外し、
+   後半の有効日が7日以上の時だけ平均を出す */
+function intakeAvgRecent() {
+  try {
+    const today = dstr(new Date());
+    const d0 = shiftDate(today, -27), d2 = shiftDate(today, -13);
+    const mealDays = (typeof mealStore !== 'undefined' && mealStore && mealStore.days) || {};
+    const dayKcal = d => {
+      const ents = mealDays[d];
+      if (!ents || !ents.length) return null;
+      let kcal = 0;
+      ents.forEach(e => (e.items || []).forEach(it => { kcal += Math.round(it.kcal || 0); }));
+      return kcal;
+    };
+    const recF = [], recB = [];
+    for (let i = 0; i < 14; i++) { const k = dayKcal(shiftDate(d0, i)); if (k !== null) recF.push(k); }
+    for (let i = 0; i < 13; i++) { const k = dayKcal(shiftDate(d2, i)); if (k !== null) recB.push(k); }
+    const allRec = recF.concat(recB).slice().sort((a, b) => a - b);
+    const median = allRec.length ? (allRec.length % 2 ? allRec[(allRec.length - 1) / 2]
+      : (allRec[allRec.length / 2 - 1] + allRec[allRec.length / 2]) / 2) : 0;
+    const vB = recB.filter(k => k >= 800 && k >= median / 2);
+    if (vB.length < 7) return null;
+    return vB.reduce((a, k) => a + k, 0) / vB.length;
+  } catch (e) { return null; }
+}
+/* 停滞の守りの材料（v517）：停滞・逆行で、摂取平均が目標から150kcal以上離れていて、
+   かつ今の目標が実TDEEより目標方向にある時だけ、深くする方向へ寄せない */
+function holdMaterial(goal, bc, rt, mat) {
+  if (!bc || !rt || !rt.ok || !mat || !mat.stall) return false;
+  if (goal !== 'cut' && goal !== 'bulk') return false;
+  const avg = intakeAvgRecent();
+  if (avg === null) return false;
+  const eps = 1e-9;
+  if (goal === 'cut') return avg >= bc.kcal + 150 - eps && bc.kcal < rt.tdee;
+  return avg <= bc.kcal - 150 + eps && bc.kcal > rt.tdee;
+}
+/* 行き先計算に使う印：自動目標開始後は確定状態、開始前は次の更新で確定する材料 */
+function proposalMarks(bc, rt, mat) {
+  if (bc && bc.auto) return appliedMarks(bc);
+  const m = mat || freshMaterial(bc.goal, bc.pace);
+  return { weaken: m.weaken, hold: holdMaterial(bc.goal, bc, rt, m) };
+}
+/* 結論（直近4週）に足す調整の1文（v517）。材料がある時だけ。新しい文に日付は入れない */
+function targetAdjustLine(r) {
+  try {
+    const goal = (typeof bodyData !== 'undefined' && bodyData) ? bodyData.goal : null;
+    if (!BODY_GOALS[goal]) return '';
+    const bc = bodyCalc();
+    if (!bc) return '';
+    const mat = adjMaterial(goal, bc.pace, r);
+    const applied = appliedMarks(bc);
+    if (bc.manual) {
+      if (mat.weaken) return '手入力で固定中のため目標は動かしませんが、調整を100kcal弱める材料があります。';
+      if (mat.stall) return '手入力で固定中のため、停滞でも目標は動かしません。';
+      return '';
+    }
+    if (applied.weaken) return '今の目標は、調整を100kcal弱めた幅で決まっています。';
+    if (mat.weaken) {
+      const rt = realTdeeCalc();
+      if (rt.ok && rt.autoEligible) return '次回の更新で調整を100kcal弱める材料があります。';
+      return '調整を100kcal弱める材料がありますが、自動更新の記録条件を満たしていないため目標は維持します。';
+    }
+    if (applied.hold) return '摂取平均が目標から離れているため、目標を深くする方向へは寄せていません。';
+    if (!mat.stall) return '';
+    const rt = realTdeeCalc();
+    if (!rt.ok || !rt.autoEligible) return '自動更新の記録条件を満たしていないため、目標は維持します。';
+    if (holdMaterial(goal, bc, rt, mat)) return '摂取平均が目標から離れているため、次回の更新では目標を深くする方向へは寄せません。';
+    const p = tdeeProposal(rt, bc, proposalMarks(bc, rt, mat));
+    if (!p) return '';
+    if (p.floored && p.proposal <= bc.kcal) return '基礎代謝の下限に当たっているため、目標はこれ以上下げません。';
+    const move = Math.max(-100, Math.min(100, p.proposal - bc.kcal));
+    if (Math.abs(move) < 10) return '行き先は今の目標とほぼ同じため、次回の更新でも大きくは動きません。';
+    return '次回の更新で目標を' + nf(Math.abs(Math.round(move))) + 'kcal' + (move < 0 ? '下げます。' : '上げます。');
+  } catch (e) { return ''; }
+}
+window.targetAdjustLine = targetAdjustLine; /* 診断用：結論の調整文を直接確かめるため */
+window.adjMaterial = adjMaterial; /* 診断用：境界（0.5kg・+3%）を直接確かめるため */
+window.intakeAvgRecent = intakeAvgRecent; /* 診断用：摂取平均の数え方を直接確かめるため */
 const BODY_LIFE = { low: { label: '座り中心', f: 1.2 }, mid: { label: '普通', f: 1.375 }, high: { label: 'よく動く', f: 1.55 } };
 function weightOn(ds) { const e = weightData.find(x => x.d === ds); return e ? e.kg : null; }
 function latestWeight() { return weightData.length ? weightData[weightData.length - 1] : null; }
@@ -167,7 +282,8 @@ function bodyCalc() {
   return { kg: kg, date: lw.d, avg: weeklyAvgWeight(), bmi: Math.round(kg / Math.pow(b.heightCm / 100, 2) * 10) / 10,
     bmr: Math.round(bmrOf(b, kg)), factor: act.f, maint: maint, goal: goal, pace: pace, kcal: kcal, manual: b.kcalManual > 0,
     auto: !(b.kcalManual > 0) && b.autoKcal > 0, autoDate: b.autoDate || null, autoPrev: b.autoPrev || null,
-    autoFloored: b.autoFloored === true, autoGoal: b.autoGoal || null, autoPace: b.autoPace || null, adj: b.adjKcal || 0,
+    autoFloored: b.autoFloored === true, autoGoal: b.autoGoal || null, autoPace: b.autoPace || null,
+    autoWeaken: (b.autoWeaken === 'fast' || b.autoWeaken === 'recomp') ? b.autoWeaken : null, autoHold: b.autoHold === true, adj: b.adjKcal || 0,
     pG: pG, fG: fG, cG: cG, trainWk: act.trainWk, cardioWk: act.cardioWk, targetKg: b.targetKg || 0 };
 }
 
@@ -342,13 +458,20 @@ function realTdeeCalc(endDs, mealDays, weights, fromDs, maint) {
 /* ===== 自動目標の計算・ペース予測・停滞の説明（v369、v470で自動化）：
    目標kcal＝実TDEE＋目標調整（身体データの設定の減量/増量/リコンプ）。
    信頼度「高」の時だけ週1回、applyAutoTarget が目標へ反映する。ボタン・段階設定は廃止 ===== */
-function tdeeProposal(rt, bc) {
+function tdeeProposal(rt, bc, marks) {
   if (!rt || !rt.ok || !rt.autoEligible || !bc) return null; /* 自動更新の条件を満たす時だけ計算する（v503） */
   const goal = BODY_GOALS[bc.goal] ? bc.goal : 'recomp';
   const paceKey = paceOf(bc);
-  const adj = goalAdj(goal, paceKey);
+  const mk = marks || appliedMarks(bc);
+  const baseAdj = goalAdj(goal, paceKey);
+  const adj = effectiveAdj(goal, paceKey, mk.weaken);
   let proposal = rt.tdee + adj, floored = false;
   if (goal === 'cut' && proposal < bc.bmr) { proposal = Math.ceil(bc.bmr / 10) * 10; floored = true; /* 切り上げて基礎代謝を下回らない */ } /* 基礎代謝を下回らない */
+  const rawProposal = proposal;
+  let held = false;
+  if (mk.hold && ((goal === 'cut' && proposal < bc.kcal) || (goal === 'bulk' && proposal > bc.kcal))) {
+    proposal = bc.kcal; held = true; /* 守り（v517）：深くする方向へは寄せない。浅くする方向は止めない */
+  }
   const diff = proposal - bc.kcal;
   const same = Math.abs(diff) < 50;
   const pace = adj * 7 / 7700, paceHalf = 0;
@@ -367,7 +490,7 @@ function tdeeProposal(rt, bc) {
                  hi: mag - paceHalf > 0 ? Math.max(1, Math.round(Math.abs(diffKg) / (mag - paceHalf))) : null };
   }
   const plateau = goal !== 'recomp' && rt.periodDays >= 14 && Math.abs(rt.slopeWeek) < 0.1;
-  return { goal: goal, pace: paceKey, adj: adj, proposal: proposal, floored: floored, diff: diff, same: same,
+  return { goal: goal, pace: paceKey, adj: adj, baseAdj: baseAdj, weaken: mk.weaken || null, hold: held, rawProposal: rawProposal, proposal: proposal, floored: floored, diff: diff, same: same,
     paceLo: pace - paceHalf, paceHi: pace + paceHalf, weeks: weeks, nowWeeks: nowWeeks, plateau: plateau };
 }
 /* 自動目標の反映（v470、v502で中は上限つき）：
@@ -390,15 +513,20 @@ function autoTargetDue() {
 function applyGoalPaceDiff() {
   const bc = bodyCalc();
   if (!bc || bc.manual || !bc.auto || !autoSettingMismatch()) return null;
-  const oldAdj = goalAdj(bc.autoGoal || bc.goal, bc.autoPace || 'std');
-  const newAdj = goalAdj(bc.goal, bc.pace);
+  /* 設定変更時はその場で判定し直し、弱めた幅同士の差分で出す（v517）。守りは差分を止めない */
+  const oldAdj = effectiveAdj(bc.autoGoal || bc.goal, bc.autoPace || 'std', bc.autoWeaken || null);
+  const mat = freshMaterial(bc.goal, bc.pace);
+  const newAdj = effectiveAdj(bc.goal, bc.pace, mat.weaken);
   let next = bc.kcal + (newAdj - oldAdj), floored = false;
   if (bc.goal === 'cut' && next < bc.bmr) { next = Math.ceil(bc.bmr / 10) * 10; floored = true; }
   const ok = transact(['body'], () => {
-    bodyData = Object.assign({}, bodyData, { autoKcal: next, autoPrev: bc.kcal,
+    const nb = Object.assign({}, bodyData, { autoKcal: next, autoPrev: bc.kcal,
       autoGoal: bc.goal, autoPace: bc.pace, autoFloored: floored });
+    if (mat.weaken) nb.autoWeaken = mat.weaken; else delete nb.autoWeaken;
+    delete nb.autoHold; /* 守りは次の週1回更新で判定し直す */
+    bodyData = nb;
   });
-  return ok ? { from: bc.kcal, to: next, floored: floored } : null;
+  return ok ? { from: bc.kcal, to: next, floored: floored, weaken: mat.weaken } : null;
 }
 function applyAutoTarget() {
   try {
@@ -412,17 +540,22 @@ function applyAutoTarget() {
       autoTargetBusy = false;
       return !!shifted;
     }
-    if (!rt.ok || !rt.autoEligible) return false;
-    const p = tdeeProposal(rt, bc);
+    if (!rt.ok || !rt.autoEligible) return false; /* 記録条件を満たさない週は弱めも守りも確定せず維持（v517） */
+    const mat = freshMaterial(bc.goal, bc.pace);
+    const marks = { weaken: mat.weaken, hold: holdMaterial(bc.goal, bc, rt, mat) };
+    const p = tdeeProposal(rt, bc, marks);
     if (!p) return false;
     const next = bc.kcal + Math.max(-100, Math.min(100, p.proposal - bc.kcal));
     autoTargetBusy = true;
     const today = dstr(new Date());
     const ok = transact(['body'], () => {
-      bodyData = Object.assign({}, bodyData, { autoKcal: next, autoDate: today,
+      const nb = Object.assign({}, bodyData, { autoKcal: next, autoDate: today,
         autoPrev: bc.kcal, autoGoal: p.goal, autoPace: p.pace,
         autoFloored: p.floored && next === p.proposal,
         adjKcal: 0, adjDate: today }); /* 自動補正の累積は0に戻して二重補正を防ぐ */
+      if (marks.weaken) nb.autoWeaken = marks.weaken; else delete nb.autoWeaken;
+      if (marks.hold) nb.autoHold = true; else delete nb.autoHold;
+      bodyData = nb;
     });
     autoTargetBusy = false;
     return ok;
@@ -566,11 +699,17 @@ window.showRealTdeeBasis = function () {
       ' ＝ 実TDEE 約' + nf(r.tdee) + 'kcal/日');
     lines.push({ sp: 1 }); /* 式と目標の説明の間に空白を空ける（v507） */
     autoLine();
-    p = tdeeProposal(r, bc);
+    p = (bc && r.ok && r.autoEligible) ? tdeeProposal(r, bc, proposalMarks(bc, r)) : tdeeProposal(r, bc);
     const fmtPace = v => (v > 0 ? '+' : v < 0 ? '−' : '±') + fmtKg(Math.abs(Math.round(v * 10) / 10));
     if (bc) {
-      const adjOf = goalAdj(bc.goal, bc.pace);
+      const applied = appliedMarks(bc);
+      const baseAdj = goalAdj(bc.goal, bc.pace);
+      const adjOf = effectiveAdj(bc.goal, bc.pace, applied.weaken);
       const adjName = BODY_GOALS[bc.goal].label + '・' + BODY_PACES[bc.pace].label;
+      const adjCalc = applied.weaken
+        ? adjName + 'の' + nf(Math.abs(baseAdj)) + 'kcalを100kcal弱めて' + nf(Math.abs(adjOf)) + 'kcal'
+        : adjName + 'の' + nf(Math.abs(adjOf)) + 'kcal';
+      let adjShown = false;
       if (bc.manual) {
         lines.push('目標は' + nf(bc.kcal) + 'kcalです（手入力で固定中です）。');
       } else if (bc.auto) {
@@ -586,8 +725,15 @@ window.showRealTdeeBasis = function () {
         } else {
           const atUpdate = bc.kcal - adjOf;
           const how = adjOf === 0 ? '実TDEEそのままです'
-            : '実TDEE約' + nf(atUpdate) + 'kcalから' + adjName + 'の' + nf(Math.abs(adjOf)) + 'kcalを' + (adjOf < 0 ? '引いた' : '足した') + 'ものです';
+            : '実TDEE約' + nf(atUpdate) + 'kcalから' + adjCalc + 'を' + (adjOf < 0 ? '引いた' : '足した') + 'ものです';
+          adjShown = true;
           lines.push('目標は' + nf(bc.kcal) + 'kcalです（' + (bc.autoDate ? fmtD(bc.autoDate) + 'の更新時の' : '') + how + '。' + prevTxt + nextTxt + '）');
+        }
+        if (applied.weaken && !adjShown) lines.push('調整幅は' + adjCalc + 'です。');
+        if (p && p.hold) {
+          lines.push('今の実TDEEなら約' + nf(p.rawProposal) + 'kcalですが、摂取平均が目標から離れているため、行き先は今の目標' + nf(bc.kcal) + 'kcalで止めています。');
+        } else if (applied.hold && !p) {
+          lines.push('摂取平均が目標から離れているため、深くする方向へは寄せていません。');
         }
         if (p && Math.abs(p.proposal - bc.kcal) >= 10) {
           lines.push('今の実TDEEなら、目標は約' + nf(p.proposal) + 'kcalです。');
@@ -599,7 +745,7 @@ window.showRealTdeeBasis = function () {
       } else {
         lines.push('目標は' + nf(bc.kcal) + 'kcalです（仮定の計算です。仮定の維持は' + nf(bc.maint) + 'kcalで、実TDEEとの差は' +
           (r.tdee - bc.maint >= 0 ? '+' : '−') + nf(Math.abs(r.tdee - bc.maint)) + 'kcalです。条件を満たすと、実TDEE' +
-          (adjOf === 0 ? 'そのまま' : (adjOf > 0 ? '＋' : '−') + adjName + nf(Math.abs(adjOf)) + 'kcal') + 'で自動で決まります）。');
+          (baseAdj === 0 ? 'そのまま' : (baseAdj > 0 ? '＋' : '−') + adjName + nf(Math.abs(baseAdj)) + 'kcal') + 'で自動で決まります）。');
       }
       /* 見込みは今の目標と今の実TDEEの差から出す（更新前の目標で計算しない。v501） */
       const paceC = (bc.kcal - r.tdee) * 7 / 7700, paceH = 0;
@@ -1109,7 +1255,8 @@ async function onBodyClick(e) {
     /* 自動目標は設定保存で消さない（v470）。目標・ペースを変えたら次回表示時に出し直す */
     if (bodyData.autoKcal > 0) { nb.autoKcal = bodyData.autoKcal; if (bodyData.autoDate) nb.autoDate = bodyData.autoDate;
       if (bodyData.autoPrev) nb.autoPrev = bodyData.autoPrev; if (bodyData.autoGoal) nb.autoGoal = bodyData.autoGoal;
-      if (bodyData.autoPace) nb.autoPace = bodyData.autoPace; if (bodyData.autoFloored) nb.autoFloored = true; }
+      if (bodyData.autoPace) nb.autoPace = bodyData.autoPace; if (bodyData.autoFloored) nb.autoFloored = true;
+      if (bodyData.autoWeaken) nb.autoWeaken = bodyData.autoWeaken; if (bodyData.autoHold) nb.autoHold = true; }
     const settingChanged = nb.goal !== (BODY_GOALS[bodyData.goal] ? bodyData.goal : 'recomp') || nb.pace !== paceOf(bodyData);
     const ok = transact(['body'], () => { bodyData = nb; });
     if (ok) {

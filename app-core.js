@@ -403,6 +403,8 @@ function sanitizeBody(raw) {
   if (raw.autoGoal === 'cut' || raw.autoGoal === 'bulk' || raw.autoGoal === 'recomp') out.autoGoal = raw.autoGoal;
   if (raw.autoPace === 'slow' || raw.autoPace === 'std' || raw.autoPace === 'fast') out.autoPace = raw.autoPace;
   if (raw.autoFloored === true) out.autoFloored = true;
+  if (raw.autoWeaken === 'fast' || raw.autoWeaken === 'recomp') out.autoWeaken = raw.autoWeaken; /* 弱める判定の確定印（v517。無い旧データは弱めなし） */
+  if (raw.autoHold === true) out.autoHold = true; /* 停滞の守りの確定印（v517） */
   return out;
 }
 /* 体重ログの検証：日付と体重が正しいものだけ。同日は後のものを優先し、日付順に並べる */
