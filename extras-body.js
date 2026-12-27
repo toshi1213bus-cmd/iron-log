@@ -974,54 +974,6 @@ function applyBodyCorrection() {
     transact(['body'], () => { bodyData = Object.assign({}, bodyData, { adjKcal: next, adjDate: today }); });
   } catch (e) {}
 }
-/* AI分析の「身体・栄養」セクション。身体データが無い・途中でも落ちず、ある分だけ返す */
-function aiBody() {
-  const lines = [];
-  try {
-    applyBodyCorrection();
-    const b = bodyData, lw = latestWeight();
-    if (!lw) return lines;
-    const wn = weightData.length;
-    lines.push('体重データ：記録' + wn + '件');
-    const avg = weeklyAvgWeight();
-    lines.push('最新体重は' + fmtKg(lw.kg) + 'kg（' + fmtD(lw.d) + '）' + (avg !== null ? '、週平均は' + fmtKg(Math.round(avg * 10) / 10) + 'kg' : '') + '。');
-    const today = dstr(new Date());
-    const aPrev = weightAvg(shiftDate(today, -13), shiftDate(today, -7));
-    if (avg !== null && aPrev !== null) {
-      const d = Math.round((avg - aPrev) * 10) / 10;
-      const goal = BODY_GOALS[b.goal] ? b.goal : 'recomp';
-      let judge = '';
-      if (goal === 'cut') judge = d < 0 ? '減量の方向に進んでいます。' : d > 0 ? '減量目標とは逆方向です。' : '横ばいです。';
-      else if (goal === 'bulk') judge = d > 0 ? '増量の方向に進んでいます。' : d < 0 ? '増量目標とは逆方向です。' : '横ばいです。';
-      else judge = Math.abs(d) <= 0.5 ? 'リコンプの範囲で安定しています。' : (d > 0 ? 'やや増加傾向です。' : 'やや減少傾向です。');
-      lines.push('週平均は前週比' + (d > 0 ? '+' : '') + fmtKg(d) + 'kg。' + judge);
-    }
-    if (b.targetKg > 0) {
-      const diff = Math.round((lw.kg - b.targetKg) * 10) / 10;
-      lines.push(diff === 0 ? '目標体重' + fmtKg(b.targetKg) + 'kgに到達しています！' : '目標体重' + fmtKg(b.targetKg) + 'kgまであと' + fmtKg(Math.abs(diff)) + 'kg。');
-    }
-    const c = bodyCalc();
-    if (c) {
-      lines.push('目標カロリーは' + nf(c.kcal) + 'kcal（P' + c.pG + 'g／F' + c.fG + 'g／C' + c.cG + 'g）。');
-      if (c.manual) lines.push('目標カロリーは手入力で固定中です。空欄にすると、条件を満たした時に自動で更新されます。');
-      else if (c.auto) lines.push('目標カロリーは実TDEEから自動で決まっています（' + (c.autoDate ? fmtD(c.autoDate) + '更新、' : '') + '週1回まで、最大100kcalまで寄せます）。');
-      else if (c.adj) lines.push('体重の動きに合わせて、目標カロリーを' + (c.adj > 0 ? '+' : '') + c.adj + 'kcal補正中です。');
-    }
-    const rt = realTdeeCalc();
-    if (rt.ok) {
-      const p = tdeeProposal(rt, c);
-      lines.push('実TDEEは約' + nf(rt.tdee) + 'kcalです（' + fmtD(rt.start) + '〜' + fmtD(rt.end) + 'の記録から逆算' + (rt.from ? '、' + fmtD(rt.from) + 'から区切り直し済み' : '') + '）。' +
-        (c && c.manual ? '目標は手入力で固定中です。'
-          : c && c.auto ? (!rt.autoEligible ? '自動更新の条件を満たしていないため、前回の目標を維持しています。'
-              : '週1回最大100kcalまで目標を寄せます。')
-          : !rt.autoEligible ? '自動更新の条件を満たすと、目標は実TDEEから自動で決まります。'
-          : '目標は実TDEEから自動で決まります。'));
-    } else {
-      lines.push('実TDEEはまだ出せません（' + (rt.outOfRange ? '記録の確認が必要です' : rt.missing.join('・')) + '）。');
-    }
-  } catch (e) { return []; }
-  return lines;
-}
 let bodyEl = null; /* 身体データページ（全画面） */
 let bodyState = { date: null, form: null };
 function shiftDate(ds, n) { const p = ds.split('-').map(Number); return dstr(new Date(p[0], p[1] - 1, p[2] + n)); }
