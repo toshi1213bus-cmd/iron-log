@@ -71,24 +71,24 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v528';
+const APP_VER = 'v529';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 23656, hash: '7862dddd4b3c' },
   { name: 'app-core.js', size: 117979, hash: 'ed9425f55be5' },
   { name: 'foods-data.js', size: 128753, hash: '93ab5fa1fa01' },
-  { name: 'extras-common.js', size: 58434, hash: 'a7cd57c593ce' },
-  { name: 'extras-analysis.js', size: 273628, hash: 'a05f6701476f' },
+  { name: 'extras-common.js', size: 59198, hash: 'e0e3a395524e' },
+  { name: 'extras-analysis.js', size: 285771, hash: 'ad25199ac4e2' },
   { name: 'extras-top.js', size: 82440, hash: 'dfe0c5901abc' },
   { name: 'extras-meal.js', size: 157580, hash: '14fd5ad10d3c' },
   { name: 'extras-training.js', size: 70472, hash: '7ecf818d99e6' },
   { name: 'extras-home.js', size: 77909, hash: '6f0299961cc0' },
   { name: 'extras-body.js', size: 86838, hash: 'c29ce6d900ee' },
   { name: 'extras-tail.js', size: 59399, hash: '616b7c17b473' },
-  { name: 'theme.css', size: 243857, hash: '90a19c7dfefd' },
+  { name: 'theme.css', size: 245355, hash: 'bea956ddcbd5' },
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
-  { name: 'sw.js', size: 9835, hash: '83fc934c3cf1' }
+  { name: 'sw.js', size: 9835, hash: 'cae420f6f6e7' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -3215,6 +3215,132 @@ async function main() {
       !moves.join(' ').includes('目標達成') && !moves.join(' ').includes('デビュー') && !moves.join(' ').includes('空いています');
     T.swap(fx);
     return okZero && okThin && okMoves;
+  });
+  test('相談文（選択肢・おすすめ・プレビュー・自分で書く・コピー失敗・共有なし）（v529）', async () => {
+    const offs = (a, b) => { const o = []; for (let i = a; i <= b; i++) o.push(i); return o; };
+    const mkSets = (off, n, volPer) => ({ id: 'c' + off, name: 'ベンチプレス', dateStr: iso(off),
+      setList: Array.from({ length: n }, () => ({ weight: volPer, reps: 1 })) });
+    const flatTr = volPer => [...[-27, -25, -21, -17], ...[-13, -11, -6, -2]].map(d => mkSets(d, 10, volPer || 250));
+    const base = {
+      cardios: [], dayPplMap: {}, goalsData: {},
+      weightData: [...[-28, -21, -15], ...[-14, -8, -1]].map(d => ({ d: iso(d), kg: 64 })),
+      bodyData: { heightCm: 170, age: 30, sex: 'm', goal: 'recomp', life: 'mid', targetKg: 64, kcalManual: 2200 },
+      muscleData: { 'ベンチプレス': { chest: 1 } }
+    };
+    const mealDays = {};
+    offs(-28, -19).concat(offs(-14, -5)).forEach(d => { mealDays[iso(d)] = [{ items: [{ name: '秘密の食品', kcal: 2020 }] }]; });
+    const doc = W.document;
+    const cleanup = () => ['consultPicker', 'consultInput', 'consultPreview'].forEach(id => {
+      const el = doc.getElementById(id); if (el) el.remove();
+    });
+    const origAlert = W.alert;
+    let alerts = [];
+    W.alert = function (m) { alerts.push(String(m)); };
+    try {
+      /* 停滞あり：おすすめは「停滞の原因」。選択肢6つ、選ぶとプレビュー（即コピーしない） */
+      T.swap(Object.assign({}, base, { workouts: flatTr(),
+        sleepData: [...offs(-28, -19).map(d => ({ d: iso(d), h: 6.6 })), ...offs(-14, -3).map(d => ({ d: iso(d), h: 5.8 }))],
+        fatigueData: offs(-13, -4).map((d, i) => ({ d: iso(d), f: i < 6 ? 2 : 0 })),
+        mealStore: { days: mealDays, presets: [], recipes: [] } }));
+      const storageBefore = JSON.stringify(dumpStorage());
+      const okRec1 = W.consultRecommendedId() === 'plateau';
+      W.pickConsultText();
+      W.pickConsultText(); /* 連打で二重に開かない */
+      const picker = doc.getElementById('consultPicker');
+      const opts = picker ? Array.from(picker.querySelectorAll('.pk-opt')) : [];
+      const okOpts = opts.length === 6 &&
+        opts.map(b => b.querySelector('.pk-name').textContent).join('/') ===
+          '今週の一手/停滞の原因/食事と体重/回復と頻度/部位バランス/自分で書く' &&
+        opts[1].textContent.includes('おすすめ・') && !opts[0].textContent.includes('おすすめ') &&
+        doc.querySelectorAll('#consultPicker').length === 1;
+      opts[1].click();
+      const preview = doc.getElementById('consultPreview');
+      const ptext = preview ? preview.querySelector('.consult-pre').textContent : '';
+      const okPreview = !!preview && !doc.getElementById('consultPicker') &&
+        ptext.includes('【相談したいこと】\n停滞の原因として、疲労・食事・刺激のどれが一番怪しいですか。') &&
+        ptext.includes('【アプリの見立て（仮説です）】') && ptext.includes('停滞の切り分けは、1位 疲労') &&
+        ptext.includes('【根拠　トレーニング】') && ptext.includes('【根拠　回復】') &&
+        ptext.includes('期間は直近4週（') && ptext.includes('【記録が欠けている所】') &&
+        ptext.includes('食事の記録は28日中20日、睡眠は22日、疲労感は10日です。') &&
+        ptext.includes('疲労感は回復の計算には入っていない') &&
+        ptext.includes('【答え方の指示】') && ptext.includes('変えることは1つだけに絞り') &&
+        ptext.includes('医療の判断はしないでください') &&
+        !ptext.includes('◆') && !ptext.includes('秘密の食品') && !ptext.includes('&amp;');
+      const okShareBtn = !!preview &&
+        (!!preview.querySelector('[data-v="share"]')) === (typeof W.navigator.share === 'function') &&
+        !!preview.querySelector('[data-v="copy"]');
+      /* コピー失敗（API拒否＋控えも失敗）でトーストが出る */
+      let okCopyFail = false;
+      try {
+        Object.defineProperty(W.navigator, 'clipboard',
+          { value: { writeText: () => Promise.reject(new Error('denied')) }, configurable: true });
+      } catch (e) {}
+      const origExec = doc.execCommand;
+      try { doc.execCommand = () => false; } catch (e) {}
+      alerts = [];
+      preview.querySelector('[data-v="copy"]').click();
+      await new Promise(r => setTimeout(r, 50));
+      okCopyFail = alerts.some(m => m.includes('コピーできませんでした'));
+      try { delete W.navigator.clipboard; } catch (e) {}
+      try { doc.execCommand = origExec; } catch (e) {}
+      preview.querySelector('[data-v=""]').click();
+      const okClosed = !doc.getElementById('consultPreview');
+      /* 負荷が伸びていればおすすめは「今週の一手」 */
+      const upTr = [...[-27, -25, -21, -17].map(d => mkSets(d, 10, 250)),
+        ...[-13, -11, -6, -2].map(d => mkSets(d, 10, 270))];
+      T.swap(Object.assign({}, base, { workouts: upTr, sleepData: [], fatigueData: [],
+        mealStore: { days: {}, presets: [], recipes: [] } }));
+      const okRec2 = W.consultRecommendedId() === 'next';
+      /* 材料不足でも文は作れて、欠けている所が明記される */
+      T.swap(Object.assign({}, base, { workouts: [mkSets(-1, 1, 60)],
+        weightData: [{ d: iso(-1), kg: 64 }], sleepData: [], fatigueData: [],
+        mealStore: { days: {}, presets: [], recipes: [] } }));
+      const thinText = W.consultTextBuild('next');
+      const okThin = thinText.includes('結論は出せません') &&
+        thinText.includes('食事の記録は28日中0日、睡眠は0日、疲労感は0日です。');
+      /* 記録ゼロ：入口ボタンを出さず、文の組み立ても落ちない */
+      T.swap({ workouts: [], cardios: [], hiitDays: [], dayPplMap: {}, goalsData: {}, bodyData: {}, weightData: [],
+        sleepData: [], fatigueData: [], mealStore: { days: {}, presets: [], recipes: [] }, cheatDays: {}, muscleData: {} });
+      const okZero = !T.aiPageHtml().includes('data-ai="consult"') &&
+        typeof W.consultTextBuild('next') === 'string' && W.consultTextBuild('next').length > 0;
+      /* 自分で書く：空では進めず、入力するとプレビューへ。共有が使えない環境では共有ボタンを出さない */
+      T.swap(Object.assign({}, base, { workouts: flatTr(), sleepData: [], fatigueData: [],
+        mealStore: { days: {}, presets: [], recipes: [] } }));
+      const okEntry = T.aiPageHtml().includes('data-ai="consult"') &&
+        T.aiPageHtml().includes('相談文は、コピーや共有を押した時だけ、選んだ先へ渡ります。') &&
+        !T.aiPageHtml().includes('外部AI・通信は使っていません');
+      try { Object.defineProperty(W.navigator, 'share', { value: undefined, configurable: true }); } catch (e) {}
+      W.pickConsultText();
+      doc.querySelector('#consultPicker [data-v="custom"]').click();
+      const input = doc.getElementById('consultInput');
+      const ta = input.querySelector('.consult-input');
+      const nextBtn = input.querySelector('[data-v="next"]');
+      const okEmpty = nextBtn.disabled === true && ta.maxLength === 200;
+      ta.value = 'ベンチプレスが止まっています。何を変えるのがいいですか。';
+      ta.dispatchEvent(new W.Event('input', { bubbles: true }));
+      const okFilled = nextBtn.disabled === false;
+      nextBtn.click();
+      const preview2 = doc.getElementById('consultPreview');
+      const okCustom = !!preview2 &&
+        preview2.querySelector('.consult-pre').textContent.includes('ベンチプレスが止まっています。何を変えるのがいいですか。') &&
+        !preview2.querySelector('[data-v="share"]') && !!preview2.querySelector('[data-v="copy"]');
+      try { delete W.navigator.share; } catch (e) {}
+      preview2.querySelector('[data-v=""]').click();
+      /* 入力した文も含め、新しい保存は一切していない */
+      const okNoSave = JSON.stringify(dumpStorage()) === storageBefore;
+      const help = JSON.stringify(T.HELP_PAGES.ai || {});
+      const okHelp = help.includes('相談文') && help.includes('コピーや共有を押すまで外へ出ません') &&
+        help.includes('名前や日付ごとの生記録、食品名は入りません');
+      T.swap(fx);
+      return okRec1 && okOpts && okPreview && okShareBtn && okCopyFail && okClosed && okRec2 &&
+        okThin && okZero && okEntry && okEmpty && okFilled && okCustom && okNoSave && okHelp;
+    } finally {
+      cleanup();
+      W.alert = origAlert;
+      try { delete W.navigator.share; } catch (e) {}
+      try { delete W.navigator.clipboard; } catch (e) {}
+      T.swap(fx);
+    }
   });
   test('ゴリラの一言', () => {
     T.swap({ workouts: fx.workouts, cardios: fx.cardios, dayPplMap: fx.dayPplMap, goalsData: fx.goalsData, bodyData: {}, weightData: [] });

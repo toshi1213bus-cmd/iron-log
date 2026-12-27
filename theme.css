@@ -312,6 +312,9 @@ body .hub-ent .ex-toggle-icon.is-open { margin-bottom: -2px; }
 #useSplitPicker,
 #sharePicker,
 #hiitPicker,
+#consultPicker,
+#consultInput,
+#consultPreview,
 #prModal {
   position: fixed;
   inset: 0;
@@ -373,7 +376,8 @@ body .hub-ent .ex-toggle-icon.is-open { margin-bottom: -2px; }
 /* 使う分割の選択（#useSplitPicker）：選択肢は分割名＋回し方の2段。回し方は小さく薄い色で添える（現在の分割でも金にしない） */
 #splitPicker .pk-line, #useSplitPicker .pk-line { display: block; margin-top: 2px; font-size: 11px; font-weight: 400; letter-spacing: 0.08em; color: var(--muted); }
 /* 共有カードの期間選択（v386）：補助文字は使う分割と同じ2段。記録がない期間は薄くして選べない */
-#sharePicker .pk-line { display: block; margin-top: 2px; font-size: 11px; font-weight: 400; letter-spacing: 0.08em; color: var(--muted); text-indent: 0; }
+#sharePicker .pk-line, #consultPicker .pk-line { display: block; margin-top: 2px; font-size: 11px; font-weight: 400; letter-spacing: 0.08em; color: var(--muted); text-indent: 0; }
+.consult-rec { color: var(--gold); }
 #sharePicker .pk-opt:disabled { color: var(--disabled); }
 #sharePicker .pk-opt:disabled .pk-line { color: var(--disabled); }
 .modal-actions .modal-danger {
@@ -1058,6 +1062,13 @@ button:active { transform: scale(.95); }
 .ai-line + .ai-line { margin-top: 8px; }
 .ai-dot { color: var(--gold); font-size: 10px; line-height: 2.1; }
 .ai-note { padding: 8px 14px; font-size: 11px; color: var(--muted); line-height: 1.6; }
+/* 相談文（v529）：入口ボタンは保存ボタンと同じ金グラデーション。プレビューは編集なし・スクロール可 */
+.ai-consult-btn { display: block; width: calc(100% - 28px); margin: 8px 14px 0; padding: 12px 0; background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); color: var(--on-gold); border: none; border-radius: 3px; font-size: 14px; font-weight: 700; letter-spacing: 0.2em; text-indent: 0.2em; cursor: pointer; }
+.consult-box { max-width: 420px; }
+.consult-pre { max-height: 52vh; overflow-y: auto; margin: 0 0 12px; padding: 8px 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 3px; font-size: 14px; line-height: 1.6; letter-spacing: 0.02em; color: var(--text); white-space: pre-wrap; word-break: break-word; text-align: left; }
+.consult-input { width: 100%; box-sizing: border-box; padding: 8px 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 3px; font-size: 14px; line-height: 1.6; letter-spacing: 0.02em; color: var(--text); resize: none; }
+.consult-count { margin: 4px 0 12px; text-align: right; font-size: 11px; letter-spacing: 0.08em; color: var(--muted); }
+#consultInput .modal-actions button:disabled { color: var(--disabled); background: var(--bg); border: 1px solid var(--line); }
 /* 目標の未設定チップ（金枠） */
 .goal-chip { display: inline-block; padding: 2px 10px; background: #000; border: 1px solid var(--gold-line); border-radius: 3px; color: var(--gold); font-size: 12px; }
 
@@ -1904,7 +1915,7 @@ body.at-top { overflow: visible; padding-bottom: calc(84px + env(safe-area-inset
 .mr-padslot:has(#numpad) { padding-bottom: 104px; } /* 下タブに最後の行が隠れないよう、差し込み中だけ下に余白 */
 /* ダイアログ・シートを開いた時のフォーカス白枠を出さない（v374、ひでぴ指定） */
 #daySheet button:focus, #modal button:focus, #pplPicker button:focus, #hiitPicker button:focus,
-#splitPicker button:focus, #useSplitPicker button:focus, #sharePicker button:focus, .sh-x:focus, .dt-x:focus { outline: none; }
+#splitPicker button:focus, #useSplitPicker button:focus, #sharePicker button:focus, #consultPicker button:focus, #consultInput button:focus, #consultPreview button:focus, .sh-x:focus, .dt-x:focus { outline: none; }
 
 /* ===== 休息日マーク（v375）：左右カード比率・見出し行の「休息日」・矢印拡大・カレンダー「休」・日シートトグル・食事比較 ===== */
 .top-duo { grid-template-columns: minmax(0, .86fr) minmax(0, 1.14fr); } /* 分割0.86：部位1.14（ひでぴ決定）。部位カードの見出し行に「休息日」を入れる分を広げる */

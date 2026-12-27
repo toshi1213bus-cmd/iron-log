@@ -1664,6 +1664,228 @@ function aiReport(r0) {
     { t: '根拠　回復', lines: aiBasisRecovery(r, cands) }
   ];
 }
+/* ===== 相談文（v529） ===== */
+/* 記録から相談文を端末内で組み立て、利用者がAIへ貼る。
+   本体は画面の結論＋根拠4つの文をそのまま流用する（数字をずらさない）。
+   名前・日付ごとの生記録・食品名は入れない。新しい保存はしない（自分で書く文も保存しない）。
+   タップで即コピーにはせず、選択→全文プレビュー→コピー／共有の2段構えにする ===== */
+const CONSULT_OPTS = [
+  { id: 'next', name: '今週の一手', line: '変えることを1つだけ決める',
+    q: '来週から変えるなら、何を1つだけ変えるのがいいですか。',
+    focus: '重点は、来週変える1つを決めることです。' },
+  { id: 'plateau', name: '停滞の原因', line: '疲労・食事・刺激のどれが怪しいか見る',
+    q: '停滞の原因として、疲労・食事・刺激のどれが一番怪しいですか。',
+    focus: '重点は、停滞の原因の見分けです。' },
+  { id: 'food', name: '食事と体重', line: 'kcalの目標が合っているか見る',
+    q: '今のkcal目標は、体重の動きと合っていますか。',
+    focus: '重点は、kcal目標と体重の動きの合っているかです。' },
+  { id: 'recovery', name: '回復と頻度', line: '休み方と回し方が合っているか見る',
+    q: '休み方と回し方は、今の回復に合っていますか。',
+    focus: '重点は、休み方と回し方が回復に合っているかです。' },
+  { id: 'balance', name: '部位バランス', line: '弱い部位や偏りを見る',
+    q: '部位の偏りや、弱い部位はありますか。',
+    focus: '重点は、部位の偏りと弱い部位です。' },
+  { id: 'custom', name: '自分で書く', line: '相談したいことを入力する',
+    q: '', focus: '重点は、相談したいことに直接答えることです。' }
+];
+let consultFocusDepth = 0; /* 開いたダイアログの段数。閉じる時にフォーカスの戻し先を段数分戻す */
+let consultBusy = false; /* コピー／共有の連打防止 */
+function consultPlain(s) {
+  /* 画面の文はHTML前提（種目名はescapeHtml済み）。相談文ではタグを外し、実体参照を戻す */
+  return String(s).replace(/<[^>]*>/g, '')
+    .replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+}
+function consultRecIdOf(r) {
+  try { return plateauBreakdown(r, plateauCands(r)) ? 'plateau' : 'next'; }
+  catch (e) { return 'next'; }
+}
+function consultMissingText(r) {
+  const w = aiWindowOf(r);
+  const mealDays = (typeof mealStore !== 'undefined' && mealStore && mealStore.days) || {};
+  let mealN = 0;
+  for (let i = 0; i < 28; i++) {
+    const ents = mealDays[shiftDate(w.d0, i)];
+    if (ents && ents.length) mealN++;
+  }
+  const dayCount = (arr, ok) => new Set((Array.isArray(arr) ? arr : [])
+    .filter(x => x && (w.inF(x.d) || w.inB(x.d))).filter(ok).map(x => x.d)).size;
+  const sleepN = dayCount(typeof sleepData !== 'undefined' ? sleepData : [], x => x.h > 0);
+  const fatigueN = dayCount(typeof fatigueData !== 'undefined' ? fatigueData : [],
+    x => x.f === 0 || x.f === 1 || x.f === 2);
+  return '食事の記録は28日中' + mealN + '日、睡眠は' + sleepN + '日、疲労感は' + fatigueN + '日です。' +
+    '欠けた日は推測で埋めないでください。疲労感は回復の計算には入っていないため、記録として見てください。';
+}
+function consultTextBuild(optId, customQ) {
+  const opt = CONSULT_OPTS.find(o => o.id === optId) || CONSULT_OPTS[0];
+  const q = opt.id === 'custom' ? String(customQ || '').trim().slice(0, 200) : opt.q;
+  const r = recompCalcLatest();
+  const range = fmtD(shiftDate(r.end, -27)) + '〜' + fmtD(r.end);
+  const goal = (typeof bodyData !== 'undefined' && bodyData) ? bodyData.goal : null;
+  const goalLabel = { cut: '減量', bulk: '増量', recomp: 'リコンプ' }[goal] || '未設定';
+  const body = aiReport(r).map(s =>
+    '【' + (s.t === '結論（直近4週）' ? 'アプリの見立て（仮説です）' : s.t) + '】\n' +
+    s.lines.map(consultPlain).join('\n').replace(/\n{3,}/g, '\n\n').trim()
+  ).join('\n\n');
+  return [
+    '筋トレと食事の記録について相談です。記録アプリが直近4週分を要約したものです。',
+    '【相談したいこと】\n' + q,
+    '【目標と回し方】\n目標は' + goalLabel + '、分割は' + splitDef().name + 'です。期間は直近4週（' + range + '）で、前半2週→後半2週の比較です。',
+    body,
+    '【記録が欠けている所】\n' + consultMissingText(r),
+    '【答え方の指示】\n' +
+      '・事実と仮説を分けてください\n' +
+      '・根拠にした数字を引用してください\n' +
+      '・アプリの見立てを鵜呑みにせず、数字と合っているか確かめてください\n' +
+      '・変えることは1つだけに絞り、やり方と、2週間後に何を見て続けるか決める基準もください\n' +
+      '・記録が足りない所は断定せず、何が分かれば判断できるか言ってください\n' +
+      '・医療の判断はしないでください\n' +
+      '・' + opt.focus
+  ].join('\n\n');
+}
+window.consultTextBuild = consultTextBuild; /* 診断用 */
+window.consultRecommendedId = () => consultRecIdOf(recompCalcLatest()); /* 診断用 */
+function consultOverlay(id, label) {
+  const o = document.createElement('div');
+  o.id = id;
+  o.setAttribute('role', 'dialog');
+  o.setAttribute('aria-modal', 'true');
+  o.setAttribute('aria-label', label);
+  return o;
+}
+function consultOpen(o, sel) {
+  document.body.appendChild(o);
+  consultFocusDepth++;
+  focusModal(o, sel);
+}
+function consultClose(o) {
+  o.remove();
+  while (consultFocusDepth > 0) { consultFocusDepth--; restoreModalFocus(); }
+}
+window.pickConsultText = function () {
+  if (document.getElementById('consultPicker') || document.getElementById('consultInput') ||
+      document.getElementById('consultPreview')) return; /* 二重表示しない（連打対策） */
+  const recId = consultRecIdOf(recompCalcLatest());
+  const o = consultOverlay('consultPicker', '相談したいことを選択');
+  o.innerHTML = '<div class="modal-box"><p>相談したいことを選択</p><div class="pk-list">' +
+    CONSULT_OPTS.map(opt => '<button type="button" class="pk-opt" data-v="' + opt.id + '">' +
+      '<span class="pk-name">' + opt.name + '</span>' +
+      '<span class="pk-line">' + (opt.id === recId ? '<span class="consult-rec">おすすめ・</span>' : '') +
+      opt.line + '</span></button>').join('') +
+    '</div><div class="modal-actions"><button type="button" data-v="">キャンセル</button></div></div>';
+  o.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b && e.target !== o) return;
+    const v = b ? b.dataset.v : '';
+    if (!v) { consultClose(o); return; }
+    o.remove(); /* 次の段へ進む。フォーカスの戻しは最後の段を閉じる時にまとめて行う */
+    if (v === 'custom') consultInputDialog();
+    else consultPreviewDialog(consultTextBuild(v));
+  });
+  o.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { e.preventDefault(); consultClose(o); }
+  });
+  consultOpen(o, '.pk-opt[data-v="' + recId + '"]');
+};
+function consultInputDialog() {
+  const o = consultOverlay('consultInput', '相談したいことを入力');
+  o.innerHTML = '<div class="modal-box"><p>相談したいことを入力</p>' +
+    '<textarea class="consult-input" maxlength="200" rows="4" placeholder="例：ベンチプレスが3週止まっています。何を変えるのがいいですか。"></textarea>' +
+    '<div class="consult-count">0/200</div>' +
+    '<div class="modal-actions"><button type="button" data-v="">キャンセル</button>' +
+    '<button type="button" data-v="next" class="modal-danger" disabled>次へ</button></div></div>';
+  const ta = o.querySelector('.consult-input');
+  const next = o.querySelector('[data-v="next"]');
+  const count = o.querySelector('.consult-count');
+  ta.addEventListener('input', () => {
+    count.textContent = ta.value.length + '/200';
+    next.disabled = !ta.value.trim(); /* 空なら進めない */
+  });
+  o.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return; /* 背景タップでは閉じない（入力途中の文を誤タップで失わないため） */
+    if (b.dataset.v === 'next') {
+      if (!ta.value.trim()) return;
+      const q = ta.value.trim().slice(0, 200);
+      o.remove();
+      consultPreviewDialog(consultTextBuild('custom', q));
+    } else {
+      consultClose(o);
+    }
+  });
+  o.addEventListener('keydown', e => {
+    /* 入力途中の文がある時はEscapeでも閉じない（失わないため）。空の時だけ閉じる */
+    if (e.key === 'Escape' && !ta.value.trim()) { e.preventDefault(); consultClose(o); }
+  });
+  consultOpen(o, '.consult-input');
+}
+async function consultCopy(text) {
+  if (consultBusy) return;
+  consultBusy = true;
+  let ok = false;
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text);
+      ok = true;
+    }
+  } catch (e) { ok = false; }
+  if (!ok) { /* クリップボードAPIが使えない・拒否された時の控え */
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      ta.setSelectionRange(0, text.length);
+      ok = document.execCommand('copy');
+      ta.remove();
+    } catch (e) { ok = false; }
+  }
+  consultBusy = false;
+  alert(ok ? '相談文をコピーしました' : 'コピーできませんでした。もう一度お試しください', 2200, ok ? 'ok' : 'err');
+}
+function consultShare(text) {
+  if (consultBusy || typeof navigator.share !== 'function') return;
+  consultBusy = true;
+  let p;
+  try {
+    p = navigator.share({ text: text }); /* 共有シートは押した直後に開く（待つ処理を挟まない） */
+  } catch (e) {
+    consultBusy = false;
+    alert('共有できませんでした。コピーしてお試しください', 2200, 'err');
+    return;
+  }
+  Promise.resolve(p).catch(e => {
+    if (!e || e.name !== 'AbortError') alert('共有できませんでした。コピーしてお試しください', 2200, 'err');
+  }).then(() => { consultBusy = false; });
+}
+function consultPreviewDialog(text) {
+  const o = consultOverlay('consultPreview', '相談文の確認');
+  let canShare = typeof navigator.share === 'function';
+  if (canShare && typeof navigator.canShare === 'function') {
+    try { canShare = navigator.canShare({ text: 'x' }); } catch (e) { canShare = false; }
+  }
+  o.innerHTML = '<div class="modal-box consult-box"><p>相談文の確認</p>' +
+    '<pre class="consult-pre">' + escapeHtml(text) + '</pre>' +
+    '<div class="modal-actions"><button type="button" data-v="">閉じる</button>' +
+    (canShare ? '<button type="button" data-v="share">共有</button>' : '') +
+    '<button type="button" data-v="copy" class="modal-danger">コピー</button></div></div>';
+  o.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b && e.target !== o) return;
+    const v = b ? b.dataset.v : '';
+    if (v === 'copy') consultCopy(text);
+    else if (v === 'share') consultShare(text);
+    else consultClose(o);
+  });
+  o.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { e.preventDefault(); consultClose(o); }
+  });
+  consultOpen(o, '[data-v="copy"]');
+}
+window.consultPreviewDialog = consultPreviewDialog; /* 診断用 */
 function aiPageHtml() {
   const r = recompCalcLatest();
   const range = fmtD(shiftDate(r.end, -27)) + '〜' + fmtD(r.end);
@@ -1671,7 +1893,9 @@ function aiPageHtml() {
     '<button type="button" class="dt-x" data-ai="close" aria-label="閉じる">✕</button></div>' +
     '<div class="dt-body">' + viewNoteHtml() +
     aiReport(r).map(s => '<div class="dt-sec">' + s.t + '</div><div class="ai-card">' + s.lines.map(t => t === '' ? '<div style="height:14px"></div>' : '<div class="ai-line"><span class="ai-dot">◆</span><span>' + t + '</span></div>').join('') + '</div>').join('') +
-    '<div class="ai-note">この分析は端末内の記録だけから自動生成しています（外部AI・通信は使っていません）。</div></div>';
+    ((workouts.length || cardios.length || hiitDays.length)
+      ? '<button type="button" class="ai-consult-btn" data-ai="consult">相談文を作る</button>' : '') +
+    '<div class="ai-note">この分析は端末内の記録だけから自動生成しています。相談文は、コピーや共有を押した時だけ、選んだ先へ渡ります。</div></div>';
 }
 window.openAiAnalysis = function () {
   openLayer('ai', () => !aiEl && !detailEl && !sheetEl && !editorOpen(), () => {
@@ -1699,6 +1923,7 @@ function onAiClick(e) {
   if (e.target.closest('.pg-help')) return; /* ヘルプは見出し行の中にあるが、ページは閉じない */
   const b = e.target.closest('[data-ai]');
   if (b && b.dataset.ai === 'close') { leaveAiPage(); return; }
+  if (b && b.dataset.ai === 'consult') { pickConsultText(); return; }
   if (e.target === aiEl || e.target.classList.contains('dt-body') || e.target.closest('.dt-ttl')) leaveAiPage();
 }
 let achEl = null; /* 実績ページ（全画面） */
