@@ -404,6 +404,8 @@ function dataUsageBytes() {
   });
   return chars * 2;
 }
+let usageQuotaMb = null; /* 容量見込みは一度だけ取得して覚える（v533：描き直しで消えないように） */
+let usageQuotaAsked = false;
 function paintDataUsage() {
   const el = document.getElementById('dataUsageInfo');
   if (!el) return;
@@ -411,10 +413,14 @@ function paintDataUsage() {
     const bytes = dataUsageBytes();
     const kb = bytes / 1024;
     const base = 'データ使用量：約' + (kb < 100 ? kb.toFixed(1) : Math.round(kb).toLocaleString()) + 'KB';
-    el.textContent = base;
-    if (storeMode() === 'idb' && navigator.storage && navigator.storage.estimate) {
+    el.textContent = usageQuotaMb ? base + '／端末の容量見込み 約' + usageQuotaMb.toLocaleString() + 'MB' : base;
+    if (!usageQuotaAsked && storeMode() === 'idb' && navigator.storage && navigator.storage.estimate) {
+      usageQuotaAsked = true;
       navigator.storage.estimate().then(est => {
-        if (est && est.quota) el.textContent = base + '／端末の容量見込み 約' + Math.round(est.quota / 1024 / 1024).toLocaleString() + 'MB';
+        if (est && est.quota) {
+          usageQuotaMb = Math.round(est.quota / 1024 / 1024);
+          paintDataUsage();
+        }
       }).catch(() => {});
     }
   } catch (err) {

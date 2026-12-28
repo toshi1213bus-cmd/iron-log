@@ -122,12 +122,12 @@ async function guardDelete() {
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v532';
+const APP_VER = 'v533';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 29325, hash: 'eca62051ce2a' },
   { name: 'app-core.js', size: 121080, hash: '9737c6ab532c' },
   { name: 'foods-data.js', size: 128753, hash: '93ab5fa1fa01' },
-  { name: 'extras-common.js', size: 59532, hash: '12bf72ee6cc5' },
+  { name: 'extras-common.js', size: 59821, hash: '59a4fcaf80d5' },
   { name: 'extras-analysis.js', size: 288259, hash: '6cfa823a26cf' },
   { name: 'extras-top.js', size: 82440, hash: 'dfe0c5901abc' },
   { name: 'extras-meal.js', size: 157580, hash: '14fd5ad10d3c' },
@@ -139,7 +139,7 @@ const EXPECTED_FILES = [
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
-  { name: 'sw.js', size: 9835, hash: '8574c31d3b13' }
+  { name: 'sw.js', size: 9835, hash: '74b3f40fab5c' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -3729,7 +3729,17 @@ async function main() {
     return okBack;
   });
 
-  test('データ使用量の集計', () => typeof T.dataUsageBytes() === 'number' && T.dataUsageBytes() > 0 && T.KCAL_PER_MIN === 3.5);
+  test('データ使用量の集計と容量見込みの保持（v533）', async () => {
+    if (!(typeof T.dataUsageBytes() === 'number' && T.dataUsageBytes() > 0 && T.KCAL_PER_MIN === 3.5)) return false;
+    if (T.storeMode() !== 'idb') return true;
+    W.paintDataUsage();
+    await new Promise(r => setTimeout(r, 500));
+    const el = W.document.getElementById('dataUsageInfo');
+    const first = el ? el.textContent : '';
+    W.paintDataUsage(); /* 描き直しても見込みが消えないこと */
+    const second = el ? el.textContent : '';
+    return first.includes('端末の容量見込み') && second.includes('端末の容量見込み');
+  });
 
   /* 食品辞書（foods-data.js）の形式チェック。kcalとPFCの整合は見ない
      （食物繊維・アルコールの都合で合わないのが正しい食品があるため） */
