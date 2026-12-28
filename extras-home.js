@@ -1021,8 +1021,8 @@ function renderDetail() {
   const st = detailStats(detailState.name);
   const bwOn = isBwExercise(detailState.name);
   let h = '<div class="dt-head"><div class="dt-ttl"><span class="dt-name-row"><span class="hm-en">' + escapeHtml(detailState.name) + '</span>' +
-    '<button type="button" class="dt-bw' + (bwOn ? ' on' : '') + '" data-dt="bw" aria-pressed="' + bwOn + '" aria-label="' + escapeHtml(detailState.name) + 'を自重種目として' + (bwOn ? '解除' : '登録') + '">' + (bwOn ? '★' : '☆') + ' 自重</button></span>' + lastDoneHtml(st) + '</div>' +
-    '<button type="button" class="dt-ren" data-dt="rename">名前変更</button><button type="button" class="dt-x" data-dt="close" aria-label="閉じる">✕</button></div><div class="dt-body">';
+    '<button type="button" class="dt-bw' + (bwOn ? ' on' : '') + '" data-dt="bw" aria-pressed="' + bwOn + '" aria-label="' + escapeHtml(detailState.name) + 'を自重種目として' + (bwOn ? '解除' : '登録') + '">' + (bwOn ? '★' : '☆') + ' 自重</button><button type="button" class="dt-ren" data-dt="rename">名前変更</button></span>' + lastDoneHtml(st) + '</div>' +
+    '<button type="button" class="dt-x" data-dt="close" aria-label="閉じる">✕</button></div><div class="dt-body">';
   if (!st.days.length) {
     detailEl.innerHTML = h + (detailState.rename ? renameEditorHtml() : '') + muscleRowHtml() + '<div class="hm-sub dt-pad">この種目の記録がまだありません。</div></div>';
     return;
@@ -1067,8 +1067,8 @@ function onDetailClick(e) {
     if (ok) { renderDetail(); requestRender('all'); }
     return;
   }
-  /* 余白（ページ本体・見出しのタイトル部分）をタップしたら閉じる。ボタンや日付行のタップはそのまま */
-  if (e.target === detailEl || e.target.classList.contains('dt-body') || e.target.closest('.dt-ttl')) { leaveDetail(); return; }
+  /* 余白（ページ本体・見出しのタイトル部分）をタップしたら閉じる。見出し内のボタン（名前変更。v536で自重ボタンの横へ移動）と日付行のタップはそのまま */
+  if ((e.target === detailEl || e.target.classList.contains('dt-body') || e.target.closest('.dt-ttl')) && !e.target.closest('[data-dt]')) { leaveDetail(); return; }
   const b = e.target.closest('[data-dt]');
   if (!b || !detailState) return;
   const a = b.dataset.dt;

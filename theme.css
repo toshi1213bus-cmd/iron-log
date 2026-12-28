@@ -1009,6 +1009,8 @@ button:active { transform: scale(.95); }
 .dt-name-row .hm-en { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dt-bw { flex: none; padding: 6px 10px; background: #000; border: 1px solid var(--line); border-radius: 3px; color: var(--muted); font-size: 12px; cursor: pointer; transition: color .18s var(--ease-b), border-color .18s var(--ease-b); }
 .dt-bw.on { border-color: var(--gold-line); color: var(--gold); }
+/* 詳細ヘッダーの2ボタンは並べて同寸（v536）：高さ・文字・余白を自重ボタンに合わせ、上端を揃える */
+.dt-name-row .dt-bw, .dt-name-row .dt-ren { display: inline-flex; align-items: center; height: 32px; padding: 0 10px; font-size: 12px; line-height: 1; }
 .ren-box { padding: 4px 14px 8px; }
 .ren-input { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid transparent; border-radius: 3px; background: linear-gradient(var(--bg), var(--bg)) padding-box, linear-gradient(180deg, var(--gold-hi), var(--gold-lo)) border-box; color: var(--text); font-size: 14px; }
 .ren-note { margin-top: 8px; font-size: 11px; color: var(--muted); line-height: 1.6; }
