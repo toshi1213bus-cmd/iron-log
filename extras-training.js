@@ -578,7 +578,25 @@ function weightRecordTitle(kg, date) {
   if (goal === 'bulk' && kg > Math.max.apply(null, others.map(x => x.kg))) return '最大体重を更新！';
   return null;
 }
-const fmtSet = s => (s.weight ? s.weight + 'kg × ' + s.reps + '回' : s.reps + '回');
+/* セットの表示（v535：自重種目の第一段階は表示だけ。計算は一切変えない）
+   登録済み種目だけ、0kgは「自重 × 10回」、加重はその日の体重（無ければそれ以前で一番新しい）を足して
+   「75kg × 8回（自重65＋加重10）」。体重記録が1件もなければ「加重 +10kg × 8回」。
+   未登録種目と、名前・日付を渡さない呼び出しは従来表示のまま */
+const bwFmtNum = x => String(Math.round(x * 10) / 10);
+function isBwExercise(name) { return !!name && bwData.includes(String(name).trim()); }
+function bwStarHtml(name) { return isBwExercise(name) ? '<span class="bw-star" aria-label="自重種目">★</span>' : ''; }
+function weightOnOrBefore(ds) {
+  let best = null;
+  weightData.forEach(x => { if (x.kg > 0 && (!ds || x.d <= ds) && (!best || x.d > best.d)) best = x; });
+  return best ? best.kg : null;
+}
+function fmtSet(s, name, ds) {
+  if (!isBwExercise(name)) return s.weight ? s.weight + 'kg × ' + s.reps + '回' : s.reps + '回';
+  if (!s.weight) return '自重 × ' + s.reps + '回';
+  const bw = weightOnOrBefore(ds);
+  if (bw === null) return '加重 +' + bwFmtNum(s.weight) + 'kg × ' + s.reps + '回';
+  return bwFmtNum(bw + s.weight) + 'kg × ' + s.reps + '回（自重' + bwFmtNum(bw) + '＋加重' + bwFmtNum(s.weight) + '）';
+}
 const bestSet = sets => sets.reduce((b, s) => (!b || s.weight > b.weight || (s.weight === b.weight && s.reps > b.reps)) ? s : b, null);
 
 /* ===== ホーム ===== */
@@ -903,6 +921,18 @@ PARTS.muscle = {
   get: () => muscleData,
   set: v => { muscleData = (v && typeof v === 'object' && !Array.isArray(v)) ? v : {}; },
   save: () => writeJson('simple_muscle', muscleData)
+};
+/* ===== 自重種目の登録リスト（simple_bw_exercises：[種目名]）。保存の窓口（transact）へ登録（v535）
+   第一段階は表示だけ：総負荷量・推定1RM・PR・部位別負荷量の計算には入れない（自重は0kg扱いのまま） ===== */
+const rawBwList = loadJson('simple_bw_exercises', []);
+let bwData = [];
+if (!Array.isArray(rawBwList)) { if (rawBwList) keepBroken('simple_bw_exercises', rawBwList); }
+else if (typeof sanitizeBwExercises === 'function') { const bst = { skipped: 0 }; bwData = sanitizeBwExercises(rawBwList, bst); if (bst.skipped > 0) keepBroken('simple_bw_exercises', rawBwList); } /* 起動時も復元時と同じ検証をかける */
+PARTS.bw = {
+  keys: ['simple_bw_exercises'],
+  get: () => bwData,
+  set: v => { bwData = Array.isArray(v) ? v : []; },
+  save: () => writeJson('simple_bw_exercises', bwData)
 };
 /* 候補推測のための名前の正規化：全角英数→半角、半角カタカナ→全角、空白・中点の除去、ロウ→ロー／レーズ→レイズの表記ゆれ吸収 */
 function muscleNormName(name) {

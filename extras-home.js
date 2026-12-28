@@ -116,15 +116,15 @@ function renderHome() {
       ? '<button type="button" class="hm-in" onclick="homeContinue(' + i + ')">続き</button>'
       : '<button type="button" class="hm-in" onclick="homeFill(' + i + ')">入力</button>');
     h += '<div class="hm-ex' + (open ? ' open' : '') + '" data-i="' + i + '"><div class="hm-exh"><div class="hm-row2"><span class="hm-chk' + (t ? ' f' : '') + '"></span><div class="hm-en' + (t ? ' dn' : '') + '">' +
-      escapeHtml(n) + '</div>' + (pr ? prMedal(i) : '') + '</div><div class="hm-act">' + up + actBtn +
+      bwStarHtml(n) + escapeHtml(n) + '</div>' + (pr ? prMedal(i) : '') + '</div><div class="hm-act">' + up + actBtn +
       '<button type="button" class="hm-dt">詳細</button>' +
       '<span class="hm-chev"></span></div></div><div class="hm-mini"><div class="hm-st">' +
-      (b ? (t ? '今日 ' : '前回 ') + fmtSet(b) : '') +
+      (b ? (t ? '今日 ' : '前回 ') + fmtSet(b, n, rec.dateStr) : '') +
       (tr ? (tr.cls === 'plat' && open
         ? '<span class="hm-trw"><span class="hm-tr plat">' + trendWord(tr) + '</span><span class="hm-tip">レスト+1分or重量-10%</span></span>'
         : '<span class="hm-tr ' + tr.cls + '">' + trendWord(tr) + '</span>') : '<span class="hm-tr none">' + trendWord(null) + '</span>') + volMark + '</div>' +
       '</div>' +
-      (open && s.length ? '<div class="hm-past">' + detailDaysHtml(detailStats(n), 3) + '</div>' : '') +
+      (open && s.length ? '<div class="hm-past">' + detailDaysHtml(detailStats(n), 3, n) + '</div>' : '') +
       '</div>';
   });
   el.innerHTML = h + '</div>';
@@ -551,10 +551,12 @@ function sheetHtml(d) {
   if (items.length) {
     h += '<div class="space-y-2">' + items.map(item => {
       const sets = item.setList.map((s, i) => '<div class="text-xs text-gray-300 font-semibold flex items-center gap-2"><span class="text-gray-500 w-4">' + (i + 1) +
-        '.</span><span class="text-white">' + s.weight + ' kg</span> × <span class="text-white">' + s.reps + ' 回</span></div>').join('');
+        (isBwExercise(item.name)
+          ? '.</span><span class="text-white">' + fmtSet(s, item.name, d) + '</span></div>' /* 自重種目は共通表示（v535）。未登録は従来のまま */
+          : '.</span><span class="text-white">' + s.weight + ' kg</span> × <span class="text-white">' + s.reps + ' 回</span></div>')).join('');
       return '<div class="bg-gray-900 border border-gray-700 rounded-xl p-3" data-id="' + item.id + '">' +
         '<div class="flex justify-between items-center cursor-pointer select-none" onclick="toggleExerciseAccordion(this)">' +
-        '<div class="flex items-center gap-2"><span class="text-sm font-bold text-white">' + escapeHtml(item.name) + '</span><span class="text-xs text-white">(' + item.setList.length + 'セット)</span></div>' +
+        '<div class="flex items-center gap-2"><span class="text-sm font-bold text-white">' + bwStarHtml(item.name) + escapeHtml(item.name) + '</span><span class="text-xs text-white">(' + item.setList.length + 'セット)</span></div>' +
         '<div class="flex items-center gap-2">' +
         '<button type="button" onclick="event.stopPropagation(); sheetEdit(\'' + item.id + '\')" class="ex-edit">編集</button>' +
         '<button type="button" onclick="event.stopPropagation(); deleteWorkout(\'' + item.id + '\')" class="del-x p-1" aria-label="このトレーニング記録を削除">✕</button><span class="text-xs text-gray-400 ex-toggle-icon">▼</span></div></div>' +
@@ -853,7 +855,7 @@ function detailInfoHtml(name, n) {
   const b = sets.length ? bestSet(sets) : null, vol = sets.reduce((a, t) => a + t.weight * t.reps, 0);
   const parts = ['スコア ' + x.v];
   if (x.rm) parts.push('推定1RM ' + x.rm + 'kg');
-  if (b) parts.push('ベスト ' + fmtSet(b));
+  if (b) parts.push('ベスト ' + fmtSet(b, name, x.d));
   parts.push('総負荷 ' + Math.round(vol).toLocaleString() + 'kg');
   return '<span class="gr-d">' + fmtD(x.d) + '</span><span>' + parts.join(' / ') + '</span>';
 }
@@ -875,13 +877,13 @@ function lastDoneHtml(st) {
   return '<span class="hm-sub">最終実施: ' + fmtD(d) + '（' + (diff <= 0 ? '今日' : diff + '日前') + '）</span>';
 }
 /* 過去記録（ホームの開いた行に表示。新しい日から visible 件。タップでセット内訳） */
-function detailDaysHtml(st, visible) {
+function detailDaysHtml(st, visible, name) {
   return st.days.slice().reverse().slice(0, visible).map(d => {
     const sets = st.map[d], b = bestSet(sets), vol = sets.reduce((a, s) => a + s.weight * s.reps, 0);
     return '<div class="dt-day" data-d="' + d + '"><div class="dt-dh" data-dt="day"><span class="dt-dd">' + fmtD(d) + '</span><span class="dt-sum">' +
-      '<span><i>ベスト</i>' + fmtSet(b) + '</span><span><i>1RM</i>' + est1RM(sets) + 'kg</span><span><i>総負荷</i>' + Math.round(vol).toLocaleString() + 'kg</span></span>' +
+      '<span><i>ベスト</i>' + fmtSet(b, name, d) + '</span><span><i>1RM</i>' + est1RM(sets) + 'kg</span><span><i>総負荷</i>' + Math.round(vol).toLocaleString() + 'kg</span></span>' +
       '<span class="ex-toggle-icon"></span></div><div class="dt-sets hidden">' +
-      sets.map((s, i) => '<div class="dt-set"><span class="dt-sn">' + (i + 1) + '.</span><span>' + fmtSet(s) + '</span></div>').join('') + '</div></div>';
+      sets.map((s, i) => '<div class="dt-set"><span class="dt-sn">' + (i + 1) + '.</span><span>' + fmtSet(s, name, d) + '</span></div>').join('') + '</div></div>';
   }).join('');
 }
 /* ===== 種目名の変更・統合（詳細ページの「名前変更」から）
@@ -928,6 +930,10 @@ function applyRename(oldName, newName, goalKeys) {
       delete muscleData[k];
     }
   });
+  if (bwData.includes(oldName)) { /* 自重種目の登録も新しい名前へ追随（統合時は重複させない。v535） */
+    bwData = bwData.filter(n => n !== oldName);
+    if (!bwData.includes(newName)) bwData.push(newName);
+  }
   renameInMenu(oldName, newName);
 }
 async function renameExercise(rawName, newName) {
@@ -940,8 +946,8 @@ async function renameExercise(rawName, newName) {
     : '『' + escapeHtml(oldName) + '』の記録 ' + oldCount + '件の名前を『' + escapeHtml(newName) + '』に変更します。よろしいですか？';
   if (!(await ask(msg, merging ? '統合' : '変更'))) return;
   const goalKeys = [...new Set([rawName, oldName])];
-  const ok = transact(['workouts', 'goals', 'menu', 'muscle'], () => {
-    if (!writeJson('simple_pre_restore', { workouts: workouts, cardios: cardios, dayPplMap: dayPplMap, menu: menuData, goals: goalsData, muscle: muscleData })) return false;
+  const ok = transact(['workouts', 'goals', 'menu', 'muscle', 'bw'], () => {
+    if (!writeJson('simple_pre_restore', { workouts: workouts, cardios: cardios, dayPplMap: dayPplMap, menu: menuData, goals: goalsData, muscle: muscleData, bwExercises: bwData })) return false;
     applyRename(oldName, newName, goalKeys);
   }, { failMsg: '名前の変更に失敗しました。元のデータに戻しました。' });
   if (ok) {
@@ -1013,7 +1019,9 @@ function muscleEditorHtml() {
 function renderDetail() {
   if (!detailEl || !detailState) return;
   const st = detailStats(detailState.name);
-  let h = '<div class="dt-head"><div class="dt-ttl"><span class="hm-en">' + escapeHtml(detailState.name) + '</span>' + lastDoneHtml(st) + '</div>' +
+  const bwOn = isBwExercise(detailState.name);
+  let h = '<div class="dt-head"><div class="dt-ttl"><span class="dt-name-row"><span class="hm-en">' + escapeHtml(detailState.name) + '</span>' +
+    '<button type="button" class="dt-bw' + (bwOn ? ' on' : '') + '" data-dt="bw" aria-pressed="' + bwOn + '" aria-label="' + escapeHtml(detailState.name) + 'を自重種目として' + (bwOn ? '解除' : '登録') + '">' + (bwOn ? '★' : '☆') + ' 自重</button></span>' + lastDoneHtml(st) + '</div>' +
     '<button type="button" class="dt-ren" data-dt="rename">名前変更</button><button type="button" class="dt-x" data-dt="close" aria-label="閉じる">✕</button></div><div class="dt-body">';
   if (!st.days.length) {
     detailEl.innerHTML = h + (detailState.rename ? renameEditorHtml() : '') + muscleRowHtml() + '<div class="hm-sub dt-pad">この種目の記録がまだありません。</div></div>';
@@ -1049,6 +1057,16 @@ function paintDetailGraph() {
   });
 }
 function onDetailClick(e) {
+  /* 自重ボタンは見出し（.dt-ttl）の中にあるので、閉じる判定より先に拾う（v535） */
+  if (e.target.closest('[data-dt="bw"]') && detailState) {
+    const nm = detailState.name.trim();
+    const ok = transact(['bw'], () => {
+      if (bwData.includes(nm)) bwData = bwData.filter(n => n !== nm);
+      else bwData.push(nm);
+    });
+    if (ok) { renderDetail(); requestRender('all'); }
+    return;
+  }
   /* 余白（ページ本体・見出しのタイトル部分）をタップしたら閉じる。ボタンや日付行のタップはそのまま */
   if (e.target === detailEl || e.target.classList.contains('dt-body') || e.target.closest('.dt-ttl')) { leaveDetail(); return; }
   const b = e.target.closest('[data-dt]');

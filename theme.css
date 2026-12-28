@@ -1003,6 +1003,12 @@ button:active { transform: scale(.95); }
 
 /* ===== 種目名の変更（詳細ページ） ===== */
 .dt-ren { flex: none; padding: 6px 10px; background: #000; border: 1px solid var(--gold-line); border-radius: 3px; color: var(--gold); font-size: 11px; cursor: pointer; }
+/* 自重種目（v535）：名前の前の金の★と、詳細の登録ボタン。長い種目名でもボタンは潰さず名前側を省略する */
+.bw-star { color: var(--gold); margin-right: 4px; }
+.dt-name-row { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
+.dt-name-row .hm-en { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dt-bw { flex: none; padding: 6px 10px; background: #000; border: 1px solid var(--line); border-radius: 3px; color: var(--muted); font-size: 12px; cursor: pointer; transition: color .18s var(--ease-b), border-color .18s var(--ease-b); }
+.dt-bw.on { border-color: var(--gold-line); color: var(--gold); }
 .ren-box { padding: 4px 14px 8px; }
 .ren-input { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid transparent; border-radius: 3px; background: linear-gradient(var(--bg), var(--bg)) padding-box, linear-gradient(180deg, var(--gold-hi), var(--gold-lo)) border-box; color: var(--text); font-size: 14px; }
 .ren-note { margin-top: 8px; font-size: 11px; color: var(--muted); line-height: 1.6; }

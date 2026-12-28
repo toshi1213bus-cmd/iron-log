@@ -122,24 +122,24 @@ async function guardDelete() {
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v534';
+const APP_VER = 'v535';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 30585, hash: '2ea5421b2754' },
-  { name: 'app-core.js', size: 121080, hash: '9737c6ab532c' },
+  { name: 'app-core.js', size: 122341, hash: '1ba45d44a875' },
   { name: 'foods-data.js', size: 128753, hash: '93ab5fa1fa01' },
-  { name: 'extras-common.js', size: 59821, hash: '59a4fcaf80d5' },
+  { name: 'extras-common.js', size: 60046, hash: 'f6c443672703' },
   { name: 'extras-analysis.js', size: 288259, hash: '6cfa823a26cf' },
   { name: 'extras-top.js', size: 82440, hash: 'dfe0c5901abc' },
   { name: 'extras-meal.js', size: 157580, hash: '14fd5ad10d3c' },
-  { name: 'extras-training.js', size: 70472, hash: '7ecf818d99e6' },
-  { name: 'extras-home.js', size: 77909, hash: '6f0299961cc0' },
+  { name: 'extras-training.js', size: 72623, hash: 'b1c3aaa05434' },
+  { name: 'extras-home.js', size: 79255, hash: '1af64eb1c3f5' },
   { name: 'extras-body.js', size: 86680, hash: 'c60f5da52c6d' },
-  { name: 'extras-tail.js', size: 59946, hash: '537302c49f18' },
-  { name: 'theme.css', size: 245355, hash: 'bea956ddcbd5' },
+  { name: 'extras-tail.js', size: 60299, hash: '1f0338cfd970' },
+  { name: 'theme.css', size: 246061, hash: '36985bdfd118' },
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
-  { name: 'sw.js', size: 9835, hash: '1d959ffdacd9' }
+  { name: 'sw.js', size: 9835, hash: '8aabe6f66105' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -6549,6 +6549,46 @@ async function main() {
       doc.querySelectorAll('#mealSuppTab .ml-destbtn').length === 2;
     T.suppDraftClear();
     T.swap({ ...fx, suppStore: { presets: [], days: {} } });
+    return ok;
+  });
+  test('自重種目のセット表示（登録・加重・体重なし・未登録は従来）', () => {
+    T.swap({ ...fx, bwData: ['ディップス'], weightData: [{ d: iso(-3), kg: 65 }, { d: iso(0), kg: 66 }] });
+    let ok = T.fmtSet({ weight: 0, reps: 10 }, 'ディップス', iso(0)) === '自重 × 10回'
+      && T.fmtSet({ weight: 10, reps: 8 }, 'ディップス', iso(-1)) === '75kg × 8回（自重65＋加重10）' /* その日の体重が無ければそれ以前で一番新しい */
+      && T.fmtSet({ weight: 10, reps: 8 }, 'ディップス', iso(0)) === '76kg × 8回（自重66＋加重10）'
+      && T.fmtSet({ weight: 0, reps: 10 }, 'ベンチプレス', iso(0)) === '10回'
+      && T.fmtSet({ weight: 60, reps: 10 }, 'ベンチプレス', iso(0)) === '60kg × 10回';
+    T.swap({ ...fx, bwData: ['ディップス'], weightData: [] });
+    ok = ok && T.fmtSet({ weight: 10, reps: 8 }, 'ディップス', iso(0)) === '加重 +10kg × 8回';
+    T.swap({ ...fx, bwData: [], weightData: [] });
+    return ok;
+  });
+  test('自重種目の登録リスト検証とバックアップ', () => {
+    const stat = { skipped: 0 };
+    const out = T.sanitizeBwExercises([' ディップス ', 'ディップス', '', 123, '懸垂'], stat);
+    T.swap({ ...fx, bwData: ['ディップス', '懸垂'] });
+    const b = T.buildBackupData();
+    T.swap({ ...fx, bwData: [] });
+    return eq(out, ['ディップス', '懸垂']) && stat.skipped === 3 && eq(b.bwExercises, ['ディップス', '懸垂']);
+  });
+  test('自重種目の★と表示（日シート・過去記録）', () => {
+    T.swap({ ...fx, bwData: ['ディップス'], weightData: [{ d: iso(0), kg: 65 }],
+      workouts: [{ id: 'bw1', name: 'ディップス', dateStr: iso(0), setList: [{ weight: 0, reps: 10 }, { weight: 10, reps: 8 }] }] });
+    const sheet = T.sheetHtml(iso(0));
+    const st = { days: [iso(0)], map: {} }; st.map[iso(0)] = [{ weight: 0, reps: 10 }, { weight: 10, reps: 8 }];
+    const past = T.detailDaysHtml(st, 3, 'ディップス');
+    T.swap({ ...fx, bwData: [], weightData: [] });
+    return sheet.includes('bw-star') && sheet.includes('自重 × 10回') && sheet.includes('75kg × 8回（自重65＋加重10）')
+      && past.includes('自重 × 10回') && past.includes('75kg × 8回（自重65＋加重10）');
+  });
+  test('自重種目の登録は名前変更・統合に追随', () => {
+    T.swap({ ...fx, bwData: ['ディップス'] });
+    T.applyRename('ディップス', '加重ディップス', ['ディップス']);
+    let ok = eq(T.data().bwData, ['加重ディップス']);
+    T.swap({ ...fx, bwData: ['種目A', '種目B'] });
+    T.applyRename('種目A', '種目B', ['種目A']); /* 統合：重複させない */
+    ok = ok && eq(T.data().bwData, ['種目B']);
+    T.swap({ ...fx, bwData: [] });
     return ok;
   });
   test('仮想保存中は実データが変わらない', () => {
