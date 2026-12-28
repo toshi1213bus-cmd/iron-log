@@ -130,16 +130,53 @@ function blurActive() {
 /* テンキー（extras.js）の操作窓口。extras.js が読み込まれていなくても止まらない */
 const padClose = () => { if (window.Numpad) window.Numpad.close(); };
 
-/* ===================== 保存領域（localStorage） ===================== */
+/* ===================== 保存領域（IndexedDB／localStorage） ===================== */
 /* 保存キーの名前ルール：既存キー（simple_* / iron_*）は互換のため変更しない。新規キーは simple_ で始め、
    集計対象（extras.js の USAGE_PREFIXES）に入っている接頭辞だけを使う。キャッシュ名は sw.js の ppl-cache-v数字 の形を維持する */
-/* 保存・読み取りの窓口：通常は実localStorage、自己診断中だけメモリ上の仮想保存へ切り替える。
-   診断が途中で止まっても実データに触れないための根本対策（v441）。
+/* 保存・読み取りの窓口（v532でIndexedDBへ移行）：起動ローダー（index.html）がIndexedDBの全キーを
+   メモリ（__gorillaStore.cache）へ読み込み、読み書きはキャッシュで同期に受ける。書き込みは
+   IndexedDBへ非同期で流す。IndexedDBが使えない環境では従来のlocalStorage方式で動く。
+   自己診断中だけメモリ上の仮想保存へ切り替える（診断が途中で止まっても実データに触れない。v441）。
    アプリ内の保存・読み取りは必ずこの窓口を通すこと（直接localStorageを触らない） */
-let virtualStore = null; /* Map。null＝実localStorage */
+let virtualStore = null; /* Map。null＝実保存 */
 let virtualFail = false; /* 容量不足テスト用の失敗注入 */
+const gorillaStore = () => window.__gorillaStore || { mode: 'local', cache: null };
+function storeMode() { return gorillaStore().mode; }
+let storeQueue = new Map(); /* key → 値（null＝削除）。同じキーは最新だけ流す */
+let storeFlushing = null;
+let storeWarned = false;
+function storeFlush() {
+  const gs = gorillaStore();
+  if (gs.mode !== 'idb' || !storeQueue.size) return Promise.resolve(true);
+  if (storeFlushing) return storeFlushing.then(() => storeFlush());
+  const batch = Array.from(storeQueue.entries());
+  storeQueue.clear();
+  storeFlushing = Promise.all(batch.map(([k, v]) => {
+    const op = () => v === null ? gs.del(k) : gs.put(k, v);
+    return op().catch(() => op()); /* 1回だけ再試行 */
+  })).then(() => { storeFlushing = null; return true; }, () => {
+    storeFlushing = null;
+    batch.forEach(([k, v]) => { if (!storeQueue.has(k)) storeQueue.set(k, v); }); /* 未保存分は保持して次回再試行 */
+    if (!storeWarned) {
+      storeWarned = true;
+      try { alert('保存先への書き込みに失敗しました。記録は画面上に残っています。アプリを開き直す前にJSONバックアップを書き出してください。', 8000, 'err'); } catch (e) {}
+    }
+    return false;
+  });
+  return storeFlushing;
+}
+function storeQueuePut(key, value) {
+  storeQueue.set(key, value);
+  storeFlush();
+}
+try {
+  window.addEventListener('pagehide', () => { storeFlush(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') storeFlush(); });
+} catch (e) {}
 function storeGet(key) {
   if (virtualStore) return virtualStore.has(key) ? virtualStore.get(key) : null;
+  const gs = gorillaStore();
+  if (gs.mode === 'idb' && gs.cache) return gs.cache.has(key) ? gs.cache.get(key) : null;
   return localStorage.getItem(key);
 }
 function storeSet(key, value) {
@@ -148,17 +185,37 @@ function storeSet(key, value) {
     virtualStore.set(key, String(value));
     return;
   }
+  const gs = gorillaStore();
+  if (gs.mode === 'idb' && gs.cache) {
+    gs.cache.set(key, String(value));
+    storeQueuePut(key, String(value));
+    return;
+  }
   localStorage.setItem(key, value);
 }
 function storeRemove(key) {
   if (virtualStore) { virtualStore.delete(key); return; }
+  const gs = gorillaStore();
+  if (gs.mode === 'idb' && gs.cache) {
+    gs.cache.delete(key);
+    storeQueuePut(key, null);
+    return;
+  }
   localStorage.removeItem(key);
 }
-function beginVirtualStore() {
-  virtualStore = new Map();
+/* 全キーの控え（データ使用量・自己診断の退避コピー用）。仮想保存中はそちらを返す */
+function storeEntries() {
+  const out = {};
+  if (virtualStore) { virtualStore.forEach((v, k) => { out[k] = v; }); return out; }
+  const gs = gorillaStore();
+  if (gs.mode === 'idb' && gs.cache) { gs.cache.forEach((v, k) => { out[k] = v; }); return out; }
   try {
-    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); virtualStore.set(k, localStorage.getItem(k)); }
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); out[k] = localStorage.getItem(k); }
   } catch (e) {}
+  return out;
+}
+function beginVirtualStore() {
+  virtualStore = new Map(Object.entries(storeEntries()));
 }
 function endVirtualStore() { virtualStore = null; virtualFail = false; }
 
@@ -209,10 +266,11 @@ function restoreRaw(key, raw) {
    ・自分より新しい番号（未来版）のときは、知らない項目を落として上書き破壊しないよう
      記録の保存を止める（読み取り専用。バックアップ書き出しは可） */
 const SCHEMA_KEY = 'simple_schema_version';
-const SCHEMA_VERSION = 3; /* v447：My辞書（simple_my_foods）と品目の由来 mf を追加。変換は無く、旧版アプリで mf を落として保存し直す破壊を防ぐため番号を上げる（v381で2） */
+const SCHEMA_VERSION = 4; /* v532：保存先をIndexedDBへ移行し、食事・サプリの730日上限を解消。記録の形は不変だが、旧版アプリがlocalStorageの控えを上書きしないよう番号を上げる（v447で3） */
 const SCHEMA_STEPS = {
   1: { keys: [], run: () => {} }, /* 版1→2：変換なし（旧データはそのまま読める）。番号だけ進め、旧版アプリでは読み取り専用で守る */
-  2: { keys: [], run: () => {} } /* 版2→3：変換なし（辞書は空から始まる）。番号だけ進め、旧版アプリでは読み取り専用で守る */
+  2: { keys: [], run: () => {} }, /* 版2→3：変換なし（辞書は空から始まる）。番号だけ進め、旧版アプリでは読み取り専用で守る */
+  3: { keys: [], run: () => {} } /* 版3→4：変換なし（移行そのものは起動ローダー）。番号だけ進める */
 };
 let schemaFuture = false; /* 未来版の記録を読んでいる（保存停止中） */
 let schemaWarnMsg = ''; /* 起動後に extras.js が表示する警告文（未来版／壊れた番号／変換失敗） */
@@ -584,6 +642,12 @@ function sanitizeRecipes(raw, stat) {
   });
   return out;
 }
+/* 食事・サプリの日付一覧（v532）：IndexedDBでは上限なし。localStorage方式の時だけ
+   容量を守るため直近730日に切り捨てる */
+function cappedDayKeys(days) {
+  const keys = Object.keys(days).filter(isRealDate).sort();
+  return storeMode() === 'idb' ? keys : keys.slice(-730);
+}
 function sanitizeMeals(raw, stat) {
   const out = { presets: [], recipes: [], days: {} };
   if (Array.isArray(raw)) return out; /* 未保存時の初期値（loadJson の fallback）と同じ形は対象外 */
@@ -595,7 +659,7 @@ function sanitizeMeals(raw, stat) {
   out.recipes = sanitizeRecipes(raw.recipes, stat);
   if (raw.days && typeof raw.days === 'object' && !Array.isArray(raw.days)) {
     if (stat) Object.keys(raw.days).forEach(d => { if (!isRealDate(d)) stat.skipped++; });
-    Object.keys(raw.days).filter(isRealDate).sort().slice(-730).forEach(d => {
+    cappedDayKeys(raw.days).forEach(d => {
       const arr = Array.isArray(raw.days[d]) ? raw.days[d] : [];
       const day = [];
       arr.slice(0, 30).forEach(m => {
@@ -682,7 +746,7 @@ function sanitizeSupps(raw, stat) {
   });
   if (raw.days && typeof raw.days === 'object' && !Array.isArray(raw.days)) {
     if (stat) Object.keys(raw.days).forEach(d => { if (!isRealDate(d)) stat.skipped++; });
-    Object.keys(raw.days).filter(isRealDate).sort().slice(-730).forEach(d => {
+    cappedDayKeys(raw.days).forEach(d => {
       const arr = Array.isArray(raw.days[d]) ? raw.days[d] : [];
       const day = [];
       arr.slice(0, 30).forEach(m => {

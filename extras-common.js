@@ -389,31 +389,34 @@ window.pickCheat = function (d) {
   focusModal(o, '.pk-opt');
 };
 
-/* ===== データ使用量（「設定」タブ：約◯KB／目安5MB）
-   このアプリのキー（simple_ ＝記録・有酸素・部位・メニュー・復元前の控え など ／ iron_ ＝最終バックアップ日・達成表示の既読など）だけを数える。
-   localStorage は文字を2バイト（UTF-16）で数えるため、（キー名＋中身）の文字数×2 を使う ===== */
+/* ===== データ使用量（「設定」タブ：約◯KB）
+   このアプリのキー（simple_ ＝記録・有酸素・部位・メニュー・復元前の控え など ／ iron_ ＝最終バックアップ日・達成表示の既読など）だけを、
+   保存の窓口の控えから数える（v532：IndexedDB移行で目安5MBの表記と容量警告を廃止）。
+   文字を2バイト（UTF-16）で数えるため、（キー名＋中身）の文字数×2 を使う ===== */
 const USAGE_PREFIXES = ['simple_', 'iron_'];
 function dataUsageBytes() {
   let chars = 0;
-  for (let i = 0; i < localStorage.length; i++) {
-    const k = localStorage.key(i);
-    if (!k || !USAGE_PREFIXES.some(p => k.indexOf(p) === 0)) continue;
-    const v = localStorage.getItem(k);
-    chars += k.length + (v == null ? 0 : v.length);
-  }
+  const entries = storeEntries();
+  Object.keys(entries).forEach(k => {
+    if (!USAGE_PREFIXES.some(p => k.indexOf(p) === 0)) return;
+    const v = entries[k];
+    chars += k.length + (v == null ? 0 : String(v).length);
+  });
   return chars * 2;
 }
-const USAGE_GUIDE_BYTES = 5 * 1024 * 1024; /* データ使用量の目安（5MB） */
-function usageWarn(bytes) { return bytes >= USAGE_GUIDE_BYTES * 0.8; } /* 目安の8割で警告 */
 function paintDataUsage() {
   const el = document.getElementById('dataUsageInfo');
   if (!el) return;
   try {
     const bytes = dataUsageBytes();
     const kb = bytes / 1024;
-    let h = 'データ使用量：約' + (kb < 100 ? kb.toFixed(1) : Math.round(kb).toLocaleString()) + 'KB／目安5MB';
-    if (usageWarn(bytes)) h += '<br><span style="color:#e5484d">⚠ 目安の8割を超えています。JSONバックアップを書き出して保存してください</span>';
-    el.innerHTML = h;
+    const base = 'データ使用量：約' + (kb < 100 ? kb.toFixed(1) : Math.round(kb).toLocaleString()) + 'KB';
+    el.textContent = base;
+    if (storeMode() === 'idb' && navigator.storage && navigator.storage.estimate) {
+      navigator.storage.estimate().then(est => {
+        if (est && est.quota) el.textContent = base + '／端末の容量見込み 約' + Math.round(est.quota / 1024 / 1024).toLocaleString() + 'MB';
+      }).catch(() => {});
+    }
   } catch (err) {
     el.textContent = 'データ使用量：取得できませんでした';
   }

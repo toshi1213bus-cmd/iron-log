@@ -284,23 +284,134 @@
   <button type="button" data-m="summary" aria-label="食事まとめ" onclick="mealTab('summary')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><path d="M7 20v-6M12 20V6M17 20v-9"/></svg></button>
 </nav>
 
-<script src="app-core.js"></script>
-<script src="foods-data.js"></script>
-<script src="extras-common.js"></script>
-<script src="extras-analysis.js"></script>
-<script src="extras-top.js"></script>
-<script src="extras-meal.js"></script>
-<script src="extras-training.js"></script>
-<script src="extras-home.js"></script>
-<script src="extras-body.js"></script>
-<script src="extras-tail.js"></script>
+<div id="bootWait" style="position:fixed;inset:0;z-index:9999;background:#0a0a0b;color:#c9a227;display:flex;align-items:center;justify-content:center;font-size:14px;letter-spacing:.14em">読み込み中…</div>
 <script>
-/* サービスワーカー登録：オフラインでも開けるようにする（sw.js） */
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', function () {
-    navigator.serviceWorker.register('./sw.js').catch(function () {});
+/* 起動ローダー（v532）：保存先をIndexedDBへ移す。全キーをメモリへ読み込んでから
+   アプリ本体を今まで通りの順で読み込む。初回はlocalStorageからコピーして照合し、
+   合わなければ移行を中止してlocalStorage方式のまま起動する（記録は無傷）。
+   移行後にIndexedDBが読めない時は、古い控えで開いて記録がずれる事故を防ぐため止める */
+(function () {
+  var SCRIPTS = ['app-core.js', 'foods-data.js', 'extras-common.js', 'extras-analysis.js',
+    'extras-top.js', 'extras-meal.js', 'extras-training.js', 'extras-home.js',
+    'extras-body.js', 'extras-tail.js'];
+  var MIGRATED_KEY = 'simple_idb_migrated';
+  function loadScripts() {
+    var i = 0;
+    (function next() {
+      if (i >= SCRIPTS.length) {
+        var w = document.getElementById('bootWait'); if (w) w.remove();
+        if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(function () {});
+        return;
+      }
+      var s = document.createElement('script');
+      s.src = SCRIPTS[i++];
+      s.onload = next;
+      s.onerror = next; /* 1ファイル失敗しても後続を止めない（従来のstepと同じ考え方） */
+      document.body.appendChild(s);
+    })();
+  }
+  function localEntries() {
+    var out = {};
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (!k || k === 'iron_test_guard' || k === MIGRATED_KEY) continue;
+        if (k.indexOf('simple_') === 0 || k.indexOf('iron_') === 0) out[k] = localStorage.getItem(k);
+      }
+    } catch (e) {}
+    return out;
+  }
+  function wasMigrated() {
+    try { return localStorage.getItem(MIGRATED_KEY) === '1'; } catch (e) { return false; }
+  }
+  function bootLocal() {
+    window.__gorillaStore = { mode: 'local', cache: null, migrated: false };
+    loadScripts();
+  }
+  function bootBlocked() {
+    var w = document.getElementById('bootWait');
+    if (!w) return;
+    w.style.flexDirection = 'column';
+    w.style.gap = '16px';
+    w.style.padding = '24px';
+    w.style.textAlign = 'center';
+    w.style.lineHeight = '1.6';
+    w.innerHTML = '<div>保存データを読み込めませんでした。<br>記録を守るため、古い控えでは開いていません。</div>' +
+      '<button type="button" onclick="location.reload()" style="color:#c9a227;background:none;border:1px solid #c9a227;border-radius:8px;padding:10px 24px;font-size:14px">もう一度開く</button>';
+  }
+  function idbOpen() {
+    return new Promise(function (resolve, reject) {
+      if (!window.indexedDB) { reject(new Error('no idb')); return; }
+      var req = indexedDB.open('gorilla-fitness', 1);
+      var timer = setTimeout(function () { reject(new Error('idb timeout')); }, 10000);
+      req.onupgradeneeded = function () { req.result.createObjectStore('kv'); };
+      req.onsuccess = function () { clearTimeout(timer); resolve(req.result); };
+      req.onerror = function () { clearTimeout(timer); reject(req.error || new Error('idb open failed')); };
+      req.onblocked = function () { clearTimeout(timer); reject(new Error('idb blocked')); };
+    });
+  }
+  function idbTx(db, mode, fn) {
+    return new Promise(function (resolve, reject) {
+      var tx = db.transaction('kv', mode);
+      var store = tx.objectStore('kv');
+      var out;
+      try { out = fn(store); } catch (e) { reject(e); return; }
+      tx.oncomplete = function () { resolve(out); };
+      tx.onerror = function () { reject(tx.error || new Error('idb tx failed')); };
+      tx.onabort = function () { reject(tx.error || new Error('idb tx aborted')); };
+    });
+  }
+  function idbReadAll(db) {
+    return new Promise(function (resolve, reject) {
+      var tx = db.transaction('kv', 'readonly');
+      var store = tx.objectStore('kv');
+      var keysReq = store.getAllKeys();
+      var valsReq = store.getAll();
+      tx.oncomplete = function () {
+        var out = {};
+        keysReq.result.forEach(function (k, i) {
+          if (typeof k === 'string' && (k.indexOf('simple_') === 0 || k.indexOf('iron_') === 0) && k !== 'iron_test_guard') {
+            out[k] = valsReq.result[i];
+          }
+        });
+        resolve(out);
+      };
+      tx.onerror = function () { reject(tx.error || new Error('idb read failed')); };
+    });
+  }
+  function bootIdb(db, entries, migrated) {
+    var cache = new Map(Object.entries(entries));
+    window.__gorillaStore = {
+      mode: 'idb', cache: cache, migrated: !!migrated,
+      put: function (k, v) { return idbTx(db, 'readwrite', function (s) { s.put(v, k); }); },
+      del: function (k) { return idbTx(db, 'readwrite', function (s) { s.delete(k); }); }
+    };
+    loadScripts();
+  }
+  idbOpen().then(function (db) {
+    return idbReadAll(db).then(function (entries) {
+      if (Object.keys(entries).length > 0) { bootIdb(db, entries, false); return; }
+      if (wasMigrated()) { bootBlocked(); return; } /* 移行済みなのに空＝消えた疑い。古い控えを蘇らせない */
+      var local = localEntries();
+      if (Object.keys(local).length === 0) { bootIdb(db, {}, false); return; } /* 新規：最初からIndexedDB */
+      /* 初回移行：全キーをコピーして読み戻し、キー数と値の長さを照合する */
+      return idbTx(db, 'readwrite', function (s) {
+        Object.keys(local).forEach(function (k) { s.put(local[k], k); });
+      }).then(function () { return idbReadAll(db); }).then(function (back) {
+        var ok = Object.keys(back).length === Object.keys(local).length &&
+          Object.keys(local).every(function (k) { return typeof back[k] === 'string' && back[k].length === String(local[k]).length; });
+        if (!ok) {
+          return idbTx(db, 'readwrite', function (s) { s.clear(); }).then(bootLocal, bootLocal);
+        }
+        try { localStorage.setItem(MIGRATED_KEY, '1'); localStorage.setItem('simple_schema_version', '4'); } catch (e) {}
+        bootIdb(db, back, true);
+      });
+    });
+  }).catch(function () {
+    if (wasMigrated()) bootBlocked();
+    else bootLocal();
   });
-}
+})();
 </script>
 </body>
 </html>

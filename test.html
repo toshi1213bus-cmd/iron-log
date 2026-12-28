@@ -44,14 +44,32 @@ function iso(off) {
   const p = n => String(n).padStart(2, '0');
   return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
 }
+/* 安全装置：診断中は実データを触るため、開始前に「退避コピー」を置く（v532：IndexedDB移行に合わせ、
+   控えはアプリの保存窓口から取り、退避コピー自体はIndexedDBの別キーに置く。localStorage方式の時は従来通り）。
+   正常に終われば自動で消える。途中で止まった（アプリが落ちた等）場合は、次に開いたとき復旧を案内する */
+const GUARD_KEY = 'iron_test_guard';
+const GUARD_IDB_KEY = '__diag_guard';
+let diagT = null; /* アプリのテスト窓口（読み込み後に設定） */
 function dumpStorage() {
+  if (diagT && diagT.storeEntries) {
+    const o = diagT.storeEntries();
+    delete o[GUARD_KEY];
+    return o;
+  }
   const o = {};
-  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); o[k] = localStorage.getItem(k); }
+  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k !== GUARD_KEY) o[k] = localStorage.getItem(k); }
   return o;
 }
-function restoreStorage(o) {
+async function restoreStorage(o) {
   /* 安全な順序：先に実データを上書き保存し、次に余分なキーを消す。
      全消去してから書くと、途中で止まったときに何も残らなくなる */
+  if (diagT && diagT.store) {
+    Object.keys(o).forEach(k => { if (k !== GUARD_KEY) diagT.store.set(k, o[k]); });
+    const extra = Object.keys(dumpStorage()).filter(k => k !== GUARD_KEY && !(k in o));
+    extra.forEach(k => diagT.store.remove(k));
+    if (diagT.storeFlush) await diagT.storeFlush();
+    return;
+  }
   Object.keys(o).forEach(k => { if (k !== GUARD_KEY) localStorage.setItem(k, o[k]); });
   const extra = [];
   for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k !== GUARD_KEY && !(k in o)) extra.push(k); }
@@ -59,36 +77,69 @@ function restoreStorage(o) {
 }
 function storageMatches(o) {
   /* 書き戻し検証：実データの全キーが一致し、余分なキーが無いこと（退避コピー自体は除く） */
-  for (const k of Object.keys(o)) { if (k !== GUARD_KEY && localStorage.getItem(k) !== o[k]) return false; }
-  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k !== GUARD_KEY && !(k in o)) return false; }
+  const cur = dumpStorage();
+  for (const k of Object.keys(o)) { if (k !== GUARD_KEY && cur[k] !== o[k]) return false; }
+  for (const k of Object.keys(cur)) { if (k !== GUARD_KEY && !(k in o)) return false; }
   return true;
 }
-/* 安全装置：診断中は実データを触るため、開始前に「退避コピー」を別のキーに置く。
-   正常に終われば自動で消える。途中で止まった（アプリが落ちた等）場合は、次に開いたとき復旧を案内する */
-const GUARD_KEY = 'iron_test_guard';
+function guardIdb(op, value) {
+  return new Promise((resolve, reject) => {
+    if (!window.indexedDB) { reject(new Error('no idb')); return; }
+    const req = indexedDB.open('gorilla-fitness', 1);
+    req.onupgradeneeded = () => { req.result.createObjectStore('kv'); };
+    req.onerror = () => reject(req.error || new Error('idb open failed'));
+    req.onsuccess = () => {
+      const db = req.result;
+      const tx = db.transaction('kv', op === 'get' ? 'readonly' : 'readwrite');
+      const store = tx.objectStore('kv');
+      let out = null;
+      if (op === 'get') { const r = store.get(GUARD_IDB_KEY); r.onsuccess = () => { out = r.result || null; }; }
+      else if (op === 'put') store.put(value, GUARD_IDB_KEY);
+      else if (op === 'del') store.delete(GUARD_IDB_KEY);
+      tx.oncomplete = () => { db.close(); resolve(out); };
+      tx.onerror = () => { db.close(); reject(tx.error || new Error('idb tx failed')); };
+    };
+  });
+}
+async function guardRead() {
+  try { const v = await guardIdb('get'); if (v) return v; } catch (e) {}
+  try { return localStorage.getItem(GUARD_KEY); } catch (e) { return null; }
+}
+async function guardWrite(json, useIdb) {
+  if (useIdb) {
+    await guardIdb('put', json);
+    try { localStorage.setItem(GUARD_KEY, '1'); } catch (e) {} /* アプリ側の同期チェック（スナップショット停止・警告）用の目印 */
+    return;
+  }
+  localStorage.setItem(GUARD_KEY, json);
+}
+async function guardDelete() {
+  try { await guardIdb('del'); } catch (e) {}
+  try { localStorage.removeItem(GUARD_KEY); } catch (e) {}
+}
 /* 主要ファイルの期待値（サイズと SHA-256 の先頭12桁）。
    ★ 納品のたびに必ず更新すること：触ったファイルの期待値を新しい中身に合わせ、
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v531';
+const APP_VER = 'v532';
 const EXPECTED_FILES = [
-  { name: 'index.html', size: 23656, hash: '7862dddd4b3c' },
-  { name: 'app-core.js', size: 117979, hash: 'ed9425f55be5' },
+  { name: 'index.html', size: 29325, hash: 'eca62051ce2a' },
+  { name: 'app-core.js', size: 121080, hash: '9737c6ab532c' },
   { name: 'foods-data.js', size: 128753, hash: '93ab5fa1fa01' },
-  { name: 'extras-common.js', size: 59525, hash: '3ea23faf5cc1' },
+  { name: 'extras-common.js', size: 59532, hash: '12bf72ee6cc5' },
   { name: 'extras-analysis.js', size: 288259, hash: '6cfa823a26cf' },
   { name: 'extras-top.js', size: 82440, hash: 'dfe0c5901abc' },
   { name: 'extras-meal.js', size: 157580, hash: '14fd5ad10d3c' },
   { name: 'extras-training.js', size: 70472, hash: '7ecf818d99e6' },
   { name: 'extras-home.js', size: 77909, hash: '6f0299961cc0' },
-  { name: 'extras-body.js', size: 86978, hash: '9bf95d6a2ad6' },
-  { name: 'extras-tail.js', size: 59399, hash: '616b7c17b473' },
+  { name: 'extras-body.js', size: 86680, hash: 'c60f5da52c6d' },
+  { name: 'extras-tail.js', size: 59946, hash: '537302c49f18' },
   { name: 'theme.css', size: 245355, hash: 'bea956ddcbd5' },
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
-  { name: 'sw.js', size: 9835, hash: '98f842a26c7a' }
+  { name: 'sw.js', size: 9835, hash: '8574c31d3b13' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -137,30 +188,39 @@ function showRecovery(raw) {
     '「元に戻す」を押すと、診断前の状態へ戻します（診断中に変わった記録は戻る前の状態になります）。<br>' +
     '記録が正常に見えている場合は「破棄」で退避コピーだけ消せます。</div>' +
     '<button type="button" id="gRestore">元に戻す</button> <button type="button" id="gDiscard">破棄</button>';
-  document.getElementById('gRestore').onclick = function () {
+  document.getElementById('gRestore').onclick = async function () {
     try {
       const saved = JSON.parse(raw).data;
-      restoreStorage(saved);
+      /* アプリを読み込んで保存の窓口から書き戻す（IndexedDB／localStorageのどちらでも同じ手順） */
+      const frame = document.getElementById('app');
+      frame.src = 'index.html';
+      let W = null;
+      for (let i = 0; i < 100; i++) {
+        try { if (frame.contentWindow && frame.contentWindow.PPLTest) { W = frame.contentWindow; break; } } catch (e) {}
+        await new Promise(r => setTimeout(r, 100));
+      }
+      if (!W) throw new Error('アプリを読み込めませんでした');
+      diagT = W.PPLTest;
+      await restoreStorage(saved);
       if (!storageMatches(saved)) throw new Error('書き戻しの検証に失敗しました。退避コピーは残してあります');
-      localStorage.removeItem(GUARD_KEY);
+      await guardDelete();
       location.reload();
     } catch (e) { alert('元に戻せませんでした：' + e.message); }
   };
-  document.getElementById('gDiscard').onclick = function () {
-    localStorage.removeItem(GUARD_KEY);
+  document.getElementById('gDiscard').onclick = async function () {
+    await guardDelete();
     location.reload();
   };
 }
 async function main() {
   const frame = document.getElementById('app');
   /* 前回の診断が途中で止まっていないか確認（アプリを読み込む前に行う） */
-  let leftover = null;
-  try { leftover = localStorage.getItem(GUARD_KEY); } catch (e) {}
+  const leftover = await guardRead();
   if (leftover) { showRecovery(leftover); return; }
   try { sessionStorage.setItem('iron_diag_running', '1'); } catch (e) {} /* 診断実行中の目印（このタブだけ。途中で止まれば消える） */
   frame.src = 'index.html';
   let W = null;
-  for (let i = 0; i < 50; i++) {
+  for (let i = 0; i < 100; i++) {
     try { if (frame.contentWindow && frame.contentWindow.PPLTest) { W = frame.contentWindow; break; } } catch (e) {}
     await new Promise(r => setTimeout(r, 100));
   }
@@ -169,6 +229,7 @@ async function main() {
     return;
   }
   const T = W.PPLTest;
+  diagT = T;
 
   document.getElementById('ver').textContent = '対象: アプリ ' + APP_VER + '／' + T.version;
   const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -275,12 +336,12 @@ async function main() {
     T.ensureDailySnapshot();
     return T.loadSnaps().length === 1;
   });
-  test('保存形式の番号付け（キー無し→3、既存キーは不変）', () => {
+  test('保存形式の番号付け（キー無し→4、既存キーは不変）', () => {
     T.store.remove('simple_schema_version');
     T.store.remove('simple_schema_version_broken');
     const before = dumpStorage();
     T.migrateStorage();
-    if (T.store.get('simple_schema_version') !== '3') return false;
+    if (T.store.get('simple_schema_version') !== '4') return false;
     if (T.schemaState().future) return false;
     const after = dumpStorage();
     return Object.keys(before).every(k => after[k] === before[k]) &&
@@ -303,7 +364,7 @@ async function main() {
     T.ensureDailySnapshot();
     const stopped = T.schemaState().future === true && ok === false && !called && alerted === 1 &&
       JSON.stringify(dumpStorage()) === before;
-    T.store.set('simple_schema_version', '3');
+    T.store.set('simple_schema_version', '4');
     T.migrateStorage(); /* 後続の診断のために通常状態へ戻す */
     return stopped && T.schemaState().future === false;
   });
@@ -311,13 +372,13 @@ async function main() {
     T.store.remove('simple_schema_version_broken');
     T.store.set('simple_schema_version', 'abc{');
     T.migrateStorage();
-    const ok = T.store.get('simple_schema_version') === '3' &&
+    const ok = T.store.get('simple_schema_version') === '4' &&
       T.store.get('simple_schema_version_broken') === 'abc{' &&
       T.schemaState().warn !== '' && T.schemaState().future === false;
     T.migrateStorage();
     return ok && T.schemaState().warn === '';
   });
-  test('旧バックアップ復元後に保存形式の番号が3になる', async () => {
+  test('旧バックアップ復元後に保存形式の番号が4になる', async () => {
     T.store.remove('simple_schema_version');
     const origAsk = W.askConfirm;
     W.askConfirm = () => Promise.resolve(true);
@@ -325,7 +386,7 @@ async function main() {
     try {
       el.value = JSON.stringify([{ id: 'q9', name: 'スクワット', dateStr: iso(0), setList: [{ weight: 60, reps: 5 }] }]); /* 版番号なしの旧形式（配列のみ） */
       await W.importFromJsonText();
-      const ok = T.store.get('simple_schema_version') === '3' &&
+      const ok = T.store.get('simple_schema_version') === '4' &&
         T.data().workouts.length === 1 && T.data().workouts[0].name === 'スクワット';
       T.swap(fx);
       return ok;
@@ -3668,7 +3729,7 @@ async function main() {
     return okBack;
   });
 
-  test('容量警告の判定', () => T.usageWarn(5 * 1024 * 1024 * 0.8) === true && T.usageWarn(1024) === false && T.KCAL_PER_MIN === 3.5);
+  test('データ使用量の集計', () => typeof T.dataUsageBytes() === 'number' && T.dataUsageBytes() > 0 && T.KCAL_PER_MIN === 3.5);
 
   /* 食品辞書（foods-data.js）の形式チェック。kcalとPFCの整合は見ない
      （食物繊維・アルコールの都合で合わないのが正しい食品があるため） */
@@ -4553,10 +4614,31 @@ async function main() {
       items[1].p === 35 && items[1].f === null && items[1].c === null && items[1].g === 0 && items[1].label === '' &&
       items[2].p === 2.5 && items[2].g === 150 && items[3].p === 0;
   });
-  test('保存形式の版2→3（変換なしで番号だけ進む）', () => {
+  test('IndexedDB移行と730日上限の解消（v532）', async () => {
+    if (!T.storeMode || !T.storeEntries || !T.storeFlush) return false;
+    const mode = T.storeMode();
+    if (mode !== 'idb' && mode !== 'local') return false;
+    /* 800日分の食事・サプリ：IndexedDBでは全部残り、localStorage方式では直近730日 */
+    const mealDays = {}, suppDays = {};
+    for (let i = 0; i < 800; i++) {
+      mealDays[iso(-i)] = [{ items: [{ name: '米', g: 100, kcal: 156, p: 2.5, f: 0.3, c: 37.1 }] }];
+      suppDays[iso(-i)] = [{ items: [{ name: 'ビタミン', g: 1 }] }];
+    }
+    const mOut = T.sanitizeMeals({ presets: [], recipes: [], days: mealDays });
+    const sOut = T.sanitizeSupps({ presets: [], days: suppDays });
+    const expectDays = mode === 'idb' ? 800 : 730;
+    if (Object.keys(mOut.days).length !== expectDays) return false;
+    if (Object.keys(sOut.days).length !== expectDays) return false;
+    /* 書き込みキューの反映：仮想保存の外で書いてflushできる（実データは退避コピーで戻る） */
+    const before = T.store.get('simple_schema_version');
+    T.store.set('simple_schema_version', before);
+    const flushed = await T.storeFlush();
+    return flushed === true && T.store.get('simple_schema_version') === before;
+  });
+  test('保存形式の版2→4（変換なしで番号だけ進む）', () => {
     T.store.set('simple_schema_version', '2');
     T.migrateStorage();
-    return T.store.get('simple_schema_version') === '3' && T.schemaState().version === 3 && !T.schemaState().future;
+    return T.store.get('simple_schema_version') === '4' && T.schemaState().version === 4 && !T.schemaState().future;
   });
   test('バックアップ版3と未入力品目の往復（未来版は拒否）', async () => {
     const meals = { presets: [], recipes: [], days: { [iso(-1)]: [{ items: [{ name: '外食', kcal: 800, p: null, f: null, c: null, g: 0, label: '' }] }] } };
@@ -6471,16 +6553,19 @@ async function main() {
   const fileRows = await checkFiles(); /* 読み取りだけなので、実データの退避より先に行う */
   const badFiles = fileRows.filter(r => r.ok === false);
   const backup = dumpStorage();
-  /* 容量の事前確認：退避コピーを置くと使用量が約2倍になる。目安5MBに近ければ実データを触らず中止 */
   const guardJson = JSON.stringify({ ts: new Date().toISOString(), data: backup });
-  const curChars = Object.keys(backup).reduce((n, k) => n + k.length + (backup[k] || '').length, 0);
-  if ((curChars + guardJson.length) * 2 > 4800000) {
-    document.getElementById('summary').textContent = '保存容量に余裕がないため、安全のため診断を中止しました（実データは変更していません）。';
-    return;
+  const useIdbGuard = T.storeMode && T.storeMode() === 'idb';
+  if (!useIdbGuard) {
+    /* 容量の事前確認（localStorage方式のみ）：退避コピーを置くと使用量が約2倍になる。目安5MBに近ければ実データを触らず中止 */
+    const curChars = Object.keys(backup).reduce((n, k) => n + k.length + (backup[k] || '').length, 0);
+    if ((curChars + guardJson.length) * 2 > 4800000) {
+      document.getElementById('summary').textContent = '保存容量に余裕がないため、安全のため診断を中止しました（実データは変更していません）。';
+      return;
+    }
   }
   /* 安全装置：実データの退避コピーを保存。書けなかった場合は、実データを触らずに診断を中止する */
   try {
-    localStorage.setItem(GUARD_KEY, guardJson);
+    await guardWrite(guardJson, useIdbGuard);
   } catch (e) {
     document.getElementById('summary').textContent = '保存容量に余裕がないため、安全のため診断を中止しました（実データは変更していません）。';
     return;
@@ -6499,8 +6584,8 @@ async function main() {
     T.restore(keep);
     T.endVirtual();
     try {
-      restoreStorage(backup);
-      if (storageMatches(backup)) localStorage.removeItem(GUARD_KEY); /* 検証できた場合だけ退避コピーを消す */
+      await restoreStorage(backup);
+      if (storageMatches(backup)) await guardDelete(); /* 検証できた場合だけ退避コピーを消す */
       else restoreFailed = true;
     } catch (e) { restoreFailed = true; }
     try { sessionStorage.removeItem('iron_diag_running'); } catch (e) {}
