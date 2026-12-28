@@ -10,6 +10,19 @@
 <link rel="preload" as="font" type="font/woff2" crossorigin href="barlow-condensed-500-latin.woff2">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="barlow-condensed-600-latin.woff2">
 <link rel="stylesheet" href="theme.css">
+<!-- 起動の先取り（v534）：本体JS10ファイルを並行で取りに行く。実行は起動ローダーが
+     IndexedDBを読み終えてから順番通りに行う。ここの一覧とローダーのSCRIPTSは
+     必ず同じ並びにすること（自己診断で照合する） -->
+<link rel="preload" as="script" href="app-core.js">
+<link rel="preload" as="script" href="foods-data.js">
+<link rel="preload" as="script" href="extras-common.js">
+<link rel="preload" as="script" href="extras-analysis.js">
+<link rel="preload" as="script" href="extras-top.js">
+<link rel="preload" as="script" href="extras-meal.js">
+<link rel="preload" as="script" href="extras-training.js">
+<link rel="preload" as="script" href="extras-home.js">
+<link rel="preload" as="script" href="extras-body.js">
+<link rel="preload" as="script" href="extras-tail.js">
 <meta name="theme-color" content="#0a0a0b">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -289,26 +302,30 @@
 /* 起動ローダー（v532）：保存先をIndexedDBへ移す。全キーをメモリへ読み込んでから
    アプリ本体を今まで通りの順で読み込む。初回はlocalStorageからコピーして照合し、
    合わなければ移行を中止してlocalStorage方式のまま起動する（記録は無傷）。
-   移行後にIndexedDBが読めない時は、古い控えで開いて記録がずれる事故を防ぐため止める */
+   移行後にIndexedDBが読めない時は、古い控えで開いて記録がずれる事故を防ぐため止める。
+   v534：本体JSはheadで並行先取りし、ここでは全件を一度に差し込んで順番通りに
+   実行する（async=false）。1件ずつ待つ直列読み込みだと、ネット確認の待ち時間が
+   10ファイル分積み上がって起動が約3秒かかったため */
 (function () {
   var SCRIPTS = ['app-core.js', 'foods-data.js', 'extras-common.js', 'extras-analysis.js',
     'extras-top.js', 'extras-meal.js', 'extras-training.js', 'extras-home.js',
     'extras-body.js', 'extras-tail.js'];
   var MIGRATED_KEY = 'simple_idb_migrated';
   function loadScripts() {
-    var i = 0;
-    (function next() {
-      if (i >= SCRIPTS.length) {
-        var w = document.getElementById('bootWait'); if (w) w.remove();
-        if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(function () {});
-        return;
-      }
+    var done = 0;
+    function finish() {
+      if (++done < SCRIPTS.length) return;
+      var w = document.getElementById('bootWait'); if (w) w.remove();
+      if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(function () {});
+    }
+    SCRIPTS.forEach(function (src) {
       var s = document.createElement('script');
-      s.src = SCRIPTS[i++];
-      s.onload = next;
-      s.onerror = next; /* 1ファイル失敗しても後続を止めない（従来のstepと同じ考え方） */
+      s.async = false; /* 取得は並行、実行は差し込んだ順番通り */
+      s.src = src;
+      s.onload = finish;
+      s.onerror = finish; /* 1ファイル失敗しても後続を止めない（従来のstepと同じ考え方） */
       document.body.appendChild(s);
-    })();
+    });
   }
   function localEntries() {
     var out = {};

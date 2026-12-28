@@ -122,9 +122,9 @@ async function guardDelete() {
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v533';
+const APP_VER = 'v534';
 const EXPECTED_FILES = [
-  { name: 'index.html', size: 29325, hash: 'eca62051ce2a' },
+  { name: 'index.html', size: 30585, hash: '2ea5421b2754' },
   { name: 'app-core.js', size: 121080, hash: '9737c6ab532c' },
   { name: 'foods-data.js', size: 128753, hash: '93ab5fa1fa01' },
   { name: 'extras-common.js', size: 59821, hash: '59a4fcaf80d5' },
@@ -139,7 +139,7 @@ const EXPECTED_FILES = [
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
-  { name: 'sw.js', size: 9835, hash: '74b3f40fab5c' }
+  { name: 'sw.js', size: 9835, hash: '1d959ffdacd9' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -4644,6 +4644,19 @@ async function main() {
     T.store.set('simple_schema_version', before);
     const flushed = await T.storeFlush();
     return flushed === true && T.store.get('simple_schema_version') === before;
+  });
+  test('起動の並行先取り（v534：先取り一覧と実行一覧の一致・順番実行）', async () => {
+    /* index.html の head 先取り（preload）と起動ローダーの SCRIPTS が同じ並びで、
+       実行が async=false（取得は並行・実行は順番通り）になっていること。
+       どちらか片方だけ直すと先取りが無駄になるか、実行順が崩れる */
+    const res = await fetch('index.html', { cache: 'no-store' });
+    if (!res.ok) return false;
+    const html = await res.text();
+    const preloads = Array.from(html.matchAll(/<link rel="preload" as="script" href="([^"]+)">/g)).map(m => m[1]);
+    const scriptsBlock = html.match(/var SCRIPTS = \[([^\]]+)\]/);
+    if (!scriptsBlock) return false;
+    const scripts = Array.from(scriptsBlock[1].matchAll(/'([^']+)'/g)).map(m => m[1]);
+    return scripts.length === 10 && eq(preloads, scripts) && html.includes('s.async = false');
   });
   test('保存形式の版2→4（変換なしで番号だけ進む）', () => {
     T.store.set('simple_schema_version', '2');
