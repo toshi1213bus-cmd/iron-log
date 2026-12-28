@@ -1037,8 +1037,7 @@ function achPageHtml() {
   const cats = achievements();
   let total = 0, gotN = 0;
   cats.forEach(c => c.items.forEach(x => { total++; if (x.got) gotN++; }));
-  let h = '<div class="dt-head"><div class="dt-ttl"><span class="pg-h">PROFILE</span><span class="pg-sub">（実績 ' + gotN + '/' + total + '）</span>' + helpBtn('profile') + '</div>' +
-    '<button type="button" class="dt-x" data-ach="close" aria-label="閉じる">✕</button></div><div class="dt-body">' + profileCardHtml();
+  let h = '<div class="dt-head"><div class="dt-ttl"><span class="pg-h">PROFILE</span><span class="pg-sub">（実績 ' + gotN + '/' + total + '）</span>' + helpBtn('profile') + '</div></div><div class="dt-body">' + profileCardHtml();
   const newNames = achNewSnapshot || new Set();
   cats.forEach(c => {
     h += '<div class="dt-sec">' + c.label + '</div><div class="ach-grid">' + c.items.map(x =>
@@ -1927,8 +1926,7 @@ window.consultPreviewDialog = consultPreviewDialog; /* 診断用 */
 function aiPageHtml() {
   const r = recompCalcLatest();
   const range = fmtD(shiftDate(r.end, -27)) + '〜' + fmtD(r.end);
-  return '<div class="dt-head"><div class="dt-ttl"><span class="pg-h">AI</span><span class="pg-sub">（直近4週 ' + range + '）</span>' + helpBtn('ai') + '</div>' +
-    '<button type="button" class="dt-x" data-ai="close" aria-label="閉じる">✕</button></div>' +
+  return '<div class="dt-head"><div class="dt-ttl"><span class="pg-h">AI</span><span class="pg-sub">（直近4週 ' + range + '）</span>' + helpBtn('ai') + '</div></div>' +
     '<div class="dt-body">' + viewNoteHtml() +
     aiReport(r).map(s => '<div class="dt-sec">' + s.t + '</div><div class="ai-card">' + s.lines.map(t => t === '' ? '<div style="height:14px"></div>' : '<div class="ai-line"><span class="ai-dot">◆</span><span>' + t + '</span></div>').join('') + '</div>').join('') +
     ((workouts.length || cardios.length || hiitDays.length)
@@ -1960,9 +1958,7 @@ function leaveAiPage() {
 function onAiClick(e) {
   if (e.target.closest('.pg-help')) return; /* ヘルプは見出し行の中にあるが、ページは閉じない */
   const b = e.target.closest('[data-ai]');
-  if (b && b.dataset.ai === 'close') { leaveAiPage(); return; }
-  if (b && b.dataset.ai === 'consult') { pickConsultText(); return; }
-  if (e.target === aiEl || e.target.classList.contains('dt-body') || e.target.closest('.dt-ttl')) leaveAiPage();
+  if (b && b.dataset.ai === 'consult') { pickConsultText(); return; } /* v539：戻るのは下バー真ん中か戻る操作だけ */
 }
 let achEl = null; /* 実績ページ（全画面） */
 function openAchievements() {
@@ -1996,7 +1992,5 @@ function leaveAch() {
 function onAchClick(e) {
   if (e.target.closest('.pg-help')) return; /* ヘルプは見出し行の中にあるが、ページは閉じない */
   if (e.target.closest('[data-ach="body"]')) { openBodyPage(); return; }
-  if (e.target.closest('[data-ach="gcard"]')) { pickShareCard(); return; }
-  if (e.target.closest('[data-ach="close"]')) { leaveAch(); return; }
-  if (e.target === achEl || e.target.classList.contains('dt-body') || e.target.closest('.dt-ttl')) leaveAch();
+  if (e.target.closest('[data-ach="gcard"]')) { pickShareCard(); return; } /* v539：戻るのは下バー真ん中か戻る操作だけ */
 }

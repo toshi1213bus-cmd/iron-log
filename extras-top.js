@@ -401,7 +401,7 @@ window.navHome = function () { try { navigator.vibrate && navigator.vibrate(10);
 /* トップの下バー：カレンダーへ直接戻る（開いているページを全部閉じる） */
 window.goCalendar = function () {
   calResetWeek();
-  removeBodyPage(); removeMealPage(); removeAch(); removeSetPage(); removeHubPage(); removeAiPage();
+  removeBodyPage(); removeMealPage(); removeAch(); removeSetPage(); removeHubPage(); removeAiPage(); removeRecPage(); removeGraphPage();
   topOpenPage = '';
   try { history.replaceState({}, ''); } catch (e) {}
   document.body.classList.remove('gate-switch');
@@ -418,8 +418,8 @@ window.gateGo = function (btn, fn) {
   }
   (() => {
     document.body.classList.add('gate-switch'); /* バーからの切替では出現アニメを止める。外すのはトップに戻ったときだけ（途中で外すとアニメが再始動して透ける） */
-    const bMeal = mealEl, bAch = achEl, bSet = setEl, bHub = hubEl, bAi = aiEl;
-    const before = bMeal ? 'meal' : bAch ? 'ach' : bSet ? 'set' : bHub ? 'hub' : bAi ? 'ai' : '';
+    const bMeal = mealEl, bAch = achEl, bSet = setEl, bHub = hubEl, bAi = aiEl, bRec = recEl, bGraph = graphEl;
+    const before = bMeal ? 'meal' : bAch ? 'ach' : bSet ? 'set' : bHub ? 'hub' : bAi ? 'ai' : bRec ? 'rec' : bGraph ? 'graph' : '';
     try { fn(); } catch (e) { console.log(e); }
     const whichNow = () => {
       const tp = document.getElementById('topPage');
@@ -429,10 +429,12 @@ window.gateGo = function (btn, fn) {
       if (setEl && setEl !== bSet) return 'set';
       if (hubEl && hubEl !== bHub) return 'hub';
       if (aiEl && aiEl !== bAi) return 'ai';
+      if (recEl && recEl !== bRec) return 'rec';
+      if (graphEl && graphEl !== bGraph) return 'graph';
       return before;
     };
     const dropBefore = () => {
-      if (before === 'meal') removeMealPage(); else if (before === 'ach') removeAch(); else if (before === 'hub') removeHubPage(); else if (before === 'ai') removeAiPage(); else removeSetPage();
+      if (before === 'meal') removeMealPage(); else if (before === 'ach') removeAch(); else if (before === 'hub') removeHubPage(); else if (before === 'ai') removeAiPage(); else if (before === 'rec') removeRecPage(); else if (before === 'graph') removeGraphPage(); else removeSetPage();
       if (bodyEl) removeBodyPage();
     };
     const now = whichNow();
@@ -804,8 +806,7 @@ function recPageHtml() {
   recEnsureFace(recSel);
   const rows = calc.map(r => recRowHtml(r, todayT)).join('');
   return '<div class="dt-head"><div class="dt-ttl gd-head"><span class="gd-ttl">回復量</span>' +
-    '<span class="gd-sub">' + viewDef().name + '</span></div>' +
-    '<button type="button" class="dt-x" data-rec="close" aria-label="閉じる">✕</button></div>' +
+    '<span class="gd-sub">' + viewDef().name + '</span></div></div>' +
     '<div class="dt-body rec-body">' +
     '<div class="rec-concl">' + recConclusionHtml(calc) + '</div>' +
     '<div class="rec-stage" id="recStage" aria-hidden="true">' +
@@ -880,7 +881,6 @@ function openRecPage() {
     recEl.setAttribute('aria-modal', 'true');
     recEl.setAttribute('aria-label', '回復量の詳細');
     recEl.addEventListener('click', e => {
-      if (e.target.closest('[data-rec="close"]') || e.target === recEl) { leaveRecPage(); return; }
       const vb = e.target.closest('[data-rec-view]');
       if (vb) { recView = vb.dataset.recView; recPaint(); return; }
       const row = e.target.closest('[data-rec-row]');

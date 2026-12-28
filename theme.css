@@ -1233,7 +1233,7 @@ body.at-top { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
 body.at-top #bottomNav { display: none; }
 #topPage { position: relative; }
 #topNav.hidden { display: none; }
-body:has(#mealPage:not([hidden])) #topNav, body:has(#setPage:not([hidden])) #topNav, body:has(#achPage) #topNav, body:has(#aiPage) #topNav { z-index: 122; }
+body:has(#mealPage:not([hidden])) #topNav, body:has(#setPage:not([hidden])) #topNav, body:has(#achPage) #topNav, body:has(#aiPage) #topNav, body:has(#recPage) #topNav, body:has(#graphPage) #topNav { z-index: 122; } /* v539：回復・推移にも下バー */
 /* ===== 食事・サプリまわり 地雷マップ（触る前に読む） =====
    1. 同じ詳細度なら「後ろのルール」が勝つ。このブロックより後ろ（1187行 .ml-acts 等）に
       共通ルールがあるので、ここに足したルールが負けることがある。勝たせたい時は
@@ -1245,7 +1245,7 @@ body:has(#mealPage:not([hidden])) #topNav, body:has(#setPage:not([hidden])) #top
    5. CSS変数は :root で定義済みのものだけ使う（背景画像の変数も :root、v468）。新規に作らない。
    6. #mealSuppTab .stock-acts 系（残量チェッカー）は .ml-acts より詳細度で勝たせるために
       ID付きで書いてある。IDを外さない。 */
-#mealPage .dt-body, #setPage .dt-body, #achPage .dt-body, #bodyPage .dt-body { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+#mealPage .dt-body, #setPage .dt-body, #achPage .dt-body, #bodyPage .dt-body, #recPage .dt-body, #graphPage .dt-body { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
 #mealBody.ml-nameedit-open, #mealSuppTab.ml-nameedit-open { padding-bottom: calc(460px + env(safe-area-inset-bottom, 0px)); } /* 名前編集中（v455）：キーボード＋トーストの分だけ下余白を広げ、名前欄をトーストより上へ必ず送れるようにする */
 #calendarCard { border-bottom: none; }
 /* ===== トップの押せる3枠（現在の分割／今日の部位／今日の栄養摂取、v418で金の細線・角10pxに）。
