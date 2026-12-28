@@ -122,7 +122,7 @@ async function guardDelete() {
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v537';
+const APP_VER = 'v538';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 30585, hash: '2ea5421b2754' },
   { name: 'app-core.js', size: 122341, hash: '1ba45d44a875' },
@@ -135,11 +135,11 @@ const EXPECTED_FILES = [
   { name: 'extras-home.js', size: 81041, hash: '0b670467371c' },
   { name: 'extras-body.js', size: 86680, hash: 'c60f5da52c6d' },
   { name: 'extras-tail.js', size: 60539, hash: '0bca0993219a' },
-  { name: 'theme.css', size: 247289, hash: '416edf1f75b1' },
+  { name: 'theme.css', size: 247346, hash: 'baf2ee5b27e5' },
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
-  { name: 'sw.js', size: 9835, hash: '8fba88bf458a' }
+  { name: 'sw.js', size: 9835, hash: 'b1122957049b' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -5251,7 +5251,7 @@ async function main() {
     const ok = all3(probe.querySelector('.modal-box')) && all3(probe.querySelector('.hiit-chip'))
       && all3(probe.querySelector('.smi-chip')) && all3(probe.querySelector('.mc-n')) && all3(probe.querySelector('.ml-namein'))
       && ['topViewSplit', 'topToday'].every(id => rad(doc.getElementById(id)).every(v => v === '10px')) && all3(doc.getElementById('exerciseName')) /* トップ枠は角10px（v418） */
-      && sheet[0] === '3px' && sheet[1] === '3px' && sheet[2] === '0px' && sheet[3] === '0px'
+      && sheet.every(v => v === '0px') /* v538：日シートは全画面で角なし */
       && rad(nav).every(v => v === '24px');
     probe.remove();
     return ok;
