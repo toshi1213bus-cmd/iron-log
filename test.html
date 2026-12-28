@@ -71,13 +71,13 @@ const GUARD_KEY = 'iron_test_guard';
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v530';
+const APP_VER = 'v531';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 23656, hash: '7862dddd4b3c' },
   { name: 'app-core.js', size: 117979, hash: 'ed9425f55be5' },
   { name: 'foods-data.js', size: 128753, hash: '93ab5fa1fa01' },
-  { name: 'extras-common.js', size: 59198, hash: 'e0e3a395524e' },
-  { name: 'extras-analysis.js', size: 285954, hash: 'ca382ad4d91c' },
+  { name: 'extras-common.js', size: 59525, hash: '3ea23faf5cc1' },
+  { name: 'extras-analysis.js', size: 288259, hash: '6cfa823a26cf' },
   { name: 'extras-top.js', size: 82440, hash: 'dfe0c5901abc' },
   { name: 'extras-meal.js', size: 157580, hash: '14fd5ad10d3c' },
   { name: 'extras-training.js', size: 70472, hash: '7ecf818d99e6' },
@@ -88,7 +88,7 @@ const EXPECTED_FILES = [
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
-  { name: 'sw.js', size: 9835, hash: 'f9e6e7588ebb' }
+  { name: 'sw.js', size: 9835, hash: '98f842a26c7a' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -3134,6 +3134,55 @@ async function main() {
     const okNoConcl = !(noSec.length && noSec[0].lines.join(' ').includes('今週の舵取り'));
     return okKeep && okWeak && okOver && okOverNo && okBad1 && okBad2 && okBad3 &&
       okUpStrong && okCap && okLowVol && okCheat && okNoConcl;
+  });
+  test('PFCの配分（不足・超過・段階の合計グラム・材料不足）（v531）', () => {
+    const offs = (a, b) => { const o = []; for (let i = a; i <= b; i++) o.push(i); return o; };
+    const mkSets = (off) => ({ id: 'bp' + off, name: 'ベンチプレス', dateStr: iso(off),
+      setList: Array.from({ length: 10 }, () => ({ weight: 250, reps: 1 })) });
+    const flatTr = () => [...[-27, -25, -21, -17], ...[-13, -11, -6, -2]].map(mkSets);
+    const mkMealsPfc = (front, back, backComplete) => {
+      const days = {};
+      offs(-28, -15).forEach(d => { days[iso(d)] = [{ items: [Object.assign({}, front)] }]; });
+      offs(-14, -1).forEach((d, i) => {
+        const it = (backComplete === undefined || i < backComplete) ? Object.assign({}, back) : { kcal: back.kcal };
+        days[iso(d)] = [{ items: [it] }];
+      });
+      return { days: days, presets: [], recipes: [] };
+    };
+    const runAlloc = (o) => {
+      const keep = T.swap({ workouts: flatTr(), cardios: [], dayPplMap: {}, goalsData: {},
+        weightData: [...[-28, -21, -15].map(d => ({ d: iso(d), kg: 64 })),
+          ...[-14, -8, -1].map(d => ({ d: iso(d), kg: o.wB || 64 }))],
+        bodyData: { heightCm: 170, age: 30, sex: 'm', goal: 'cut', life: 'mid', targetKg: 60, kcalManual: 2110 },
+        sleepData: [...offs(-28, -19), ...offs(-14, -3)].map(d => ({ d: iso(d), h: 7.2 })),
+        fatigueData: offs(-13, -4).map(d => ({ d: iso(d), f: 0 })),
+        mealStore: o.meals, cheatDays: {},
+        muscleData: { 'ベンチプレス': { chest: 1 } } });
+      const secs = T.aiReport();
+      T.restore(keep);
+      return secs;
+    };
+    const steerOf = secs => (secs[0].lines.find(l => l.includes('今週の舵取り')) || '');
+    const basisOf = secs => ((secs.find(s => s.t === '根拠　身体・食事') || { lines: [] }).lines.join(' '));
+    /* 不足2つ：P超過・F約30g（目標59g）・C約208g（目標267g）→ 半分までの合計グラム */
+    const under = runAlloc({ meals: mkMealsPfc({ kcal: 1690, p: 156, f: 30, c: 208 }, { kcal: 1690, p: 156, f: 30, c: 208 }) });
+    const okUnder = steerOf(under).includes('目標まで食べることです。負荷量は維持で大丈夫です。' +
+      '脂質は約29g、炭水化物は約59g足りていません。まずは1日の脂質を合計45gまで、炭水化物を合計238gまで増やしましょう。') &&
+      basisOf(under).includes('後半平均はP約156g・F約30g・C約208g、目標はP128g・F59g・C267g');
+    /* 不足1つ：Fは目標どおりなら炭水化物だけ */
+    const one = runAlloc({ meals: mkMealsPfc({ kcal: 1690, p: 156, f: 59, c: 208 }, { kcal: 1690, p: 156, f: 59, c: 208 }) });
+    const okOne = steerOf(one).includes('炭水化物は約59g足りていません。まずは1日の炭水化物を合計238gまで増やしましょう。') &&
+      !steerOf(one).includes('脂質は約');
+    /* 超過2つ：F約79g・C約307g → 半分までの合計グラムへ減らす */
+    const over = runAlloc({ wB: 64.8, meals: mkMealsPfc({ kcal: 2200, p: 128, f: 59, c: 267 }, { kcal: 2520, p: 128, f: 79, c: 307 }) });
+    const okOver = steerOf(over).includes('kcalを目標に戻すことです。負荷量は維持で大丈夫です。' +
+      '脂質は約20g、炭水化物は約42g超えています。まずは1日の脂質を合計69gまで、炭水化物を合計286gまで減らしましょう。');
+    /* 材料不足：PFC完全日が後半4日だけなら配分は出ない */
+    const thin = runAlloc({ meals: mkMealsPfc({ kcal: 1690, p: 156, f: 30, c: 208 }, { kcal: 1690, p: 156, f: 30, c: 208 }, 4) });
+    const okThin = steerOf(thin).includes('目標まで食べることです') && !steerOf(thin).includes('足りていません');
+    const help = JSON.stringify(T.HELP_PAGES.ai || {});
+    const okHelp = help.includes('半分まで寄せた1日の合計グラム') && help.includes('後半5日未満の時は出しません');
+    return okUnder && okOne && okOver && okThin && okHelp;
   });
   test('結論は今日を除いて判定し7日出しっぱなし（v518）', () => {
     const daily = (a, b, vol) => { const o = []; for (let d = a; d <= b; d++) o.push({ id: 'd' + d, name: 'ベンチプレス', dateStr: iso(d), setList: [{ weight: vol || 100, reps: 50 }] }); return o; };

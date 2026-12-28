@@ -1410,6 +1410,40 @@ function steeringLine(r, cands, hasBd) {
     return '今週の舵取りは、このまま維持です。';
   } catch (e) { return ''; }
 }
+/* PFCの配分（v531）：舵取りが「目標まで食べる」「kcalを目標に戻す」の時だけ、結論に
+   不足（超過）しているPFC全部と不足（超過）グラム、半分まで寄せた1日の合計グラムを出す。集計は根拠のPFC達成率と同じ（完全日だけ・チートデイ除外・
+   後半5日以上）。根拠は事実（平均グラムと目標グラム）、結論は配分、と分ける */
+function pfcAllocLine(r, steer) {
+  try {
+    const dir = steer.includes('目標まで食べることです') ? 'under'
+      : steer.includes('kcalを目標に戻すことです') ? 'over' : null;
+    if (!dir || !r || !r.ok) return '';
+    const bc = (typeof bodyCalc === 'function') ? bodyCalc() : null;
+    if (!bc || !(bc.pG > 0) || !(bc.fG > 0) || !(bc.cG > 0)) return '';
+    const w = aiWindowOf(r);
+    let n = 0, p = 0, f = 0, c = 0;
+    for (let i = 0; i < 14; i++) {
+      const d = shiftDate(w.d2, i);
+      if (typeof cheatDays !== 'undefined' && cheatDays && cheatDays[d]) continue;
+      if (!mealEntriesOn(d).length) continue;
+      const s = mealDayPfc(d);
+      if (s.complete) { n++; p += s.p; f += s.f; c += s.c; }
+    }
+    if (n < 5) return '';
+    const nuts = [
+      { name: 'タンパク質', avg: p / n, goal: bc.pG },
+      { name: '脂質', avg: f / n, goal: bc.fG },
+      { name: '炭水化物', avg: c / n, goal: bc.cG }
+    ].map(x => Object.assign(x, { gap: dir === 'under' ? x.goal - x.avg : x.avg - x.goal,
+      stage: Math.round((x.avg + x.goal) / 2) }))
+      .filter(x => Math.round(x.gap) >= 1);
+    if (!nuts.length) return '';
+    const gapTxt = nuts.map(x => x.name + 'は約' + Math.round(x.gap) + 'g').join('、');
+    const stageTxt = nuts.map(x => x.name + 'を合計' + x.stage + 'gまで').join('、');
+    return gapTxt + (dir === 'under' ? '足りていません。まずは1日の' : '超えています。まずは1日の') +
+      stageTxt + (dir === 'under' ? '増やしましょう。' : '減らしましょう。');
+  } catch (e) { return ''; }
+}
 function recompLines(r0, cands0) {
   const r = r0 || recompCalcLatest();
   if (!r.ok) return [recompReasonLine(r)]; /* 7日遡っても出せない時は理由を出す（v518） */
@@ -1456,7 +1490,7 @@ function recompLines(r0, cands0) {
   const steer = steeringLine(r, cands, !!bd);
   const lines = [head];
   if (bd) lines.push('', bd);
-  if (steer) lines.push('', steer);
+  if (steer) lines.push('', steer + pfcAllocLine(r, steer));
   if (stale) lines.push('', fmtD(r.end) + '時点の比較です。');
   return lines;
 }
@@ -1588,7 +1622,9 @@ function aiBasisBody(r, cands) {
       pfcTxt = 'PFCの達成率は、P' + rate(pfF, 'p', bc.pG) + '→' + rate(pfB, 'p', bc.pG) +
         '・F' + rate(pfF, 'f', bc.fG) + '→' + rate(pfB, 'f', bc.fG) +
         '・C' + rate(pfF, 'c', bc.cG) + '→' + rate(pfB, 'c', bc.cG) +
-        '（PFCが全部そろった日は前半' + pfF.n + '日・後半' + pfB.n + '日）。';
+        (pfB.n >= 5 ? '（後半平均はP約' + Math.round(pfB.p) + 'g・F約' + Math.round(pfB.f) + 'g・C約' + Math.round(pfB.c) +
+          'g、目標はP' + bc.pG + 'g・F' + bc.fG + 'g・C' + bc.cG + 'g。' : '（') +
+        'PFCが全部そろった日は前半' + pfF.n + '日・後半' + pfB.n + '日）。';
     } else if (!bc) {
       pfcTxt = '目標PFCが出せないため、PFCの達成率は出していません。';
     } else {
