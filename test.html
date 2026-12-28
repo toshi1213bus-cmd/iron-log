@@ -122,24 +122,24 @@ async function guardDelete() {
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v536';
+const APP_VER = 'v537';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 30585, hash: '2ea5421b2754' },
   { name: 'app-core.js', size: 122341, hash: '1ba45d44a875' },
   { name: 'foods-data.js', size: 128753, hash: '93ab5fa1fa01' },
-  { name: 'extras-common.js', size: 60046, hash: 'f6c443672703' },
-  { name: 'extras-analysis.js', size: 288259, hash: '6cfa823a26cf' },
+  { name: 'extras-common.js', size: 61838, hash: '303fd46aa00a' },
+  { name: 'extras-analysis.js', size: 288691, hash: '00fb86f88bd4' },
   { name: 'extras-top.js', size: 82440, hash: 'dfe0c5901abc' },
   { name: 'extras-meal.js', size: 157580, hash: '14fd5ad10d3c' },
-  { name: 'extras-training.js', size: 72623, hash: 'b1c3aaa05434' },
-  { name: 'extras-home.js', size: 79364, hash: 'bc3e054bad9e' },
+  { name: 'extras-training.js', size: 74709, hash: '0b28b94b48ff' },
+  { name: 'extras-home.js', size: 81041, hash: '0b670467371c' },
   { name: 'extras-body.js', size: 86680, hash: 'c60f5da52c6d' },
-  { name: 'extras-tail.js', size: 60299, hash: '1f0338cfd970' },
-  { name: 'theme.css', size: 246358, hash: 'ff27344e5f90' },
+  { name: 'extras-tail.js', size: 60539, hash: '0bca0993219a' },
+  { name: 'theme.css', size: 247289, hash: '416edf1f75b1' },
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
-  { name: 'sw.js', size: 9835, hash: '78051c78c27e' }
+  { name: 'sw.js', size: 9835, hash: '8fba88bf458a' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -1749,30 +1749,40 @@ async function main() {
     T.swap({ ...fx, muscleData: {}, weightData: [] });
     return ok;
   });
-  test('部位別負荷量は記録重量のみ（自重代用なし）', () => {
+  test('部位別負荷量は★種目だけ体重込み（v537）', () => {
     const base = {
       workouts: [{ id: 'w1', name: 'レッグレイズ', dateStr: iso(0), setList: [{ weight: 0, reps: 10 }] }],
       cardios: [], dayPplMap: {}, goalsData: {},
       muscleData: { 'レッグレイズ': { abs: 1 } }
     };
-    /* 体重記録があっても代用しない：0kg×10回は負荷量0（weightAsOf 自体も廃止） */
-    T.swap({ ...base, weightData: [{ d: iso(-1), kg: 80 }] });
-    let ok = T.weightAsOf === undefined && T.muscleVolAggPeriod('week').tot.abs === 0;
-    /* 荷重セットは記録した重量だけ：5kg×10回×係数1.0＝50kg */
+    /* 未登録は体重記録があっても0kgのまま */
+    T.swap({ ...base, bwData: [], weightData: [{ d: iso(-1), kg: 80 }] });
+    let ok = T.muscleVolAggPeriod('week').tot.abs === 0;
+    /* ★登録済みは体重込み：80kg×10回＝800 */
+    T.swap({ ...base, bwData: ['レッグレイズ'], weightData: [{ d: iso(-1), kg: 80 }] });
+    ok = ok && T.muscleVolAggPeriod('week').tot.abs === 800;
+    /* 加重セットは体重＋加重分：(80+5)×10＝850 */
     T.swap({
       workouts: [{ id: 'w2', name: 'レッグレイズ', dateStr: iso(0), setList: [{ weight: 5, reps: 10 }] }],
-      cardios: [], dayPplMap: {}, goalsData: {}, weightData: [{ d: iso(0), kg: 80 }],
+      cardios: [], dayPplMap: {}, goalsData: {}, bwData: ['レッグレイズ'], weightData: [{ d: iso(0), kg: 80 }],
+      muscleData: { 'レッグレイズ': { abs: 1 } }
+    });
+    ok = ok && T.muscleVolAggPeriod('week').tot.abs === 850;
+    /* 混在：850＋80×15＝2050。セット数も2セット */
+    T.swap({
+      workouts: [{ id: 'w3', name: 'レッグレイズ', dateStr: iso(0), setList: [{ weight: 5, reps: 10 }, { weight: 0, reps: 15 }] }],
+      cardios: [], dayPplMap: {}, goalsData: {}, bwData: ['レッグレイズ'], weightData: [{ d: iso(0), kg: 80 }],
+      muscleData: { 'レッグレイズ': { abs: 1 } }
+    });
+    ok = ok && T.muscleVolAggPeriod('week').tot.abs === 2050 && T.muscleAggPeriod('week').tot.abs === 2;
+    /* 体重未記録なら加重分だけ：5×10＋0＝50 */
+    T.swap({
+      workouts: [{ id: 'w3', name: 'レッグレイズ', dateStr: iso(0), setList: [{ weight: 5, reps: 10 }, { weight: 0, reps: 15 }] }],
+      cardios: [], dayPplMap: {}, goalsData: {}, bwData: ['レッグレイズ'], weightData: [],
       muscleData: { 'レッグレイズ': { abs: 1 } }
     });
     ok = ok && T.muscleVolAggPeriod('week').tot.abs === 50;
-    /* 荷重→自重の混在：負荷量は荷重セット分だけ（50）。セット数には自重セットも数える（2セット） */
-    T.swap({
-      workouts: [{ id: 'w3', name: 'レッグレイズ', dateStr: iso(0), setList: [{ weight: 5, reps: 10 }, { weight: 0, reps: 15 }] }],
-      cardios: [], dayPplMap: {}, goalsData: {}, weightData: [{ d: iso(0), kg: 80 }],
-      muscleData: { 'レッグレイズ': { abs: 1 } }
-    });
-    ok = ok && T.muscleVolAggPeriod('week').tot.abs === 50 && T.muscleAggPeriod('week').tot.abs === 2;
-    T.swap({ ...fx, muscleData: {}, weightData: [] });
+    T.swap({ ...fx, bwData: [], muscleData: {}, weightData: [] });
     return ok;
   });
   test('スコア計算の統一（総回数フォールバック廃止）', () => {
@@ -1844,8 +1854,8 @@ async function main() {
       && g.includes(mo + '/26　総負荷 1,090');
     const gg = T.grpGraphHtml('PUSH');
     ok = ok && gg.includes('PUSH 総負荷量（' + mo + '月）') && gg.includes('>' + lastDay + '日<') && gg.includes('mus-g-info');
-    /* 自重のみの部位は線を引かず理由の文言、記録のない部位は空状態の文言 */
-    ok = ok && T.musGraphHtml('abs').includes('自重のみのため負荷量は0です') && !T.musGraphHtml('abs').includes('<svg');
+    /* 負荷0の部位は線を引かず理由の文言（★で体重未記録／未登録のどちらでも嘘にならない）、記録のない部位は空状態の文言 */
+    ok = ok && T.musGraphHtml('abs').includes('この部位の負荷量は0です') && !T.musGraphHtml('abs').includes('<svg');
     ok = ok && T.musGraphHtml('lats').includes('今月はまだ記録がありません');
     /* 1回だけでも点1つで出す。最大＝最新なら数字は1つ。2月の末日軸（平年28日・うるう年29日） */
     const one = T.monthGraphHtml('胸', [{ d: '2026-02-03', vol: 500 }], '2026-02');
@@ -6589,6 +6599,110 @@ async function main() {
     T.applyRename('種目A', '種目B', ['種目A']); /* 統合：重複させない */
     ok = ok && eq(T.data().bwData, ['種目B']);
     T.swap({ ...fx, bwData: [] });
+    return ok;
+  });
+  test('自重種目の計算（実効重量・過去遡及・同日体重・戻る）', () => {
+    const wk = [
+      { id: 'd1', name: 'ディップス', dateStr: iso(-14), setList: [{ weight: 0, reps: 10 }] },
+      { id: 'd2', name: 'ディップス', dateStr: iso(0), setList: [{ weight: 10, reps: 8 }] }
+    ];
+    T.swap({ ...fx, workouts: wk, bwData: ['ディップス'], weightData: [{ d: iso(-14), kg: 65 }, { d: iso(0), kg: 66 }] });
+    /* 同日体重を含む。過去日も体重込みで計算し直す */
+    let ok = T.effWeight({ weight: 0 }, 'ディップス', iso(-14)) === 65
+      && T.effWeight({ weight: 10 }, 'ディップス', iso(0)) === 76
+      && T.effWeight({ weight: 10 }, ' ディップス ', iso(-1)) === 75 /* その日以前で一番新しい＋名前trim */
+      && T.effWeight({ weight: 10 }, 'ディップス') === 10 /* 日付なしは体重分を足さない */
+      && T.effWeight({ weight: 10 }, 'ベンチプレス', iso(0)) === 10 /* 未登録は入力のまま */
+      && T.volByDay()[iso(-14)] === 650 && T.volByDay()[iso(0)] === 608
+      && T.seriesAll('ディップス')[0].rm === 86.7 /* 純自重でも推定1RMが出る */
+      && T.metric([{ weight: 0, reps: 10 }], 'ディップス', iso(-14)) === 66 /* スコア式は Σ(実効重量+回数×0.1) のまま */;
+    /* 体重を消すと加重分だけに戻る */
+    T.swap({ ...fx, workouts: wk, bwData: ['ディップス'], weightData: [] });
+    ok = ok && T.volByDay()[iso(-14)] === 0 && T.volByDay()[iso(0)] === 80 && T.seriesAll('ディップス')[0].rm === 0;
+    /* ★を外すと入力重量だけに戻る */
+    T.swap({ ...fx, workouts: wk, bwData: [], weightData: [{ d: iso(-14), kg: 65 }] });
+    ok = ok && T.volByDay()[iso(-14)] === 0 && T.volByDay()[iso(0)] === 80;
+    T.swap({ ...fx, bwData: [], weightData: [] });
+    return ok;
+  });
+  test('自重種目の回数PR（純自重・混在・未登録は従来）', () => {
+    T.swap({ ...fx, bwData: ['ディップス'], weightData: [{ d: iso(0), kg: 65 }] });
+    const pure = T.prStats([{ weight: 0, reps: 12 }], 'ディップス', iso(0));
+    const mixed = T.prStats([{ weight: 0, reps: 12 }, { weight: 10, reps: 9 }], 'ディップス', iso(0));
+    const unreg = T.prStats([{ weight: 0, reps: 12 }], 'ベンチプレス', iso(0));
+    const zero = { maxW: 0, rm: 0, vol: 0, maxRep: 0, repsAt: {} };
+    let ok = pure.maxW === 65 && pure.repsAt['0'] === 12
+      && mixed.repsAt['0'] === 12 && mixed.repsAt['10'] === 9 && mixed.maxW === 75
+      && Object.keys(unreg.repsAt).length === 0;
+    /* 回数だけが過去最高を超えたら回数PR（純自重キー0・混在の加重キー10のどちらでも） */
+    const base = { maxW: 75, rm: 100, vol: 200, maxRep: 12, repsAt: { '0': 10, '10': 9 } };
+    ok = ok && T.prJudgeTypes({ ...base, repsAt: { '0': 12, '10': 9 } }, base, zero) === 'reps'
+      && T.prJudgeTypes({ ...base, repsAt: { '0': 10, '10': 10 } }, base, zero) === 'reps'
+      && T.prJudgeTypes({ maxW: 0, rm: 0, vol: 1.2, maxRep: 12, repsAt: {} }, { maxW: 0, rm: 0, vol: 1.2, maxRep: 10, repsAt: {} }, zero) === 'reps'; /* 未登録0kgは従来の最大回数 */
+    T.swap({ ...fx, bwData: [], weightData: [] });
+    return ok;
+  });
+  test('自重種目の体重記録開始境界（rm=0の除外と段差）', () => {
+    const wk = [
+      { id: 'e1', name: '懸垂', dateStr: iso(-30), setList: [{ weight: 0, reps: 10 }] },
+      { id: 'e2', name: '懸垂', dateStr: iso(-2), setList: [{ weight: 0, reps: 10 }] },
+      { id: 'e3', name: '懸垂', dateStr: iso(-1), setList: [{ weight: 0, reps: 9 }] },
+      { id: 'e4', name: '懸垂', dateStr: iso(0), setList: [{ weight: 0, reps: 8 }] }
+    ];
+    T.swap({ ...fx, workouts: wk, bwData: ['懸垂'], weightData: [{ d: iso(-3), kg: 65 }] });
+    const s = T.seriesAll('懸垂');
+    let ok = s[0].rm === 0 && s[1].rm === 86.7 && s[3].rm === 82.3; /* 記録開始前は加重分だけ（0）で段差が出る */
+    /* グラフの推定1RM線は rm=0 の日を通らない（線は2点目から始まる） */
+    const g = T.lineGraph([1, 20, 30], 320, 132, [iso(-2), iso(-1), iso(0)], [null, 80, 85]);
+    const rmPath = (g.match(/<path class="ln-rm"[^>]*d="([^"]*)"/) || [])[1] || '';
+    ok = ok && rmPath.startsWith('M160.0,') && !rmPath.includes('M22.0,');
+    /* aiMovesの傾向判定も rm=0 の日を除外（入れると上昇、除くと下降） */
+    ok = ok && T.aiMoves().some(x => x.includes('懸垂') && x.includes('下降傾向'));
+    T.swap({ ...fx, bwData: [], weightData: [] });
+    return ok;
+  });
+  test('自重種目のプラトー（判定は入力・表示は実効）と目標（体重込み）', () => {
+    const wk = [-14, -7, 0].map((off, i) => ({ id: 'p' + i, name: 'ディップス', dateStr: iso(off), setList: [{ weight: 0, reps: 10 }] }));
+    T.swap({ ...fx, workouts: wk, bwData: ['ディップス'], goalsData: { 'ディップス': 80 },
+      weightData: [{ d: iso(-14), kg: 65 }, { d: iso(-7), kg: 66 }, { d: iso(0), kg: 67 }] });
+    const pl = T.plateauEx();
+    let ok = !!pl && pl.name === 'ディップス' && pl.mw === 67 && pl.rp === 10; /* 体重が変わっても入力が同じなら検知し、表示は実効 */
+    const st = T.detailStats('ディップス');
+    ok = ok && st.pw.v === 67 && st.vol === (65 + 66 + 67) * 10 && st.p1.v === 89.3;
+    const cmp = T.detailCompareHtml(st, 'ディップス');
+    ok = ok && cmp.includes('重量:67kg') && cmp.includes('+1kg'); /* 前回比較も実効重量 */
+    /* 目標線は推定1RMの目盛りで出る（純自重でも） */
+    const g = T.detailGraphHtml('ディップス', 5);
+    ok = ok && g.includes('目標80kg') && g.includes('ln-rm');
+    T.swap({ ...fx, bwData: [], weightData: [] });
+    return ok;
+  });
+  test('自重種目の体重未記録案内（有無・編集中・遷移先）', async () => {
+    const doc = W.document;
+    const wk = [{ id: 'g1', name: 'ディップス', dateStr: iso(0), setList: [{ weight: 0, reps: 10 }] }];
+    T.swap({ ...fx, workouts: wk, bwData: ['ディップス'], weightData: [] });
+    W.enterFitness();
+    W.openDetail('ディップス');
+    const guide = doc.querySelector('#exDetail .dt-bw-guide');
+    let ok = !!guide && guide.textContent.includes('体重未記録のため加重分だけです') && guide.textContent.includes('体重を記録する');
+    /* 名前変更の編集中は出ない */
+    doc.querySelector('#exDetail [data-dt="rename"]').click();
+    ok = ok && !doc.querySelector('#exDetail .dt-bw-guide');
+    doc.querySelector('#exDetail [data-dt="rename-cancel"]').click();
+    /* タップで詳細が閉じ、食事HOME入力ハブの体重入力（今日）へ移ってフォーカスする */
+    doc.querySelector('#exDetail .dt-bw-guide').click();
+    await new Promise(r => setTimeout(r, 50));
+    const inp = doc.getElementById('bdWeight');
+    ok = ok && !doc.getElementById('exDetail') && !!inp && doc.activeElement === inp
+      && doc.querySelector('#hubBody').textContent.includes('体重入力');
+    /* 体重記録があれば案内は出ない */
+    T.swap({ ...fx, workouts: wk, bwData: ['ディップス'], weightData: [{ d: iso(0), kg: 65 }] });
+    W.enterFitness();
+    W.openDetail('ディップス');
+    ok = ok && !doc.querySelector('#exDetail .dt-bw-guide');
+    const x = doc.querySelector('#exDetail [data-dt="close"]');
+    if (x) x.click();
+    T.swap({ ...fx, bwData: [], weightData: [] });
     return ok;
   });
   test('仮想保存中は実データが変わらない', () => {

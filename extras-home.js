@@ -103,10 +103,10 @@ function renderHome() {
     const b = rec ? bestSet(rec.setList) : null;
     const s = series(n);
     const sAll = seriesAll(n);
-    const useRm = sAll.some(x => x.rm > 0); /* 調子言葉の主軸は推定1RM（自重種目は総負荷スコア。metric 統一） */
+    const useRm = sAll.some(x => x.rm > 0); /* 調子言葉の主軸は推定1RM（★種目は体重込み。推定1RMが出ない日は判定から除外 v537） */
     const open = homeOpen === n;
     const pr = !!t && isPR4(n, today);
-    const tr = trendOf(s.map(x => useRm ? x.rm : x.v));
+    const tr = trendOf((useRm ? s.filter(x => x.rm > 0) : s).map(x => useRm ? x.rm : x.v));
     const volMark = sAll.length >= 2 ? '<span class="hm-tr">総負荷量' + (sAll[sAll.length - 1].v > sAll[sAll.length - 2].v ? '↗' : sAll[sAll.length - 1].v < sAll[sAll.length - 2].v ? '↘' : '→') + '</span>' : ''; /* 総負荷量の併記（直近2日の比較） */
     /* 「アップ」は1番上の種目の「入力」ボタンの左。過去最大重量の記録がなければ押せない状態。
        見るモードでは記録の入口（アップ・入力）は出さない */
@@ -825,10 +825,11 @@ function detailStats(name) {
   days.forEach(d => { /* 古い日から順に見て「より大きい」ときだけ更新する＝同値なら最初に達成した日 */
     const sets = map[d];
     sets.forEach(s => {
-      st.vol += s.weight * s.reps;
-      if (s.weight > 0 && (!st.pw || s.weight > st.pw.v)) st.pw = { v: s.weight, d };
+      const ew = effWeight(s, name, d);
+      st.vol += ew * (s.reps || 0);
+      if (ew > 0 && (!st.pw || ew > st.pw.v)) st.pw = { v: ew, d };
     });
-    const rm = est1RM(sets), mt = metric(sets);
+    const rm = est1RM(sets, name, d), mt = metric(sets, name, d);
     if (rm > 0 && (!st.p1 || rm > st.p1.v)) st.p1 = { v: rm, d };
     if (!st.ps || mt > st.ps.v) st.ps = { v: mt, d };
   });
@@ -844,7 +845,7 @@ function detailGraphHtml(name, n) {
   const s = seriesAll(name).slice(-n);
   if (s.length < 2) return '<div class="hm-sub">2回以上の記録でグラフが出ます。</div>';
   const sel = detailState && detailState.g != null && detailState.g < s.length ? detailState.g : s.length - 1;
-  return line(s.map(x => x.v), 320, 132, s.map(x => x.d), s.map(x => x.rm), null, null, { a: 'dt', sel: sel }, goalsData[name] || null); /* グラフ高さ 138→132（詳細ページの余白詰め） */
+  return line(s.map(x => x.v), 320, 132, s.map(x => x.d), s.map(x => x.rm > 0 ? x.rm : null), null, null, { a: 'dt', sel: sel }, goalsData[name] || null); /* 推定1RMが出ない日は線に含めない（v537）。グラフ高さ 138→132 */
 }
 /* 詳細グラフ下の固定欄：選択中の日（初期は最新日）の詳細 */
 function detailInfoHtml(name, n) {
@@ -852,22 +853,24 @@ function detailInfoHtml(name, n) {
   if (s.length < 2) return '';
   const sel = detailState && detailState.g != null && detailState.g < s.length ? detailState.g : s.length - 1;
   const x = s[sel], sets = detailStats(name).map[x.d] || [];
-  const b = sets.length ? bestSet(sets) : null, vol = sets.reduce((a, t) => a + t.weight * t.reps, 0);
+  const b = sets.length ? bestSet(sets) : null, vol = sets.reduce((a, t) => a + effWeight(t, name, x.d) * (t.reps || 0), 0);
   const parts = ['スコア ' + x.v];
   if (x.rm) parts.push('推定1RM ' + x.rm + 'kg');
   if (b) parts.push('ベスト ' + fmtSet(b, name, x.d));
   parts.push('総負荷 ' + Math.round(vol).toLocaleString() + 'kg');
   return '<span class="gr-d">' + fmtD(x.d) + '</span><span>' + parts.join(' / ') + '</span>';
 }
-function detailCompareHtml(st) {
+function detailCompareHtml(st, name) {
   const n = st.days.length;
   if (n < 2) return '<div class="hm-sub dt-pad">2回以上の記録で前回との比較が出ます。</div>';
-  const a = st.map[st.days[n - 1]], b = st.map[st.days[n - 2]], ba = bestSet(a), bb = bestSet(b);
+  const da = st.days[n - 1], db = st.days[n - 2];
+  const a = st.map[da], b = st.map[db], ba = bestSet(a), bb = bestSet(b);
+  const wa = effWeight(ba, name, da), wb = effWeight(bb, name, db); /* 重量・差分は実効重量（v537） */
   const seg = (k, cur, d, u) => k + ':' + cur + u + ' ' + diffHtml(d, u);
-  return '<div class="hm-sub dt-pad cmp-aux">' + fmtD(st.days[n - 2]) + ' → ' + fmtD(st.days[n - 1]) + '（ベストセット）</div>' +
-    '<div class="dt-line">' + seg('重量', ba.weight, ba.weight - bb.weight, 'kg') + '　' +
+  return '<div class="hm-sub dt-pad cmp-aux">' + fmtD(db) + ' → ' + fmtD(da) + '（ベストセット）</div>' +
+    '<div class="dt-line">' + seg('重量', wa, wa - wb, 'kg') + '　' +
     seg('回数', ba.reps, ba.reps - bb.reps, '回') + '　' +
-    seg('推定1RM', est1RM(a), est1RM(a) - est1RM(b), 'kg') + '</div>';
+    seg('推定1RM', est1RM(a, name, da), est1RM(a, name, da) - est1RM(b, name, db), 'kg') + '</div>';
 }
 /* 種目名の横：最終実施日と今日との日数差（当日＝今日／未実施＝未実施） */
 function lastDoneHtml(st) {
@@ -879,9 +882,9 @@ function lastDoneHtml(st) {
 /* 過去記録（ホームの開いた行に表示。新しい日から visible 件。タップでセット内訳） */
 function detailDaysHtml(st, visible, name) {
   return st.days.slice().reverse().slice(0, visible).map(d => {
-    const sets = st.map[d], b = bestSet(sets), vol = sets.reduce((a, s) => a + s.weight * s.reps, 0);
+    const sets = st.map[d], b = bestSet(sets), vol = sets.reduce((a, s) => a + effWeight(s, name, d) * (s.reps || 0), 0);
     return '<div class="dt-day" data-d="' + d + '"><div class="dt-dh" data-dt="day"><span class="dt-dd">' + fmtD(d) + '</span><span class="dt-sum">' +
-      '<span><i>ベスト</i>' + fmtSet(b, name, d) + '</span><span><i>1RM</i>' + est1RM(sets) + 'kg</span><span><i>総負荷</i>' + Math.round(vol).toLocaleString() + 'kg</span></span>' +
+      '<span><i>ベスト</i>' + fmtSet(b, name, d) + '</span><span><i>1RM</i>' + est1RM(sets, name, d) + 'kg</span><span><i>総負荷</i>' + Math.round(vol).toLocaleString() + 'kg</span></span>' +
       '<span class="ex-toggle-icon"></span></div><div class="dt-sets hidden">' +
       sets.map((s, i) => '<div class="dt-set"><span class="dt-sn">' + (i + 1) + '.</span><span>' + fmtSet(s, name, d) + '</span></div>').join('') + '</div></div>';
   }).join('');
@@ -965,21 +968,22 @@ async function renameExercise(rawName, newName) {
 function fmtKg(v) { return String(Math.round(v * 10) / 10); }
 function goalRowHtml(st) {
   const g = goalsData[detailState.name];
-  const bestW = st.pw ? st.pw.v : 0;
+  const bestW = st.pw ? st.pw.v : 0; /* 実効重量ベストと比較（v537。★種目は体重込み） */
+  const lb = isBwExercise(detailState.name) ? '目標（体重込み）' : '目標';
   if (detailState.goalEdit) {
-    return '<div class="dt-row"><div class="hm-lb">目標</div><div class="goal-edit">' +
-      '<input id="goalInput" aria-label="目標重量（kg）" class="goal-input weight-input" type="text" readonly inputmode="none" placeholder="目標kg" value="' + (g ? fmtKg(g) : '') + '">' +
+    return '<div class="dt-row"><div class="hm-lb">' + lb + '</div><div class="goal-edit">' +
+      '<input id="goalInput" aria-label="' + lb + '重量（kg）" class="goal-input weight-input" type="text" readonly inputmode="none" placeholder="' + (isBwExercise(detailState.name) ? '体重込みkg' : '目標kg') + '" value="' + (g ? fmtKg(g) : '') + '">' +
       '<button type="button" class="goal-btn" data-dt="goal-save">保存</button>' +
       '<button type="button" class="goal-btn" data-dt="goal-cancel">取消</button>' +
       (g ? '<button type="button" class="goal-btn danger" data-dt="goal-del">削除</button>' : '') +
       '</div></div>';
   }
   if (!g) {
-    return '<div class="dt-row goal-row" data-dt="goal" role="button"><div class="hm-lb">目標</div><div><span class="goal-chip">未設定</span></div></div>';
+    return '<div class="dt-row goal-row" data-dt="goal" role="button"><div class="hm-lb">' + lb + '</div><div><span class="goal-chip">未設定</span></div></div>';
   }
   const pct = Math.floor(bestW / g * 100);
   const sub = bestW >= g ? '<span class="dt-date goal-done">達成！</span>' : '<span class="dt-date goal-sub">あと' + fmtKg(g - bestW) + 'kg・' + pct + '%</span>';
-  return '<div class="dt-row goal-row" data-dt="goal" role="button"><div class="hm-lb">目標</div><div><span class="dt-v">' + fmtKg(g) + 'kg</span>' + sub + '</div></div>' +
+  return '<div class="dt-row goal-row" data-dt="goal" role="button"><div class="hm-lb">' + lb + '</div><div><span class="dt-v">' + fmtKg(g) + 'kg</span>' + sub + '</div></div>' +
     '<div class="goal-bar"><i style="width:' + Math.min(100, pct) + '%"></i></div>';
 }
 /* 効く部位の行（目標行の下。設定済み／未設定・候補なしは1行でタップで編集へ。
@@ -1020,8 +1024,13 @@ function renderDetail() {
   if (!detailEl || !detailState) return;
   const st = detailStats(detailState.name);
   const bwOn = isBwExercise(detailState.name);
-  let h = '<div class="dt-head"><div class="dt-ttl"><span class="dt-name-row"><span class="hm-en">' + escapeHtml(detailState.name) + '</span>' +
-    '<button type="button" class="dt-bw' + (bwOn ? ' on' : '') + '" data-dt="bw" aria-pressed="' + bwOn + '" aria-label="' + escapeHtml(detailState.name) + 'を自重種目として' + (bwOn ? '解除' : '登録') + '">' + (bwOn ? '★' : '☆') + ' 自重</button><button type="button" class="dt-ren" data-dt="rename">名前変更</button></span>' + lastDoneHtml(st) + '</div>' +
+  /* 体重未記録の案内（v537）：★登録済みで体重記録が1件もない時だけ。編集中は出さない */
+  const showBwGuide = bwOn && !weightData.length && !detailState.rename && !detailState.muscleEdit && !detailState.goalEdit;
+  const bwGuide = showBwGuide
+    ? '<button type="button" class="dt-bw-guide" data-dt="bw-guide" aria-label="体重を記録する（食事HOMEの体重入力へ）"><span class="dt-bw-guide-note">体重未記録のため加重分だけです</span><span class="dt-bw-guide-act">体重を記録する <span class="dt-bw-guide-chev" aria-hidden="true">›</span></span></button>'
+    : '';
+  let h = '<div class="dt-head"><div class="dt-ttl' + (showBwGuide ? ' has-bw-guide' : '') + '"><span class="dt-name-row"><span class="hm-en">' + escapeHtml(detailState.name) + '</span>' +
+    '<button type="button" class="dt-bw' + (bwOn ? ' on' : '') + '" data-dt="bw" aria-pressed="' + bwOn + '" aria-label="' + escapeHtml(detailState.name) + 'を自重種目として' + (bwOn ? '解除' : '登録') + '">' + (bwOn ? '★' : '☆') + ' 自重</button><button type="button" class="dt-ren" data-dt="rename">名前変更</button></span>' + bwGuide + lastDoneHtml(st) + '</div>' +
     '<button type="button" class="dt-x" data-dt="close" aria-label="閉じる">✕</button></div><div class="dt-body">';
   if (!st.days.length) {
     detailEl.innerHTML = h + (detailState.rename ? renameEditorHtml() : '') + muscleRowHtml() + '<div class="hm-sub dt-pad">この種目の記録がまだありません。</div></div>';
@@ -1039,7 +1048,7 @@ function renderDetail() {
     '<div class="dt-sec dt-sec-row"><span>グラフ・推移</span><div class="dt-n">' +
     DETAIL_COUNTS.map(n => '<button type="button" class="gr-btn' + (n === detailState.n ? ' on' : '') + '" data-dt="n" data-n="' + n + '" aria-pressed="' + (n === detailState.n ? 'true' : 'false') + '">' + n + '件</button>').join('') +
     '</div></div><div class="dt-graph" id="dtGraph">' + detailGraphHtml(detailState.name, detailState.n) + '</div><div class="gr-info" id="dtInfo">' + detailInfoHtml(detailState.name, detailState.n) + '</div>' +
-    '<div class="dt-sec cmp-sec">前回との比較</div>' + detailCompareHtml(st) +
+    '<div class="dt-sec cmp-sec">前回との比較</div>' + detailCompareHtml(st, detailState.name) +
     '</div>';
   detailEl.innerHTML = h;
 }
@@ -1072,7 +1081,15 @@ function onDetailClick(e) {
   const b = e.target.closest('[data-dt]');
   if (!b || !detailState) return;
   const a = b.dataset.dt;
-  if (a === 'close') leaveDetail();
+  if (a === 'bw-guide') {
+    /* 詳細を正規の手順で閉じてから食事HOME入力ハブの体重入力へ（日付は今日に戻す v537） */
+    leaveDetail();
+    bodyState.date = dstr(new Date());
+    enterMealMode('home');
+    const inp = document.getElementById('bdWeight');
+    if (inp) { inp.scrollIntoView({ block: 'center' }); inp.focus({ preventScroll: true }); }
+  }
+  else if (a === 'close') leaveDetail();
   else if (a === 'n') {
     const n = parseInt(b.dataset.n, 10);
     if (DETAIL_COUNTS.includes(n) && n !== detailState.n) { detailState.n = n; detailState.g = null; paintDetailGraph(); }

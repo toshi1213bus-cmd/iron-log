@@ -19,7 +19,7 @@ function bdg(cur, prev, u) {
 /* 日付ごとの総負荷（Other の日も含む） */
 function volByDay() {
   const m = {};
-  workouts.forEach(w => { m[w.dateStr] = (m[w.dateStr] || 0) + w.setList.reduce((a, s) => a + s.weight * s.reps, 0); });
+  workouts.forEach(w => { m[w.dateStr] = (m[w.dateStr] || 0) + w.setList.reduce((a, s) => a + effWeight(s, w.name, w.dateStr) * (s.reps || 0), 0); });
   return m;
 }
 /* 見る分割の「時代」：日タイプ単位のまとめ（trainIn 系と部位別セット数）は、その分割が有効になった日（anchor）以降の記録だけを数える。
@@ -104,7 +104,7 @@ function anSection(note, cur, prev, cc, cp) {
     anCell('消費（約）', nf(cc.kcal), 'kcal', bdg(cc.kcal, cp.kcal, 'kcal')) + '</div></div>';
   return h;
 }
-/* 指定した月数（当月を含む）の月別：トレ実施日数・有酸素の合計分・総負荷量（全記録の1日あたり合計 weight × reps を月ごとに合算） */
+/* 指定した月数（当月を含む）の月別：トレ実施日数・有酸素の合計分・総負荷量（全記録の1日あたり合計 実効重量 × reps を月ごとに合算） */
 function anSeries(months) {
   const n = new Date(), vol = volByDay(), out = [];
   for (let i = (months || 6) - 1; i >= 0; i--) {
@@ -280,7 +280,7 @@ function muscleAggPeriod(period) {
   return muscleAgg(period === 'month' ? (d => d.slice(0, 7) === r.ym) : (d => d >= r.ws && d <= r.we));
 }
 /* 部位別の負荷量の集計：期間の判定関数 test を渡し、部位ごとの Σ（セット負荷 × reps × 係数）を返す。
-   セット負荷は記録した重量のみ（自重セットの体重代用は廃止。重量0のセットは負荷量0だが、記録として残り、セット数には muscleAgg 側で従来どおり数える）。
+   セット負荷は実効重量（v537：★登録済み種目はその日の体重込み。体重記録が始まる前の日は加重分だけ）。
    対応の無い種目はどの部位にも入れない（未分類の知らせは muscleAgg 側が担う）。内部値は丸めず、表示時に nf() で丸める */
 function muscleVolAgg(test) {
   const tot = {};
@@ -290,7 +290,7 @@ function muscleVolAgg(test) {
     const mp = muscleData[w.name.trim()];
     if (!mp) return;
     (w.setList || []).forEach(s => {
-      const v = (s.weight || 0) * (s.reps || 0);
+      const v = effWeight(s, w.name, w.dateStr) * (s.reps || 0);
       if (!v) return;
       Object.keys(mp).forEach(id => { if (Object.prototype.hasOwnProperty.call(tot, id)) tot[id] += v * mp[id]; });
     });
@@ -330,7 +330,7 @@ function muscleCandText(mp) {
 function fmtMuscleSets(v) { const r = Math.round(v * 10) / 10; return Number.isInteger(r) ? String(r) : String(r); }
 /* 刺激量×種目成長（v398）：部位の成長%（4週前比）。
    その部位が主動筋（係数1.0）の種目だけを対象に、種目ごとに最新記録（直近14日以内）と
-   その28日以上前で一番新しい記録の推定1RM（自重種目はスコア系列。軸の定義は aiMoves と同じ）を比べ、
+   その28日以上前で一番新しい記録の推定1RM（★種目は体重込み。推定1RMが出ない日は除外。軸の定義は aiMoves と同じ）を比べ、
    対象種目の中央値を返す。材料が足りなければ null（表示側は週平均だけ出す） */
 function muscleGrowthPct(mid) {
   const today = dstr(new Date());
@@ -431,7 +431,7 @@ function muscleRowsHtml(agg, volAgg, prevVolAgg) {
 }
 let musOpen = null; /* 部位別アコーディオンで開いているキー（grp:PUSH／mus:chest。同時に1つだけ。ブロックを描き直すたび閉じる） */
 /* 部位ごとの今月（月間集計と同じ anRanges().ym）の実施日ごとの総負荷量（古い順）。実施日はその部位のセット数が0より大きい日で、
-   自重で負荷0の日も含める。負荷量は muscleVolAgg と同じ配分係数で按分する。sets は自重のみ判定に使う */
+   負荷0の日も含める。負荷量は muscleVolAgg と同じ配分係数で按分する。sets は負荷0判定に使う */
 function muscleSessionVolSeries(mid) {
   const ym = anRanges().ym, per = {};
   workouts.forEach(w => {
@@ -442,17 +442,17 @@ function muscleSessionVolSeries(mid) {
     if (!sets.length) return;
     const e = per[w.dateStr] || (per[w.dateStr] = { d: w.dateStr, vol: 0, sets: 0 });
     e.sets += sets.length * coef;
-    sets.forEach(s => { e.vol += (s.weight || 0) * (s.reps || 0) * coef; });
+    sets.forEach(s => { e.vol += effWeight(s, w.name, w.dateStr) * (s.reps || 0) * coef; });
   });
   return Object.keys(per).sort().map(d => ({ d: d, vol: Math.round(per[d].vol), sets: per[d].sets }));
 }
-/* 分割グループ（PUSH等）の今月の実施日ごとの総負荷量（古い順）。その日タイプの記録日の全種目の Σ weight × reps */
+/* 分割グループ（PUSH等）の今月の実施日ごとの総負荷量（古い順）。その日タイプの記録日の全種目の Σ 実効重量 × reps */
 function partSessionVolSeries(t) {
   const ym = anRanges().ym, per = {};
   workouts.forEach(w => {
     if (w.dateStr.slice(0, 7) !== ym) return;
     if (!typeMatchesSplitDay(pplOf(w.dateStr), t, viewSplitId)) return;
-    per[w.dateStr] = (per[w.dateStr] || 0) + (w.setList || []).reduce((a, s) => a + (s.weight || 0) * (s.reps || 0), 0);
+    per[w.dateStr] = (per[w.dateStr] || 0) + (w.setList || []).reduce((a, s) => a + effWeight(s, w.name, w.dateStr) * (s.reps || 0), 0);
   });
   return Object.keys(per).sort().map(d => ({ d: d, vol: Math.round(per[d]) }));
 }
@@ -517,7 +517,7 @@ function grpGraphHtml(t) {
 }
 function musGraphHtml(mid) {
   const s = muscleSessionVolSeries(mid), v = s.map(x => x.vol);
-  if (s.length && v.every(x => x === 0) && s.some(x => x.sets > 0)) return '<div class="hm-sub">自重のみのため負荷量は0です</div>';
+  if (s.length && v.every(x => x === 0) && s.some(x => x.sets > 0)) return '<div class="hm-sub">この部位の負荷量は0です</div>'; /* ★で体重未記録／未登録0kgのどちらでも嘘にならない言い方（v537） */
   if (!s.length) return '<div class="hm-sub">今月はまだ記録がありません</div>';
   return monthGraphHtml(muscleName(mid), s, anRanges().ym);
 }
@@ -682,7 +682,7 @@ function profileStats() {
   const ws = [...workouts].sort(byDateId);
   const dayList = [...new Set(ws.map(w => w.dateStr))].sort();
   let vol = 0;
-  ws.forEach(w => w.setList.forEach(s => { vol += (s.weight || 0) * (s.reps || 0); }));
+  ws.forEach(w => w.setList.forEach(s => { vol += effWeight(s, w.name, w.dateStr) * (s.reps || 0); }));
   const byName = {};
   ws.forEach(w => {
     const n = w.name.trim();
@@ -695,8 +695,8 @@ function profileStats() {
     let best = null, pr = 0, rm = 0;
     ds.forEach(d => {
       const sets = byName[n][d];
-      const v = metric(sets);
-      rm = Math.max(rm, est1RM(sets));
+      const v = metric(sets, n, d);
+      rm = Math.max(rm, est1RM(sets, n, d));
       if (best === null) best = v;
       else if (v > best) { best = v; pr++; prDates.push(d); }
     });
@@ -756,7 +756,7 @@ function shareStats(from, to, p) {
   const inR = d => d >= from && d <= to;
   const ws = workouts.filter(w => inR(w.dateStr));
   let vol = 0;
-  ws.forEach(w => w.setList.forEach(s => { vol += (s.weight || 0) * (s.reps || 0); }));
+  ws.forEach(w => w.setList.forEach(s => { vol += effWeight(s, w.name, w.dateStr) * (s.reps || 0); }));
   let mins = 0;
   cardios.forEach(c => { if (inR(c.dateStr)) mins += c.minutes || 0; });
   return { days: new Set(ws.map(w => w.dateStr)).size, vol: vol, mins: Math.round(mins),
@@ -769,7 +769,7 @@ function shareCardData(kind) {
   if (kind === 'today') {
     const items = workouts.filter(w => w.dateStr === today);
     let vol = 0, setN = 0;
-    items.forEach(w => w.setList.forEach(s => { vol += (s.weight || 0) * (s.reps || 0); setN++; }));
+    items.forEach(w => w.setList.forEach(s => { vol += effWeight(s, w.name, w.dateStr) * (s.reps || 0); setN++; }));
     let sub = '総負荷 ' + volT(vol) + ' ／ ' + items.length + '種目 ' + setN + 'セット';
     if (p.curRun > 0) sub += ' ／ ' + p.curRun + '週連続';
     return { kind: kind, label: '今日', aux: mdJP(today), enabled: items.length > 0,
@@ -940,7 +940,7 @@ function achievements() {
   const dayPairs = dayList.map((d, i) => [d, i + 1]);
   /* 総負荷（累計 kg） */
   let vol = 0; const volPairs = [];
-  ws.forEach(w => { vol += w.setList.reduce((s, x) => s + (x.weight || 0) * (x.reps || 0), 0); volPairs.push([w.dateStr, vol]); });
+  ws.forEach(w => { vol += w.setList.reduce((s, x) => s + effWeight(x, w.name, w.dateStr) * (x.reps || 0), 0); volPairs.push([w.dateStr, vol]); });
   /* 種目数（累計） */
   const seen = new Set(); const exPairs = [];
   ws.forEach(w => { const n = w.name.trim(); if (!seen.has(n)) { seen.add(n); exPairs.push([w.dateStr, seen.size]); } });
@@ -956,7 +956,7 @@ function achievements() {
   Object.keys(byName).forEach(n => {
     let best = null;
     Object.keys(byName[n]).sort().forEach(d => {
-      const v = metric(byName[n][d]);
+      const v = metric(byName[n][d], n, d);
       if (best === null) { best = v; return; }
       if (v > best) { best = v; prDates.push(d); }
     });
@@ -1051,7 +1051,7 @@ function achPageHtml() {
 /* ===== ローカル分析（「分析させる」）：端末内の記録だけから文章を組み立てる。外部AI・通信は一切なし ===== */
 let aiEl = null; /* ローカル分析ページ（全画面） */
 /* 種目の動き（v526）：傾向判定だけを最大5件。目標達成・デビュー・空きの行は出さない。
-   判定軸はホームと統一：推定1RM（自重種目はスコア系列）。成長率は前回比 */
+   判定軸はホームと統一：推定1RM（★種目は体重込み。推定1RMが出ない日は除外）。成長率は前回比 */
 function aiMoves() {
   const B = { plat: [], hot: [], up: [], down: [], flat: [] };
   const names = [...new Set(workouts.map(w => w.name.trim()).filter(Boolean))];
@@ -1059,9 +1059,9 @@ function aiMoves() {
     const s = seriesAll(name);
     if (!s.length) return;
     const useRm = s.some(x => x.rm > 0);
-    const tr = trendOf(s.map(x => useRm ? x.rm : x.v));
-    if (!tr) return;
     const vs = useRm ? s.filter(x => x.rm > 0) : s;
+    const tr = trendOf(vs.map(x => useRm ? x.rm : x.v));
+    if (!tr) return;
     const lastV = vs[vs.length - 1];
     const repsSum = workouts.filter(w => w.name.trim() === name && w.dateStr === lastV.d).reduce((a, w) => a + (w.setList || []).reduce((b, x) => b + (x.reps || 0), 0), 0);
     const valTxt = useRm ? '推定1RM ' + fmtKg(lastV.rm) + 'kg' : '総回数 ' + repsSum + '回';
@@ -1091,9 +1091,10 @@ function plateauEx() {
       const top = d => { const ss = byName[n][d]; const mw = Math.max(...ss.map(x => x.weight || 0)); const rp = Math.max(...ss.filter(x => (x.weight || 0) === mw).map(x => x.reps || 0)); return mw + 'x' + rp; };
       const a = ds.slice(-3);
       if (top(a[0]) === top(a[1]) && top(a[1]) === top(a[2])) {
-        const ss = byName[n][a[2]]; const mw = Math.max(...ss.map(x => x.weight || 0));
-        const rp = Math.max(...ss.filter(x => (x.weight || 0) === mw).map(x => x.reps || 0));
-        return { name: n, mw, rp };
+        /* 判定は入力重量＋回数のまま（体重の上下だけで検知が消えない）。表示重量だけ実効重量（v537） */
+        const ss = byName[n][a[2]]; const mwIn = Math.max(...ss.map(x => x.weight || 0));
+        const rp = Math.max(...ss.filter(x => (x.weight || 0) === mwIn).map(x => x.reps || 0));
+        return { name: n, mw: effWeight({ weight: mwIn }, n, a[2]), rp };
       }
     }
     return null;

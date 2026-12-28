@@ -478,7 +478,7 @@ window.PPLTest = {
   migrateStorage: migrateStorage, schemaState: function () { return { version: SCHEMA_VERSION, future: schemaFuture, warn: schemaWarnMsg }; },
   sanitizeGoals: (typeof sanitizeGoals === 'function') ? sanitizeGoals : null,
   sanitizeMuscle: (typeof sanitizeMuscle === 'function') ? sanitizeMuscle : null,
-  sanitizeBwExercises: (typeof sanitizeBwExercises === 'function') ? sanitizeBwExercises : null, fmtSet: fmtSet, isBwExercise: isBwExercise, detailDaysHtml: detailDaysHtml, /* 診断用：自重種目の表示（v535） */
+  sanitizeBwExercises: (typeof sanitizeBwExercises === 'function') ? sanitizeBwExercises : null, fmtSet: fmtSet, isBwExercise: isBwExercise, detailDaysHtml: detailDaysHtml, effWeight: effWeight, metric: metric, est1RM: est1RM, prStats: prStats, prJudgeTypes: prJudgeTypes, detailStats: detailStats, detailCompareHtml: detailCompareHtml, detailGraphHtml: detailGraphHtml, goalRowHtml: goalRowHtml, /* 診断用：自重種目の表示・計算（v535・v537） */
   muscleSuggest: muscleSuggest, muscleAgg: muscleAgg, muscleAggPeriod: muscleAggPeriod,
   muscleVolAgg: muscleVolAgg, muscleVolAggPeriod: muscleVolAggPeriod, muscleVolAggPrev: muscleVolAggPrev,
   muscleBlockHtml: muscleBlockHtml, muscleGrowthPct: muscleGrowthPct, renderAnalysis: renderAnalysis, /* 診断用：刺激量×種目成長（v398） */

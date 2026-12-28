@@ -347,7 +347,7 @@ function line(v, w, h, dates, rm, lab, ax, tap, goal) {
   const n = v.length;
   if (n < 2) return '';
   const big = !!dates, fmtL = lab || fmtD; /* lab … x軸ラベルの整形（省略時は M/D） */
-  const hasRm = big && Array.isArray(rm) && rm.length === n && rm.some(x => x > 0);
+  const hasRm = big && Array.isArray(rm) && rm.length === n && rm.some(x => x > 0); /* rm の null（推定1RMが出ない日）は線・数字・目盛りから外す（v537） */
   const cs = getComputedStyle(document.documentElement);
   const AG = (cs.getPropertyValue('--gold') || '').trim() || '#c9a96a';
   const AH = (cs.getPropertyValue('--gold-hi') || '').trim() || '#dcc28a';
@@ -377,16 +377,20 @@ function line(v, w, h, dates, rm, lab, ax, tap, goal) {
     '<path class="ln" pathLength="1" d="' + d + '" fill="none" stroke="' + AG + '" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>';
   let P2 = null;
   if (hasRm) {
-    P2 = toPts(rm);
-    const d2 = curvePath(P2), L2 = P2[n - 1];
-    s += '<path class="ln-rm" pathLength="1" d="' + d2 + '" fill="none" stroke="#d96b66" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>' +
+    const valid = rm.map((y, i) => y > 0 ? i : -1).filter(i => i >= 0);
+    const mn2 = Math.min(...valid.map(i => rm[i])), mx2 = Math.max(...valid.map(i => rm[i])), r2 = (mx2 - mn2) || 1;
+    P2 = rm.map((y, i) => y > 0 ? [ppx + (xsOk ? ax.xs[i] : i / (n - 1)) * (w - 2 * ppx), h - pb - (y - mn2) / r2 * (h - pt - pb)] : null);
+    let d2 = '';
+    valid.forEach((i, k) => { d2 += (k && valid[k - 1] === i - 1 ? ' L' : ' M') + f(P2[i][0]) + ',' + f(P2[i][1]); });
+    const L2 = P2[valid[valid.length - 1]];
+    s += '<path class="ln-rm" pathLength="1" d="' + d2.trim() + '" fill="none" stroke="#d96b66" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>' +
       '<circle cx="' + f(L2[0]) + '" cy="' + f(L2[1]) + '" r="8" fill="#d96b66" opacity=".18"/>' +
       '<circle cx="' + f(L2[0]) + '" cy="' + f(L2[1]) + '" r="3.2" fill="#c0605a"/>';
   }
   s += '<circle cx="' + f(L[0]) + '" cy="' + f(L[1]) + '" r="' + (big ? 9 : 7) + '" fill="' + AG + '" opacity=".18"/>' +
     '<circle cx="' + f(L[0]) + '" cy="' + f(L[1]) + '" r="' + (big ? 3.5 : 2.5) + '" fill="' + AH + '"/>';
   if (big && goal > 0 && hasRm) { /* 目標ライン（推定1RMの目盛りに合わせた破線＋左端にラベル。範囲外は端に寄せる） */
-    const mn = Math.min(...rm), mx = Math.max(...rm), r = (mx - mn) || 1;
+    const rmv = rm.filter(x => x > 0), mn = Math.min(...rmv), mx = Math.max(...rmv), r = (mx - mn) || 1;
     let gy = h - pb - (goal - mn) / r * (h - pt - pb);
     gy = Math.max(pt - 2, Math.min(h - pb + 2, gy));
     const gtxt = '目標' + (Math.round(goal * 10) / 10) + 'kg';
@@ -404,8 +408,8 @@ function line(v, w, h, dates, rm, lab, ax, tap, goal) {
       const last = i === n - 1;
       if ((n - 1 - i) % step !== 0) return;
       const lx = Math.min(Math.max(q[0], 15), w - 15); /* 端のラベルが切れないよう内側に寄せる */
-      let ly = q[1] - 10, y2 = P2 ? Math.min(h - pb - 2, P2[i][1] + 15) : 0;
-      if (P2 && Math.abs(ly - y2) < 13) { /* 2本の線が近いときは数字同士が重ならないよう上下へ逃がす */
+      let ly = q[1] - 10, y2 = (P2 && P2[i]) ? Math.min(h - pb - 2, P2[i][1] + 15) : 0;
+      if (P2 && P2[i] && Math.abs(ly - y2) < 13) { /* 2本の線が近いときは数字同士が重ならないよう上下へ逃がす */
         const mid = (ly + y2) / 2, top = ly <= y2;
         ly = mid + (top ? -7 : 7); y2 = mid + (top ? 7 : -7);
         ly = Math.max(11, Math.min(h - pb - 2, ly)); y2 = Math.max(11, Math.min(h - pb - 2, y2));
@@ -419,7 +423,7 @@ function line(v, w, h, dates, rm, lab, ax, tap, goal) {
         const sp = (w - 2 * ppx) / (n - 1), hw = Math.min(48, sp);
         s += '<rect class="pt-hit" data-' + tap.a + '="pt" data-gi="' + i + '" x="' + f(q[0] - hw / 2) + '" y="' + (h - pb + 2) + '" width="' + f(hw) + '" height="' + (pb - 2) + '" fill="#fff" opacity="0"/>';
       }
-      if (P2) {
+      if (P2 && P2[i]) {
         s += '<text x="' + f(P2[i][0]) + '" y="' + f(y2) + '" text-anchor="middle" font-size="10.5" fill="' +
           (last ? '#f29b96' : '#e89a95') + '" font-family="Barlow Condensed,sans-serif">' + rm[i] + '</text>';
       }
@@ -436,17 +440,28 @@ function line(v, w, h, dates, rm, lab, ax, tap, goal) {
   return s + hits + '</svg>';
 }
 
-/* ===== 推移の計算式（総回数フォールバックを廃止し、全種目を Σ(重量+回数×0.1) で統一。自重種目も他の種目と足並みを揃える） ===== */
-function metric(sets) {
-  return Number(sets.reduce((a, s) => a + s.weight + s.reps * 0.1, 0).toFixed(1));
+/* ===== 実効重量（v537：自重種目の第二段階。★登録済み種目は入力重量＋その日以前で一番新しい体重。
+   体重記録がその日以前に無ければ加重分だけ。未登録種目は入力重量のまま。日付が渡らない呼び出しでは
+   体重分を足さない（最新体重を過去のセットへ誤って足さない）。0.1kg単位に丸める。
+   入力・保存形式は今のまま（自重0／加重は足した分）。体重参照は日付順の二分探索） ===== */
+function effWeight(set, name, ds) {
+  const w = Math.round((Number(set && set.weight) || 0) * 10) / 10;
+  if (!ds || !isBwExercise(name)) return w;
+  const bw = weightOnOrBefore(ds);
+  return bw === null ? w : Math.round((w + bw) * 10) / 10;
+}
+/* ===== 推移の計算式（全種目を Σ(実効重量+回数×0.1) で統一。真の総負荷 Σ(実効重量×回数) とは別物） ===== */
+function metric(sets, name, ds) {
+  return Number(sets.reduce((a, s) => a + effWeight(s, name, ds) + s.reps * 0.1, 0).toFixed(1));
 }
 
-/* ===== 推定1RM（その日の全セット中の最大値：重量 × (1 + 回数 / 30)） ===== */
-function est1RM(sets) {
+/* ===== 推定1RM（その日の全セット中の最大値：実効重量 × (1 + 回数 / 30)） ===== */
+function est1RM(sets, name, ds) {
   let max = 0;
   sets.forEach(s => {
-    if (s.weight > 0 && s.reps > 0) {
-      const v = s.weight * (1 + s.reps / 30);
+    const ew = effWeight(s, name, ds);
+    if (ew > 0 && s.reps > 0) {
+      const v = ew * (1 + s.reps / 30);
       if (v > max) max = v;
     }
   });
@@ -455,7 +470,7 @@ function est1RM(sets) {
 function seriesAll(name) {
   const map = {};
   workouts.filter(w => w.name.trim() === name).forEach(w => { (map[w.dateStr] = map[w.dateStr] || []).push(...w.setList); });
-  return Object.keys(map).sort().map(d => ({ d, v: metric(map[d]), rm: est1RM(map[d]) }));
+  return Object.keys(map).sort().map(d => ({ d, v: metric(map[d], name, d), rm: est1RM(map[d], name, d) }));
 }
 function series(name) { return seriesAll(name).slice(-5); } /* ホームの展開グラフは直近5回 */
 
@@ -487,23 +502,26 @@ function dayMetrics(name) {
   workouts.filter(w => w.name.trim() === name).forEach(w => { (map[w.dateStr] = map[w.dateStr] || []).push(...w.setList); });
   return map;
 }
-/* ===== PRの種類判定：最大重量／推定1RM／同重量回数（自重は1セット最大回数）／総負荷量 ===== */
-function prStats(sets) {
-  const st = { maxW: 0, rm: est1RM(sets), vol: metric(sets), repsAt: {}, maxRep: 0 };
+/* ===== PRの種類判定：最大重量／推定1RM／同重量回数／総負荷量（最大重量・推定1RM・総負荷量は実効重量。
+   回数PRのキーは入力重量（加重分）で、純自重（入力0）は★登録済み種目だけキーを持つ（v537）） ===== */
+function prStats(sets, name, ds) {
+  const st = { maxW: 0, rm: est1RM(sets, name, ds), vol: metric(sets, name, ds), repsAt: {}, maxRep: 0 };
+  const bwOn = isBwExercise(name);
   sets.forEach(x => {
-    if (x.weight > st.maxW) st.maxW = x.weight;
+    const ew = effWeight(x, name, ds);
+    if (ew > st.maxW) st.maxW = ew;
     if (x.reps > st.maxRep) st.maxRep = x.reps;
-    if (x.weight > 0 && x.reps > 0) { const k = String(x.weight); if (!st.repsAt[k] || x.reps > st.repsAt[k]) st.repsAt[k] = x.reps; }
+    if ((x.weight > 0 || bwOn) && x.reps > 0) { const k = String(x.weight || 0); if (!st.repsAt[k] || x.reps > st.repsAt[k]) st.repsAt[k] = x.reps; }
   });
   return st;
 }
-function prPastBest(map, self) {
+function prPastBest(map, self, name) {
   const best = { maxW: 0, rm: 0, vol: 0, maxRep: 0, repsAt: {} };
   let has = false;
   Object.keys(map).forEach(d => {
     if (d === self) return;
     has = true;
-    const st = prStats(map[d]);
+    const st = prStats(map[d], name, d);
     if (st.maxW > best.maxW) best.maxW = st.maxW;
     if (st.rm > best.rm) best.rm = st.rm;
     if (st.vol > best.vol) best.vol = st.vol;
@@ -517,8 +535,8 @@ function prJudgeTypes(now, best, before) {
   const over = (cur, b, bf) => cur > b && cur > bf;
   if (over(now.maxW, best.maxW, before.maxW)) return 'maxW';
   if (over(now.rm, best.rm, before.rm)) return 'rm';
-  if (now.maxW > 0) {
-    const ws = Object.keys(now.repsAt);
+  const ws = Object.keys(now.repsAt);
+  if (ws.length) {
     for (let i = 0; i < ws.length; i++) { if (over(now.repsAt[ws[i]], best.repsAt[ws[i]] || 0, before.repsAt[ws[i]] || 0)) return 'reps'; }
   } else if (over(now.maxRep, best.maxRep, before.maxRep)) return 'reps';
   if (over(now.vol, best.vol, before.vol)) return 'vol';
@@ -530,14 +548,14 @@ const PR_TITLES = { maxW: '最大重量PR！', rm: '推定1RM PR！', reps: '回
    prCheck(snap)         … 保存の後に呼ぶ。他の日の記録があり、その日の値が過去最高を超え、かつ保存前より上がっていれば true（初回記録は false） */
 window.prSnap = function (name, dateStr) {
   const map = dayMetrics(name);
-  const past = prPastBest(map, dateStr);
-  return { name: name, dateStr: dateStr, hasPrev: past.has, best: past.best, before: map[dateStr] ? prStats(map[dateStr]) : PR_ZERO };
+  const past = prPastBest(map, dateStr, name);
+  return { name: name, dateStr: dateStr, hasPrev: past.has, best: past.best, before: map[dateStr] ? prStats(map[dateStr], name, dateStr) : PR_ZERO };
 };
 function prJudge(snap) {
   if (!snap || !snap.hasPrev) return null;
   const sets = dayMetrics(snap.name)[snap.dateStr];
   if (!sets) return null;
-  return prJudgeTypes(prStats(sets), snap.best, snap.before);
+  return prJudgeTypes(prStats(sets, snap.name, snap.dateStr), snap.best, snap.before);
 }
 window.prCheck = function (snap) { return prJudge(snap) !== null; }; /* 診断ページ互換のため真偽値を返す */
 window.prTitle = function (snap) { const t = prJudge(snap); return t ? PR_TITLES[t] : null; };
@@ -545,9 +563,9 @@ window.prTitle = function (snap) { const t = prJudge(snap); return t ? PR_TITLES
 function isPR4(name, today) {
   const map = dayMetrics(name);
   if (!map[today]) return false;
-  const past = prPastBest(map, today);
+  const past = prPastBest(map, today, name);
   if (!past.has) return false;
-  return prJudgeTypes(prStats(map[today]), past.best, PR_ZERO) !== null;
+  return prJudgeTypes(prStats(map[today], name, today), past.best, PR_ZERO) !== null;
 }
 window.isPR4 = isPR4;
 /* 金色のモーダル（画面中央）＋バイブ＋ゴリ朱印の押印アニメ。余計な数値や差分は出さない。タップか約2.4秒で閉じる */
@@ -578,17 +596,23 @@ function weightRecordTitle(kg, date) {
   if (goal === 'bulk' && kg > Math.max.apply(null, others.map(x => x.kg))) return '最大体重を更新！';
   return null;
 }
-/* セットの表示（v535：自重種目の第一段階は表示だけ。計算は一切変えない）
+/* セットの表示（v535の表示を維持。計算は v537 で effWeight に統一）
    登録済み種目だけ、0kgは「自重 × 10回」、加重はその日の体重（無ければそれ以前で一番新しい）を足して
-   「75kg × 8回（自重65＋加重10）」。体重記録が1件もなければ「加重 +10kg × 8回」。
-   未登録種目と、名前・日付を渡さない呼び出しは従来表示のまま */
+   「75kg × 8回（自重65＋加重10）」。その日以前に体重記録がなければ「加重 +10kg × 8回」。
+   未登録種目は従来表示のまま */
 const bwFmtNum = x => String(Math.round(x * 10) / 10);
 function isBwExercise(name) { return !!name && bwData.includes(String(name).trim()); }
 function bwStarHtml(name) { return isBwExercise(name) ? '<span class="bw-star" aria-label="自重種目">★</span>' : ''; }
 function weightOnOrBefore(ds) {
-  let best = null;
-  weightData.forEach(x => { if (x.kg > 0 && (!ds || x.d <= ds) && (!best || x.d > best.d)) best = x; });
-  return best ? best.kg : null;
+  /* weightData は日付順（sanitize・保存時に整列）。二分探索でその日以前の最後の記録を引く。
+     ds が無い時は最新（表示の旧呼び出し用。effWeight は ds 必須でここへ来ない） */
+  let lo = 0, hi = weightData.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (!ds || weightData[mid].d <= ds) lo = mid + 1; else hi = mid;
+  }
+  for (let i = lo - 1; i >= 0; i--) { if (weightData[i].kg > 0) return weightData[i].kg; }
+  return null;
 }
 function fmtSet(s, name, ds) {
   if (!isBwExercise(name)) return s.weight ? s.weight + 'kg × ' + s.reps + '回' : s.reps + '回';
@@ -923,7 +947,7 @@ PARTS.muscle = {
   save: () => writeJson('simple_muscle', muscleData)
 };
 /* ===== 自重種目の登録リスト（simple_bw_exercises：[種目名]）。保存の窓口（transact）へ登録（v535）
-   第一段階は表示だけ：総負荷量・推定1RM・PR・部位別負荷量の計算には入れない（自重は0kg扱いのまま） ===== */
+   v537：総負荷量・推定1RM・PR・部位別負荷量まで effWeight で体重分を計算に入れる（過去も全部計算し直す） ===== */
 const rawBwList = loadJson('simple_bw_exercises', []);
 let bwData = [];
 if (!Array.isArray(rawBwList)) { if (rawBwList) keepBroken('simple_bw_exercises', rawBwList); }
