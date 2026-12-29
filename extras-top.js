@@ -581,7 +581,7 @@ function recBasisLine(r) {
   if (r.sleepAvg === null) return nm + '：睡眠記録がないため、時間のみで計算しています。目安' + r.recH + '時間です。';
   const avg = recFmtH(r.sleepAvg);
   if (r.coef === 1) return nm + '：実施日から睡眠平均' + avg + '時間。目安' + r.recH + '時間のまま計算しています。';
-  return nm + '：実施日から睡眠平均' + avg + '時間。' + (r.coef > 1 ? '7時間を下回るため' : '7時間以上のため') +
+  return nm + '：実施日から睡眠平均' + avg + '時間。' + (r.coef > 1 ? '平均6時間未満のため' : '7時間以上のため') +
     '目安' + r.recH + '時間を' + r.coef + '倍、' + recFmtH(r.target) + '時間として計算しています。';
 }
 window.showRecoveryBasis = function () {
@@ -819,7 +819,7 @@ function recPageHtml() {
     '<button type="button" data-rec-view="back" aria-pressed="' + (recView === 'back') + '" class="' + (recView === 'back' ? 'on' : '') + '">背面</button></div>' +
     '<div class="rec-rows">' + rows + '</div>' +
     viewNoteHtml() +
-    '<div class="rec-note">前回実施日の21時を起点にした目安です。目安時間は、実施日から今日までの睡眠平均で伸び縮みします。部位ごとの目安は、その日の目安時間に係数を掛けたものです。疲労感は計算に入れず、強い時だけ結論に添えます。</div>' +
+    '<div class="rec-note">前回実施日の21時を起点にした目安です。目安時間は、実施日から今日までの睡眠平均で伸び縮みします。部位ごとの目安は、その日の目安時間に係数を掛けたものです。疲労感は回復量の計算には入れません。今日が『強い』日は、トップの「今日の一手」で強度を一段下げます。</div>' +
     '</div>';
 }
 /* 選択・面の切替は画面を作り直さずその場で更新する（発光の遷移を殺さないため） */

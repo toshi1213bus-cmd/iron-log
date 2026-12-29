@@ -122,14 +122,14 @@ async function guardDelete() {
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v545';
+const APP_VER = 'v546';
 const EXPECTED_FILES = [
-  { name: 'index.html', size: 30490, hash: '92269f56f565' },
+  { name: 'index.html', size: 30511, hash: '3c68f20edc40' },
   { name: 'app-core.js', size: 122341, hash: '1ba45d44a875' },
   { name: 'foods-data.js', size: 128753, hash: '93ab5fa1fa01' },
-  { name: 'extras-common.js', size: 68488, hash: 'f32d34779d5e' },
+  { name: 'extras-common.js', size: 69356, hash: 'fa2267dd0474' },
   { name: 'extras-analysis.js', size: 288272, hash: '135d942f47b4' },
-  { name: 'extras-top.js', size: 82566, hash: 'd889305a5dd2' },
+  { name: 'extras-top.js', size: 82647, hash: 'c3e77bba7b80' },
   { name: 'extras-meal.js', size: 157580, hash: '14fd5ad10d3c' },
   { name: 'extras-training.js', size: 74709, hash: '0b28b94b48ff' },
   { name: 'extras-home.js', size: 81439, hash: '6c914f15e9a7' },
@@ -139,7 +139,7 @@ const EXPECTED_FILES = [
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
-  { name: 'sw.js', size: 9835, hash: 'fac32cd323e3' }
+  { name: 'sw.js', size: 9835, hash: 'c65f0facbb40' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -2860,14 +2860,15 @@ async function main() {
       push.remain === Math.max(0, Math.ceil(52.8 - push.elapsed));
     const top = T.recoveryHtml(), page = T.recPageHtml();
     const okSame = top.includes('>' + push.pct + '%</text>') && page.includes('<span class="rec-pct">' + push.pct + '%</span>') &&
-      page.includes('／目安52.8時間');
+      page.includes('／目安52.8時間') &&
+      page.includes('疲労感は回復量の計算には入れません') && !page.includes('強い時だけ結論に添えます');
     const subs = T.recSubMuscles(push);
     const okSub = subs.length === 1 && subs[0].target === 53; /* ceil(52.8×1.0) */
     /* 根拠ダイアログ：部位ごとの文言（記録あり・未実施） */
     W.showRecoveryBasis();
     const modal = W.document.getElementById('modal');
     const okBasis = !!modal && modal.textContent.includes('回復量の根拠') &&
-      modal.textContent.includes('PUSH：実施日から睡眠平均5.2時間。7時間を下回るため目安48時間を1.1倍、52.8時間として計算しています。') &&
+      modal.textContent.includes('PUSH：実施日から睡眠平均5.2時間。平均6時間未満のため目安48時間を1.1倍、52.8時間として計算しています。') &&
       modal.textContent.includes('PULL：記録がまだありません。目安60時間です。');
     if (modal) modal.querySelector('.modal-actions button').click();
     /* 睡眠記録なしの根拠文言 */
@@ -3470,7 +3471,7 @@ async function main() {
       const okNoSave = JSON.stringify(dumpStorage()) === storageBefore;
       const help = JSON.stringify(T.HELP_PAGES.ai || {});
       const okHelp = help.includes('相談文') && help.includes('コピーや共有を押すまで外へ出ません') &&
-        help.includes('名前や日付ごとの生記録、食品名は入りません');
+        help.includes('名前・食品名・日ごとの生記録は入りません') && help.includes('種目名や推定1RMも入ります');
       T.swap(fx);
       return okRec1 && okOpts && okPreview && okShareBtn && okCopyFail && okClosed && okRec2 &&
         okThin && okTdeeLine && okZero && okEntry && okEmpty && okFilled && okCustom && okNoSave && okHelp;
@@ -3817,7 +3818,16 @@ async function main() {
       if (brs !== Math.max(0, sents - 1) || sec[1].includes('<br><br>') || sec[1].endsWith('<br>'))
         throw new Error('ヘルプ「' + T.HELP_PAGES[k].title + '／' + sec[0] + '」が1文1行になっていません（文' + sents + '・改行' + brs + '）');
     }));
+    /* v546：明確な間違い8件の文面修正（旧文が残らず、新文が入っていること） */
+    const allHelp = JSON.stringify(T.HELP_PAGES);
+    ['平均6時間未満だと長く','次に開いた時はトップから始まります','効く部位の集計・推移・有酸素は全期間の記録で集計します','種目の動きは全記録から見ます','種目名や推定1RMも入ります','最大7世代残ります','設定画面からその控えへ戻す入口はまだありません','最初の体重記録日から最後の体重記録日までです'].forEach(t => {
+      if (!allHelp.includes(t)) throw new Error('v546の新しい文がヘルプにありません: ' + t);
+    });
+    ['平均7時間を下回ると長く','7時間を下回ると目安が長くなります','次に開いた時にこの画面へ戻ります','使い始めた日以降の記録で集計します','全部、前半2週→後半2週の比較です','要約と根拠の数字だけ','毎日自動で作られる','最大7日分','同じ並びです'].forEach(t => {
+      if (allHelp.includes(t)) throw new Error('v546で直したはずの旧文がヘルプに残っています: ' + t);
+    });
     const doc = W.document;
+    if (!doc.body.textContent.includes('最大7世代') || doc.body.textContent.includes('最大7日分')) throw new Error('設定画面のスナップショット注記がv546の文になっていません');
     if (doc.body.textContent.includes('回転メニュー')) throw new Error('画面に旧ヘルプの文言が残っています');
     if (doc.querySelectorAll('#helpIndex .help-idx-row').length !== want.length) throw new Error('設定の目次が生成されていません');
     return true;
