@@ -122,24 +122,24 @@ async function guardDelete() {
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v548';
+const APP_VER = 'v549';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 30511, hash: '3c68f20edc40' },
-  { name: 'app-core.js', size: 122341, hash: '1ba45d44a875' },
+  { name: 'app-core.js', size: 122868, hash: '35eed33ad51b' },
   { name: 'foods-data.js', size: 128753, hash: '93ab5fa1fa01' },
-  { name: 'extras-common.js', size: 85847, hash: 'aae1c91d6c4b' },
+  { name: 'extras-common.js', size: 86607, hash: '815ffc2deb8e' },
   { name: 'extras-analysis.js', size: 288272, hash: '135d942f47b4' },
-  { name: 'extras-top.js', size: 82663, hash: '13d7cc4ba77c' },
-  { name: 'extras-meal.js', size: 157580, hash: '14fd5ad10d3c' },
+  { name: 'extras-top.js', size: 82655, hash: '314b68fcd24e' },
+  { name: 'extras-meal.js', size: 163137, hash: '37818afc85f0' },
   { name: 'extras-training.js', size: 74709, hash: '0b28b94b48ff' },
   { name: 'extras-home.js', size: 81439, hash: '6c914f15e9a7' },
   { name: 'extras-body.js', size: 86454, hash: 'a349fdef3483' },
-  { name: 'extras-tail.js', size: 60539, hash: '0bca0993219a' },
-  { name: 'theme.css', size: 248826, hash: '0bc1d0c563ef' },
+  { name: 'extras-tail.js', size: 61739, hash: '4b660ef86606' },
+  { name: 'theme.css', size: 250697, hash: '9ab379ae8358' },
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
-  { name: 'sw.js', size: 9835, hash: 'f3f4887e1170' }
+  { name: 'sw.js', size: 9835, hash: 'a5b58c247e7c' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -336,12 +336,12 @@ async function main() {
     T.ensureDailySnapshot();
     return T.loadSnaps().length === 1;
   });
-  test('保存形式の番号付け（キー無し→4、既存キーは不変）', () => {
+  test('保存形式の番号付け（キー無し→5、既存キーは不変）', () => {
     T.store.remove('simple_schema_version');
     T.store.remove('simple_schema_version_broken');
     const before = dumpStorage();
     T.migrateStorage();
-    if (T.store.get('simple_schema_version') !== '4') return false;
+    if (T.store.get('simple_schema_version') !== '5') return false;
     if (T.schemaState().future) return false;
     const after = dumpStorage();
     return Object.keys(before).every(k => after[k] === before[k]) &&
@@ -364,7 +364,7 @@ async function main() {
     T.ensureDailySnapshot();
     const stopped = T.schemaState().future === true && ok === false && !called && alerted === 1 &&
       JSON.stringify(dumpStorage()) === before;
-    T.store.set('simple_schema_version', '4');
+    T.store.set('simple_schema_version', '5');
     T.migrateStorage(); /* 後続の診断のために通常状態へ戻す */
     return stopped && T.schemaState().future === false;
   });
@@ -372,13 +372,13 @@ async function main() {
     T.store.remove('simple_schema_version_broken');
     T.store.set('simple_schema_version', 'abc{');
     T.migrateStorage();
-    const ok = T.store.get('simple_schema_version') === '4' &&
+    const ok = T.store.get('simple_schema_version') === '5' &&
       T.store.get('simple_schema_version_broken') === 'abc{' &&
       T.schemaState().warn !== '' && T.schemaState().future === false;
     T.migrateStorage();
     return ok && T.schemaState().warn === '';
   });
-  test('旧バックアップ復元後に保存形式の番号が4になる', async () => {
+  test('旧バックアップ復元後に保存形式の番号が5になる', async () => {
     T.store.remove('simple_schema_version');
     const origAsk = W.askConfirm;
     W.askConfirm = () => Promise.resolve(true);
@@ -386,7 +386,7 @@ async function main() {
     try {
       el.value = JSON.stringify([{ id: 'q9', name: 'スクワット', dateStr: iso(0), setList: [{ weight: 60, reps: 5 }] }]); /* 版番号なしの旧形式（配列のみ） */
       await W.importFromJsonText();
-      const ok = T.store.get('simple_schema_version') === '4' &&
+      const ok = T.store.get('simple_schema_version') === '5' &&
         T.data().workouts.length === 1 && T.data().workouts[0].name === 'スクワット';
       T.swap(fx);
       return ok;
@@ -1494,7 +1494,7 @@ async function main() {
   test('バックアップに部位対応が含まれる', () => {
     T.swap({ ...fx, muscleData: { 'ベンチプレス': { chest: 1, triceps: 0.5 } } });
     const d = T.buildBackupData();
-    const ok = d.version === 3 && eq(d.muscle, { 'ベンチプレス': { chest: 1, triceps: 0.5 } });
+    const ok = d.version === 4 && eq(d.muscle, { 'ベンチプレス': { chest: 1, triceps: 0.5 } });
     T.swap({ ...fx, muscleData: {} });
     return ok;
   });
@@ -4560,7 +4560,7 @@ async function main() {
     T.swap({ workouts: [{ id: 'q1', name: 'ベンチプレス', dateStr: iso(0), setList: [{ weight: 40, reps: 10 }] }],
              cardios: [], dayPplMap: {}, goalsData: {}, hiitDays: [], restDays: rd });
     const b = T.buildBackupData();
-    let ok = b.version === 3 && eq(b.restDays, rd);
+    let ok = b.version === 4 && eq(b.restDays, rd);
     const origAsk = W.askConfirm;
     W.askConfirm = () => Promise.resolve(true);
     const el = W.document.getElementById('importText');
@@ -4654,7 +4654,7 @@ async function main() {
     T.swap({ workouts: [{ id: 'q1', name: 'ベンチプレス', dateStr: iso(0), setList: [{ weight: 40, reps: 10 }] }],
              cardios: [], dayPplMap: {}, goalsData: {}, hiitDays: [], restDays: {}, cheatDays: cd });
     const b = T.buildBackupData();
-    ok = ok && b.version === 3 && eq(b.cheatDays, cd);
+    ok = ok && b.version === 4 && eq(b.cheatDays, cd);
     const origAsk = W.askConfirm;
     W.askConfirm = () => Promise.resolve(true);
     const el = W.document.getElementById('importText');
@@ -4754,24 +4754,24 @@ async function main() {
     const scripts = Array.from(scriptsBlock[1].matchAll(/'([^']+)'/g)).map(m => m[1]);
     return scripts.length === 10 && eq(preloads, scripts) && html.includes('s.async = false');
   });
-  test('保存形式の版2→4（変換なしで番号だけ進む）', () => {
+  test('保存形式の版2→5（変換なしで番号だけ進む）', () => {
     T.store.set('simple_schema_version', '2');
     T.migrateStorage();
-    return T.store.get('simple_schema_version') === '4' && T.schemaState().version === 4 && !T.schemaState().future;
+    return T.store.get('simple_schema_version') === '5' && T.schemaState().version === 5 && !T.schemaState().future;
   });
-  test('バックアップ版3と未入力品目の往復（未来版は拒否）', async () => {
+  test('バックアップ版4と未入力品目の往復（未来版は拒否）', async () => {
     const meals = { presets: [], recipes: [], days: { [iso(-1)]: [{ items: [{ name: '外食', kcal: 800, p: null, f: null, c: null, g: 0, label: '' }] }] } };
     T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {}, mealStore: meals, cheatDays: {} });
     const b = T.buildBackupData();
     const back = T.sanitizeMeals(JSON.parse(JSON.stringify(b.meals)));
-    let ok = b.version === 3 && eq(back.days[iso(-1)][0].items, meals.days[iso(-1)][0].items);
+    let ok = b.version === 4 && eq(back.days[iso(-1)][0].items, meals.days[iso(-1)][0].items);
     const origAsk = W.askConfirm, origAlert = W.alert;
     let alerted = '';
     W.askConfirm = () => Promise.resolve(true);
     W.alert = function (m) { alerted = String(m); };
     const el = W.document.getElementById('importText');
     try {
-      el.value = JSON.stringify({ version: 4, workouts: [], cardios: [], dayPplMap: {} });
+      el.value = JSON.stringify({ version: 5, workouts: [], cardios: [], dayPplMap: {} });
       await W.importFromJsonText();
       ok = ok && alerted.includes('新しい版');
       el.value = JSON.stringify({ version: 1, workouts: [], cardios: [], dayPplMap: {},
@@ -5809,7 +5809,7 @@ async function main() {
     const dict = [{ id: 'mf1', name: 'ヨーグルト', unit: 'serving', g: 100, kcal: 60, p: 10, f: 0, c: 4, uses: 7 }];
     T.swap({ ...fx, myFoodStore: dict, mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
     const b = T.buildBackupData();
-    let ok = b.version === 3 && T.backupVersion === 3 && eq(b.myFoods, dict);
+    let ok = b.version === 4 && T.backupVersion === 4 && eq(b.myFoods, dict);
     const origAsk = W.askConfirm;
     let msg = '';
     W.askConfirm = m => { msg = String(m); return Promise.resolve(true); };
@@ -6305,6 +6305,168 @@ async function main() {
       W.alert = origAlert;
       T.swap({ ...fx, myFoodStore: [], mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
     }
+  });
+  /* ===== My辞書の微量栄養素登録（v549） ===== */
+  test('My辞書の微量栄養素の検証（13種保持・壊れた値は落とす・旧データ）', () => {
+    const mi13 = [0.3, 0.4, 1, 20, 5, 0, 0, 0, 300, 2, 0, 0.35, 80];
+    const got = T.sanitizeMyFoods([
+      { id: 'a', name: 'シスコーン', unit: 'serving', g: 40, kcal: 160, p: 2, f: 1, c: 35, uses: 0, mi: mi13, miPartial: true },
+      { id: 'b', name: '旧データ', unit: 'serving', g: 10, kcal: 10, p: 1, f: 0, c: 1, uses: 0 },
+      { id: 'c', name: '壊れた', unit: 'serving', g: 10, kcal: 10, p: 1, f: 0, c: 1, uses: 0, mi: [1, 2, 3], miPartial: true },
+      { id: 'd', name: '負の値', unit: 'serving', g: 10, kcal: 10, p: 1, f: 0, c: 1, uses: 0, mi: mi13.map((x, i) => i === 4 ? -1 : x) }
+    ]);
+    return got.length === 4 && eq(got[0].mi, mi13) && got[0].miPartial === true &&
+      !('mi' in got[1]) && !('mi' in got[2]) && !('miPartial' in got[2]) && !('mi' in got[3]);
+  });
+  test('My辞書の微量栄養素登録と記録（一部入力・全部空欄・印・serving固定・per100比例）', async () => {
+    T.swap({ ...fx, myFoodStore: [], mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
+    const doc = W.document;
+    const origAlert = W.alert; W.alert = function () {};
+    try {
+      W.mfResetForm(); W.openMyFoodPage(); W.mfSetUnit('serving');
+      const set = (id, v) => { doc.getElementById(id).value = v; };
+      set('mfName', 'シスコーン'); set('mfG', '40'); set('mfKcal', '160');
+      set('mfP', '2'); set('mfF', '1'); set('mfC', '35');
+      set('mfMi4', '5'); set('mfMi8', '300'); set('mfMi3', '0'); /* 鉄・カルシウム・ビタミンC=確定0。他は空欄=不明 */
+      await W.mfSubmit();
+      let e = T.myFoodsData()[0];
+      let ok = !!e && e.mi.length === 13 && e.mi[4] === 5 && e.mi[8] === 300 && e.mi[3] === 0 && e.miPartial === true;
+      /* 一覧の印 */
+      ok = ok && doc.getElementById('myFoodBody').textContent.includes('微量');
+      /* 候補から記録：serving はグラムを変えても成分も微量栄養素も固定 */
+      W.enterMealMode('record'); T.mealDraftClear();
+      const nameEl = doc.getElementById('mealName');
+      nameEl.value = 'シスコーン'; nameEl.dispatchEvent(new W.Event('input', { bubbles: true }));
+      doc.querySelector('#mealCand .mc-mypick').click();
+      ok = ok && doc.getElementById('mealCand') && !doc.getElementById('mealCand').textContent.includes('微量'); /* 選択後は候補が閉じる */
+      doc.getElementById('mealG').value = '80';
+      const it = T.mealReadFormItem().item;
+      ok = ok && it.kcal === 160 && it.mi[4] === 5 && it.miPartial === true && it.mf === e.id;
+      /* kcalを手直ししたら連動が外れて微量栄養素も付かない */
+      const kEl = doc.getElementById('mealKcal');
+      kEl.value = '170'; kEl.dispatchEvent(new W.Event('input', { bubbles: true }));
+      const it2 = T.mealReadFormItem().item;
+      ok = ok && !it2.mi && !it2.mf;
+      /* per100 はグラム比例 */
+      T.swap({ ...fx, myFoodStore: [{ id: 'mfZ', name: '粉', unit: 'per100', g: 100, kcal: 400, p: 80, f: 4, c: 8, uses: 0,
+        mi: [0, 0, 0, 0, 10, 0, 0, 0, 600, 0, 0, 0, 0] }],
+        mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
+      W.enterMealMode('record'); T.mealDraftClear();
+      const n2 = doc.getElementById('mealName');
+      n2.value = '粉'; n2.dispatchEvent(new W.Event('input', { bubbles: true }));
+      const candTxt = doc.getElementById('mealCand').textContent;
+      doc.querySelector('#mealCand .mc-mypick').click();
+      const gEl = doc.getElementById('mealG');
+      gEl.value = '30'; gEl.dispatchEvent(new W.Event('input', { bubbles: true }));
+      const it3 = T.mealReadFormItem().item;
+      ok = ok && candTxt.includes('微量') && it3.kcal === 120 && it3.mi[4] === 3 && it3.mi[8] === 180 && !it3.miPartial;
+      /* 全部空欄なら mi 自体が付かない */
+      T.swap({ ...fx, myFoodStore: [], mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
+      W.mfResetForm(); W.openMyFoodPage(); W.mfSetUnit('serving');
+      set('mfName', '空欄食品'); set('mfG', '10'); set('mfKcal', '10');
+      set('mfP', '1'); set('mfF', '0'); set('mfC', '1');
+      await W.mfSubmit();
+      const e2 = T.myFoodsData()[0];
+      ok = ok && !!e2 && !('mi' in e2) && !('miPartial' in e2);
+      return ok;
+    } finally {
+      W.alert = origAlert;
+      W.mfResetForm();
+      T.swap({ ...fx, myFoodStore: [], mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
+    }
+  });
+  test('履歴候補の微量栄養素と由来を運ぶ（手直しで外れる）', () => {
+    const mi13 = [0.3, 0.4, 1, 20, 5, 0, 0, 0, 300, 2, 0, 0.35, 80];
+    const meals = { presets: [], recipes: [], days: { [iso(-1)]: [{ items: [
+      { name: 'シスコーン', kcal: 160, p: 2, f: 1, c: 35, g: 40, label: '40g', mi: mi13, miPartial: true, mf: 'mfS' },
+      { name: '白米（炊飯後）', kcal: 156, p: 2.5, f: 0.3, c: 37, g: 100, label: '100g', mi: mi13 } /* 公式辞書品目も運ぶ */
+    ] }] } };
+    T.swap({ ...fx, myFoodStore: [], mealStore: meals, cheatDays: {} });
+    W.enterMealMode('record'); T.mealDraftClear();
+    const doc = W.document;
+    const nameEl = doc.getElementById('mealName');
+    nameEl.value = 'シスコーン'; nameEl.dispatchEvent(new W.Event('input', { bubbles: true }));
+    let ok = doc.getElementById('mealCand').textContent.includes('微量');
+    doc.querySelector('#mealCand .mc-hpick').click();
+    const it = T.mealReadFormItem().item;
+    ok = ok && eq(it.mi, mi13) && it.miPartial === true && it.mf === 'mfS';
+    /* kcalを手直ししたら外れる */
+    const kEl = doc.getElementById('mealKcal');
+    kEl.value = '170'; kEl.dispatchEvent(new W.Event('input', { bubbles: true }));
+    const it2 = T.mealReadFormItem().item;
+    ok = ok && !it2.mi && !it2.mf && !T.histSelState();
+    T.swap({ ...fx, myFoodStore: [], mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
+    return ok;
+  });
+  test('My辞書の微量栄養素の反映（ONで付け直し・消して反映・OFF不変・名前変更で保持）', async () => {
+    const miOld = [0, 0, 0, 0, 1, 0, 0, 0, 100, 0, 0, 0, 0];
+    const miNew = [0, 0, 0, 0, 10, 0, 0, 0, 600, 0, 0, 0, 0];
+    const dict = [{ id: 'mfZ', name: '粉', unit: 'per100', g: 100, kcal: 400, p: 80, f: 4, c: 8, uses: 3, mi: miOld }];
+    const item = () => ({ name: '粉', kcal: 120, p: 24, f: 1.2, c: 2.4, g: 30, label: '30g', mf: 'mfZ', mi: miOld.map(x => x * 0.3) });
+    const meals = { presets: [{ name: '朝', items: [item()] }], recipes: [], days: { [iso(-1)]: [{ items: [item()] }] } };
+    T.swap({ ...fx, myFoodStore: JSON.parse(JSON.stringify(dict)), mealStore: meals, cheatDays: {} });
+    const origAlert = W.alert; W.alert = function () {};
+    const run = async (entry, on) => {
+      const pr = T.mfUpdateWithReflect('mfZ', entry);
+      await new Promise(r => setTimeout(r, 10));
+      const modal = W.document.getElementById('modal');
+      if (!modal) return false;
+      if (on) modal.querySelector('#mfReflectOn').click();
+      modal.querySelector('[data-v="ok"]').click();
+      return await pr;
+    };
+    try {
+      /* OFF：過去・セットは変わらない */
+      const before = JSON.stringify(meals);
+      let ok = await run({ name: '粉', unit: 'per100', g: 100, kcal: 400, p: 80, f: 4, c: 8, mi: miNew }, false);
+      ok = ok && JSON.stringify(meals) === before && eq(T.myFoodsData()[0].mi, miNew);
+      /* ON：30g分に比例して付け直す */
+      ok = ok && await run({ name: '粉', unit: 'per100', g: 100, kcal: 400, p: 80, f: 4, c: 8, mi: miNew }, true);
+      const it = meals.days[iso(-1)][0].items[0], setIt = meals.presets[0].items[0];
+      ok = ok && it.mi[4] === 3 && it.mi[8] === 180 && setIt.mi[4] === 3;
+      /* 消して反映：品目の mi も消える */
+      ok = ok && await run({ name: '粉', unit: 'per100', g: 100, kcal: 400, p: 80, f: 4, c: 8 }, true);
+      ok = ok && !('mi' in it) && !('mi' in setIt) && !('mi' in T.myFoodsData()[0]);
+      /* 名前だけ変更：mi が消えない */
+      T.swap({ ...fx, myFoodStore: JSON.parse(JSON.stringify(dict)),
+        mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
+      W.leaveMyFoodPage(); await new Promise(r => setTimeout(r, 800));
+      W.openMyFoodPage();
+      const doc = W.document;
+      doc.querySelector('#myFoodBody .mf-namebtn').click();
+      const inp = doc.getElementById('mfNameEditIn');
+      inp.value = '粉改';
+      inp.dispatchEvent(new W.Event('blur'));
+      await new Promise(r => setTimeout(r, 10));
+      const e = T.myFoodsData()[0];
+      ok = ok && e.name === '粉改' && eq(e.mi, miOld);
+      return ok;
+    } finally {
+      W.alert = origAlert;
+      T.swap({ ...fx, myFoodStore: [], mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
+    }
+  });
+  test('Myレシピ材料の微量栄養素合算（品目の値を優先・一部不明の伝播）', () => {
+    const miA = [0, 0, 0, 0, 5, 0, 0, 0, 300, 2, 0, 0, 0];
+    const r = T.recipePer100([
+      { name: 'シスコーン', kcal: 160, p: 2, f: 1, c: 35, g: 40, label: '40g', mi: miA, miPartial: true },
+      { name: '牛乳・普通', kcal: 134, p: 6.6, f: 7.6, c: 9.6, g: 200, label: '200g' } /* 公式辞書から引く */
+    ], 240);
+    return !!r && r.mi[4] > 5 / 2.4 && r.miPartial === true;
+  });
+  test('ホーム履歴からMy辞書登録で微量栄養素が写る', async () => {
+    const mi13 = [0.3, 0.4, 1, 20, 5, 0, 0, 0, 300, 2, 0, 0.35, 80];
+    const meals = { presets: [], recipes: [], days: { [iso(-1)]: [{ items: [
+      { name: 'シスコーン', kcal: 160, p: 2, f: 1, c: 35, g: 40, label: '40g', mi: mi13, miPartial: true }] }] } };
+    T.swap({ ...fx, myFoodStore: [], mealStore: meals, cheatDays: {} });
+    W.leaveMyFoodPage(); await new Promise(r => setTimeout(r, 800));
+    W.hubMfOpen(iso(-1), 0, 0); await new Promise(r => setTimeout(r, 30));
+    const doc = W.document;
+    const ok = doc.getElementById('mfMi4').value === '5' && doc.getElementById('mfMi8').value === '300' &&
+      doc.getElementById('mfMi5').value === ''; /* 一部不明の0は空欄に戻る（不明を確定0にしない） */
+    W.mfResetForm();
+    T.swap({ ...fx, myFoodStore: [], mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
+    return ok;
   });
   /* ===== 食事1ページ化 段階1（v453） ===== */
   test('行き先ボタン（空では無効・フォーム入力と食品追加で有効）', async () => {

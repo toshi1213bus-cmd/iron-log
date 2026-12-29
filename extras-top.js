@@ -1109,7 +1109,7 @@ function microHtml() {
   if (unknown) noteParts.push('手入力の' + unknown + '件は含みません');
   if (partial) noteParts.push('一部不明の記録' + partial + '件は一部含みません');
   if (suppPartial) noteParts.push('サプリの' + suppPartial + '件は一部含みません');
-  const note = noteParts.length ? '<div class="mi-note">' + noteParts.join('／') + '（辞書から選んだ食品・Myレシピ・サプリだけ反映）</div>' : '';
+  const note = noteParts.length ? '<div class="mi-note">' + noteParts.join('／') + '（微量栄養素が付いた記録とサプリだけ反映）</div>' : '';
   return head + rows + rec + note + '</div>';
 }
 /* 記録一覧（v379）：直近28日（今日を含む28日）の記録日数。比較と同じ窓に揃える。

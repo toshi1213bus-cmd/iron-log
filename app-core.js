@@ -106,7 +106,7 @@ const LOCK_MS = 700;
    ・項目の追加は「任意項目（無いデータでも読み込める形）」で行い、版番号は上げない
    ・版番号を上げるのは、既存項目の意味や型を変える／必須項目を増やすなど、古い版では正しく読めなくなる変更の時だけ
    ・読み込み側は知らない項目を無視し、自分より新しい版のデータは受け付けない（現在の実装のまま） */
-const BACKUP_VERSION = 3; /* v447：My辞書（myFoods）と品目の由来 mf を含むため版上げ。旧版アプリでは復元を拒否して辞書・つながりの消失を防ぐ（v381で2） */
+const BACKUP_VERSION = 4; /* v549：My辞書の微量栄養素 mi を含むため版上げ。旧版アプリでは復元を拒否して消失を防ぐ（v447で3） */
 let storageWarn = false;
 
 /* ===================== 共通ユーティリティ ===================== */
@@ -266,11 +266,12 @@ function restoreRaw(key, raw) {
    ・自分より新しい番号（未来版）のときは、知らない項目を落として上書き破壊しないよう
      記録の保存を止める（読み取り専用。バックアップ書き出しは可） */
 const SCHEMA_KEY = 'simple_schema_version';
-const SCHEMA_VERSION = 4; /* v532：保存先をIndexedDBへ移行し、食事・サプリの730日上限を解消。記録の形は不変だが、旧版アプリがlocalStorageの控えを上書きしないよう番号を上げる（v447で3） */
+const SCHEMA_VERSION = 5; /* v549：My辞書に微量栄養素 mi を追加。旧版アプリが知らない項目を落として上書きしないよう番号を上げる（v532で4） */
 const SCHEMA_STEPS = {
   1: { keys: [], run: () => {} }, /* 版1→2：変換なし（旧データはそのまま読める）。番号だけ進め、旧版アプリでは読み取り専用で守る */
   2: { keys: [], run: () => {} }, /* 版2→3：変換なし（辞書は空から始まる）。番号だけ進め、旧版アプリでは読み取り専用で守る */
-  3: { keys: [], run: () => {} } /* 版3→4：変換なし（移行そのものは起動ローダー）。番号だけ進める */
+  3: { keys: [], run: () => {} }, /* 版3→4：変換なし（移行そのものは起動ローダー）。番号だけ進める */
+  4: { keys: [], run: () => {} } /* 版4→5：変換なし（My辞書の mi は任意項目）。番号だけ進め、旧版アプリでは読み取り専用で守る */
 };
 let schemaFuture = false; /* 未来版の記録を読んでいる（保存停止中） */
 let schemaWarnMsg = ''; /* 起動後に extras.js が表示する警告文（未来版／壊れた番号／変換失敗） */
@@ -702,7 +703,8 @@ function sanitizeMeals(raw, stat) {
   }
   return out;
 }
-/* My辞書（simple_my_foods：[{ id, name, unit, g, kcal, p, f, c, uses }]、v447）の検証。
+/* My辞書（simple_my_foods：[{ id, name, unit, g, kcal, p, f, c, uses, mi?, miPartial? }]、v447・v549）の検証。
+   mi は微量栄養素13種で単位（1回分／100gあたり）と同じ基準。一部だけ入力した時は miPartial（一部不明）。
    unit は 'serving'（1回分）か 'per100'（100gあたり）。g は1回分のグラム（per100 は100固定、serving で不明は0）。
    辞書は成分が揃っている前提のため、kcal・PFCが欠けた件は丸ごと落とす。IDは作り直さない
    （作り直すと品目の mf とのつながりが嘘になる）。ID重複・同名重複は後の件を落とし、500件で打ち切る */
@@ -724,10 +726,13 @@ function sanitizeMyFoods(raw, stat) {
     seenId[x.id] = 1; seenName[name] = 1;
     const gv = Math.round(Number(x.g));
     const uv = Math.round(Number(x.uses));
-    out.push({ id: x.id, name: name, unit: unit,
+    const ent = { id: x.id, name: name, unit: unit,
       g: unit === 'per100' ? 100 : (isFinite(gv) && gv >= 1 && gv <= 5000 ? gv : 0),
       kcal: kcal, p: p, f: f, c: c,
-      uses: isFinite(uv) && uv >= 0 ? uv : 0 });
+      uses: isFinite(uv) && uv >= 0 ? uv : 0 };
+    const mi = sanitizeMi(x.mi); /* 壊れていれば栄養素だけ落として件は残す（v549）。13種のみ（旧9・10種は辞書には無い形） */
+    if (mi && mi.length === 13) { ent.mi = mi; if (x.miPartial === true) ent.miPartial = true; }
+    out.push(ent);
   }
   return out;
 }

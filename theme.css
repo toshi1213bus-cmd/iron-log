@@ -960,7 +960,7 @@ button:active { transform: scale(.95); }
 .mh-wform .goal-btn.danger { border-bottom: none; color: var(--np-red); font-size: 15px; }
 .del-x { color: var(--np-red); }
 /* キーボード入力の欄も選択中は同じ白い輪 */
-.ml-namein:focus, .ml-nameedit:focus, .bd-input:focus, .ren-input:focus, .ml-gin:focus, .ml-pf input:focus { box-shadow: inset 0 1px 2px rgba(0,0,0,.45), 0 0 0 2px rgba(236,232,221, .9), 0 0 14px rgba(236,232,221, .25); outline: none; }
+.ml-namein:focus, .ml-nameedit:focus, .bd-input:focus, .ren-input:focus, .ml-gin:focus, .ml-pf input:focus, .mf-mi-in:focus { box-shadow: inset 0 1px 2px rgba(0,0,0,.45), 0 0 0 2px rgba(236,232,221, .9), 0 0 14px rgba(236,232,221, .25); outline: none; }
 /* 単位ラベル（修行の.set-unitと同じ金字・右寄せ中央）を各入力へ */
 .cd-unit { flex: 1; min-width: 0; }
 .mh-wform .mh-unit { flex: 1; min-width: 0; }
@@ -2159,6 +2159,17 @@ body .p-3\.5 { padding-top: 8px; padding-bottom: 8px; }
 .mf-nameedit { flex: 1; min-width: 0; width: auto; }
 .mf-detail { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 8px 0 4px; font-size: 14px; letter-spacing: .02em; color: var(--text); }
 .mf-detail b { color: var(--gold); font-weight: 500; }
+/* v549：微量栄養素13種の入力（1行3つ・5行）。枠は kcal 入力枠と同じ金グラデ枠・角丸3px。
+   枠内に名前（左・白11px）と単位（右・金11px）、数字は中央15px。見出しは藤紫14px、説明は補助11px */
+.mf-mi-hd { font-size: 14px; font-weight: 500; line-height: 1.2; letter-spacing: .14em; color: var(--fuji); margin-top: 12px; }
+.mf-mi-note { font-size: 11px; font-weight: 500; line-height: 1.6; letter-spacing: .02em; color: var(--muted); margin: 2px 0 6px; }
+.mf-mi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 8px; }
+.mf-mi-box { position: relative; display: block; min-width: 0; }
+.mf-mi-lb { position: absolute; left: 8px; top: 6px; font-size: 11px; font-weight: 500; line-height: 1.2; letter-spacing: .08em; color: var(--text); white-space: nowrap; pointer-events: none; }
+.mf-mi-unit { position: absolute; right: 8px; top: 6px; font-style: normal; font-size: 11px; font-weight: 500; line-height: 1.2; letter-spacing: .08em; color: var(--gold); white-space: nowrap; pointer-events: none; }
+.mf-mi-in { width: 100%; height: 58px; box-sizing: border-box; border: 1px solid transparent; border-radius: 3px; background: linear-gradient(var(--bg), var(--bg)) padding-box, linear-gradient(180deg, var(--gold-hi), var(--gold-lo)) border-box; color: var(--text); font-size: 15px; font-weight: 500; letter-spacing: .02em; padding: 22px 4px 4px; text-align: center; outline: none; font-variant-numeric: tabular-nums; transition: border-color .18s var(--ease-b), box-shadow .18s var(--ease-b); }
+.mf-mi-in::placeholder { color: var(--muted); }
+.mf-mitag { font-size: 11px; font-weight: 500; line-height: 1.2; letter-spacing: .08em; color: var(--gold); border: 1px solid rgba(var(--gold-rgb), .5); border-radius: 3px; padding: 1px 7px; align-self: center; }
 .mf-hubact { display: flex; justify-content: flex-end; padding: 2px 0 8px; }
 .mf-hubbtn { position: relative; background: none; border: none; border-bottom: 1px solid var(--gold-line); border-radius: 0; padding: 0 0 2px; font-size: 12px; font-weight: 500; line-height: 1.2; letter-spacing: .08em; color: var(--text); white-space: nowrap; cursor: pointer; }
 .mf-hubbtn::after { content: ''; position: absolute; inset: -14px -8px; } /* タップ範囲だけ広げる */

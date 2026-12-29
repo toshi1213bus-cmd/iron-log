@@ -186,8 +186,20 @@ window.hubMealHistToggleEntry = function (d, ei) {
 };
 /* ホーム履歴の辞書登録ボタン（v448 段階2・入口2）。個別記録の枠だけが対象で、
    セット・Myレシピ・チート推定の枠には付けない。現行の品目行表示は変えず、品目の下にボタンだけ足す */
+/* 微量栄養素が辞書と品目で同じか（v549）。片方だけにある・一部不明の印が違う時は別物として「更新」側に倒す */
+function mfMiSame(e, it) {
+  const em = Array.isArray(e.mi) ? e.mi : null;
+  const im = Array.isArray(it.mi) ? it.mi : null;
+  if (!em && !im) return true;
+  if (!em || !im || im.length !== 13) return false;
+  if ((e.miPartial === true) !== (it.miPartial === true)) return false;
+  const r = e.unit === 'per100' ? (it.g > 0 ? it.g / 100 : null) : 1;
+  if (r === null) return false;
+  return em.every((v, i) => Math.abs(v * r - im[i]) < 0.0001);
+}
 function mfSameComposition(e, it) {
   if (it.p === null || it.p === undefined || it.f === null || it.f === undefined || it.c === null || it.c === undefined) return false;
+  if (!mfMiSame(e, it)) return false;
   const r1 = v => Math.round(v * 10) / 10;
   if (e.unit === 'per100') {
     if (!(it.g > 0)) return false;
@@ -234,7 +246,8 @@ window.hubMfOpen = function (d, ei, ii) {
     mfVals = { name: it.name, g: mfServingG, kcal: String(it.kcal),
                p: it.p === null || it.p === undefined ? '' : String(it.p),
                f: it.f === null || it.f === undefined ? '' : String(it.f),
-               c: it.c === null || it.c === undefined ? '' : String(it.c), manual: '1' };
+               c: it.c === null || it.c === undefined ? '' : String(it.c), manual: '1',
+               mi: mfMiToVals(it.mi, it.miPartial) }; /* 品目の微量栄養素も写す（v549） */
     mfKeepVals = true;
   });
 };
@@ -461,6 +474,9 @@ function mealMut(fn) { const ok = transact(['meals'], fn); if (!ok) window.alert
 /* My辞書の連動状態（v448 段階2。候補選択は extras-tail.js の mcMyFoodSelect）。
    名前・PFC・kcalを手直ししたら外れ、グラムだけでは残る */
 let mfSel = null;
+/* 履歴候補の連動状態（v549）。選んだ品目の mi・miPartial・mf を記録まで運ぶ。
+   名前・kcal・PFCを手直ししたら外れ、グラムだけでは残る（My辞書候補と同じ決まり） */
+let histSel = null;
 /* 実際に記録した品目の辞書の使った回数を増やす（v448）。transact の中で呼ぶこと。
    辞書に無いIDは数えない。同じ辞書が複数あれば個数分 */
 function mfUsesAdd(items) {
@@ -673,7 +689,8 @@ function recipeDictByName() {
 }
 const mrRound = (v, d) => { const m = Math.pow(10, d); return Math.round(v * m) / m; };
 /* 材料合計から100gあたりの確定値を作る。完成重量が無ければ材料合計で割る。
-   微量栄養素は辞書名と一致する材料だけ合算し、一致しない材料があれば一部不明にする */
+   微量栄養素は材料品目自身の値（My辞書・公式辞書・履歴由来）を優先し、無ければ辞書名で引く。
+   どちらも無い材料・一部不明の材料があれば一部不明にする（v549） */
 const RECIPE_INCOMPLETE_MSG = 'PFCやグラムが未入力の材料があるため、Myレシピに登録できません。材料をそろえてください';
 function recipeItemsComplete(items) {
   return (items || []).length > 0 && items.every(it => mealItemPfcComplete(it) && it.g > 0);
@@ -686,9 +703,14 @@ function recipePer100(items, finishedG) {
   const mi = MICRO_DEFS.map(() => 0);
   (items || []).forEach(it => {
     kcal += Number(it.kcal) || 0; pp += it.p; ff += it.f; cc += it.c; totalG += it.g;
-    const k = byName[it.name];
-    if (k) k.mi.forEach((v, i) => { mi[i] += v * it.g / 100; });
-    else partial = true;
+    if (Array.isArray(it.mi) && (it.mi.length === 9 || it.mi.length === 10 || it.mi.length === 13)) {
+      it.mi.forEach((v, i) => { mi[i] += Number(v) || 0; }); /* 品目の値は食べた量分そのまま */
+      if (it.miPartial || it.mi.length < 13) partial = true;
+    } else {
+      const k = byName[it.name];
+      if (k) k.mi.forEach((v, i) => { mi[i] += v * it.g / 100; });
+      else partial = true;
+    }
   });
   const denom = finishedG || totalG;
   if (!denom) return null;
@@ -1086,6 +1108,33 @@ let mfNameEditId = null;      /* 名前編集中の辞書ID */
 let mfBusy = false;           /* 確認ダイアログ中の二重タップ防止 */
 let mfKeepVals = false;       /* 次の描画で画面の入力を控え直さない（リセット・編集開始・単位切替で mfVals を正とする時） */
 let mfHubSrc = null;          /* ホーム履歴から開いた時の登録元（v450。完了時にこの品目だけ mf を付ける） */
+/* 微量栄養素入力（v549）：画面の並びはビタミン系→ミネラル系→食物繊維。
+   値は内部の mi[13] 添字で持つ（mfVals.mi は添字順の文字列13個、空欄＝不明） */
+const MF_MI_ORDER = [10, 0, 11, 1, 3, 2, 12, 4, 8, 5, 6, 7, 9]; /* A,B1,B2 / B6,C,D / 葉酸,鉄,カルシウム / 亜鉛,マグネシウム,カリウム / 食物繊維 */
+function mfMiBlank() { return MICRO_DEFS.map(() => ''); }
+/* 保存値→入力欄。一部不明の時は0を空欄に戻す（不明だった0を確定0に変えない） */
+function mfMiToVals(mi, partial) {
+  const out = mfMiBlank();
+  if (Array.isArray(mi)) mi.forEach((v, i) => {
+    if (i < out.length && (v > 0 || !partial)) out[i] = String(v);
+  });
+  return out;
+}
+/* 入力欄→保存値。全部空欄なら null（mi自体を付けない）。一部空欄なら miPartial */
+function mfMiFromVals(vals) {
+  if (!Array.isArray(vals)) return null;
+  let entered = 0;
+  const mi = MICRO_DEFS.map((d, i) => {
+    const s = vals[i];
+    if (s === '' || s === null || s === undefined) return 0;
+    const n = parseFloat(s);
+    if (!isFinite(n) || n < 0) return 0;
+    entered++;
+    return Math.min(99999, n);
+  });
+  if (!entered) return null;
+  return { mi: mi, miPartial: entered < MICRO_DEFS.length };
+}
 function mfSorted() {
   return myFoodStore.map((e, i) => ({ e: e, i: i }))
     .sort((a, b) => (b.e.uses - a.e.uses) || (a.i - b.i)).map(x => x.e); /* よく使う順、同数は登録順 */
@@ -1108,16 +1157,24 @@ function mfReflectTargets(id) {
 }
 function mfApplyToItem(it, entry) {
   it.name = entry.name;
-  delete it.mi; delete it.miPartial; /* 成分・名前が変わるため、名前一致で付けた微量栄養素は古くなる */
+  delete it.mi; delete it.miPartial; /* まず外し、辞書に微量栄養素があれば付け直す（v549）。無ければ消えたまま */
   if (entry.unit === 'per100') {
-    if (!(it.g > 0)) return; /* グラム不明は名前だけ（比例できない） */
+    if (!(it.g > 0)) return; /* グラム不明は名前だけ（比例できない。微量栄養素も付けられない） */
     const r = it.g / 100;
     it.kcal = Math.round(entry.kcal * r);
     it.p = Math.round(entry.p * r * 10) / 10;
     it.f = Math.round(entry.f * r * 10) / 10;
     it.c = Math.round(entry.c * r * 10) / 10;
+    if (Array.isArray(entry.mi)) {
+      it.mi = entry.mi.map(v => Math.round(v * r * 10000) / 10000);
+      if (entry.miPartial) it.miPartial = true;
+    }
   } else {
     it.kcal = entry.kcal; it.p = entry.p; it.f = entry.f; it.c = entry.c; /* 1回分はそのまま。グラムとlabelは品目のまま */
+    if (Array.isArray(entry.mi)) {
+      it.mi = entry.mi.slice();
+      if (entry.miPartial) it.miPartial = true;
+    }
   }
 }
 function mfReflectApply(id, entry) {
@@ -1153,10 +1210,11 @@ function mfHubLinkItem(name, editId) {
    反映の内訳に入っていない品目なので、今回の反映では書き換えず、次回の編集から対象になる */
 async function mfUpdateWithReflect(id, entry, linkItem) {
   const t = mfReflectTargets(id);
+  const assignEntry = x => { Object.assign(x, entry); if (!entry.mi) { delete x.mi; delete x.miPartial; } };
   if (!t.total) {
-    if (!linkItem) return mfMut(() => { const x = myFoodStore.find(y => y.id === id); if (x) Object.assign(x, entry); });
+    if (!linkItem) return mfMut(() => { const x = myFoodStore.find(y => y.id === id); if (x) assignEntry(x); });
     const ok0 = transact(['meals', 'myFoods'], () => {
-      const x = myFoodStore.find(y => y.id === id); if (x) Object.assign(x, entry);
+      const x = myFoodStore.find(y => y.id === id); if (x) assignEntry(x);
       linkItem.mf = id;
     });
     if (!ok0) window.alert('保存できませんでした');
@@ -1176,7 +1234,7 @@ async function mfUpdateWithReflect(id, entry, linkItem) {
   if (reflect === null) return false;
   const ok = transact(['meals', 'myFoods'], () => {
     const x = myFoodStore.find(y => y.id === id);
-    if (x) Object.assign(x, entry);
+    if (x) assignEntry(x);
     if (reflect) mfReflectApply(id, entry);
     if (linkItem) linkItem.mf = id; /* 反映の後に付ける（今回の内訳外なので書き換えない） */
   });
@@ -1188,11 +1246,12 @@ function mfCapture() {
   if (v('mfName') === null) return;
   const kEl = document.getElementById('mfKcal');
   mfVals = { name: v('mfName'), g: v('mfG'), kcal: v('mfKcal'), p: v('mfP'), f: v('mfF'), c: v('mfC'),
-             manual: (kEl && kEl.dataset && kEl.dataset.manual === '1') ? '1' : '' };
+             manual: (kEl && kEl.dataset && kEl.dataset.manual === '1') ? '1' : '',
+             mi: MICRO_DEFS.map((d, i) => v('mfMi' + i) || '') };
 }
 function mfResetForm() {
   mfUnit = 'serving'; mfEditId = null; mfServingG = ''; mfHubSrc = null;
-  mfVals = { name: '', g: '', kcal: '', p: '', f: '', c: '', manual: '' };
+  mfVals = { name: '', g: '', kcal: '', p: '', f: '', c: '', manual: '', mi: mfMiBlank() };
   mfKeepVals = true;
 }
 function mfUnitNote() {
@@ -1209,7 +1268,18 @@ function mfGuideHtml() {
     '<div class="mf-guide-step"><b>3</b>成分が変わったら編集で直せる。過去の記録にも反映するか、その時に選べる</div></div>';
 }
 function mfFormHtml() {
-  const v = mfVals || { name: '', g: '', kcal: '', p: '', f: '', c: '', manual: '' };
+  const v = mfVals || { name: '', g: '', kcal: '', p: '', f: '', c: '', manual: '', mi: mfMiBlank() };
+  const miVals = Array.isArray(v.mi) ? v.mi : mfMiBlank();
+  /* 微量栄養素13種を1行3つ・5行（v549）。枠内に名前（左）と単位（右・金）、数字は中央。
+     空欄は不明、0は確定0。テンキーはサプリ栄養素と同じ .smi-in の扱い */
+  const miGrid = '<div class="mf-mi-hd">微量栄養素（任意）</div>' +
+    '<div class="mf-mi-note">袋の表示をそのまま入れてください。空欄は不明として扱います</div>' +
+    '<div class="mf-mi-grid">' + MF_MI_ORDER.map(i => {
+      const d = MICRO_DEFS[i];
+      return '<span class="mf-mi-box"><span class="mf-mi-lb">' + d.lb + '</span>' +
+        '<i class="mf-mi-unit">' + d.unit + '</i>' +
+        '<input id="mfMi' + i + '" aria-label="' + d.lb + '（' + d.unit + '）" class="mf-mi-in smi-in" type="text" readonly inputmode="none" placeholder="—" value="' + escapeHtml(miVals[i] || '') + '"></span>';
+    }).join('') + '</div>';
   const per = mfUnit === 'per100';
   return '<div class="ml-card ml-draft"><div class="ml-bd show">' +
     (mfEditId ? '<div class="ml-hd"><span class="ml-no gold">編集中</span></div>' : '') +
@@ -1224,6 +1294,7 @@ function mfFormHtml() {
     '<div class="ml-pf"><span class="set-unit pf-unit"><i class="lb">P</i><input id="mfP" aria-label="タンパク質（g）" type="text" readonly inputmode="none" value="' + escapeHtml(v.p) + '"><i>g</i></span></div>' +
     '<div class="ml-pf"><span class="set-unit pf-unit"><i class="lb">F</i><input id="mfF" aria-label="脂質（g）" type="text" readonly inputmode="none" value="' + escapeHtml(v.f) + '"><i>g</i></span></div>' +
     '<div class="ml-pf"><span class="set-unit pf-unit"><i class="lb">C</i><input id="mfC" aria-label="炭水化物（g）" type="text" readonly inputmode="none" value="' + escapeHtml(v.c) + '"><i>g</i></span></div></div>' +
+    miGrid +
     (mfEditId
       ? '<div class="ml-acts"><button type="button" class="ml-addbtn" onclick="mfCancelEdit()">キャンセル</button>' +
         '<button type="button" class="ml-go" onclick="mfSubmit()">更新</button></div>'
@@ -1244,6 +1315,7 @@ function mfRowHtml(e) {
     '<div class="ml-bd"><div class="mf-detail">' +
     '<span>' + unitTxt + '</span><span><b>' + mlFmt(e.kcal) + '</b> kcal</span>' +
     '<span>P ' + mlFmt1(e.p) + '</span><span>F ' + mlFmt1(e.f) + '</span><span>C ' + mlFmt1(e.c) + '</span>' +
+    (Array.isArray(e.mi) ? '<span class="mf-mitag">微量</span>' : '') +
     '<span>使った回数 ' + e.uses + '回</span></div></div></div>';
 }
 function mfListHtml() {
@@ -1321,7 +1393,8 @@ window.mfEditStart = function (id) {
   mfEditId = id; mfUnit = e.unit; mfNameEditId = null;
   mfServingG = e.unit === 'serving' && e.g > 0 ? String(e.g) : '';
   mfVals = { name: e.name, g: e.unit === 'per100' ? '100' : mfServingG,
-             kcal: String(e.kcal), p: String(e.p), f: String(e.f), c: String(e.c), manual: '1' };
+             kcal: String(e.kcal), p: String(e.p), f: String(e.f), c: String(e.c), manual: '1',
+             mi: mfMiToVals(e.mi, e.miPartial) };
   mfKeepVals = true;
   renderMyFood();
   const sc = document.getElementById('myFoodBody'); if (sc) sc.scrollTop = 0;
@@ -1349,6 +1422,7 @@ window.mfNameSave = async function () {
   mfBusy = true;
   try {
     const entry = { name: v, unit: e.unit, g: e.g, kcal: e.kcal, p: e.p, f: e.f, c: e.c };
+    if (Array.isArray(e.mi)) { entry.mi = e.mi.slice(); if (e.miPartial) entry.miPartial = true; } /* 名前変更で消さない（v549） */
     if (await mfUpdateWithReflect(id, entry)) window.alert('名前を変更した');
   } finally { mfBusy = false; }
   renderMyFood();
@@ -1390,7 +1464,7 @@ function mfNewId() {
 window.mfSubmit = async function () {
   if (mfBusy) return;
   mfCapture();
-  const v = mfVals || { name: '', g: '', kcal: '', p: '', f: '', c: '', manual: '' };
+  const v = mfVals || { name: '', g: '', kcal: '', p: '', f: '', c: '', manual: '', mi: mfMiBlank() };
   const name = v.name.trim().slice(0, 60);
   if (!name) { window.alert('食品名を入れて'); return; }
   const numOrNull = s => { if (s === '') return null; const n = parseFloat(s); return isFinite(n) && n >= 0 ? n : null; };
@@ -1418,6 +1492,8 @@ window.mfSubmit = async function () {
   const entry = { name: name, unit: mfUnit,
     g: mfUnit === 'per100' ? 100 : (isFinite(gv) && gv > 0 ? Math.min(5000, Math.round(gv)) : 0),
     kcal: kcal, p: pv, f: fv, c: cv };
+  const miIn = mfMiFromVals(v.mi); /* 全部空欄なら付けない。一部空欄は一部不明（v549） */
+  if (miIn) { entry.mi = miIn.mi; if (miIn.miPartial) entry.miPartial = true; }
   if (mfEditId) {
     const cur = myFoodStore.find(x => x.id === mfEditId);
     if (!cur) { mfResetForm(); renderMyFood(); return; }
@@ -1618,9 +1694,21 @@ function mealReadFormItem() {
   const base = { name: name.slice(0, 60), p: pv, f: fv, c: cv, g: g, label: g > 0 ? g + 'g' : '' };
   /* My辞書候補から選んで手直ししていない品目にだけ由来を付ける（v448。二重の守りで名前一致も見る） */
   if (mfSel && name === mfSel.name) base.mf = mfSel.id;
-  /* 公式辞書から選んだ品目には微量栄養素を付ける（v465。PFC手直し後も名前が同じなら残る） */
-  const mcMi = window.mcMiForItem ? window.mcMiForItem(name, g, pfcAll) : null;
-  if (mcMi) base.mi = mcMi;
+  /* 微量栄養素の優先順位（v549）：My辞書の登録値 ＞ 履歴品目の値 ＞ 公式辞書の値。
+     1回分は固定、100gあたりはグラム比例（グラム空欄の時は表示中の100g分に合わせる） */
+  if (mfSel && name === mfSel.name && Array.isArray(mfSel.mi)) {
+    const r = mfSel.unit === 'per100' ? (g > 0 ? g : 100) / 100 : 1;
+    base.mi = mfSel.mi.map(x => Math.round(x * r * 10000) / 10000);
+    if (mfSel.miPartial) base.miPartial = true;
+  } else if (histSel && name === histSel.name && Array.isArray(histSel.mi)) {
+    base.mi = histSel.mi.slice(); /* 履歴の値は記録時の量分そのまま（グラムを変えても成分固定と同じ） */
+    if (histSel.miPartial) base.miPartial = true;
+  } else {
+    /* 公式辞書から選んだ品目には微量栄養素を付ける（v465。PFC手直し後も名前が同じなら残る） */
+    const mcMi = window.mcMiForItem ? window.mcMiForItem(name, g, pfcAll) : null;
+    if (mcMi) base.mi = mcMi;
+  }
+  if (!base.mf && histSel && name === histSel.name && histSel.mf) base.mf = histSel.mf; /* 由来も運ぶ（v549） */
   if (kStr === '') {
     if (!pfcAll) return { error: 'kcal' };
     return { item: Object.assign({ kcal: Math.round((pv * 4 + fv * 9 + cv * 4) * 10) / 10 }, base) };
