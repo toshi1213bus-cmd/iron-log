@@ -1842,7 +1842,6 @@ body.at-top { overflow: hidden; }
 .rec-coef { font-size: 11px; font-weight: 500; letter-spacing: .08em; color: var(--muted); margin-left: 8px; }
 .rec-mpct { font-size: 14px; font-weight: 500; letter-spacing: .02em; color: var(--gold-hi); }
 .rec-mr2 { color: var(--muted); }
-.rec-note { font-size: 11px; font-weight: 500; letter-spacing: .02em; color: var(--muted); line-height: 1.6; margin-top: 14px; }
 #recPage .hm-sub { padding: 8px 0 0 !important; }
 .gd-gauge { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
 .gd-glb { flex: none; width: 72px; font-size: 11px; letter-spacing: .08em; color: var(--text); font-weight: 500; }

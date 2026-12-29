@@ -122,25 +122,25 @@ async function guardDelete() {
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v554';
+const APP_VER = 'v555';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 30942, hash: 'b12650c9a17f' },
   { name: 'app-core.js', size: 123958, hash: '4a795165b337' },
   { name: 'foods-data.js', size: 128753, hash: '93ab5fa1fa01' },
   { name: 'extras-common.js', size: 86607, hash: '815ffc2deb8e' },
   { name: 'extras-analysis.js', size: 131788, hash: '84166dd9c739' },
-  { name: 'extras-top.js', size: 83624, hash: 'a24ee823679e' },
+  { name: 'extras-top.js', size: 83207, hash: '8d69a8819b3e' },
   { name: 'extras-meal.js', size: 163423, hash: 'dfc0919839a8' },
   { name: 'extras-training.js', size: 74709, hash: '0b28b94b48ff' },
   { name: 'extras-home.js', size: 81439, hash: '6c914f15e9a7' },
   { name: 'extras-body.js', size: 86176, hash: 'af181b6109df' },
   { name: 'extras-tail.js', size: 61764, hash: '0fc92a4022d2' },
-  { name: 'theme.css', size: 250995, hash: '51b6306f73f1' },
+  { name: 'theme.css', size: 250866, hash: 'd056d734ab39' },
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
   { name: 'logo.webp', size: 117098, hash: '62db804518e1' },
-  { name: 'sw.js', size: 9852, hash: 'cca527aa10a6' }
+  { name: 'sw.js', size: 9852, hash: 'c1328496d669' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -2799,7 +2799,7 @@ async function main() {
     const okConcl = T.recConclusionHtml(calc).includes('一番遅れてるのは <b>LEGS</b>');
     const h = T.recPageHtml();
     const okPage = h.includes('未実施') && h.includes('gorilla-front.webp') && h.includes('一番遅れてるのは') &&
-      h.includes('21時を起点') && h.includes('睡眠平均で伸び縮みします') && !h.includes('まだ入っていません') && (h.match(/rec-row/g) || []).length >= 4;
+      !h.includes('rec-note') && !h.includes('21時を起点にした目安') && !h.includes('まだ入っていません') && (h.match(/rec-row/g) || []).length >= 4;
     const top = T.recoveryHtml();
     const okTop = top.includes('未実施') && top.includes('>—</text>') && !top.includes('PULL 100%');
     T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {}, sleepData: [], fatigueData: [] });
@@ -2825,7 +2825,7 @@ async function main() {
       by.upperChest.target === 34 && by.triceps.coef === 0.5 && by.triceps.target === 24 && by.deltFront.target === 15;
     const h = T.recPageHtml();
     const okPage = h.includes('rec-chev') && h.includes('係数 1.0') && h.includes('aria-expanded="false"') &&
-      h.includes('部位ごとの目安は、その日の目安時間に係数を掛けたものです');
+      !h.includes('部位ごとの目安は、その日の目安時間に係数を掛けたものです');
     T.swap(fx);
     return okAgg && okPage;
   });
@@ -2862,7 +2862,7 @@ async function main() {
     const top = T.recoveryHtml(), page = T.recPageHtml();
     const okSame = top.includes('>' + push.pct + '%</text>') && page.includes('<span class="rec-pct">' + push.pct + '%</span>') &&
       page.includes('／目安52.8時間') &&
-      page.includes('疲労感は回復量の計算には入れません') && !page.includes('強い時だけ結論に添えます');
+      !page.includes('疲労感は回復量の計算には入れません') && !page.includes('強い時だけ結論に添えます');
     const subs = T.recSubMuscles(push);
     const okSub = subs.length === 1 && subs[0].target === 53; /* ceil(52.8×1.0) */
     /* 根拠ダイアログ：部位ごとの文言（記録あり・未実施） */
