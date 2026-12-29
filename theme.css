@@ -1369,6 +1369,7 @@ body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 .hm-empty-ttl { font-size: 14px; font-weight: 700; color: var(--text); margin-bottom: 6px; }
 .hm-empty-txt { font-size: 12px; color: var(--muted); line-height: 1.6; }
 .hm-empty-btn { display: flex; align-items: center; justify-content: center; width: 100%; height: 48px; margin-top: 8px; background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); color: var(--on-gold); border: none; border-radius: 3px; font-size: 14px; font-weight: 700; letter-spacing: 0.2em; cursor: pointer; }
+.hub-meal-direct { margin: 0 0 8px; } /* 食事ホーム先頭の直接記録（v552） */
 .hm-empty-note { font-size: 12px; color: var(--muted); margin-top: 10px; text-align: center; }
 /* 空の部位の案内（v461）：各ボタンの下の説明。補助文字11px・説明文の薄灰・行間1.6 */
 .hm-empty-desc { font-size: 11px; color: var(--muted); line-height: 1.6; letter-spacing: 0.02em; margin-top: 8px; }
@@ -1911,7 +1912,7 @@ body.at-top { overflow: visible; padding-bottom: calc(84px + env(safe-area-inset
 #topNav > button:not(.nav-c) { position: absolute; top: 0; height: 100%; width: 20%; padding: 0; }
 #topNav > button:nth-child(1) { left: 0; }
 #topNav > button:nth-child(2) { left: 20%; }
-#topNav > button:nth-child(4) { left: 60%; }
+#topNav > button:nth-child(4) { left: 60%; border-radius: 0; } /* 保存表示を消して設定が最後の要素になっても右端の丸みを付けない（v552） */
 #topNav .ach-new-badge { right: calc(50% - 25px); }
 
 /* ===== Myレシピ（v324、v401でタブ化＋ホーム一覧、v404で行タップ開閉・名前はセット一覧と同じ枠・完成重量と保存は開いた中） ===== */

@@ -1470,6 +1470,17 @@ function savedFeedback(btn, msg) {
   alert(msg || '保存しました', msg ? 4000 : 0, 'ok');
   lockButton(btn);
 }
+/* 保存直後の表示（v552）：今回入力したセットだけから、一番重いセット（同重量は回数が多い方）を出す */
+function savedWorkoutMsg(name, setList, editing, restCleared, dateStr) {
+  const best = (setList || []).reduce((b, s) => (!b || s.weight > b.weight || (s.weight === b.weight && s.reps > b.reps)) ? s : b, null);
+  if (!best) return editing ? '更新しました' : '保存しました';
+  let setText;
+  if (typeof isBwExercise === 'function' && isBwExercise(name) && typeof fmtSet === 'function') setText = fmtSet(best, name, dateStr);
+  else setText = best.weight ? best.weight + 'kg×' + best.reps + '回' : best.reps + '回';
+  const more = setList.length > 1 ? 'ほか' + (setList.length - 1) + 'セット' : '';
+  return '✓ ' + name + ' ' + setText + more + 'を' + (editing ? '更新しました' : '保存しました') +
+    (restCleared ? '（休息日の記録を外しました）' : '');
+}
 
 /* トレーニングの保存。成否を true / false で返す
    記録（simple_workouts）・部位（simple_day_ppl）・メニュー（simple_menu_tpl / simple_menu）を1つの取引で保存し、
@@ -1548,6 +1559,7 @@ async function saveWorkoutInner() {
   if (typeof ensureDailySnapshot === 'function') ensureDailySnapshot(); /* スナップショットは保存「前」の状態で作る（その日1回だけ） */
   const backToTop = !!window.__sheetEditTop; /* カレンダーの日付シートから編集に入ったときだけ、保存後にトップへ戻る */
   window.__sheetEditTop = false;
+  const wasEditing = !!editingId; /* resetForm で消える前に控える（v552） */
   const restCleared = !!restDays[prDate]; /* 休息日にトレを保存したらマークは自動で外れる（同じ取引の中。通知は保存通知に1行で添える） */
   const ok = transact(['workouts', 'dayPpl', 'menu', 'rest'], () => {
     if (restCleared) delete restDays[prDate];
@@ -1586,7 +1598,7 @@ async function saveWorkoutInner() {
     nameInput.blur();
     blurActive();
   } catch (e) { console.log(e); }
-  savedFeedback(btn, restCleared ? '保存しました（休息日の記録を外しました）' : null);
+  savedFeedback(btn, savedWorkoutMsg(name, setList, wasEditing, restCleared, prDate));
   /* 2回目以降で過去最高を超えたときだけ、金色の「記録更新！！」モーダルとバイブ（初回記録は出さない） */
   try { if (prBefore && prCheck(prBefore)) showPRModal(prTitle(prBefore)); } catch (e) { console.log(e); }
   if (backToTop && window.enterTop) { try { window.enterTop(); } catch (e) { console.log(e); } }

@@ -122,24 +122,24 @@ async function guardDelete() {
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v551';
+const APP_VER = 'v552';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 30509, hash: 'ddddfe5be642' },
-  { name: 'app-core.js', size: 122868, hash: '35eed33ad51b' },
+  { name: 'app-core.js', size: 123889, hash: 'c3d6dd6e82b7' },
   { name: 'foods-data.js', size: 128753, hash: '93ab5fa1fa01' },
   { name: 'extras-common.js', size: 86607, hash: '815ffc2deb8e' },
   { name: 'extras-analysis.js', size: 288008, hash: '0f07b9c45010' },
   { name: 'extras-top.js', size: 82679, hash: '71bda8a54ab6' },
-  { name: 'extras-meal.js', size: 163137, hash: '37818afc85f0' },
+  { name: 'extras-meal.js', size: 163423, hash: 'dfc0919839a8' },
   { name: 'extras-training.js', size: 74709, hash: '0b28b94b48ff' },
   { name: 'extras-home.js', size: 81439, hash: '6c914f15e9a7' },
   { name: 'extras-body.js', size: 86112, hash: '02d8b9d7fa43' },
-  { name: 'extras-tail.js', size: 61620, hash: '573a3361e0eb' },
-  { name: 'theme.css', size: 250785, hash: '798cd9a1a34e' },
+  { name: 'extras-tail.js', size: 61654, hash: '4a24cb3de4f4' },
+  { name: 'theme.css', size: 251004, hash: '9e61cef6de6f' },
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
-  { name: 'sw.js', size: 9835, hash: '9f789074731a' }
+  { name: 'sw.js', size: 9835, hash: '195f87d8e3a5' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -6986,6 +6986,42 @@ async function main() {
     return storageMatches(wrong) === (dump.simple_workouts === '[]');
   });
 
+
+  test('保存表示：新規・更新・複数・自重・休息日（v552）', () => {
+    const f = T.savedWorkoutMsg;
+    let ok = typeof f === 'function' &&
+      f('テスト種目（ダミー）', [{weight:12,reps:6}], false, false, iso(0)) === '✓ テスト種目（ダミー） 12kg×6回を保存しました' &&
+      f('ベンチプレス', [{weight:50,reps:10},{weight:55,reps:8},{weight:55,reps:6},{weight:52.5,reps:8}], false, false, iso(0)) === '✓ ベンチプレス 55kg×8回ほか3セットを保存しました' &&
+      f('ブルガリアンスクワット', [{weight:34,reps:8},{weight:34,reps:8},{weight:34,reps:8},{weight:34,reps:8}], true, false, iso(0)) === '✓ ブルガリアンスクワット 34kg×8回ほか3セットを更新しました' &&
+      f('ベンチプレス', [{weight:55,reps:8}], false, true, iso(0)) === '✓ ベンチプレス 55kg×8回を保存しました（休息日の記録を外しました）';
+    const keep = T.swap({ bwData: ['ディップス'], weightData: [{ d: iso(0), kg: 65 }] });
+    ok = ok && f('ディップス', [{weight:0,reps:10}], false, false, iso(0)) === '✓ ディップス 自重 × 10回を保存しました' &&
+      f('ディップス', [{weight:10,reps:8}], false, false, iso(0)) === '✓ ディップス 75kg × 8回（自重65＋加重10）を保存しました';
+    T.restore(keep);
+    return ok;
+  });
+  test('食事入口と下タブ選択（v552）', () => {
+    const doc = W.document;
+    const cases = [
+      [{ presets: [], recipes: [], days: {} }, true],
+      [{ presets: [{ name: '朝', items: [{ name: 'ごはん', kcal: 252 }] }], recipes: [], days: {} }, false],
+      [{ presets: [], recipes: [{ name: '鍋', items: [{ name: '豆腐', kcal: 80 }], finishedG: 100, per100: { kcal: 80, p: 8, f: 4, c: 2 } }], days: {} }, false],
+      [{ presets: [{ name: '朝', items: [{ name: 'ごはん', kcal: 252 }] }], recipes: [{ name: '鍋', items: [{ name: '豆腐', kcal: 80 }], finishedG: 100, per100: { kcal: 80, p: 8, f: 4, c: 2 } }], days: {} }, false]
+    ];
+    let ok = true;
+    for (const [store, want] of cases) {
+      const keep = T.swap({ mealStore: store });
+      W.renderHub();
+      const btn = doc.querySelector('#hubBody .hub-meal-direct');
+      ok = ok && (!!btn === want) && (!btn || (btn.textContent === '今日の食事を記録する' && btn.getAttribute('onclick') === "mealTab('record')"));
+      T.restore(keep);
+    }
+    W.renderHub();
+    const setBtn = doc.querySelector('#topNav > button:nth-child(4)');
+    const cs = W.getComputedStyle(setBtn);
+    ok = ok && cs.borderTopRightRadius === '0px' && cs.borderBottomRightRadius === '0px';
+    return ok;
+  });
   document.getElementById('ver').textContent = '対象: アプリ ' + APP_VER + '／' + T.version + '（診断' + (tests.length + 1) + '項目）';
   const fileRows = await checkFiles(); /* 読み取りだけなので、実データの退避より先に行う */
   const badFiles = fileRows.filter(r => r.ok === false);

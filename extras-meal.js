@@ -377,7 +377,9 @@ function renderHub() {
   const el = document.getElementById('hubBody');
   if (!el) return;
   const supp = hubMealTab === 'supp';
-  el.innerHTML =
+  const mealDirect = (!mealStore.presets.length && !mealRecipes().length)
+    ? '<button type="button" class="hm-empty-btn hub-meal-direct" onclick="mealTab(\'record\')">今日の食事を記録する</button>' : ''; /* セットもレシピも無い時だけ（v552） */
+  el.innerHTML = mealDirect +
     '<div class="hub-sec">' + hubTabInner() + '</div>' +
     '<div class="hub-sec"><div class="hub-h">' + (supp ? 'サプリ履歴' : '食事履歴') + '</div>' + (supp ? hubSuppHistoryHtml() : hubMealHistoryHtml()) + '</div>' +
     '<div class="hub-sec"><div class="hub-h">体重入力</div>' + weightFormHtml() + '</div>' +
