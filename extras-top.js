@@ -125,8 +125,8 @@ function stockWarnHtml() {
 /* トップの回復量セクション（v319、v418で枠＋legend見出し）：円グラフは recoveryHtml。
    見出し横は薄灰補助をやめて「根拠 ›」（v512。実TDEEと置き場所をそろえる）。右の「開く ›」は残す */
 function topRecoveryHtml() {
-  return topLegendHtml('回復量', '<span class="top-act">開く ›</span>', null,
-    '<span class="top-sub">回復までの目安</span><button type="button" class="rt-basis" aria-label="回復量の根拠" onclick="event.stopPropagation();showRecoveryBasis()">根拠 ›</button>') + viewNoteHtml() + recoveryHtml() + todayMoveHtml();
+  return topLegendHtml('回復量（目安）', '<span class="top-act">開く ›</span>', null,
+    '<button type="button" class="rt-basis" aria-label="回復量の根拠" onclick="event.stopPropagation();showRecoveryBasis()">根拠 ›</button>') + viewNoteHtml() + recoveryHtml() + todayMoveHtml();
 }
 /* 今日の一手（v521）：回復量の円の下に1文。今日の部位の回復％で強度を言い（90%以上通常・70〜89%控えめ・
    70%未満軽め、円の色分けと同じ基準）、疲労感が強い日は一段下げて理由を添える。「休む」とは言わない。
