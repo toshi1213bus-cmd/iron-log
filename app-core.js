@@ -1681,9 +1681,9 @@ function saveCardio() {
 
 /* 記録の削除。その日の記録が0件になったら、部位の情報もいっしょに消す（どちらかが保存できなければ両方元のまま） */
 async function deleteWorkout(id) {
-  if (!(await askConfirm('この記録を削除しますか？'))) return;
   const idx = workouts.findIndex(i => i.id === id);
   const gone = idx >= 0 ? workouts[idx] : null;
+  if (!(await askConfirm(gone ? escapeHtml(gone.name) + 'の記録を削除しますか？' : 'この記録を削除しますか？'))) return;
   const hadPpl = !!(gone && (gone.dateStr in dayPplMap));
   const oldPpl = hadPpl ? dayPplMap[gone.dateStr] : undefined;
   const ok = transact(['workouts', 'dayPpl'], () => {

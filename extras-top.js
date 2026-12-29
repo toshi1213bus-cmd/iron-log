@@ -126,7 +126,7 @@ function stockWarnHtml() {
    見出し横は薄灰補助をやめて「根拠 ›」（v512。実TDEEと置き場所をそろえる）。右の「開く ›」は残す */
 function topRecoveryHtml() {
   return topLegendHtml('回復量', '<span class="top-act">開く ›</span>', null,
-    '<button type="button" class="rt-basis" aria-label="回復量の根拠" onclick="event.stopPropagation();showRecoveryBasis()">根拠 ›</button>') + viewNoteHtml() + recoveryHtml() + todayMoveHtml();
+    '<span class="top-sub">回復までの目安</span><button type="button" class="rt-basis" aria-label="回復量の根拠" onclick="event.stopPropagation();showRecoveryBasis()">根拠 ›</button>') + viewNoteHtml() + recoveryHtml() + todayMoveHtml();
 }
 /* 今日の一手（v521）：回復量の円の下に1文。今日の部位の回復％で強度を言い（90%以上通常・70〜89%控えめ・
    70%未満軽め、円の色分けと同じ基準）、疲労感が強い日は一段下げて理由を添える。「休む」とは言わない。
@@ -907,24 +907,39 @@ function leaveRecPage() {
   leaveLayer();
 }
 
-function waterHtml() {
+function waterCalc() {
   const today = dstr(new Date());
   const lw = weightData.length ? weightData[weightData.length - 1].kg : 0;
-  let ml = lw > 0 ? Math.round(lw * 40) : 2400;
+  const base = lw > 0 ? Math.round(lw * 40) : 2400;
+  const adds = [];
   if (workouts.some(w => w.dateStr === today)) {
     const p = pplOf(today);
-    ml += (p === 'LEGS' || p === 'PULL' || p === 'UPPER' || p === 'LOWER' || p === 'FULL' || p === 'BACK' || p === 'LEG') ? 600 : 400; /* 大きい筋肉の日は +600ml。それ以外（PUSH/CHEST/SHOULDER/OTHER）は +400ml */
+    adds.push(['トレ', (p === 'LEGS' || p === 'PULL' || p === 'UPPER' || p === 'LOWER' || p === 'FULL' || p === 'BACK' || p === 'LEG') ? 600 : 400]); /* 大きい筋肉の日は +600ml。それ以外（PUSH/CHEST/SHOULDER/OTHER）は +400ml */
   }
-  ml += cardios.filter(c => c.dateStr === today).reduce((a, c) => a + (Number(c.minutes) || 0), 0) * 15;
-  hiitDays.filter(x => x.d === today).forEach(x => { ml += (typeof x.n === 'number' && x.n > 0) ? x.n * 50 : 400; });
+  const cardioMl = cardios.filter(c => c.dateStr === today).reduce((a, c) => a + (Number(c.minutes) || 0), 0) * 15;
+  if (cardioMl > 0) adds.push(['有酸素', cardioMl]);
+  const hiitMl = hiitDays.filter(x => x.d === today).reduce((a, x) => a + ((typeof x.n === 'number' && x.n > 0) ? x.n * 50 : 400), 0);
+  if (hiitMl > 0) adds.push(['HIIT', hiitMl]);
   const names = [];
   mealEntriesOn(today).forEach(e => e.items.forEach(it => names.push(it.name)));
   suppEntriesOn(today).forEach(e => e.items.forEach(it => names.push(it.name)));
-  if (names.some(n => n.includes('クレアチン'))) ml += 500;
-  if (names.some(n => (n.includes('カフェイン') || n.includes('プレワークアウト') || n.includes('コーヒー')) && !n.includes('レス') && !n.includes('デカフェ'))) ml += 200; /* コーヒーもカフェイン分（v474。デカフェ・カフェインレスは除く） */
+  if (names.some(n => n.includes('クレアチン'))) adds.push(['クレアチン', 500]);
+  if (names.some(n => (n.includes('カフェイン') || n.includes('プレワークアウト') || n.includes('コーヒー')) && !n.includes('レス') && !n.includes('デカフェ'))) adds.push(['カフェイン', 200]); /* コーヒーもカフェイン分（v474。デカフェ・カフェインレスは除く） */
+  const addTotal = adds.reduce((a, x) => a + x[1], 0);
+  const head = lw > 0 ? '体重×40' : '基本';
+  const note = !adds.length ? (lw > 0 ? '体重×40ml' : '基本' + mlFmt(base) + 'ml')
+    : adds.length === 1 ? head + '＋' + adds[0][0] + mlFmt(adds[0][1]) + 'ml'
+    : head + '＋上乗せ' + mlFmt(addTotal) + 'ml';
+  const basis = '基本' + mlFmt(base) + 'ml（' + (lw > 0 ? '体重×40ml' : '体重未記録') + '）' +
+    adds.map(x => '＋' + x[0] + mlFmt(x[1]) + 'ml').join('');
+  return { ml: base + addTotal, base: base, adds: adds, note: note, basis: basis };
+}
+function waterBasisText() { return '今日の内訳：' + waterCalc().basis + '。'; }
+function waterHtml() {
+  const w = waterCalc();
   /* 根拠は「今日の栄養摂取」見出し横へ移動（v512。実TDEEと水分量の両方の説明への入口） */
-  return '<div class="mh-water"><span>奨励水分量（目安）</span><b>' + mlFmt(ml) + ' ml</b>' +
-    '<span class="mh-water-note">体重×40＋運動分</span></div>';
+  return '<div class="mh-water"><span>奨励水分量（目安）</span><b>' + mlFmt(w.ml) + ' ml</b>' +
+    '<span class="mh-water-note">' + w.note + '</span></div>';
 }
 function weightFormHtml() {
   const d = bodyState.date || dstr(new Date());

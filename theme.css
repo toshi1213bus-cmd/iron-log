@@ -550,7 +550,8 @@ html::-webkit-scrollbar, body::-webkit-scrollbar,
 /* ================= 追加: タイマー（左＋/− ・中央 時間＋円形目盛りリング ・右 START/STOP） =================
    数字（#timerDisplay）の大きさは extras.js の fitTimer が中央の幅から決める。列幅 68px・gap 8px は従来のまま（数字は大きくならない・小さくならない） */
 .tm-row { display: grid; grid-template-columns: 68px 1fr 68px; align-items: stretch; gap: 8px; }
-.tm-wrap { padding: 8px 14px; } /* 下は金の細線の近くまで */
+.tm-wrap { padding: 8px 14px; }
+.tm-note { margin-top: 6px; text-align: center; font-size: 11px; font-weight: 500; letter-spacing: .08em; color: var(--muted); } /* ＋／−の単位（v553） */ /* 下は金の細線の近くまで */
 .tm-col { display: flex; flex-direction: column; justify-content: space-between; align-items: center; gap: 4px; } /* 丸ボタンを四隅（左上＋・左下−・右上START・右下STOP）へ */
 .tm-center { position: relative; display: flex; align-items: center; justify-content: center; min-width: 0; white-space: nowrap; }
 .tm-center #timerDisplay { position: relative; z-index: 1; } /* 数字は常にリングの手前 */

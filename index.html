@@ -75,6 +75,7 @@
           <button type="button" class="tm-btn" onclick="stopTimer()">STOP</button>
         </div>
       </div>
+      <div class="tm-note">＋／−で1分ずつ変えます</div>
     </div>
 
     <!-- 入力フォーム（細い金線で区切る） -->
@@ -297,7 +298,7 @@
   <button type="button" data-m="summary" aria-label="食事まとめ" onclick="mealTab('summary')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><path d="M7 20v-6M12 20V6M17 20v-9"/></svg></button>
 </nav>
 
-<div id="bootWait" style="position:fixed;inset:0;z-index:9999;background:#0a0a0b;color:#c9a227;display:flex;align-items:center;justify-content:center;font-size:14px;letter-spacing:.14em">読み込み中…</div>
+<div id="bootWait" style="position:fixed;inset:0;z-index:9999;background:#0a0a0b;color:#c9a227;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font-size:11px;letter-spacing:.14em"><img src="logo.webp" alt="ゴリラフィットネス" style="width:min(72vw,320px);height:auto" onerror="this.remove()"><span>読み込み中…</span></div>
 <script>
 /* 起動ローダー（v532）：保存先をIndexedDBへ移す。全キーをメモリへ読み込んでから
    アプリ本体を今まで通りの順で読み込む。初回はlocalStorageからコピーして照合し、
@@ -311,12 +312,16 @@
     'extras-top.js', 'extras-meal.js', 'extras-training.js', 'extras-home.js',
     'extras-body.js', 'extras-tail.js'];
   var MIGRATED_KEY = 'simple_idb_migrated';
+  var bootStartedAt = Date.now();
   function loadScripts() {
     var done = 0;
     function finish() {
       if (++done < SCRIPTS.length) return;
-      var w = document.getElementById('bootWait'); if (w) w.remove();
-      if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(function () {});
+      var waitMs = Math.max(0, 1200 - (Date.now() - bootStartedAt)); /* 起動ロゴは最低1.2秒（v553） */
+      setTimeout(function () {
+        var w = document.getElementById('bootWait'); if (w) w.remove();
+        if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(function () {});
+      }, waitMs);
     }
     SCRIPTS.forEach(function (src) {
       var s = document.createElement('script');

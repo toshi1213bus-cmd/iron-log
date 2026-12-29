@@ -469,7 +469,7 @@ window.PPLTest = {
   csvRows: csvRows, csvTextOf: csvTextOf, csvFileName: csvFileName, /* 診断用：CSV出力（v408） */
   dstr: dstr, fmtD: fmtD, trendOf: trendOf, seriesAll: seriesAll, maxWeightOf: maxWeightOf,
   volByDay: volByDay, trainIn: trainIn, cardioIn: cardioIn, cardioKcalPerMin: cardioKcalPerMin,
-  achievements: achievements, profileStats: profileStats, shareCardData: shareCardData, pickShareCard: pickShareCard, loadShareCardImages: loadShareCardImages, paintPersistWarn: paintPersistWarn, savedWorkoutMsg: savedWorkoutMsg, setPersistState: function (v) { persistState = v; paintPersistWarn(); }, /* 診断用：共有カード（v386・v551）／保存警告（v551） */
+  achievements: achievements, profileStats: profileStats, shareCardData: shareCardData, pickShareCard: pickShareCard, loadShareCardImages: loadShareCardImages, paintPersistWarn: paintPersistWarn, savedWorkoutMsg: savedWorkoutMsg, waterCalc: waterCalc, waterBasisText: waterBasisText, waterHtml: waterHtml, topRecoveryHtml: topRecoveryHtml, setPersistState: function (v) { persistState = v; paintPersistWarn(); }, /* 診断用：共有カード（v386・v551）／保存警告（v551） */
   loadSnaps: loadSnaps, ensureDailySnapshot: ensureDailySnapshot,
   beginVirtual: beginVirtualStore, endVirtual: endVirtualStore, /* 診断用：仮想保存の開始／終了（v441） */
   setVirtualFail: function (b) { virtualFail = !!b; },

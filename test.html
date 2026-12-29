@@ -122,24 +122,25 @@ async function guardDelete() {
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v552';
+const APP_VER = 'v553';
 const EXPECTED_FILES = [
-  { name: 'index.html', size: 30509, hash: 'ddddfe5be642' },
-  { name: 'app-core.js', size: 123889, hash: 'c3d6dd6e82b7' },
+  { name: 'index.html', size: 30942, hash: 'b12650c9a17f' },
+  { name: 'app-core.js', size: 123958, hash: '4a795165b337' },
   { name: 'foods-data.js', size: 128753, hash: '93ab5fa1fa01' },
   { name: 'extras-common.js', size: 86607, hash: '815ffc2deb8e' },
-  { name: 'extras-analysis.js', size: 288008, hash: '0f07b9c45010' },
-  { name: 'extras-top.js', size: 82679, hash: '71bda8a54ab6' },
+  { name: 'extras-analysis.js', size: 131788, hash: '84166dd9c739' },
+  { name: 'extras-top.js', size: 83662, hash: '7f2db6b6a886' },
   { name: 'extras-meal.js', size: 163423, hash: 'dfc0919839a8' },
   { name: 'extras-training.js', size: 74709, hash: '0b28b94b48ff' },
   { name: 'extras-home.js', size: 81439, hash: '6c914f15e9a7' },
-  { name: 'extras-body.js', size: 86112, hash: '02d8b9d7fa43' },
-  { name: 'extras-tail.js', size: 61654, hash: '4a24cb3de4f4' },
-  { name: 'theme.css', size: 251004, hash: '9e61cef6de6f' },
+  { name: 'extras-body.js', size: 86176, hash: 'af181b6109df' },
+  { name: 'extras-tail.js', size: 61764, hash: '0fc92a4022d2' },
+  { name: 'theme.css', size: 251168, hash: '7579788e606d' },
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
-  { name: 'sw.js', size: 9835, hash: '195f87d8e3a5' }
+  { name: 'logo.webp', size: 117098, hash: '62db804518e1' },
+  { name: 'sw.js', size: 9852, hash: '91295f2298c0' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -1073,7 +1074,7 @@ async function main() {
     const legends = Array.from(doc.querySelectorAll('#topPage .top-legend')).map(l => l.textContent.trim());
     const okFrames = frameMeas.every(m => Math.abs(parseFloat(m.bw) - 1) < 0.6 && Math.abs(parseFloat(m.br) - 10) < 0.6) &&
       !!calCs && Math.abs(parseFloat(calCs.borderTopWidth) - 1) < 0.6 && Math.abs(parseFloat(calCs.borderRadius) - 10) < 0.6 &&
-      legends.length === 5 && legends[0] === '回復量根拠 ›開く ›' /* v512：見出し横は薄灰補助でなく根拠 */ && legends[1] === '分割法切替 ⇄' && legends[2] === '今日の部位開く ›' && legends[3] === '今日の栄養摂取根拠 ›開く ›' /* v512：実TDEEの根拠も見出し横 */ && legends[4].includes('体重・摂取kcal推移') && !doc.querySelector('#topMeal .mh-water .rt-basis') &&
+      legends.length === 5 && legends[0] === '回復量回復までの目安根拠 ›開く ›' /* v553：回復までの目安を薄灰で添える */ && legends[1] === '分割法切替 ⇄' && legends[2] === '今日の部位開く ›' && legends[3] === '今日の栄養摂取根拠 ›開く ›' /* v512：実TDEEの根拠も見出し横 */ && legends[4].includes('体重・摂取kcal推移') && !doc.querySelector('#topMeal .mh-water .rt-basis') &&
       !doc.getElementById('topPage').textContent.includes('睡眠') && !doc.getElementById('topPage').textContent.includes('疲労');
     const chev = doc.querySelector('#topMeal .ml-chev');
     const chevDisp = chev ? W.getComputedStyle(chev).display : '(なし)';
@@ -7020,6 +7021,36 @@ async function main() {
     const setBtn = doc.querySelector('#topNav > button:nth-child(4)');
     const cs = W.getComputedStyle(setBtn);
     ok = ok && cs.borderTopRightRadius === '0px' && cs.borderBottomRightRadius === '0px';
+    return ok;
+  });
+  test('回復量の言い換え・タイマー説明・起動ロゴ（v553）', () => {
+    const rec = T.topRecoveryHtml();
+    const doc = W.document;
+    const note = doc.querySelector('.tm-note');
+    return rec.includes('回復量') && rec.includes('<span class="top-sub">回復までの目安</span>') && rec.includes('根拠 ›') && rec.includes('開く ›') &&
+      !!note && note.textContent === '＋／−で1分ずつ変えます';
+  });
+  test('水分量の横書きと内訳（v553）', () => {
+    const today = iso(0);
+    const baseStore = { presets: [], recipes: [], days: {} };
+    const suppStore = { presets: [], days: {} };
+    let keep = T.swap({ weightData: [{ d: today, kg: 65 }], workouts: [], cardios: [], hiitDays: [], mealStore: baseStore, suppStore: suppStore });
+    let w = T.waterCalc();
+    let ok = w.ml === 2600 && w.note === '体重×40ml' && T.waterBasisText() === '今日の内訳：基本2,600ml（体重×40ml）。';
+    T.restore(keep);
+    keep = T.swap({ weightData: [{ d: today, kg: 65 }], workouts: [{ id: 'w1', name: 'ベンチプレス', dateStr: today, setList: [{ weight: 55, reps: 8 }] }], dayPplMap: { [today]: 'PUSH' }, cardios: [], hiitDays: [], mealStore: baseStore, suppStore: suppStore });
+    w = T.waterCalc();
+    ok = ok && w.ml === 3000 && w.note === '体重×40＋トレ400ml' && T.waterBasisText() === '今日の内訳：基本2,600ml（体重×40ml）＋トレ400ml。';
+    T.restore(keep);
+    keep = T.swap({ weightData: [{ d: today, kg: 65 }], workouts: [{ id: 'w1', name: 'ベンチプレス', dateStr: today, setList: [{ weight: 55, reps: 8 }] }], dayPplMap: { [today]: 'PUSH' }, cardios: [], hiitDays: [], mealStore: baseStore,
+      suppStore: { presets: [], days: { [today]: [{ items: [{ name: 'クレアチン', g: 5 }] }] } } });
+    w = T.waterCalc();
+    ok = ok && w.ml === 3500 && w.note === '体重×40＋上乗せ900ml' && T.waterBasisText() === '今日の内訳：基本2,600ml（体重×40ml）＋トレ400ml＋クレアチン500ml。';
+    T.restore(keep);
+    keep = T.swap({ weightData: [], workouts: [], cardios: [], hiitDays: [], mealStore: baseStore, suppStore: suppStore });
+    w = T.waterCalc();
+    ok = ok && w.ml === 2400 && w.note === '基本2,400ml' && T.waterBasisText() === '今日の内訳：基本2,400ml（体重未記録）。';
+    T.restore(keep);
     return ok;
   });
   document.getElementById('ver').textContent = '対象: アプリ ' + APP_VER + '／' + T.version + '（診断' + (tests.length + 1) + '項目）';
