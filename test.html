@@ -122,12 +122,12 @@ async function guardDelete() {
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v547';
+const APP_VER = 'v548';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 30511, hash: '3c68f20edc40' },
   { name: 'app-core.js', size: 122341, hash: '1ba45d44a875' },
   { name: 'foods-data.js', size: 128753, hash: '93ab5fa1fa01' },
-  { name: 'extras-common.js', size: 78216, hash: 'e1dabeba1da2' },
+  { name: 'extras-common.js', size: 85847, hash: 'aae1c91d6c4b' },
   { name: 'extras-analysis.js', size: 288272, hash: '135d942f47b4' },
   { name: 'extras-top.js', size: 82663, hash: '13d7cc4ba77c' },
   { name: 'extras-meal.js', size: 157580, hash: '14fd5ad10d3c' },
@@ -139,7 +139,7 @@ const EXPECTED_FILES = [
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
-  { name: 'sw.js', size: 9835, hash: '1aa8c0380e08' }
+  { name: 'sw.js', size: 9835, hash: 'f3f4887e1170' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -3801,7 +3801,7 @@ async function main() {
     /* v543：トップヘルプは枠ごとの見出し。題は「トップ」だけ */
     const topSecs = T.HELP_PAGES.top.sections.map(sec => sec[0]);
     if (T.HELP_PAGES.top.title !== 'トップ') throw new Error('トップヘルプの題が「トップ」ではありません');
-    if (!eq(topSecs, ['カレンダーの操作','カレンダーの印','部位の表示','回復量の円','今日の一手','今日の一手の注意','分割法','今日の部位','今日の栄養摂取','実TDEE','実TDEEの根拠','体重・摂取kcal推移','下のアイコン','注意'])) throw new Error('トップヘルプの見出しが枠の並びと違います: ' + topSecs.join(','));
+    if (!eq(topSecs, ['カレンダーの操作','カレンダーの印','部位の表示','サプリ残量の警告','回復量の円','今日の一手','今日の一手の注意','分割法','今日の部位','今日の栄養摂取','実TDEE','実TDEEの根拠','体重・摂取kcal推移','下のアイコン','注意'])) throw new Error('トップヘルプの見出しが枠の並びと違います: ' + topSecs.join(','));
     const secOf = name => (T.HELP_PAGES.top.sections.find(sec => sec[0] === name) || [])[1] || '';
     if (!secOf('分割法').includes('見る分割') || secOf('カレンダーの操作').includes('見る分割')) throw new Error('見る分割の説明が分割法の見出しにありません');
     if (!secOf('今日の一手').includes('今日の一手') || !secOf('実TDEE').includes('実TDEE')) throw new Error('今日の一手・実TDEEの振り分けが違います');
@@ -3854,6 +3854,23 @@ async function main() {
      '条件を満たさない週は前回の目標を維持します','減量の目標は基礎代謝を下回りません',
      '今日を除く後半の食事記録が7日以上あって'].forEach(t => {
       if (allHelp.includes(t)) throw new Error('v547で直したはずの旧文がヘルプに残っています: ' + t);
+    });
+    /* v548：ヘルプに無い主要機能の追加 */
+    ['結論は、回復途中の部位の中で回復までの目安が一番長い部位を出します','未実施の部位では、メニューに登録した種目から出します',
+     '平均5時間未満では目安を1.2倍','残量チェッカーで残り14日分以下になったサプリは、回復量の枠の上に出ます',
+     '過去最大重量の30％・60％・80％','アップは記録として保存されず',
+     'HIITは最後まで終えた時だけ記録されます','昨日の食事履歴では、日付の行の「記録」で',
+     '食事セットの名前は4文字までです','Myレシピの名前は10文字までで、同じ名前は付けられません',
+     '食品名は60文字までです','サプリ名は60文字までです','残量チェッカーに登録できるのは5件までです',
+     '実績は「継続」「成長」「挑戦」「HIIT」の4分類です','Lv.20「神話級」',
+     'スナップショットは、日付の行の「復元」から戻せます','最後の出力から14日以上たった時は赤く知らせます',
+     '種目の動きは、直近4週ではなく全記録から見ます','プラトー、上昇傾向、下降傾向、横ばいの順に、最大5件まで出します',
+     '「今週の一手」「停滞の原因」「食事と体重」「回復と頻度」「部位バランス」「自分で書く」の6つから選びます',
+     '記録が欠けている日数・答え方の指示です'].forEach(t => {
+      if (!allHelp.includes(t)) throw new Error('v548の新しい文がヘルプにありません: ' + t);
+    });
+    ['ゴリラの部位をタップするとその日が選ばれ','入っているのは、対象期間・分割名・結論と根拠の全文・相談したいことの文です'].forEach(t => {
+      if (allHelp.includes(t)) throw new Error('v548で直したはずの旧文がヘルプに残っています: ' + t);
     });
     if (doc.body.textContent.includes('回転メニュー')) throw new Error('画面に旧ヘルプの文言が残っています');
     if (doc.querySelectorAll('#helpIndex .help-idx-row').length !== want.length) throw new Error('設定の目次が生成されていません');
