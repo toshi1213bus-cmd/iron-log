@@ -122,24 +122,24 @@ async function guardDelete() {
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v539';
+const APP_VER = 'v540';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 30490, hash: '92269f56f565' },
   { name: 'app-core.js', size: 122341, hash: '1ba45d44a875' },
   { name: 'foods-data.js', size: 128753, hash: '93ab5fa1fa01' },
-  { name: 'extras-common.js', size: 61838, hash: '303fd46aa00a' },
+  { name: 'extras-common.js', size: 63831, hash: '8d941dfb8de7' },
   { name: 'extras-analysis.js', size: 288272, hash: '135d942f47b4' },
-  { name: 'extras-top.js', size: 82544, hash: '67e96d5ebecd' },
+  { name: 'extras-top.js', size: 82566, hash: 'd889305a5dd2' },
   { name: 'extras-meal.js', size: 157580, hash: '14fd5ad10d3c' },
   { name: 'extras-training.js', size: 74709, hash: '0b28b94b48ff' },
   { name: 'extras-home.js', size: 81242, hash: '7ca372791be4' },
-  { name: 'extras-body.js', size: 86435, hash: '5cc74728dde3' },
+  { name: 'extras-body.js', size: 86454, hash: 'a349fdef3483' },
   { name: 'extras-tail.js', size: 60539, hash: '0bca0993219a' },
-  { name: 'theme.css', size: 247488, hash: '929156cd2101' },
+  { name: 'theme.css', size: 248065, hash: '913c4d87dbd3' },
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
-  { name: 'sw.js', size: 9835, hash: '3acc4b84941d' }
+  { name: 'sw.js', size: 9835, hash: '45e6290ce71e' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -3778,7 +3778,7 @@ async function main() {
   /* ページ別ヘルプ（v350）：本文は HELP_PAGES 1か所、設定目次はキー順に生成する */
   test('ページ別ヘルプの本文と目次（v350）', () => {
     const keys = Object.keys(T.HELP_PAGES || {});
-    const want = ['start','top','home','workout','cardio','summary','mealHome','meals','myFoods','supp','mealSummary','profile','ai','settings'];
+    const want = ['start','top','rec','graph','home','workout','cardio','summary','mealHome','meals','myFoods','supp','mealSummary','profile','ai','settings'];
     if (!eq(keys, want)) throw new Error('ヘルプのキーが想定と違います: ' + keys.join(','));
     keys.forEach(k => {
       const p = T.HELP_PAGES[k];

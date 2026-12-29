@@ -845,7 +845,7 @@ function graphPageHtml() {
   const sub = (r.points.length || hasMeal)
     ? '<span class="gd-sub">食事' + (r.mealN + r.lowN) + '日／体重' + r.weightN + '件' +
       '</span>' : '';
-  let h = '<div class="dt-head"><div class="dt-ttl gd-head"><span class="gd-ttl">体重・摂取kcal推移</span>' + sub + '</div></div><div class="dt-body gd-body">';
+  let h = '<div class="dt-head"><div class="dt-ttl gd-head"><span class="gd-ttl">体重・摂取kcal推移</span>' + sub + helpBtn('graph') + '</div></div><div class="dt-body gd-body">';
   if (!r.points.length && !hasMeal) {
     return h + '<div class="ai-card"><div class="ai-line"><span>体重・食事の記録がまだありません。記録が入ると、ここに傾きと摂取kcalが出ます。</span></div></div></div>';
   }

@@ -1234,6 +1234,11 @@ body.at-top #bottomNav { display: none; }
 #topPage { position: relative; }
 #topNav.hidden { display: none; }
 body:has(#mealPage:not([hidden])) #topNav, body:has(#setPage:not([hidden])) #topNav, body:has(#achPage) #topNav, body:has(#aiPage) #topNav, body:has(#recPage) #topNav, body:has(#graphPage) #topNav { z-index: 122; } /* v539：回復・推移にも下バー */
+/* v540：回復・推移は横移動なし。帯と移動先を消して、金の丸（戻る）だけ残す */
+body:has(#recPage) #topNav, body:has(#graphPage) #topNav { background: transparent; border-color: transparent; box-shadow: none; pointer-events: none; }
+body:has(#recPage) #topNav > button:not(.nav-c), body:has(#graphPage) #topNav > button:not(.nav-c),
+body:has(#recPage) #topNav > #navSave, body:has(#graphPage) #topNav > #navSave { display: none; }
+body:has(#recPage) #topNav > button.nav-c, body:has(#graphPage) #topNav > button.nav-c { pointer-events: auto; }
 /* ===== 食事・サプリまわり 地雷マップ（触る前に読む） =====
    1. 同じ詳細度なら「後ろのルール」が勝つ。このブロックより後ろ（1187行 .ml-acts 等）に
       共通ルールがあるので、ここに足したルールが負けることがある。勝たせたい時は

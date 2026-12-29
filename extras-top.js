@@ -806,7 +806,7 @@ function recPageHtml() {
   recEnsureFace(recSel);
   const rows = calc.map(r => recRowHtml(r, todayT)).join('');
   return '<div class="dt-head"><div class="dt-ttl gd-head"><span class="gd-ttl">回復量</span>' +
-    '<span class="gd-sub">' + viewDef().name + '</span></div></div>' +
+    '<span class="gd-sub">' + viewDef().name + '</span>' + helpBtn('rec') + '</div></div>' +
     '<div class="dt-body rec-body">' +
     '<div class="rec-concl">' + recConclusionHtml(calc) + '</div>' +
     '<div class="rec-stage" id="recStage" aria-hidden="true">' +
