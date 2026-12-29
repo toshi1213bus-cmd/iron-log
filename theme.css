@@ -1238,8 +1238,7 @@ body.at-top #bottomNav { display: none; }
 body:has(#mealPage:not([hidden])) #topNav, body:has(#setPage:not([hidden])) #topNav, body:has(#achPage) #topNav, body:has(#aiPage) #topNav, body:has(#recPage) #topNav, body:has(#graphPage) #topNav { z-index: 122; } /* v539：回復・推移にも下バー */
 /* v540：回復・推移は横移動なし。帯と移動先を消して、金の丸（戻る）だけ残す */
 body:has(#recPage) #topNav, body:has(#graphPage) #topNav { background: transparent; border-color: transparent; box-shadow: none; pointer-events: none; }
-body:has(#recPage) #topNav > button:not(.nav-c), body:has(#graphPage) #topNav > button:not(.nav-c),
-body:has(#recPage) #topNav > #navSave, body:has(#graphPage) #topNav > #navSave { display: none; }
+body:has(#recPage) #topNav > button:not(.nav-c), body:has(#graphPage) #topNav > button:not(.nav-c) { display: none; }
 body:has(#recPage) #topNav > button.nav-c, body:has(#graphPage) #topNav > button.nav-c { pointer-events: auto; }
 /* ===== 食事・サプリまわり 地雷マップ（触る前に読む） =====
    1. 同じ詳細度なら「後ろのルール」が勝つ。このブロックより後ろ（1187行 .ml-acts 等）に
@@ -1897,28 +1896,23 @@ body.at-top { overflow: visible; padding-bottom: calc(84px + env(safe-area-inset
 .cal-part-today { color: var(--text); font-weight: 700; }
 /* 動きを減らす設定では日シートとグラフ線も止める（v373。線は描き終わった状態で出す） */
 @media (prefers-reduced-motion: reduce) { #daySheet .sheet-box, .modal-box { animation: none; } #toast, #toast.show { transition: none; } .ln, .ln-rm { animation: none; stroke-dashoffset: 0; } }
-/* 下バー：分析｜プロフ｜◯真ん中固定｜設定｜保存済み・データ永続化
+/* 下バー：分析｜プロフ｜◯真ん中固定｜設定｜右端は空き（v551で保存表示を廃止）
    v321：◯はグリッド列任せにせずバー基準の絶対配置で真ん中に固定（実機で中心差-2.8px出たため）。
    バー自体も left:0/right:0＋自動マージンで中央寄せし、translateX(-50%) の丸めに頼らない。
    中央の56px列は場所取りとして残し、隣のタップ範囲は従来通り。 */
 #topNav { left: 0; right: 0; margin-left: auto; margin-right: auto; transform: none; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 56px minmax(0, 1fr) minmax(0, 1fr); /* 中央円の左右アイコンを等間隔に（v335） */ }
 #topNav button.nav-c { position: absolute; left: 50%; top: calc(50% - 10px); margin: 0; transform: translate(-50%, -50%); z-index: 1; }
 #topNav button.nav-c:active { transform: translate(-50%, -50%) scale(.95); } /* 共通の button:active scale(.95) に translate が消されないよう合成する */
-#topNav > :nth-child(4) { grid-column: 4; } /* ◯が絶対配置で流れから外れる分、設定・保存済みの列を明示してずらさない */
-#topNav > :nth-child(5) { grid-column: 5; }
+#topNav > :nth-child(4) { grid-column: 4; } /* ◯が絶対配置で流れから外れる分、設定の列を明示してずらさない */
 #topNav > button { width: 100%; min-width: 0; } /* 列いっぱいに広げてアイコンを列の真ん中に（v336） */
 /* トップ下バーは絶対配置で5等分位置に固定（v337） */
 #topNav { height: 52px; }
-#topNav > button:not(.nav-c), #topNav > #navSave { grid-column: 1 / -1; grid-row: 1; } /* 絶対配置の基準をバー全体にする */
+#topNav > button:not(.nav-c) { grid-column: 1 / -1; grid-row: 1; } /* 絶対配置の基準をバー全体にする */
 #topNav > button:not(.nav-c) { position: absolute; top: 0; height: 100%; width: 20%; padding: 0; }
 #topNav > button:nth-child(1) { left: 0; }
 #topNav > button:nth-child(2) { left: 20%; }
 #topNav > button:nth-child(4) { left: 60%; }
-#navSave { position: absolute; right: 0; top: 0; height: 100%; width: 20%; }
 #topNav .ach-new-badge { right: calc(50% - 25px); }
-#navSave { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding-right: 0; font-size: 10px; line-height: 1.2; letter-spacing: .04em; color: var(--text); white-space: nowrap; pointer-events: none; }
-#navSave .ns-ok { color: #ece8dd; font-size: 11px; }
-#navSave .ns-warn { color: #c0605a; font-weight: 700; }
 
 /* ===== Myレシピ（v324、v401でタブ化＋ホーム一覧、v404で行タップ開閉・名前はセット一覧と同じ枠・完成重量と保存は開いた中） ===== */
 .mr-rowhd { cursor: pointer; } /* 行タップで開閉（名前・編集・赤✕はそれぞれの動き） */
@@ -2090,6 +2084,11 @@ body .p-3\.5 { padding-top: 8px; padding-bottom: 8px; }
 .top-legend .rt-basis { margin: 0 0 0 4px; padding: 0 4px 2px; line-height: 1.2; position: relative; top: -2px; } /* 見出し横の根拠（v512）：白文字＋金下線12px、開くと同じ高さにそろえる */
 .tc-gloss { margin-left: 6px; font-size: 11px; font-weight: 500; letter-spacing: .08em; color: var(--muted); } /* 実TDEE横の説明（v459）：薄灰11px */
 .top-legend .mh-spans { display: inline-flex; gap: 8px; margin: 0; vertical-align: middle; }
+#topPersistWarn { margin: 0 8px 10px; }
+#topPersistWarn:empty { display: none; }
+.top-persist-warn { display: block; width: 100%; min-height: 48px; padding: 8px 10px; border: 1px solid rgba(229,72,77,.65); border-radius: 3px; background: rgba(229,72,77,.08); color: #e5484d; font: inherit; font-size: 14px; font-weight: 500; line-height: 1.6; letter-spacing: .02em; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .12s var(--ease-b), border-color .12s var(--ease-b); }
+.top-persist-warn:active { transform: scale(.982); border-color: #fff; }
+.top-persist-warn:focus-visible { outline: none; border-color: #fff; }
 #topStockWarn { margin: 12px 8px 0; }
 #topStockWarn:empty { display: none; }
 #topStockWarn:empty + #topRecovery { margin-top: 8px; } /* v523：枠の間は10px（凡例の下余白2pxと合わせて10px） */

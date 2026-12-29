@@ -122,24 +122,24 @@ async function guardDelete() {
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v550';
+const APP_VER = 'v551';
 const EXPECTED_FILES = [
-  { name: 'index.html', size: 30511, hash: '3c68f20edc40' },
+  { name: 'index.html', size: 30509, hash: 'ddddfe5be642' },
   { name: 'app-core.js', size: 122868, hash: '35eed33ad51b' },
   { name: 'foods-data.js', size: 128753, hash: '93ab5fa1fa01' },
   { name: 'extras-common.js', size: 86607, hash: '815ffc2deb8e' },
-  { name: 'extras-analysis.js', size: 288272, hash: '135d942f47b4' },
+  { name: 'extras-analysis.js', size: 288008, hash: '0f07b9c45010' },
   { name: 'extras-top.js', size: 82679, hash: '71bda8a54ab6' },
   { name: 'extras-meal.js', size: 163137, hash: '37818afc85f0' },
   { name: 'extras-training.js', size: 74709, hash: '0b28b94b48ff' },
   { name: 'extras-home.js', size: 81439, hash: '6c914f15e9a7' },
-  { name: 'extras-body.js', size: 86454, hash: 'a349fdef3483' },
-  { name: 'extras-tail.js', size: 61739, hash: '4b660ef86606' },
-  { name: 'theme.css', size: 250697, hash: '9ab379ae8358' },
+  { name: 'extras-body.js', size: 86112, hash: '02d8b9d7fa43' },
+  { name: 'extras-tail.js', size: 61620, hash: '573a3361e0eb' },
+  { name: 'theme.css', size: 250785, hash: '798cd9a1a34e' },
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
-  { name: 'sw.js', size: 9835, hash: '89bcda0adbc5' }
+  { name: 'sw.js', size: 9835, hash: '9f789074731a' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -3635,7 +3635,7 @@ async function main() {
        innerWidth はスクロールバーの分を含むため、実機ではその半分だけ
        ◯が左にずれて見え、見た目が正常でも判定だけ落ちていた */
     const centerX = doc.documentElement.clientWidth / 2;
-    const okNav = kids.length === 5 && kids[4].id === 'navSave' && !!doc.getElementById('navSave') &&
+    const okNav = kids.length === 4 && !doc.getElementById('navSave') &&
       Math.abs((cr.left + cr.right) / 2 - centerX) <= 1 && !doc.getElementById('saveMark') && !doc.getElementById('persistMark');
     const cal = doc.getElementById('calendarCard');
     /* 今日・未来日の斜線入れ替え（v323/v435）: 記録なし→部位名、記録が入れば金の斜線。
@@ -4106,7 +4106,7 @@ async function main() {
   });
   /* 共有カード（v386）：入口はプロフィールだけ。今日／今週／今月／累計をダイアログで選び、
      週・月・累計は中身共通（総負荷・トレ日数・有酸素・PR）。記録がない期間は選べない */
-  test('共有カードの期間集計と入口（v386）', () => {
+  test('共有カードの期間集計と入口（v386・v551）', async () => {
     const doc = W.document;
     const mk = (id, name, off, w, r) => ({ id: id, name: name, dateStr: iso(off), setList: [{ weight: w, reps: r }] });
     T.swap({ workouts: [mk('a1', 'ベンチプレス', -21, 60, 10), mk('a2', 'ベンチプレス', -14, 65, 10),
@@ -4139,6 +4139,18 @@ async function main() {
       if (T.shareCardData(k).enabled) throw new Error(k + ': 記録ゼロで選べてしまいます');
     });
     T.restore(keep); T.swap(fx);
+    /* 背景・朱印・金文字ロゴが全部読めること（v551。欠けた代替カードは出さない） */
+    const imgs = await T.loadShareCardImages();
+    if (!imgs.bg.width || !imgs.seal.width || !imgs.logo.width) throw new Error('共有カードの絵が読めていません');
+    /* 保存警告は永続化できていない時だけカレンダー上に出る（v551） */
+    T.setPersistState(false);
+    const warn = doc.querySelector('#topPersistWarn .top-persist-warn');
+    if (!warn || !warn.textContent.includes('バックアップを残してください')) throw new Error('保存警告が出ていません');
+    if (!(warn.getBoundingClientRect().bottom <= doc.getElementById('calendarCard').getBoundingClientRect().top + 1)) throw new Error('保存警告がカレンダーの上にありません');
+    T.setPersistState(true);
+    if (doc.querySelector('#topPersistWarn .top-persist-warn')) throw new Error('永続化できているのに保存警告が出ています');
+    T.setPersistState(null);
+    if (doc.querySelector('#topPersistWarn .top-persist-warn')) throw new Error('未判定で保存警告が出ています');
     return true;
   });
   test('各ページのヘルプボタンと説明削除（v350）', () => {

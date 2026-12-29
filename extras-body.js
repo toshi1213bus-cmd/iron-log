@@ -70,20 +70,13 @@ async function restoreSnapshot(date) {
   paintSnapshots();
 }
 window.restoreSnapshot = restoreSnapshot; /* 設定のスナップショット欄の「復元」ボタン（onclick）から呼ぶため */
-let saveState = { saved: false }, persistState = null;
-function paintSaveLine() { /* 下バー右端に保存済み・データ永続化を2行で（v319）。永続化できていない時は1行目の保存済みを残し、2行目だけ赤警告（v457。保存上限8割の警告はv532のIndexedDB移行で廃止） */
-  const el = document.getElementById('navSave');
+let persistState = null;
+function paintPersistWarn() { /* 永続化できていない時だけ、カレンダー上に理由と対処を出す（v551） */
+  const el = document.getElementById('topPersistWarn');
   if (!el) return;
-  if (persistState === false) {
-    el.innerHTML = '<span class="ns-ok">' + (saveState.saved ? '✓ 保存済み' : '保存なし') + '</span><span class="ns-warn">⚠ 永続化なし</span>';
-  } else {
-    el.innerHTML = '<span class="ns-ok">' + (saveState.saved ? '✓ 保存済み' : '保存なし') + '</span><span>データ永続化</span>';
-  }
-}
-function paintSaveMark() {
-  const snaps = loadSnaps();
-  saveState = { saved: snaps.length > 0 };
-  paintSaveLine();
+  el.innerHTML = persistState === false
+    ? '<button type="button" class="top-persist-warn" aria-label="設定を開く" onclick="gateGo(this, openSetPage)">⚠ 端末の容量不足などでブラウザに消される場合があります。バックアップを残してください</button>'
+    : '';
 }
 function paintPersist() {
   const info = document.getElementById('snapPersistInfo');
@@ -91,12 +84,11 @@ function paintPersist() {
     persistState = p;
     if (info) { info.textContent = p ? 'データ保持：永続化されています' : 'データ保持：永続化されていません（ブラウザの判断で消える場合があります）';
       info.classList.toggle('persist-warn', !p); }
-    paintSaveLine();
+    paintPersistWarn();
   };
   if (navigator.storage && navigator.storage.persisted) navigator.storage.persisted().then(apply).catch(() => {});
 }
 function paintSnapshots() {
-  paintSaveMark();
   paintPersist();
   const list = document.getElementById('snapList');
   if (!list) return;
