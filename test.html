@@ -122,12 +122,12 @@ async function guardDelete() {
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v543';
+const APP_VER = 'v544';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 30490, hash: '92269f56f565' },
   { name: 'app-core.js', size: 122341, hash: '1ba45d44a875' },
   { name: 'foods-data.js', size: 128753, hash: '93ab5fa1fa01' },
-  { name: 'extras-common.js', size: 66077, hash: 'b5ae416b24e4' },
+  { name: 'extras-common.js', size: 66444, hash: '8f08df7b4056' },
   { name: 'extras-analysis.js', size: 288272, hash: '135d942f47b4' },
   { name: 'extras-top.js', size: 82566, hash: 'd889305a5dd2' },
   { name: 'extras-meal.js', size: 157580, hash: '14fd5ad10d3c' },
@@ -139,7 +139,7 @@ const EXPECTED_FILES = [
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
-  { name: 'sw.js', size: 9835, hash: '8ae1e192af84' }
+  { name: 'sw.js', size: 9835, hash: '4e2c69c06c8a' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -3803,6 +3803,12 @@ async function main() {
     const secOf = name => (T.HELP_PAGES.top.sections.find(sec => sec[0] === name) || [])[1] || '';
     if (!secOf('分割法').includes('見る分割') || secOf('カレンダー').includes('見る分割')) throw new Error('見る分割の説明が分割法の見出しにありません');
     if (!secOf('回復量').includes('今日の一手') || !secOf('今日の栄養摂取').includes('実TDEE')) throw new Error('今日の一手・実TDEEの振り分けが違います');
+    /* v544：食事記録ヘルプは画面の流れ順の見出し。本文は1文1行 */
+    const mealSecs = T.HELP_PAGES.meals.sections;
+    if (!eq(mealSecs.map(sec => sec[0]), ['記録の流れ','候補の3種類','グラムを変えた時','手入力','直す時','Myレシピ','My辞書','注意'])) throw new Error('食事記録ヘルプの見出しの並びが違います: ' + mealSecs.map(sec => sec[0]).join(','));
+    mealSecs.forEach(sec => { if (sec[1].includes('。<br>') === false && sec[1].split('。').filter(Boolean).length > 1) throw new Error('食事記録ヘルプ「' + sec[0] + '」に改行がありません'); if (sec[1].endsWith('<br>')) throw new Error('食事記録ヘルプ「' + sec[0] + '」の末尾に改行があります'); });
+    const gramSec = (mealSecs.find(sec => sec[0] === 'グラムを変えた時') || [])[1] || '';
+    if (!gramSec.includes('100gあたり') || !gramSec.includes('1回分で登録した食品と履歴の候補')) throw new Error('グラム再計算の説明が「グラムを変えた時」に集まっていません');
     const doc = W.document;
     if (doc.body.textContent.includes('回転メニュー')) throw new Error('画面に旧ヘルプの文言が残っています');
     if (doc.querySelectorAll('#helpIndex .help-idx-row').length !== want.length) throw new Error('設定の目次が生成されていません');
