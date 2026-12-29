@@ -69,7 +69,7 @@ body .bg-gray-800.border.rounded-2xl {
 /* 面・線・角丸 */
 body .bg-gray-800 { background: transparent; }
 body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 100vh; height: 100lvh; z-index: -1; /* v481: 高さをlvh固定。開閉で表示領域が変わってもcoverの拡大率が変わらない */ pointer-events: none; background: var(--bgimg-settings); background-size: cover; background-position: center; } /* v469: 背景は全ページcover中央に統一 */
-body:has(#topPage:not(.hidden))::before { background: var(--bg); } /* トップだけ背景画像なし・真っ黒（v371） */
+body:has(#topPage:not(.hidden))::before { background: #381313; } /* トップだけ背景画像なし・枠外は深い赤（v371真っ黒→v541深い赤。枠内は黒のまま影で浮かせる） */
 body:has(#tabContentHome:not(.hidden))::before { background: var(--bgimg-cardio, var(--bgimg-settings)); background-size: cover; background-position: center; }
 body:has(#tabContentWorkout:not(.hidden))::before { background: var(--bgimg-cardio, var(--bgimg-settings)); background-size: cover; background-position: center; }
 body:has(#tabContentCardio:not(.hidden))::before { background: var(--bgimg-cardio, var(--bgimg-settings)); background-size: cover; background-position: center; }
@@ -1255,7 +1255,7 @@ body:has(#recPage) #topNav > button.nav-c, body:has(#graphPage) #topNav > button
 #calendarCard { border-bottom: none; }
 /* ===== トップの押せる3枠（現在の分割／今日の部位／今日の栄養摂取、v418で金の細線・角10pxに）。
    押した瞬間だけ白い光が枠から強く漏れる（常時は光らせない）。光は枠そのものから出す（v420：別層は実機でずれたため廃止） ===== */
-#topViewSplit, #topToday, #topMeal { position: relative; margin: 12px 8px 0; border: 1px solid var(--gold); border-radius: 10px; background: rgba(var(--bg-rgb), .35); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .12s var(--ease-b), border-color .12s var(--ease-b); } /* 影はアニメーションさせない（v275：大きな影の描き直しが実機でちらつくため） */
+#topViewSplit, #topToday, #topMeal { position: relative; margin: 12px 8px 0; border: 1px solid var(--gold); border-radius: 10px; background: linear-gradient(180deg, #151412, #0c0c0d); box-shadow: 0 7px 16px rgba(0,0,0,.65), inset 0 1px 0 rgba(255,240,200,.10); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .12s var(--ease-b), border-color .12s var(--ease-b); } /* 影はアニメーションさせない（v275：大きな影の描き直しが実機でちらつくため） */
 #topViewSplit:active, #topToday:active:not(.no-glow), #topMeal:active, #topGraph:active, #topRecovery:active, #topViewSplit.top-pressed, #topToday.top-pressed:not(.no-glow), #topMeal.top-pressed, #topGraph.top-pressed, #topRecovery.top-pressed { transform: scale(.982); border-color: #fff; box-shadow: 0 0 0 2px rgba(255,255,255,.95), 0 0 30px 10px rgba(255,255,255,.85), 0 0 78px 30px rgba(var(--gold-rgb), .55), inset 0 0 26px rgba(255,240,200,.45); z-index: 2; } /* v420：光は枠自体の影で即時表示（影はアニメーションさせない）。別層は fieldset の基準が端末で違いずれたため廃止 */
 #topViewSplit.top-pressed, #topToday.top-pressed, #topMeal.top-pressed, #topGraph.top-pressed, #topRecovery.top-pressed { transition: transform .12s var(--ease-b), border-color .12s var(--ease-b); } /* 遅延230msの間に沈み込みと枠の白化が終わるよう速める。光は即時表示 */
 .top-act { font-size: 12px; font-weight: 500; letter-spacing: .08em; color: var(--text); border-bottom: 1px solid var(--gold-line); padding-bottom: 2px; white-space: nowrap; } /* 右上の動作表示（白文字＋金下線） */
@@ -1985,7 +1985,7 @@ body.at-top { overflow: visible; padding-bottom: calc(84px + env(safe-area-inset
 
 /* 初回案内カード（v385）：記録ゼロの間だけトップ最上部。金枠3px・角3px・地は他の押せるカードと同じ描き方。
    見出しは藤紫14px、本文は白14px、「開く ›」は金14px（文字サイズ基準） */
-.top-start { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: calc(100% - 8px); margin: 0 4px 10px; padding: 10px 12px; border: 3px solid var(--gold); border-radius: 3px; background: rgba(var(--bg-rgb), .35); color: var(--text); font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .12s var(--ease-b), border-color .12s var(--ease-b); }
+.top-start { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: calc(100% - 8px); margin: 0 4px 10px; padding: 10px 12px; border: 3px solid var(--gold); border-radius: 3px; background: linear-gradient(180deg, #151412, #0c0c0d); box-shadow: 0 7px 16px rgba(0,0,0,.65), inset 0 1px 0 rgba(255,240,200,.10); color: var(--text); font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .12s var(--ease-b), border-color .12s var(--ease-b); }
 .top-start:active { transform: scale(.982); border-color: #fff; }
 .top-start:focus-visible { outline: none; border-color: #fff; } /* 白枠は出さない既存の決まり（v374） */
 .top-start-h { display: block; font-size: 14px; font-weight: 500; letter-spacing: .14em; line-height: 1.2; color: var(--fuji); }
@@ -2069,8 +2069,8 @@ body .p-3\.5 { padding-top: 8px; padding-bottom: 8px; }
    見出しは左、操作は右。legend が切る上辺は間の金線でつなぎ、背景色の patch は使わない ===== */
 #calendarCard { margin: 0 8px; padding: 4px 0 2px; border: none; background: transparent; }
 #topPage fieldset { min-width: 0; }
-#topRecovery { margin: 12px 8px 0; padding: 0 10px 2px; border: 1px solid var(--gold); border-radius: 10px; background: rgba(var(--bg-rgb), .35); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .12s var(--ease-b), border-color .12s var(--ease-b); } /* v443：タップで回復量詳細へ（押下グローは他の枠と同じ） */
-#topGraph { margin: 10px 8px 0; padding: 2px 10px 6px; border: 1px solid var(--gold); border-radius: 10px; background: rgba(var(--bg-rgb), .35); }
+#topRecovery { margin: 12px 8px 0; padding: 0 10px 2px; border: 1px solid var(--gold); border-radius: 10px; background: linear-gradient(180deg, #151412, #0c0c0d); box-shadow: 0 7px 16px rgba(0,0,0,.65), inset 0 1px 0 rgba(255,240,200,.10); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .12s var(--ease-b), border-color .12s var(--ease-b); } /* v443：タップで回復量詳細へ（押下グローは他の枠と同じ） */
+#topGraph { margin: 10px 8px 0; padding: 2px 10px 6px; border: 1px solid var(--gold); border-radius: 10px; background: linear-gradient(180deg, #151412, #0c0c0d); box-shadow: 0 7px 16px rgba(0,0,0,.65), inset 0 1px 0 rgba(255,240,200,.10); }
 .top-duo { margin: 12px 8px 0; }
 .top-duo #topViewSplit, .top-duo #topToday { margin: 0; min-height: 108px; box-sizing: border-box; padding-top: 4px; } /* v420：見出しが上辺へ移った分の下余白を詰めた（中身実測108px） */
 #topMeal { margin: 10px 8px 0; padding: 4px 10px; }
