@@ -122,24 +122,24 @@ async function guardDelete() {
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v541';
+const APP_VER = 'v542';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 30490, hash: '92269f56f565' },
   { name: 'app-core.js', size: 122341, hash: '1ba45d44a875' },
   { name: 'foods-data.js', size: 128753, hash: '93ab5fa1fa01' },
-  { name: 'extras-common.js', size: 63831, hash: '8d941dfb8de7' },
+  { name: 'extras-common.js', size: 64823, hash: '6dc1adbb7685' },
   { name: 'extras-analysis.js', size: 288272, hash: '135d942f47b4' },
   { name: 'extras-top.js', size: 82566, hash: 'd889305a5dd2' },
   { name: 'extras-meal.js', size: 157580, hash: '14fd5ad10d3c' },
   { name: 'extras-training.js', size: 74709, hash: '0b28b94b48ff' },
-  { name: 'extras-home.js', size: 81242, hash: '7ca372791be4' },
+  { name: 'extras-home.js', size: 81439, hash: '6c914f15e9a7' },
   { name: 'extras-body.js', size: 86454, hash: 'a349fdef3483' },
   { name: 'extras-tail.js', size: 60539, hash: '0bca0993219a' },
-  { name: 'theme.css', size: 248515, hash: '5980dcca8be8' },
+  { name: 'theme.css', size: 248826, hash: '0bc1d0c563ef' },
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
-  { name: 'sw.js', size: 9835, hash: 'e7812bc43f3e' }
+  { name: 'sw.js', size: 9835, hash: '44238a3c71a0' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -3778,7 +3778,7 @@ async function main() {
   /* ページ別ヘルプ（v350）：本文は HELP_PAGES 1か所、設定目次はキー順に生成する */
   test('ページ別ヘルプの本文と目次（v350）', () => {
     const keys = Object.keys(T.HELP_PAGES || {});
-    const want = ['start','top','rec','graph','home','workout','cardio','summary','mealHome','meals','myFoods','supp','mealSummary','profile','ai','settings'];
+    const want = ['start','top','day','rec','graph','home','workout','cardio','summary','mealHome','meals','myFoods','supp','mealSummary','profile','ai','settings'];
     if (!eq(keys, want)) throw new Error('ヘルプのキーが想定と違います: ' + keys.join(','));
     keys.forEach(k => {
       const p = T.HELP_PAGES[k];
@@ -3791,6 +3791,11 @@ async function main() {
     let pos = -1;
     want.forEach(k => { const i = idx.indexOf(T.HELP_PAGES[k].title); if (i <= pos) throw new Error('目次の順序が違います: ' + k); pos = i; });
     if (JSON.stringify(T.HELP_PAGES).includes('回転メニュー')) throw new Error('旧ヘルプの文言が残っています');
+    /* v542：カレンダーの中身（休息日・チートデイの付け方）は日シートのヘルプへ。トップは日付タップと斜線だけ */
+    const topHelp = JSON.stringify(T.HELP_PAGES.top), dayHelp = JSON.stringify(T.HELP_PAGES.day);
+    if (topHelp.includes('今日の部位』カードの『休息日') || topHelp.includes('休息日にできません')) throw new Error('トップヘルプに中身の説明が残っています');
+    if (!topHelp.includes('開いた画面の見出し横の「ヘルプ」')) throw new Error('トップヘルプに日シートヘルプへの案内がありません');
+    if (!dayHelp.includes('休息日として記録') || !dayHelp.includes('有酸素だけの日は休息日にできます') || !dayHelp.includes('印だけ')) throw new Error('日シートヘルプに休息日・チートデイの説明がありません');
     const doc = W.document;
     if (doc.body.textContent.includes('回転メニュー')) throw new Error('画面に旧ヘルプの文言が残っています');
     if (doc.querySelectorAll('#helpIndex .help-idx-row').length !== want.length) throw new Error('設定の目次が生成されていません');
@@ -4091,6 +4096,12 @@ async function main() {
     if (suppTxt.includes('名前なしでも栄養素だけで登録できます')) throw new Error('サプリの旧説明が残っています');
     W.mealTab('summary');
     one(doc.getElementById('mealSumTab'), 'mealSummary');
+    /* v542：日シートは二段見出し（一段目＝日付＋ヘルプ＋✕、二段目＝部位＋チートデイ。未来日はチートなし） */
+    const sheetNow = T.sheetHtml(iso(0)), sheetFuture = T.sheetHtml(iso(1));
+    const headPart = sheetNow.split('sh-sub')[0], subPart = sheetNow.split('sh-sub')[1] || '';
+    if (!headPart.includes('data-help="day"') || headPart.includes('ppl-btn') || headPart.includes('cheat-btn')) throw new Error('日シート一段目が日付＋ヘルプ＋✕になっていません');
+    if (!subPart.includes('ppl-btn') || !subPart.includes('cheat-btn')) throw new Error('日シート二段目に部位・チートデイがありません');
+    if (!sheetFuture.includes('data-help="day"') || sheetFuture.includes('cheat-btn')) throw new Error('未来日の日シートが想定と違います');
     return true;
   });
   /* 見出し上端の漏れ防止（v351）：緑見出し3ページだけ最上段寄せ、種目詳細・身体データ・種目編集は元の上余白 */

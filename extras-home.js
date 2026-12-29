@@ -533,10 +533,12 @@ function sheetHtml(d) {
   const items = workouts.filter(w => w.dateStr === d);
   const cs = cardios.filter(c => c.dateStr === d);
   const cur = pplOf(d);
-  let h = '<div class="sh-head"><span class="text-sm font-bold text-orange-400">' + fmtD(d) + '</span>' +
-    '<button type="button" class="ppl-btn" aria-haspopup="dialog" onclick="pickPpl(\'' + d + '\')">' + dayLabel(cur) + '</button>' +
+  /* 見出しは二段（v542）：一段目＝日付＋ヘルプ＋✕、二段目＝部位＋チートデイ（未来日は部位だけ） */
+  let h = '<div class="sh-head"><span class="text-sm font-bold text-orange-400">' + fmtD(d) + '</span>' + helpBtn('day') +
+    '<button type="button" class="sh-x" data-sh="close" aria-label="閉じる">✕</button></div>' +
+    '<div class="sh-sub"><button type="button" class="ppl-btn" aria-haspopup="dialog" onclick="pickPpl(\'' + d + '\')">' + dayLabel(cur) + '</button>' +
     (d <= today ? '<button type="button" class="cheat-btn' + (cheatDays[d] ? ' on' : '') + '" data-sh="cheat" aria-haspopup="dialog" aria-pressed="' + !!cheatDays[d] + '">チートデイ</button>' : '') + /* 部位ボタンの隣。未来日には出さない（v380） */
-    '<button type="button" class="sh-x" data-sh="close" aria-label="閉じる">✕</button></div><div class="sh-body">';
+    '</div><div class="sh-body">';
   /* 休息日トグル（v375）：見出し行の下の最上部。未来日には出さない（実績専用）。
      トレ・HIIT記録がある日は無効表示で理由を添える（付いているマークは外せる） */
   if (d <= today) {
