@@ -577,11 +577,11 @@ function recoveryCalc() {
 /* 回復量の根拠（v512）：見出し横の「根拠 ›」から、実TDEEの根拠と同じダイアログで部位ごとに出す */
 function recBasisLine(r) {
   const nm = recLabel(r.type);
-  if (!r.last) return nm + '：記録がまだありません。目安' + r.recH + '時間です。';
-  if (r.sleepAvg === null) return nm + '：睡眠記録がないため、時間のみで計算しています。目安' + r.recH + '時間です。';
+  if (!r.last) return nm + '：記録がまだありません。<br>目安' + r.recH + '時間です。';
+  if (r.sleepAvg === null) return nm + '：睡眠記録がないため、時間のみで計算しています。<br>目安' + r.recH + '時間です。';
   const avg = recFmtH(r.sleepAvg);
-  if (r.coef === 1) return nm + '：実施日から睡眠平均' + avg + '時間。目安' + r.recH + '時間のまま計算しています。';
-  return nm + '：実施日から睡眠平均' + avg + '時間。' + (r.coef > 1 ? '平均6時間未満のため' : '7時間以上のため') +
+  if (r.coef === 1) return nm + '：実施日から睡眠平均' + avg + '時間。<br>目安' + r.recH + '時間のまま計算しています。';
+  return nm + '：実施日から睡眠平均' + avg + '時間。<br>' + (r.coef > 1 ? '平均6時間未満のため' : '7時間以上のため') +
     '目安' + r.recH + '時間を' + r.coef + '倍、' + recFmtH(r.target) + '時間として計算しています。';
 }
 window.showRecoveryBasis = function () {

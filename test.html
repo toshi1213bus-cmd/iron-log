@@ -122,14 +122,14 @@ async function guardDelete() {
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v546';
+const APP_VER = 'v547';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 30511, hash: '3c68f20edc40' },
   { name: 'app-core.js', size: 122341, hash: '1ba45d44a875' },
   { name: 'foods-data.js', size: 128753, hash: '93ab5fa1fa01' },
-  { name: 'extras-common.js', size: 69356, hash: 'fa2267dd0474' },
+  { name: 'extras-common.js', size: 78216, hash: 'e1dabeba1da2' },
   { name: 'extras-analysis.js', size: 288272, hash: '135d942f47b4' },
-  { name: 'extras-top.js', size: 82647, hash: 'c3e77bba7b80' },
+  { name: 'extras-top.js', size: 82663, hash: '13d7cc4ba77c' },
   { name: 'extras-meal.js', size: 157580, hash: '14fd5ad10d3c' },
   { name: 'extras-training.js', size: 74709, hash: '0b28b94b48ff' },
   { name: 'extras-home.js', size: 81439, hash: '6c914f15e9a7' },
@@ -139,7 +139,7 @@ const EXPECTED_FILES = [
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
-  { name: 'sw.js', size: 9835, hash: 'c65f0facbb40' }
+  { name: 'sw.js', size: 9835, hash: '1aa8c0380e08' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -2508,7 +2508,7 @@ async function main() {
     if (sb.autoWeaken !== 'fast' || sb.autoHold !== true) return false;
     if ('autoWeaken' in T.sanitizeBody({ autoWeaken: 'x' })) return false;
     const help = JSON.stringify(T.HELP_PAGES.ai || {});
-    return help.includes('0.5kg以上速く') && help.includes('150kcal以上離れている') &&
+    return help.includes('0.5kg以上速く') && help.includes('150kcal以上離れていて') &&
       help.includes('次回更新まで固定') && help.includes('目標kcalの自動更新');
   });
   test('実TDEE×目標の更新・固定・守り（v517）', () => {
@@ -2869,14 +2869,15 @@ async function main() {
     const modal = W.document.getElementById('modal');
     const okBasis = !!modal && modal.textContent.includes('回復量の根拠') &&
       modal.textContent.includes('PUSH：実施日から睡眠平均5.2時間。平均6時間未満のため目安48時間を1.1倍、52.8時間として計算しています。') &&
-      modal.textContent.includes('PULL：記録がまだありません。目安60時間です。');
+      modal.textContent.includes('PULL：記録がまだありません。目安60時間です。') &&
+      modal.innerHTML.includes('時間。<br>平均6時間未満のため') && modal.innerHTML.includes('ありません。<br>目安60時間');
     if (modal) modal.querySelector('.modal-actions button').click();
     /* 睡眠記録なしの根拠文言 */
     T.swap({ workouts: [{ id: 'z2', name: 'ベンチプレス', dateStr: iso(-2), setList: [{ weight: 60, reps: 8 }] }],
       cardios: [], dayPplMap: { [iso(-2)]: 'PUSH' }, goalsData: {}, sleepData: [], fatigueData: [] });
     W.showRecoveryBasis();
     const modal2 = W.document.getElementById('modal');
-    const okNoSleep = !!modal2 && modal2.textContent.includes('PUSH：睡眠記録がないため、時間のみで計算しています。目安48時間です。');
+    const okNoSleep = !!modal2 && modal2.textContent.includes('PUSH：睡眠記録がないため、時間のみで計算しています。目安48時間です。') && modal2.innerHTML.includes('計算しています。<br>目安48時間');
     if (modal2) modal2.querySelector('.modal-actions button').click();
     /* 疲労感「強い」だけ結論に添える */
     T.swap({ workouts: [{ id: 'z2', name: 'ベンチプレス', dateStr: iso(-2), setList: [{ weight: 60, reps: 8 }] }],
@@ -3122,8 +3123,8 @@ async function main() {
     /* ヘルプに点数の基準がある */
     const help = JSON.stringify(T.HELP_PAGES.ai || {});
     const okHelp = help.includes('停滞の切り分け') && help.includes('0〜4点') && help.includes('6時間未満で3点') &&
-      help.includes('−400kcal未満で3点') && help.includes('同点は疲労、kcal、刺激不足の順') &&
-      help.includes('舵取りの言い方') && help.includes('チートデイは平均から外します');
+      help.includes('400kcalを超えて下回ると3点') && help.includes('同点は疲労、kcal、刺激不足の順') &&
+      help.includes('舵取りの言い方') && help.includes('チートデイも平均から外します');
     return okA && okB && okC && okD && okUp && okTie && okBoundK && okBoundS && okToday && okOnly && okHelp;
   });
   test('今週の舵取り（維持・段階・行き過ぎ・悪い結論・守り・チート除外）（v519）', () => {
@@ -3828,6 +3829,32 @@ async function main() {
     });
     const doc = W.document;
     if (!doc.body.textContent.includes('最大7世代') || doc.body.textContent.includes('最大7日分')) throw new Error('設定画面のスナップショット注記がv546の文になっていません');
+    /* v547：言い過ぎ・条件の修正（旧文が残らず、新文が入っていること） */
+    ['使っている分割と違う分割を見ている間は、今日の一手を出しません','Full Bodyでは入替候補を出しません',
+     '部分記録の疑いとして平均から除きます','条件が足りない時は「まだ出せません」',
+     '有酸素とHIITの行は開かず','元に戻せるのは、削除直後の10秒間だけです',
+     '体重記録がない時は、昨日までの最大42日の摂取kcalだけが出ます','平均kcalは、実TDEEが出せる時にだけ出ます',
+     '出ない種目は推移用の数字で比べます','手入力でも微量栄養素に公式辞書の値が入ります',
+     'グラムだけを変えても、My辞書とのつながりは外れません','つながるのは、登録・更新の元になった品目だけです',
+     '7日平均は、昨日までの7日に食事記録が3日以上ある時だけ出ます','食事や体重だけの記録では、スナップショットは作られません',
+     '切り分けの1位と舵取りの優先が一致するのは','週あたり総セット数が20未満でも、刺激不足が優先なら',
+     '摂取平均が目標を100kcalを超えて下回ると1点','5％以上15％未満減ると2点です',
+     '後半13日のうち、部分記録の疑いとチートデイを除いた食事記録が7日以上',
+     '停滞の守りは、減量で体重が横ばい・増','この条件だけでは更新されません','この差分反映には100kcalの上限がありません',
+     '手入力した目標は、基礎代謝を下回っていてもそのまま使います','睡眠と摂取の差',
+     'リコンプの兆候は、総負荷が+3％以上で','総負荷が+3％を超えて伸びている時は、切り分け自体を出しません'].forEach(t => {
+      if (!allHelp.includes(t)) throw new Error('v547の新しい文がヘルプにありません: ' + t);
+    });
+    ['各ページの説明は、見出しの隣の「ヘルプ」から開けます','行をタップすると中身が開きます',
+     '記録の削除は、その日の記録そのものが消えます','手入力の食品は微量栄養素の計算に含まれません',
+     '微量栄養素には反映されません','手入力の材料を含む料理は',
+     '材料が足りない候補がある時は「判定できる範囲では」と弱めます','切り分けが出ている時は1位と一致します',
+     '疲労が2点以上ある時も負荷量は増やしません','摂取平均が目標より100kcal以上下回ると点が付き',
+     '行き過ぎ側も同じ基準です','5〜15％減ると2点','食べる目安','維持カロリーの逆算',
+     '条件を満たさない週は前回の目標を維持します','減量の目標は基礎代謝を下回りません',
+     '今日を除く後半の食事記録が7日以上あって'].forEach(t => {
+      if (allHelp.includes(t)) throw new Error('v547で直したはずの旧文がヘルプに残っています: ' + t);
+    });
     if (doc.body.textContent.includes('回転メニュー')) throw new Error('画面に旧ヘルプの文言が残っています');
     if (doc.querySelectorAll('#helpIndex .help-idx-row').length !== want.length) throw new Error('設定の目次が生成されていません');
     return true;
