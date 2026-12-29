@@ -122,12 +122,12 @@ async function guardDelete() {
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v542';
+const APP_VER = 'v543';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 30490, hash: '92269f56f565' },
   { name: 'app-core.js', size: 122341, hash: '1ba45d44a875' },
   { name: 'foods-data.js', size: 128753, hash: '93ab5fa1fa01' },
-  { name: 'extras-common.js', size: 64823, hash: '6dc1adbb7685' },
+  { name: 'extras-common.js', size: 66077, hash: 'b5ae416b24e4' },
   { name: 'extras-analysis.js', size: 288272, hash: '135d942f47b4' },
   { name: 'extras-top.js', size: 82566, hash: 'd889305a5dd2' },
   { name: 'extras-meal.js', size: 157580, hash: '14fd5ad10d3c' },
@@ -139,7 +139,7 @@ const EXPECTED_FILES = [
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
-  { name: 'sw.js', size: 9835, hash: '44238a3c71a0' }
+  { name: 'sw.js', size: 9835, hash: '8ae1e192af84' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -3796,6 +3796,13 @@ async function main() {
     if (topHelp.includes('今日の部位』カードの『休息日') || topHelp.includes('休息日にできません')) throw new Error('トップヘルプに中身の説明が残っています');
     if (!topHelp.includes('開いた画面の見出し横の「ヘルプ」')) throw new Error('トップヘルプに日シートヘルプへの案内がありません');
     if (!dayHelp.includes('休息日として記録') || !dayHelp.includes('有酸素だけの日は休息日にできます') || !dayHelp.includes('印だけ')) throw new Error('日シートヘルプに休息日・チートデイの説明がありません');
+    /* v543：トップヘルプは枠ごとの見出し。題は「トップ」だけ */
+    const topSecs = T.HELP_PAGES.top.sections.map(sec => sec[0]);
+    if (T.HELP_PAGES.top.title !== 'トップ') throw new Error('トップヘルプの題が「トップ」ではありません');
+    if (!eq(topSecs, ['カレンダー','回復量','分割法','今日の部位','今日の栄養摂取','体重・摂取kcal推移','下のアイコン','注意'])) throw new Error('トップヘルプの見出しが枠の並びと違います: ' + topSecs.join(','));
+    const secOf = name => (T.HELP_PAGES.top.sections.find(sec => sec[0] === name) || [])[1] || '';
+    if (!secOf('分割法').includes('見る分割') || secOf('カレンダー').includes('見る分割')) throw new Error('見る分割の説明が分割法の見出しにありません');
+    if (!secOf('回復量').includes('今日の一手') || !secOf('今日の栄養摂取').includes('実TDEE')) throw new Error('今日の一手・実TDEEの振り分けが違います');
     const doc = W.document;
     if (doc.body.textContent.includes('回転メニュー')) throw new Error('画面に旧ヘルプの文言が残っています');
     if (doc.querySelectorAll('#helpIndex .help-idx-row').length !== want.length) throw new Error('設定の目次が生成されていません');
