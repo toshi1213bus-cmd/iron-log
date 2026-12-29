@@ -122,12 +122,12 @@ async function guardDelete() {
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v544';
+const APP_VER = 'v545';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 30490, hash: '92269f56f565' },
   { name: 'app-core.js', size: 122341, hash: '1ba45d44a875' },
   { name: 'foods-data.js', size: 128753, hash: '93ab5fa1fa01' },
-  { name: 'extras-common.js', size: 66444, hash: '8f08df7b4056' },
+  { name: 'extras-common.js', size: 68488, hash: 'f32d34779d5e' },
   { name: 'extras-analysis.js', size: 288272, hash: '135d942f47b4' },
   { name: 'extras-top.js', size: 82566, hash: 'd889305a5dd2' },
   { name: 'extras-meal.js', size: 157580, hash: '14fd5ad10d3c' },
@@ -139,7 +139,7 @@ const EXPECTED_FILES = [
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
-  { name: 'sw.js', size: 9835, hash: '4e2c69c06c8a' }
+  { name: 'sw.js', size: 9835, hash: 'fac32cd323e3' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -2509,7 +2509,7 @@ async function main() {
     if ('autoWeaken' in T.sanitizeBody({ autoWeaken: 'x' })) return false;
     const help = JSON.stringify(T.HELP_PAGES.ai || {});
     return help.includes('0.5kg以上速く') && help.includes('150kcal以上離れている') &&
-      help.includes('次回更新まで固定') && help.includes('実TDEEと目標kcal');
+      help.includes('次回更新まで固定') && help.includes('目標kcalの自動更新');
   });
   test('実TDEE×目標の更新・固定・守り（v517）', () => {
     const base = { heightCm: 170, age: 30, sex: 'm', life: 'mid', goal: 'cut', pace: 'std', targetKg: 60 };
@@ -3122,7 +3122,7 @@ async function main() {
     const help = JSON.stringify(T.HELP_PAGES.ai || {});
     const okHelp = help.includes('停滞の切り分け') && help.includes('0〜4点') && help.includes('6時間未満で3点') &&
       help.includes('−400kcal未満で3点') && help.includes('同点は疲労、kcal、刺激不足の順') &&
-      help.includes('今週の舵取り') && help.includes('チートデイは平均から外します');
+      help.includes('舵取りの言い方') && help.includes('チートデイは平均から外します');
     return okA && okB && okC && okD && okUp && okTie && okBoundK && okBoundS && okToday && okOnly && okHelp;
   });
   test('今週の舵取り（維持・段階・行き過ぎ・悪い結論・守り・チート除外）（v519）', () => {
@@ -3280,7 +3280,7 @@ async function main() {
       .includes('後半のトレ日数は2日で、前半の14日より2日以上少ないことため、結論は出せません');
     const help = JSON.stringify(T.HELP_PAGES.ai || {});
     const okHelp = help.includes('今日は除いて昨日までが材料です') && help.includes('直近7日以内で最後に出せた結論を時点の一言つきで出しっぱなし') &&
-      help.includes('結論の出し方');
+      help.includes('結論の判定');
     T.swap(fx);
     return okToday && okStale && okReason && okHelp;
   });
@@ -3799,16 +3799,24 @@ async function main() {
     /* v543：トップヘルプは枠ごとの見出し。題は「トップ」だけ */
     const topSecs = T.HELP_PAGES.top.sections.map(sec => sec[0]);
     if (T.HELP_PAGES.top.title !== 'トップ') throw new Error('トップヘルプの題が「トップ」ではありません');
-    if (!eq(topSecs, ['カレンダー','回復量','分割法','今日の部位','今日の栄養摂取','体重・摂取kcal推移','下のアイコン','注意'])) throw new Error('トップヘルプの見出しが枠の並びと違います: ' + topSecs.join(','));
+    if (!eq(topSecs, ['カレンダーの操作','カレンダーの印','部位の表示','回復量の円','今日の一手','今日の一手の注意','分割法','今日の部位','今日の栄養摂取','実TDEE','実TDEEの根拠','体重・摂取kcal推移','下のアイコン','注意'])) throw new Error('トップヘルプの見出しが枠の並びと違います: ' + topSecs.join(','));
     const secOf = name => (T.HELP_PAGES.top.sections.find(sec => sec[0] === name) || [])[1] || '';
-    if (!secOf('分割法').includes('見る分割') || secOf('カレンダー').includes('見る分割')) throw new Error('見る分割の説明が分割法の見出しにありません');
-    if (!secOf('回復量').includes('今日の一手') || !secOf('今日の栄養摂取').includes('実TDEE')) throw new Error('今日の一手・実TDEEの振り分けが違います');
+    if (!secOf('分割法').includes('見る分割') || secOf('カレンダーの操作').includes('見る分割')) throw new Error('見る分割の説明が分割法の見出しにありません');
+    if (!secOf('今日の一手').includes('今日の一手') || !secOf('実TDEE').includes('実TDEE')) throw new Error('今日の一手・実TDEEの振り分けが違います');
     /* v544：食事記録ヘルプは画面の流れ順の見出し。本文は1文1行 */
     const mealSecs = T.HELP_PAGES.meals.sections;
-    if (!eq(mealSecs.map(sec => sec[0]), ['記録の流れ','候補の3種類','グラムを変えた時','手入力','直す時','Myレシピ','My辞書','注意'])) throw new Error('食事記録ヘルプの見出しの並びが違います: ' + mealSecs.map(sec => sec[0]).join(','));
+    if (!eq(mealSecs.map(sec => sec[0]), ['食事記録でできること','行き先ボタン','一覧と名前','候補の3種類','グラムを変えた時','手入力','直す時','Myレシピの登録','名前と完成後の総量','登録の条件と固定','My辞書','注意'])) throw new Error('食事記録ヘルプの見出しの並びが違います: ' + mealSecs.map(sec => sec[0]).join(','));
     mealSecs.forEach(sec => { if (sec[1].includes('。<br>') === false && sec[1].split('。').filter(Boolean).length > 1) throw new Error('食事記録ヘルプ「' + sec[0] + '」に改行がありません'); if (sec[1].endsWith('<br>')) throw new Error('食事記録ヘルプ「' + sec[0] + '」の末尾に改行があります'); });
     const gramSec = (mealSecs.find(sec => sec[0] === 'グラムを変えた時') || [])[1] || '';
     if (!gramSec.includes('100gあたり') || !gramSec.includes('1回分で登録した食品と履歴の候補')) throw new Error('グラム再計算の説明が「グラムを変えた時」に集まっていません');
+    /* v545：全ヘルプ1文1行（括弧内の「。」は文に数えない）・空行なし・末尾改行なし */
+    Object.keys(T.HELP_PAGES).forEach(k => T.HELP_PAGES[k].sections.forEach(sec => {
+      let depth = 0, sents = 0;
+      for (const ch of sec[1]) { if (ch === '（') depth++; else if (ch === '）') depth--; else if (ch === '。' && depth === 0) sents++; }
+      const brs = (sec[1].match(/<br>/g) || []).length;
+      if (brs !== Math.max(0, sents - 1) || sec[1].includes('<br><br>') || sec[1].endsWith('<br>'))
+        throw new Error('ヘルプ「' + T.HELP_PAGES[k].title + '／' + sec[0] + '」が1文1行になっていません（文' + sents + '・改行' + brs + '）');
+    }));
     const doc = W.document;
     if (doc.body.textContent.includes('回転メニュー')) throw new Error('画面に旧ヘルプの文言が残っています');
     if (doc.querySelectorAll('#helpIndex .help-idx-row').length !== want.length) throw new Error('設定の目次が生成されていません');
@@ -3993,7 +4001,7 @@ async function main() {
     T.setViewSplit(viewKeep);
     /* ヘルプ追随 */
     const homeHelp = JSON.stringify(T.HELP_PAGES.home), workoutHelp = JSON.stringify(T.HELP_PAGES.workout);
-    if (!homeHelp.includes('部位は記録するたびに、次の部位へ進みます。休んだ日は進みません。')) throw new Error('homeヘルプに回転の説明がありません');
+    if (!homeHelp.includes('部位は記録するたびに、次の部位へ進みます。<br>休んだ日は進みません。')) throw new Error('homeヘルプに回転の説明がありません');
     if (!workoutHelp.includes('種目名を直接打って保存すると、メニューにも登録されます')) throw new Error('workoutヘルプに自動登録の説明がありません');
     if (!workoutHelp.includes('ダンベルは片側（1個）の重さで記録し、総負荷量や推定1RMもその重さで計算します')) throw new Error('workoutヘルプにダンベルの決まりがありません');
     if (!workoutHelp.includes('推定1RMは、1回だけ挙げられる重さの目安です')) throw new Error('workoutヘルプに推定1RMの説明がありません'); /* v459 */
