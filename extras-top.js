@@ -1107,8 +1107,8 @@ function microHtml() {
   }
   const noteParts = [];
   if (unknown) noteParts.push('手入力の' + unknown + '件は含みません');
-  if (partial) noteParts.push('一部不明の記録' + partial + '件は一部含みません');
-  if (suppPartial) noteParts.push('サプリの' + suppPartial + '件は一部含みません');
+  if (partial) noteParts.push('一部不明の記録' + partial + '件は、入れた分だけ含みます');
+  if (suppPartial) noteParts.push('サプリの' + suppPartial + '件は、入れた分だけ含みます');
   const note = noteParts.length ? '<div class="mi-note">' + noteParts.join('／') + '（微量栄養素が付いた記録とサプリだけ反映）</div>' : '';
   return head + rows + rec + note + '</div>';
 }

@@ -122,14 +122,14 @@ async function guardDelete() {
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v549';
+const APP_VER = 'v550';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 30511, hash: '3c68f20edc40' },
   { name: 'app-core.js', size: 122868, hash: '35eed33ad51b' },
   { name: 'foods-data.js', size: 128753, hash: '93ab5fa1fa01' },
   { name: 'extras-common.js', size: 86607, hash: '815ffc2deb8e' },
   { name: 'extras-analysis.js', size: 288272, hash: '135d942f47b4' },
-  { name: 'extras-top.js', size: 82655, hash: '314b68fcd24e' },
+  { name: 'extras-top.js', size: 82679, hash: '71bda8a54ab6' },
   { name: 'extras-meal.js', size: 163137, hash: '37818afc85f0' },
   { name: 'extras-training.js', size: 74709, hash: '0b28b94b48ff' },
   { name: 'extras-home.js', size: 81439, hash: '6c914f15e9a7' },
@@ -139,7 +139,7 @@ const EXPECTED_FILES = [
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
-  { name: 'sw.js', size: 9835, hash: 'a5b58c247e7c' }
+  { name: 'sw.js', size: 9835, hash: '89bcda0adbc5' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -4451,7 +4451,7 @@ async function main() {
     const ok = (h.split('mi-row').length - 1) === 13
       && h.includes('450 / 900μgRAE（50%）') && h.includes('0.85 / 1.7mg（50%）')
       && h.includes('120 / 240μg（50%）') && h.includes('8.5 / 8.5μg（100%）')
-      && h.includes('一部不明の記録2件は一部含みません') && h.includes('サプリの1件は一部含みません')
+      && h.includes('一部不明の記録2件は、入れた分だけ含みます') && h.includes('サプリの1件は、入れた分だけ含みます')
       && h.includes('ビタミンA（50%）') && h.includes('ビタミンB2（50%）') && h.includes('葉酸（50%）')
       && dict.length === 524 && dict.every(k => Array.isArray(k.mi) && k.mi.length === 13);
     T.swap({ ...fx, weightData: keepW });
@@ -4476,7 +4476,7 @@ async function main() {
     const h = T.microHtml();
     const ok = h.includes('2175 / 900μgRAE（242%）') && h.includes('0.50 / 1.7mg（29%）')
       && h.includes('415 / 240μg（173%）') && h.includes('5.1 / 25g（20%）')
-      && h.includes('一部不明の記録1件は一部含みません')
+      && h.includes('一部不明の記録1件は、入れた分だけ含みます')
       && h.includes('ビタミンB2（29%）') && !h.includes('鶏レバー') && !h.includes('ブロッコリー');
     T.swap({ ...fx, weightData: keepW });
     return ok;
