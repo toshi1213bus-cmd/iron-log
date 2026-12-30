@@ -23,26 +23,34 @@
     var p = s.split('-').map(Number), d = new Date(p[0], p[1] - 1, p[2]);
     return d.getFullYear() === p[0] && d.getMonth() === p[1] - 1 && d.getDate() === p[2];
   }
+  function hhSanitizeEntries(list, stat, prefix) {
+    var out = [], seen = {};
+    if (!Array.isArray(list)) return out;
+    list.forEach(function (e) {
+      if (!e || typeof e !== 'object' || !hhIsDate(e.d) || typeof e.name !== 'string' || !e.name.trim() ||
+          (e.dir !== 'in' && e.dir !== 'out') || typeof e.amt !== 'number' || !isFinite(e.amt) || e.amt <= 0) {
+        if (stat) stat.skipped++;
+        return;
+      }
+      var id = (typeof e.id === 'string' && e.id) ? e.id : (prefix + out.length + '_' + e.d);
+      if (seen[id]) { if (stat) stat.dup = (stat.dup || 0) + 1; }
+      seen[id] = true;
+      out.push({ id: id, d: e.d, name: e.name.trim().slice(0, 60), sub: (typeof e.sub === 'string' ? e.sub.trim().slice(0, 60) : ''), dir: e.dir, amt: Math.round(e.amt) });
+    });
+    out.sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; });
+    return out;
+  }
   function hhSanitize(raw, stat) {
-    var out = { base: null, passbook: null, entries: [], checks: {} }; /* v582：checks は検算が合った月の記録（月→その時点の月末残高）。追加項目のみ */
+    /* v584：life は生活費側（base＋entries）。通帳側の既存項目はそのまま、追加項目のみ */
+    var out = { base: null, passbook: null, entries: [], checks: {}, life: { base: null, entries: [] } };
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
     if (typeof raw.base === 'number' && isFinite(raw.base)) out.base = Math.round(raw.base);
     if (typeof raw.passbook === 'number' && isFinite(raw.passbook)) out.passbook = Math.round(raw.passbook);
-    if (Array.isArray(raw.entries)) {
-      var seen = {};
-      raw.entries.forEach(function (e) {
-        if (!e || typeof e !== 'object' || !hhIsDate(e.d) || typeof e.name !== 'string' || !e.name.trim() ||
-            (e.dir !== 'in' && e.dir !== 'out') || typeof e.amt !== 'number' || !isFinite(e.amt) || e.amt <= 0) {
-          if (stat) stat.skipped++;
-          return;
-        }
-        var id = (typeof e.id === 'string' && e.id) ? e.id : ('hh' + out.entries.length + '_' + e.d);
-        if (seen[id]) { if (stat) stat.dup = (stat.dup || 0) + 1; }
-        seen[id] = true;
-        out.entries.push({ id: id, d: e.d, name: e.name.trim().slice(0, 60), sub: (typeof e.sub === 'string' ? e.sub.trim().slice(0, 60) : ''), dir: e.dir, amt: Math.round(e.amt) });
-      });
+    out.entries = hhSanitizeEntries(raw.entries, stat, 'hh');
+    if (raw.life && typeof raw.life === 'object' && !Array.isArray(raw.life)) {
+      if (typeof raw.life.base === 'number' && isFinite(raw.life.base)) out.life.base = Math.round(raw.life.base);
+      out.life.entries = hhSanitizeEntries(raw.life.entries, stat, 'hl');
     }
-    out.entries.sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; });
     if (raw.checks && typeof raw.checks === 'object' && !Array.isArray(raw.checks)) {
       Object.keys(raw.checks).forEach(function (mk) {
         if (/^\d{4}-\d{2}$/.test(mk) && typeof raw.checks[mk] === 'number' && isFinite(raw.checks[mk])) {
@@ -72,17 +80,22 @@
   }
   function hhSigned(e) { return e.dir === 'in' ? e.amt : -e.amt; }
   function hhSum(list) { return list.reduce(function (a, e) { return a + hhSigned(e); }, 0); }
-  function hhBalance() { return hhData.base === null ? null : hhData.base + hhSum(hhData.entries); }
+  function hhSideData(side) { return side === 'life' ? hhData.life : hhData; }
+  function hhBalanceIn(data) { return !data || data.base === null ? null : data.base + hhSum(data.entries); }
+  function hhBalance() { return hhBalanceIn(hhData); }
+  function hhLifeBalance() { return hhBalanceIn(hhData.life); }
   function hhMonthKey(d) { return d.slice(0, 7); }
-  function hhMonthTotals(mk) {
+  function hhTotalsIn(data, mk) {
     var inn = 0, out = 0;
-    hhData.entries.forEach(function (e) { if (hhMonthKey(e.d) === mk) { if (e.dir === 'in') inn += e.amt; else out += e.amt; } });
+    data.entries.forEach(function (e) { if (hhMonthKey(e.d) === mk) { if (e.dir === 'in') inn += e.amt; else out += e.amt; } });
     return { inn: inn, out: out };
   }
-  function hhMonthEndBalance(mk) {
-    if (hhData.base === null) return null;
-    return hhData.base + hhSum(hhData.entries.filter(function (e) { return hhMonthKey(e.d) <= mk; }));
+  function hhMonthTotals(mk) { return hhTotalsIn(hhData, mk); }
+  function hhMonthEndIn(data, mk) {
+    if (!data || data.base === null) return null;
+    return data.base + hhSum(data.entries.filter(function (e) { return hhMonthKey(e.d) <= mk; }));
   }
+  function hhMonthEndBalance(mk) { return hhMonthEndIn(hhData, mk); }
   function hhDispName(e) { return e.sub ? e.name + '（' + e.sub + '）' : e.name; }
   function hhDiffHtml() {
     var bal = hhBalance();
@@ -127,7 +140,7 @@
     '#hhPage{display:none;padding:2px 8px 0}' /* v572：上限幅26.5remを外し、トレーニングトップと同じ左右8pxまで広げる（実機幅433pxでカレンダー・枠・矢印が左右4.5px内側に入っていた）。年月見出し上端はv571通り4px（.hh-cal margin-top 2pxと合わせて4px） */,
     'body.hh-on #hhPage{display:block}',
     '.hh-h{color:var(--fuji);font-size:14px;font-weight:500;letter-spacing:.14em;margin:16px 6px 6px}' /* 残高設定・入力画面の見出し（家計簿ページの見出しはv572で廃止） */,
-    '.hh-frame{position:relative;min-width:0;margin:10px 0 0;border:1px solid var(--gold);border-radius:10px;background:linear-gradient(180deg,#151412,#0c0c0d);box-shadow:0 7px 16px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,240,200,.10);padding:2px 10px 10px;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .12s var(--ease-b)}' /* v571：既存枠（fieldset＋legend）に合わせpaddingも既存系へ。見出しはlegendが上辺を切り金線が文字の後ろを通る。背景色patchは廃止 */,
+    '.hh-frame{position:relative;min-width:0;min-height:131px;margin:10px 0 0;border:1px solid var(--gold);border-radius:10px;background:linear-gradient(180deg,#151412,#0c0c0d);box-shadow:0 7px 16px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,240,200,.10);padding:2px 10px 10px;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .12s var(--ease-b)}' /* v571：既存枠（fieldset＋legend）に合わせpaddingも既存系へ。見出しはlegendが上辺を切り金線が文字の後ろを通る。背景色patchは廃止 */,
     '.hh-frame:active,.hh-frame.hh-pressed{transform:scale(.982);border-color:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.95),0 0 30px 10px rgba(255,255,255,.85),0 0 78px 30px rgba(var(--gold-rgb),.55),inset 0 0 26px rgba(255,240,200,.45);z-index:2}' /* v578：家計簿トップ枠もトレーニングトップ枠と同じ白い光漏れ（theme.css .top-pressed と同値） */,
     '.hh-frame.hh-pressed{transition:transform .12s var(--ease-b),border-color .12s var(--ease-b)}',
     '.hh-head{padding:2px 6px 14px}' /* v578：家計簿ページは枠なし。文字左端14px（#hhPage左右8px＋6px）でトレーニングページの文字と揃える */,
@@ -224,6 +237,7 @@
   document.body.appendChild(menu);
 
   var hhView = 'top'; /* top / page / form / balance */
+  var hhSide = 'bank'; /* v584：bank=通帳 / life=生活費。page・form・balance はこの側で描く */
   var hhFrameBusy = false; /* v578：トップ枠の光を見せている間の再タップ防止 */
   var hhOpenMonth = null;
   var hhMonthAnim = null; /* v574：直前に開閉した月のシェブロン回転 [{mk,open}]。描いたら消す */
@@ -270,44 +284,46 @@
       '<button type="button" data-hh-cal="1"' + (atCur ? ' disabled' : '') + ' aria-label="' + (hhCalOpen ? '次の月' : '次の週') + '">›</button></div>' +
       '<div class="cal-grid">' + g + '</div>';
   }
-  function hhLegendHtml(goPage) {
+  function hhLegendHtml(goPage, title) {
     /* 既存枠と同じ legend 機構（extras-top.js の topLegendHtml）。無い環境でも同じ形になるよう同等の文字列を返す。
        トップの枠は回復量枠と同じ白文字・金下線の「開く ›」（.top-act）。ページ側の枠は残高設定へ行くのでシェブロンのまま（v572） */
     var acts = goPage ? '<span class="top-act">開く ›</span>' : '<span class="hh-chev">›</span>';
-    if (typeof topLegendHtml === 'function') return topLegendHtml('家計簿', acts);
+    if (typeof topLegendHtml === 'function') return topLegendHtml(title, acts);
     return '<legend class="top-legend"><span class="top-legend-in"><span class="top-legend-line top-legend-edge" aria-hidden="true"></span>' +
-      '<span class="top-legend-title"><span class="mh-h">家計簿</span></span>' +
+      '<span class="top-legend-title"><span class="mh-h">' + title + '</span></span>' +
       '<span class="top-legend-line top-legend-mid" aria-hidden="true"></span>' +
       '<span class="top-legend-acts">' + acts + '</span>' +
       '<span class="top-legend-line top-legend-edge" aria-hidden="true"></span></span></legend>';
   }
-  function hhBalHtml(unsetText) {
-    var bal = hhBalance(), mk = hhToday().slice(0, 7), t = hhMonthTotals(mk);
+  function hhBalHtml(unsetText, side) {
+    var data = hhSideData(side), bal = hhBalanceIn(data), mk = hhToday().slice(0, 7), t = hhTotalsIn(data, mk);
     var balHtml = bal === null
       ? '<div class="hh-bal-unset">' + unsetText + '</div>'
       : '<div class="hh-bal">' + Math.round(bal).toLocaleString('ja-JP') + '<small>円</small></div>';
-    return '<div class="hh-bal-lab">残高</div>' + balHtml +
+    return '<div class="hh-bal-lab">' + (side === 'life' ? '残り' : '残高') + '</div>' + balHtml +
       '<div class="hh-sub"><span>今月　入った分 <b>' + hhYen(t.inn) + '</b></span><span>出た分 <b>' + hhYen(t.out) + '</b></span></div>' +
-      hhDiffHtml();
+      (side === 'life' ? '' : hhDiffHtml());
   }
-  function hhFrameHtml(goPage) {
-    return '<fieldset class="hh-frame" data-hh-frame="' + (goPage ? 'page' : 'balance') + '" role="button" tabindex="0" aria-label="' + (goPage ? '家計簿ページを開く' : '残高を設定・変更する') + '">' +
-      hhLegendHtml(goPage) + hhBalHtml('未設定（枠をタップして残高を設定）') + '</fieldset>';
+  function hhFrameHtml(side) {
+    var title = side === 'life' ? '生活費' : '通帳';
+    return '<fieldset class="hh-frame" data-hh-frame="page" data-hh-side="' + side + '" role="button" tabindex="0" aria-label="' + title + 'ページを開く">' +
+      hhLegendHtml(true, title) + hhBalHtml(side === 'life' ? '未設定（枠をタップして残りを設定）' : '未設定（枠をタップして残高を設定）', side) + '</fieldset>';
   }
   /* v578：家計簿ページは枠を外し、見出し「家計簿」はHOMEと同じ場所、右端は編集と同じ場所に白文字・金下線の「残高入力」 */
-  function hhHeadHtml() {
-    return '<div class="hh-head"><div class="hh-head-row"><span class="mh-h">家計簿</span>' +
-      '<button type="button" class="hh-balin" data-hh-frame="balance">残高入力</button></div>' +
-      hhBalHtml('未設定（残高入力をタップして残高を設定）') + '</div>';
+  function hhHeadHtml(side) {
+    var life = side === 'life';
+    return '<div class="hh-head"><div class="hh-head-row"><span class="mh-h">' + (life ? '生活費' : '通帳') + '</span>' +
+      '<button type="button" class="hh-balin" data-hh-frame="balance">' + (life ? '残り入力' : '残高入力') + '</button></div>' +
+      hhBalHtml(life ? '未設定（残り入力をタップして残りを設定）' : '未設定（残高入力をタップして残高を設定）', side) + '</div>';
   }
-  function hhMonths() {
+  function hhMonths(side) {
     var set = {};
     set[hhToday().slice(0, 7)] = true;
-    hhData.entries.forEach(function (e) { set[hhMonthKey(e.d)] = true; });
+    hhSideData(side).entries.forEach(function (e) { set[hhMonthKey(e.d)] = true; });
     return Object.keys(set).sort().reverse();
   }
-  function hhMonthBody(mk) {
-    var list = hhData.entries.filter(function (e) { return hhMonthKey(e.d) === mk; })
+  function hhMonthBody(mk, side) {
+    var list = hhSideData(side).entries.filter(function (e) { return hhMonthKey(e.d) === mk; })
       .slice().sort(function (a, b) { return a.d > b.d ? -1 : a.d < b.d ? 1 : 0; });
     /* v575：「その日の出入り」は無くし、入った分／出た分に1件ずつ（日付・＋−・編集・☓）を出す。同じ名前も合計しない */
     var rows = function (dir) {
@@ -327,21 +343,22 @@
   }
   function hhRender() {
     if (hhView === 'top') {
-      page.innerHTML = '<div class="hh-cal">' + hhCalHtml() + '</div>' + hhFrameHtml(true);
+      page.innerHTML = '<div class="hh-cal">' + hhCalHtml() + '</div>' + hhFrameHtml('bank') + hhFrameHtml('life');
     } else if (hhView === 'page') {
       var anims = hhMonthAnim; hhMonthAnim = null;
-      var months = hhMonths().map(function (mk) {
-        var t = hhMonthTotals(mk), bal = hhMonthEndBalance(mk), open = hhOpenMonth === mk;
+      var side = hhSide, data = hhSideData(side);
+      var months = hhMonths(side).map(function (mk) {
+        var t = hhTotalsIn(data, mk), bal = hhMonthEndIn(data, mk), open = hhOpenMonth === mk;
         var y = mk.slice(0, 4), m = Number(mk.slice(5, 7));
         var anim = anims ? anims.find(function (a) { return a.mk === mk; }) : null;
         return '<button type="button" class="hh-mrow' + (open ? ' open' : '') + '" data-hh-month="' + mk + '" aria-expanded="' + open + '">' +
-          '<span class="hh-mtop"><span class="hh-mname">' + y + '年' + m + '月</span>' + hhStampsHtml(mk) + '</span>' +
-          '<span class="hh-mnums">残高 ' + (bal === null ? '未設定' : hhYen(bal)) + '　入 ' + hhYen(t.inn) + '／出 ' + hhYen(t.out) + '</span>' +
+          '<span class="hh-mtop"><span class="hh-mname">' + y + '年' + m + '月</span>' + (side === 'life' ? '' : hhStampsHtml(mk)) + '</span>' +
+          '<span class="hh-mnums">' + (side === 'life' ? '残り ' : '残高 ') + (bal === null ? '未設定' : hhYen(bal)) + '　入 ' + hhYen(t.inn) + '／出 ' + hhYen(t.out) + '</span>' +
           '<span class="hh-mchev' + (anim ? (anim.open ? ' anim-open' : ' anim-close') : '') + '" aria-hidden="true"></span></button>' +
-          (open ? hhMonthBody(mk) : '');
+          (open ? hhMonthBody(mk, side) : '');
       }).join('');
       /* v572：ページ見出し「家計簿」は枠の見出しと重なるので出さない。枠が一番上に来る */
-      page.innerHTML = hhHeadHtml() +
+      page.innerHTML = hhHeadHtml(side) +
         '<div class="hh-months">' + months + '</div>' +
         '<button type="button" class="hh-add" data-hh-add="1">記録</button>';
     } else if (hhView === 'form') {
@@ -350,13 +367,16 @@
     } else if (hhView === 'balance') {
       /* v576：いつの残高かを月で選べる。選んだ月の月末残高として記録し、以後は入−出で自動計算 */
       var curMk = hhMonthKey(hhToday());
-      var bal2 = hhMonthEndBalance(curMk);
-      page.innerHTML = '<div class="hh-h">残高の設定</div>' +
-        '<div class="hh-note">選んだ月の月末残高を入れると、以後は入った分−出た分で自動計算します。<br>通帳の実際の残高も入れると、差が出て検算できます。空にして記録すると消えます。</div>' +
+      var lifeBal = hhSide === 'life';
+      var bal2 = hhMonthEndIn(hhSideData(hhSide), curMk);
+      page.innerHTML = '<div class="hh-h">' + (lifeBal ? '残りの設定' : '残高の設定') + '</div>' +
+        '<div class="hh-note">' + (lifeBal
+          ? '選んだ月の月末の残りを入れると、以後は入った分−出た分で自動計算します。先月の残りはそのまま繰り越されます。空にして記録すると消えます。'
+          : '選んだ月の月末残高を入れると、以後は入った分−出た分で自動計算します。<br>通帳の実際の残高も入れると、差が出て検算できます。空にして記録すると消えます。') + '</div>' +
         '<div class="hh-form">' +
-        '<div class="hh-frow"><label for="hhBalMonth">いつの残高</label><span class="hh-selwrap"><select id="hhBalMonth">' + hhMonthOptions(curMk) + '</select><span class="hh-selchev" aria-hidden="true"></span></span></div>' +
-        '<div class="hh-frow"><label for="hhBalIn">月末残高</label><input id="hhBalIn" inputmode="numeric" placeholder="円" value="' + (bal2 === null ? '' : Math.round(bal2)) + '"></div>' +
-        '<div class="hh-frow"><label for="hhPassIn">通帳残高</label><input id="hhPassIn" inputmode="numeric" placeholder="円（検算用）" value="' + (hhData.passbook === null ? '' : hhData.passbook) + '"></div>' +
+        '<div class="hh-frow"><label for="hhBalMonth">' + (lifeBal ? 'いつの残り' : 'いつの残高') + '</label><span class="hh-selwrap"><select id="hhBalMonth">' + hhMonthOptions(curMk, hhSide) + '</select><span class="hh-selchev" aria-hidden="true"></span></span></div>' +
+        '<div class="hh-frow"><label for="hhBalIn">' + (lifeBal ? '月末の残り' : '月末残高') + '</label><input id="hhBalIn" inputmode="numeric" placeholder="円" value="' + (bal2 === null ? '' : Math.round(bal2)) + '"></div>' +
+        (lifeBal ? '' : '<div class="hh-frow"><label for="hhPassIn">通帳残高</label><input id="hhPassIn" inputmode="numeric" placeholder="円（検算用）" value="' + (hhData.passbook === null ? '' : hhData.passbook) + '"></div>') +
         '<div class="hh-btns"><button type="button" class="hh-rec" data-hh-balsave="1">記録</button>' +
         '<button type="button" class="hh-end" data-hh-balend="1">終了</button></div></div>';
       var balMonthEl = document.getElementById('hhBalMonth');
@@ -366,16 +386,16 @@
       balMonthEl.addEventListener('blur', function () { balWrap.classList.remove('open'); });
       balMonthEl.addEventListener('change', function () {
         balWrap.classList.remove('open');
-        var b = hhMonthEndBalance(balMonthEl.value);
+        var b = hhMonthEndIn(hhSideData(hhSide), balMonthEl.value);
         document.getElementById('hhBalIn').value = b === null ? '' : Math.round(b);
       });
     }
     window.scrollTo(0, 0);
   }
-  function hhMonthOptions(sel) {
+  function hhMonthOptions(sel, side) {
     var n = new Date(), cur = n.getFullYear() * 12 + n.getMonth(), html = '';
     var oldest = cur - 35;
-    hhData.entries.forEach(function (e) {
+    hhSideData(side || hhSide).entries.forEach(function (e) {
       var v = Number(e.d.slice(0, 4)) * 12 + Number(e.d.slice(5, 7)) - 1;
       if (v < oldest) oldest = v;
     });
@@ -406,8 +426,8 @@
       '<div class="hh-frow"><label>出入り</label><div class="hh-seg">' +
       '<button type="button" data-hh-dir="out" class="' + (f.dir === 'out' ? 'on' : '') + '">出る</button>' +
       '<button type="button" data-hh-dir="in" class="' + (f.dir === 'in' ? 'on' : '') + '">入る</button></div></div>' +
-      '<div class="hh-frow"><label for="hhName">名前</label><input id="hhName" maxlength="60" placeholder="給料・電気・現金引き出しなど" value="' + hhEsc(f.name) + '"></div>' +
-      '<div class="hh-frow"><label for="hhSub">現金の名前</label><input id="hhSub" maxlength="60" placeholder="現金引き出しの時だけ必須" value="' + hhEsc(f.sub) + '"></div>' +
+      '<div class="hh-frow"><label for="hhName">名前</label><input id="hhName" maxlength="60" placeholder="' + (hhSide === 'life' ? '食費・日用品・現金引き出しなど' : '給料・電気・現金引き出しなど') + '" value="' + hhEsc(f.name) + '"></div>' +
+      (hhSide === 'life' ? '' : '<div class="hh-frow"><label for="hhSub">現金の名前</label><input id="hhSub" maxlength="60" placeholder="現金引き出しの時だけ必須" value="' + hhEsc(f.sub) + '"></div>') +
       '<div class="hh-frow"><label for="hhAmt">金額</label><input id="hhAmt" inputmode="numeric" placeholder="円" value="' + hhEsc(f.amt) + '"></div>' +
       '<div class="hh-btns"><button type="button" class="hh-rec" data-hh-record="1">記録</button>' +
       '<button type="button" class="hh-end" data-hh-end="1">終了</button></div></div>' +
@@ -454,22 +474,23 @@
     var name = (f.name || '').trim(), sub = (f.sub || '').trim();
     var amt = Number(String(f.amt).replace(/[^0-9]/g, ''));
     if (!name) { alert('名前を入れてください'); return; }
-    if (name.indexOf('現金引き出し') >= 0 && !sub) { alert('現金引き出しには名前が必要です'); return; }
+    if (hhSide !== 'life' && name.indexOf('現金引き出し') >= 0 && !sub) { alert('現金引き出しには名前が必要です'); return; }
     if (!amt || amt <= 0) { alert('金額を入れてください'); return; }
     var d = f.mk + '-' + hhPad(f.day);
     if (!hhIsDate(d) || d > hhToday()) { alert('日付を確認してください'); return; }
     var saved = null;
+    var data = hhSideData(hhSide);
     var ok = hhSave(function () {
       if (hhEditId) {
-        var e = hhData.entries.find(function (x) { return x.id === hhEditId; });
+        var e = data.entries.find(function (x) { return x.id === hhEditId; });
         if (!e) return false;
-        e.d = d; e.name = name; e.sub = sub; e.dir = f.dir; e.amt = Math.round(amt);
+        e.d = d; e.name = name; e.sub = hhSide === 'life' ? '' : sub; e.dir = f.dir; e.amt = Math.round(amt);
         saved = e;
       } else {
-        saved = { id: 'hh' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), d: d, name: name, sub: sub, dir: f.dir, amt: Math.round(amt) };
-        hhData.entries.push(saved);
+        saved = { id: (hhSide === 'life' ? 'hl' : 'hh') + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), d: d, name: name, sub: hhSide === 'life' ? '' : sub, dir: f.dir, amt: Math.round(amt) };
+        data.entries.push(saved);
       }
-      hhData.entries.sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; });
+      data.entries.sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; });
     });
     if (!ok) return;
     if (hhEditId) {
@@ -507,8 +528,8 @@
     if (typeof enterTop === 'function') enterTop();
   }
   window.hhEnter = hhEnter;
-  window.hhState = function () { return { on: document.body.classList.contains('hh-on'), view: hhView, entries: hhData.entries.length, balance: hhBalance() }; };
-  window.hhCalc = { sanitize: hhSanitize, balance: hhBalance, monthEnd: hhMonthEndBalance, totals: hhMonthTotals, checked: hhIsChecked, checkedIn: hhCheckedIn, bonusIn: hhBonusIn };
+  window.hhState = function () { return { on: document.body.classList.contains('hh-on'), view: hhView, side: hhSide, entries: hhData.entries.length, balance: hhBalance(), lifeEntries: hhData.life.entries.length, lifeBalance: hhLifeBalance() }; };
+  window.hhCalc = { sanitize: hhSanitize, balance: hhBalance, monthEnd: hhMonthEndBalance, totals: hhMonthTotals, checked: hhIsChecked, checkedIn: hhCheckedIn, bonusIn: hhBonusIn, balanceIn: hhBalanceIn, monthEndIn: hhMonthEndIn, totalsIn: hhTotalsIn };
 
   page.addEventListener('click', function (ev) {
     var t = ev.target.closest('[data-hh-frame],[data-hh-month],[data-hh-add],[data-hh-edit],[data-hh-del],[data-hh-dir],[data-hh-record],[data-hh-end],[data-hh-balsave],[data-hh-balend],[data-hh-cal]');
@@ -534,6 +555,8 @@
       /* v578：トレーニングトップ枠と同じく光を見せてから進む（230ms）。遅延中の再タップは無視 */
       if (hhFrameBusy) return;
       hhFrameBusy = true;
+      hhSide = t.dataset.hhSide === 'life' ? 'life' : 'bank';
+      hhOpenMonth = null;
       t.classList.add('hh-pressed');
       setTimeout(function () { t.classList.remove('hh-pressed'); hhFrameBusy = false; hhView = 'page'; hhRender(); }, 230);
       return;
@@ -550,15 +573,16 @@
     }
     if (t.dataset.hhAdd) { hhOpenForm(null); return; }
     if (t.dataset.hhEdit) {
-      var e = hhData.entries.find(function (x) { return x.id === t.dataset.hhEdit; });
+      var e = hhSideData(hhSide).entries.find(function (x) { return x.id === t.dataset.hhEdit; });
       if (e) hhOpenForm(e);
       return;
     }
     if (t.dataset.hhDel) {
       var delId = t.dataset.hhDel;
-      var delEntry = hhData.entries.find(function (x) { return x.id === delId; });
+      var delData = hhSideData(hhSide);
+      var delEntry = delData.entries.find(function (x) { return x.id === delId; });
       var doDel = function () {
-        if (hhSave(function () { hhData.entries = hhData.entries.filter(function (x) { return x.id !== delId; }); })) hhRender();
+        if (hhSave(function () { delData.entries = delData.entries.filter(function (x) { return x.id !== delId; }); })) hhRender();
       };
       if (typeof askConfirm === 'function' && delEntry) {
         askConfirm('「' + hhEsc(hhDispName(delEntry)) + '」' + hhYen(delEntry.amt) + 'を消します。よろしいですか？', '消す').then(function (yes) { if (yes) doDel(); });
@@ -570,15 +594,18 @@
     if (t.dataset.hhEnd) { hhEditId = null; hhView = 'page'; hhRender(); return; }
     if (t.dataset.hhBalsave) {
       var balIn = document.getElementById('hhBalIn').value.replace(/[^0-9-]/g, '');
-      var passIn = document.getElementById('hhPassIn').value.replace(/[^0-9-]/g, '');
+      var passEl = document.getElementById('hhPassIn');
+      var passIn = passEl ? passEl.value.replace(/[^0-9-]/g, '') : '';
       var balMk = document.getElementById('hhBalMonth').value;
+      var balData = hhSideData(hhSide);
       var ok2 = hhSave(function () {
         /* v576：選んだ月の月末残高になるよう base を逆算する（その月までの入−出を差し引く）。
-           v577：空で記録したら残高の設定を消して未設定に戻す */
-        if (balIn === '') hhData.base = null;
+           v577：空で記録したら残高の設定を消して未設定に戻す。v584：生活費側も同じ持ち方（繰り越しは月末の残りがそのまま次月の原資になる） */
+        if (balIn === '') balData.base = null;
         else if (isFinite(Number(balIn))) {
-          hhData.base = Math.round(Number(balIn)) - hhSum(hhData.entries.filter(function (e) { return hhMonthKey(e.d) <= balMk; }));
+          balData.base = Math.round(Number(balIn)) - hhSum(balData.entries.filter(function (e) { return hhMonthKey(e.d) <= balMk; }));
         }
+        if (hhSide === 'life') return;
         hhData.passbook = (passIn !== '' && isFinite(Number(passIn))) ? Math.round(Number(passIn)) : null;
         /* v582：通帳残高と現在の残高が合ったら、今月を検算として残す（その時点の月末残高を保存）。
            合わなかったら今月の検算記録は消す。通帳残高を空にしただけでは過去の検算は消さない */
