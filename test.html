@@ -122,12 +122,12 @@ async function guardDelete() {
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v568';
+const APP_VER = 'v569';
 const EXPECTED_FILES = [
-  { name: 'index.html', size: 30987, hash: '64779157bd78' },
-  { name: 'app-core.js', size: 126864, hash: '3b70b137a763' },
+  { name: 'index.html', size: 31070, hash: '4923c23e7676' },
+  { name: 'app-core.js', size: 127637, hash: 'a8dd6154c7c4' },
   { name: 'foods-data.js', size: 128753, hash: '93ab5fa1fa01' },
-  { name: 'extras-common.js', size: 89239, hash: 'b134618d1dde' },
+  { name: 'extras-common.js', size: 89348, hash: 'dfce8ea96115' },
   { name: 'extras-analysis.js', size: 131173, hash: '70d60a888082' },
   { name: 'extras-top.js', size: 83821, hash: '441be0162e16' },
   { name: 'extras-meal.js', size: 163423, hash: 'dfc0919839a8' },
@@ -135,12 +135,13 @@ const EXPECTED_FILES = [
   { name: 'extras-home.js', size: 85206, hash: 'cd4e3c44e6b0' },
   { name: 'extras-body.js', size: 86176, hash: 'af181b6109df' },
   { name: 'extras-tail.js', size: 62004, hash: '7d383ceade89' },
+  { name: 'extras-household.js', size: 31890, hash: 'e69d54b53716' },
   { name: 'theme.css', size: 252109, hash: '1c954f593097' },
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
   { name: 'logo.webp', size: 117098, hash: '62db804518e1' },
-  { name: 'sw.js', size: 9852, hash: '4f358c51c2f1' }
+  { name: 'sw.js', size: 9879, hash: '07c375105d6d' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -4914,7 +4915,7 @@ async function main() {
     const scriptsBlock = html.match(/var SCRIPTS = \[([^\]]+)\]/);
     if (!scriptsBlock) return false;
     const scripts = Array.from(scriptsBlock[1].matchAll(/'([^']+)'/g)).map(m => m[1]);
-    return scripts.length === 10 && eq(preloads, scripts) && html.includes('s.async = false');
+    return scripts.length === 11 && eq(preloads, scripts) && html.includes('s.async = false');
   });
   test('保存形式の版2→5（変換なしで番号だけ進む）', () => {
     T.store.set('simple_schema_version', '2');
@@ -7283,6 +7284,21 @@ async function main() {
     ok = ok && w.ml === 2400 && w.note === '基本2,400ml' && T.waterBasisText() === '今日の内訳：基本2,400ml（体重未記録）。';
     T.restore(keep);
     return ok;
+  });
+  test('家計簿の残高・月末・集計（v569）', () => {
+    const s = W.hhCalc.sanitize({ base: 100000, passbook: 165000, entries: [
+      { id: 'a', d: '2026-11-25', name: '給料', dir: 'in', amt: 250000 },
+      { id: 'b', d: '2026-11-05', name: '現金引き出し', sub: '家賃', dir: 'out', amt: 80000 },
+      { id: 'c', d: '2026-12-03', name: '電気', dir: 'out', amt: 8000 },
+      { id: 'x', d: '2026-13-01', name: '不正', dir: 'out', amt: 1 },
+      { id: 'y', d: '2026-12-04', name: '', dir: 'in', amt: 1 }
+    ]});
+    return s.entries.length === 3 && s.entries[0].id === 'b' && s.base === 100000;
+  });
+  test('家計簿がバックアップに分けて入る（v569）', () => {
+    const b = T.buildBackupData();
+    return 'household' in b && b.household && Array.isArray(b.household.entries) &&
+      !!W.document.getElementById('hhPage') && !!W.document.getElementById('hhNav') && !!W.document.getElementById('hhMenu');
   });
   document.getElementById('ver').textContent = '対象: アプリ ' + APP_VER + '／' + T.version + '（診断' + (tests.length + 1) + '項目）';
   const fileRows = await checkFiles(); /* 読み取りだけなので、実データの退避より先に行う */

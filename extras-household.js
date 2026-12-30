@@ -1,0 +1,540 @@
+/* ============================================================
+   家計簿側（壮大な計画・v569）
+   閉じ込め条件：家計簿の画面・計算・データは全部このファイルに置く。
+   トレーニング側との接点は次の3つだけ。
+     1. 真ん中の○（.nav-c）の長押しで出す選択（このファイルが付ける）
+     2. バックアップの household 項目（app-core.js が PARTS.household 経由で受け取る）
+     3. トップのヘルプ1行（extras-common.js）
+   外す時はこのファイルと上記接点を消すだけで、トレーニング側は無傷。
+   データは simple_household に別保存する（既存キーには触らない）。
+   残高の持ち方：base（基準額）＋全件の入−出＝現在の残高。
+   残高を設定すると「今の残高がその額になるよう」base を逆算するので、
+   過去月を後から入れても月末残高と現在の残高が一貫する。
+   ============================================================ */
+(function () {
+  'use strict';
+  var KEY = 'simple_household';
+  function hhPad(n) { return String(n).padStart(2, '0'); }
+  function hhToday() { var n = new Date(); return n.getFullYear() + '-' + hhPad(n.getMonth() + 1) + '-' + hhPad(n.getDate()); }
+  function hhYen(v) { return Math.round(v).toLocaleString('ja-JP') + '円'; }
+  function hhEsc(s) { return (typeof escapeHtml === 'function') ? escapeHtml(String(s == null ? '' : s)) : String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function hhIsDate(s) {
+    if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+    var p = s.split('-').map(Number), d = new Date(p[0], p[1] - 1, p[2]);
+    return d.getFullYear() === p[0] && d.getMonth() === p[1] - 1 && d.getDate() === p[2];
+  }
+  function hhSanitize(raw, stat) {
+    var out = { base: null, passbook: null, entries: [] };
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+    if (typeof raw.base === 'number' && isFinite(raw.base)) out.base = Math.round(raw.base);
+    if (typeof raw.passbook === 'number' && isFinite(raw.passbook)) out.passbook = Math.round(raw.passbook);
+    if (Array.isArray(raw.entries)) {
+      var seen = {};
+      raw.entries.forEach(function (e) {
+        if (!e || typeof e !== 'object' || !hhIsDate(e.d) || typeof e.name !== 'string' || !e.name.trim() ||
+            (e.dir !== 'in' && e.dir !== 'out') || typeof e.amt !== 'number' || !isFinite(e.amt) || e.amt <= 0) {
+          if (stat) stat.skipped++;
+          return;
+        }
+        var id = (typeof e.id === 'string' && e.id) ? e.id : ('hh' + out.entries.length + '_' + e.d);
+        if (seen[id]) { if (stat) stat.dup = (stat.dup || 0) + 1; }
+        seen[id] = true;
+        out.entries.push({ id: id, d: e.d, name: e.name.trim().slice(0, 60), sub: (typeof e.sub === 'string' ? e.sub.trim().slice(0, 60) : ''), dir: e.dir, amt: Math.round(e.amt) });
+      });
+    }
+    out.entries.sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; });
+    return out;
+  }
+  var raw0 = (typeof loadJson === 'function') ? loadJson(KEY, null) : null;
+  var st0 = { skipped: 0 };
+  var hhData = hhSanitize(raw0, st0);
+  if (st0.skipped > 0 && typeof keepBroken === 'function') keepBroken(KEY, raw0);
+  if (typeof PARTS !== 'undefined') {
+    PARTS.household = {
+      keys: [KEY],
+      get: function () { return hhData; },
+      set: function (v) { hhData = hhSanitize(v); },
+      save: function () { return writeJson(KEY, hhData); },
+      sanitize: hhSanitize
+    };
+  }
+  function hhSave(mutate) {
+    if (typeof transact === 'function') return transact(['household'], mutate);
+    mutate();
+    return writeJson(KEY, hhData);
+  }
+  function hhSigned(e) { return e.dir === 'in' ? e.amt : -e.amt; }
+  function hhSum(list) { return list.reduce(function (a, e) { return a + hhSigned(e); }, 0); }
+  function hhBalance() { return hhData.base === null ? null : hhData.base + hhSum(hhData.entries); }
+  function hhMonthKey(d) { return d.slice(0, 7); }
+  function hhMonthTotals(mk) {
+    var inn = 0, out = 0;
+    hhData.entries.forEach(function (e) { if (hhMonthKey(e.d) === mk) { if (e.dir === 'in') inn += e.amt; else out += e.amt; } });
+    return { inn: inn, out: out };
+  }
+  function hhMonthEndBalance(mk) {
+    if (hhData.base === null) return null;
+    return hhData.base + hhSum(hhData.entries.filter(function (e) { return hhMonthKey(e.d) <= mk; }));
+  }
+  function hhDispName(e) { return e.sub ? e.name + '（' + e.sub + '）' : e.name; }
+  function hhDiffHtml() {
+    var bal = hhBalance();
+    if (bal === null || hhData.passbook === null) return '';
+    var diff = hhData.passbook - bal;
+    if (diff === 0) return '<div class="hh-note">通帳残高との差はありません</div>';
+    return '<div class="hh-note hh-diff">通帳残高と ' + hhYen(Math.abs(diff)) + ' ずれてる</div>';
+  }
+
+  /* ===== 見た目（既存基準：見出し藤紫14px・白14px・補助11px・金は大事な数字） ===== */
+  var css = [
+    'body.hh-on #topPage,body.hh-on #topNav,body.hh-on #bottomNav,body.hh-on #mealNav,body.hh-on [id^="tabContent"],body.hh-on .full-page,body.hh-on #achPage,body.hh-on #aiPage,body.hh-on #bodyPage,body.hh-on #graphPage,body.hh-on #recPage,body.hh-on #hubPage{display:none !important}',
+    'body.hh-on::before{background:#381313 !important}',
+    '#hhPage{display:none;max-width:26.5rem;margin:0 auto;padding:10px 8px 0}',
+    'body.hh-on #hhPage{display:block}',
+    '.hh-h{color:var(--fuji);font-size:14px;font-weight:500;letter-spacing:.14em;margin:8px 6px 6px}',
+    '.hh-frame{position:relative;margin:10px 0 0;border:1px solid var(--gold);border-radius:10px;background:linear-gradient(180deg,#151412,#0c0c0d);box-shadow:0 7px 16px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,240,200,.10);padding:12px 14px;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .12s var(--ease-b)}',
+    '.hh-frame:active{transform:scale(.982)}',
+    '.hh-frame .hh-legend{position:absolute;top:-10px;left:12px;background:#381313;padding:0 6px;color:var(--fuji);font-size:14px;font-weight:500;letter-spacing:.14em}',
+    '.hh-chev{position:absolute;top:10px;right:16px;color:var(--gold);font-size:14px}',
+    '.hh-bal-lab{font-size:11px;letter-spacing:.08em;color:var(--muted)}',
+    '.hh-bal{font-size:28px;font-weight:700;line-height:1.2;color:var(--gold)}',
+    '.hh-bal small{font-size:14px;font-weight:500}',
+    '.hh-bal-unset{font-size:14px;color:var(--text);line-height:1.6}',
+    '.hh-sub{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;margin-top:4px}',
+    '.hh-sub b{color:var(--gold);font-weight:500;white-space:nowrap}',
+    '.hh-note{font-size:11px;color:var(--muted);line-height:1.6;margin-top:6px}',
+    '.hh-diff{color:#f87171}',
+    '.hh-cal{margin-top:2px}',
+    '.hh-months{margin-top:14px}',
+    '.hh-mrow{width:100%;background:none;border:0;border-top:1px solid var(--line);color:var(--text);font:inherit;text-align:left;padding:12px 16px 12px 2px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:48px;position:relative}',
+    '.hh-mrow.open{background:rgba(var(--gold-rgb),.20);box-shadow:inset 2px 0 0 var(--gold)}',
+    '.hh-mname{font-size:14px;white-space:nowrap}',
+    '.hh-mnums{font-size:11px;white-space:nowrap;color:var(--text)}',
+    '.hh-mchev{position:absolute;right:16px;color:var(--gold);font-size:14px}',
+    '.hh-mbody{padding:2px 2px 10px 14px}',
+    '.hh-sec{color:var(--fuji);font-size:14px;font-weight:500;letter-spacing:.14em;margin:10px 0 2px}',
+    '.hh-erow{display:flex;align-items:center;gap:8px;font-size:14px;padding:8px 0;border-top:1px solid var(--line)}',
+    '.hh-erow .hh-day{width:40px;flex:none;color:var(--muted);font-size:11px;letter-spacing:.08em}',
+    '.hh-erow .hh-nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+    '.hh-erow .hh-amt{white-space:nowrap}',
+    '.hh-edit{background:none;border:0;border-bottom:1px solid var(--gold);color:var(--text);font:inherit;font-size:12px;cursor:pointer;padding:2px 1px;flex:none}',
+    '.hh-del{background:none;border:0;color:#f87171;font-size:14px;cursor:pointer;padding:2px 4px;flex:none}',
+    '.hh-add{width:100%;margin-top:14px;background:none;border:1px solid var(--gold-line);border-radius:10px;color:var(--text);font:inherit;font-size:14px;letter-spacing:.08em;padding:12px;cursor:pointer}',
+    '.hh-form{margin-top:12px}',
+    '.hh-frow{display:flex;gap:8px;align-items:center;margin-top:10px}',
+    '.hh-frow label{width:76px;flex:none;color:var(--muted);font-size:11px;letter-spacing:.08em}',
+    '.hh-frow input,.hh-frow select{flex:1;min-width:0;background:rgba(var(--bg-rgb),.8);border:1px solid var(--field-line);border-radius:10px;color:var(--text);font:inherit;font-size:14px;padding:10px}',
+    '.hh-seg{display:flex;gap:8px;flex:1}',
+    '.hh-seg button{flex:1;background:rgba(var(--bg-rgb),.8);border:1px solid var(--line);border-radius:10px;color:var(--muted);font:inherit;font-size:14px;padding:10px;cursor:pointer}',
+    '.hh-seg button.on{color:var(--gold);border-color:var(--gold)}',
+    '.hh-btns{display:flex;gap:10px;margin-top:16px}',
+    '.hh-btns button{flex:1;font:inherit;font-size:14px;letter-spacing:.2em;padding:12px;border-radius:10px;cursor:pointer}',
+    '.hh-rec{background:linear-gradient(180deg,var(--gold-hi),var(--gold-lo));border:0;color:var(--on-gold);font-weight:700}',
+    '.hh-end{background:none;border:1px solid var(--line);color:var(--text)}',
+    '.hh-stacked{margin-top:14px}',
+    '#hhNav{display:none;position:fixed;bottom:calc(10px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);width:calc(100% - 24px);max-width:26.5rem;height:58px;background:rgba(58,50,92,.95);border:1px solid rgba(165,154,202,.55);border-radius:24px;box-shadow:0 10px 28px rgba(0,0,0,.5);z-index:122}',
+    'body.hh-on #hhNav{display:block}',
+    '#hhNav .nav-c{position:absolute;left:50%;top:-20px;transform:translateX(-50%);width:56px;height:56px;padding:0;border:none;border-radius:50%;background:linear-gradient(180deg,var(--gold-hi),var(--gold-lo));color:var(--on-gold);box-shadow:0 6px 16px rgba(0,0,0,.5),0 0 0 2px var(--gold),0 0 18px rgba(var(--gold-rgb),.55);display:flex;align-items:center;justify-content:center;cursor:pointer;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:none}',
+    '#hhNav .nav-c svg{width:26px;height:26px}',
+    '.nav-c{-webkit-touch-callout:none}',
+    '#hhMenu{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%) translateY(8px);width:230px;background:#141414;border:1px solid var(--gold-line);border-radius:10px;padding:6px;box-shadow:0 10px 24px rgba(0,0,0,.55);z-index:400;opacity:0;pointer-events:none;transition:opacity .18s var(--ease-b),transform .18s var(--ease-b)}',
+    '#hhMenu.show{opacity:1;pointer-events:auto;transform:translateX(-50%) translateY(0)}',
+    '#hhMenu button{width:100%;background:none;border:0;color:var(--text);font:inherit;font-size:14px;text-align:left;padding:13px 12px;border-radius:10px;cursor:pointer;display:flex;justify-content:space-between;align-items:center}',
+    '#hhMenu button.on{background:rgba(var(--gold-rgb),.20);box-shadow:inset 2px 0 0 var(--gold)}',
+    '#hhMenu .hh-dot{color:var(--gold);font-size:11px}'
+  ].join('\n');
+  var styleEl = document.createElement('style');
+  styleEl.id = 'hhStyle';
+  styleEl.textContent = css;
+  document.head.appendChild(styleEl);
+
+  var page = document.createElement('div');
+  page.id = 'hhPage';
+  document.body.appendChild(page);
+  var nav = document.createElement('nav');
+  nav.id = 'hhNav';
+  nav.innerHTML = '<button type="button" class="nav-c" aria-label="家計簿トップへ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5.5" width="16" height="15" rx="2"/><path d="M4 10.2h16"/><path d="M8.5 3.5v4M15.5 3.5v4"/></svg></button>';
+  document.body.appendChild(nav);
+  var menu = document.createElement('div');
+  menu.id = 'hhMenu';
+  menu.setAttribute('role', 'menu');
+  menu.innerHTML = '<button type="button" data-hh-go="train">トレーニングトップ <span class="hh-dot"></span></button>' +
+    '<button type="button" data-hh-go="life">家計簿トップ <span class="hh-dot"></span></button>';
+  document.body.appendChild(menu);
+
+  var hhView = 'top'; /* top / page / form / balance */
+  var hhOpenMonth = null;
+  var hhCalOpen = false;
+  var hhCalWeek = null;
+  var hhCal = null;
+  var hhEditId = null;
+  var hhStacked = [];
+
+  function hhSundayOf(ds) {
+    var d = new Date(ds + 'T00:00:00');
+    d.setDate(d.getDate() - d.getDay());
+    return d.getFullYear() + '-' + hhPad(d.getMonth() + 1) + '-' + hhPad(d.getDate());
+  }
+  function hhShift(ds, n) {
+    var d = new Date(ds + 'T00:00:00');
+    d.setDate(d.getDate() + n);
+    return d.getFullYear() + '-' + hhPad(d.getMonth() + 1) + '-' + hhPad(d.getDate());
+  }
+  function hhCalHtml() {
+    var today = hhToday(), n = new Date();
+    if (!hhCalWeek) hhCalWeek = hhSundayOf(today);
+    if (!hhCal) hhCal = { y: n.getFullYear(), m: n.getMonth() };
+    var g = '日月火水木金土'.split('').map(function (w) { return '<div class="cal-w">' + w + '</div>'; }).join('');
+    var title, atCur;
+    var cell = function (s) {
+      return '<div class="cal-d' + (s === today ? ' today' : '') + '"><span class="cal-date">' + Number(s.slice(8, 10)) + '</span><span class="cal-m"></span></div>';
+    };
+    if (!hhCalOpen) {
+      for (var i = 0; i < 7; i++) g += cell(hhShift(hhCalWeek, i));
+      var mid = new Date(hhShift(hhCalWeek, 3) + 'T00:00:00');
+      title = mid.getFullYear() + '年' + (mid.getMonth() + 1) + '月';
+      atCur = hhCalWeek >= hhSundayOf(today);
+    } else {
+      var first = new Date(hhCal.y, hhCal.m, 1).getDay(), len = new Date(hhCal.y, hhCal.m + 1, 0).getDate();
+      atCur = hhCal.y * 12 + hhCal.m >= n.getFullYear() * 12 + n.getMonth();
+      g += '<div></div>'.repeat(first);
+      for (var d = 1; d <= len; d++) g += cell(hhCal.y + '-' + hhPad(hhCal.m + 1) + '-' + hhPad(d));
+      g += '<div></div>'.repeat((7 - (first + len) % 7) % 7);
+      title = hhCal.y + '年' + (hhCal.m + 1) + '月';
+    }
+    return '<div class="cal-head"><button type="button" data-hh-cal="-1" aria-label="' + (hhCalOpen ? '前の月' : '前の週') + '">‹</button>' +
+      '<button type="button" class="cal-title" data-hh-cal="toggle" aria-expanded="' + hhCalOpen + '">' + title + '<span class="cal-chev">' + (hhCalOpen ? '▲' : '▼') + '</span></button>' +
+      '<button type="button" data-hh-cal="1"' + (atCur ? ' disabled' : '') + ' aria-label="' + (hhCalOpen ? '次の月' : '次の週') + '">›</button></div>' +
+      '<div class="cal-grid">' + g + '</div>';
+  }
+  function hhFrameHtml(goPage) {
+    var bal = hhBalance(), mk = hhToday().slice(0, 7), t = hhMonthTotals(mk);
+    var balHtml = bal === null
+      ? '<div class="hh-bal-unset">未設定（枠をタップして残高を設定）</div>'
+      : '<div class="hh-bal">' + Math.round(bal).toLocaleString('ja-JP') + '<small>円</small></div>';
+    return '<div class="hh-frame" data-hh-frame="' + (goPage ? 'page' : 'balance') + '" role="button" tabindex="0" aria-label="' + (goPage ? '家計簿ページを開く' : '残高を設定・変更する') + '">' +
+      '<span class="hh-legend">家計簿</span><span class="hh-chev">›</span>' +
+      '<div class="hh-bal-lab">残高</div>' + balHtml +
+      '<div class="hh-sub"><span>今月　入った分 <b>' + hhYen(t.inn) + '</b></span><span>出た分 <b>' + hhYen(t.out) + '</b></span></div>' +
+      hhDiffHtml() + '</div>';
+  }
+  function hhMonths() {
+    var set = {};
+    set[hhToday().slice(0, 7)] = true;
+    hhData.entries.forEach(function (e) { set[hhMonthKey(e.d)] = true; });
+    return Object.keys(set).sort().reverse();
+  }
+  function hhMonthBody(mk) {
+    var list = hhData.entries.filter(function (e) { return hhMonthKey(e.d) === mk; })
+      .slice().sort(function (a, b) { return a.d > b.d ? -1 : a.d < b.d ? 1 : 0; });
+    var agg = function (dir) {
+      var map = {}, order = [];
+      list.forEach(function (e) {
+        if (e.dir !== dir) return;
+        var k = hhDispName(e);
+        if (!(k in map)) { map[k] = 0; order.push(k); }
+        map[k] += e.amt;
+      });
+      return order.map(function (k) {
+        return '<div class="hh-erow"><span class="hh-nm">' + hhEsc(k) + '</span><span class="hh-amt">' + hhYen(map[k]) + '</span></div>';
+      }).join('');
+    };
+    var innHtml = agg('in'), outHtml = agg('out');
+    var rows = list.map(function (e) {
+      return '<div class="hh-erow"><span class="hh-day">' + Number(e.d.slice(8, 10)) + '日</span>' +
+        '<span class="hh-nm">' + hhEsc(hhDispName(e)) + '</span>' +
+        '<span class="hh-amt">' + (e.dir === 'in' ? '＋' : '−') + hhYen(e.amt) + '</span>' +
+        '<button type="button" class="hh-edit" data-hh-edit="' + hhEsc(e.id) + '">編集</button>' +
+        '<button type="button" class="hh-del" data-hh-del="' + hhEsc(e.id) + '" aria-label="削除">☓</button></div>';
+    }).join('');
+    return '<div class="hh-mbody">' +
+      (innHtml ? '<div class="hh-sec">入った分</div>' + innHtml : '') +
+      (outHtml ? '<div class="hh-sec">出た分</div>' + outHtml : '') +
+      '<div class="hh-sec">その日の出入り</div>' +
+      (rows || '<div class="hh-note">まだ記録がありません</div>') + '</div>';
+  }
+  function hhRender() {
+    if (hhView === 'top') {
+      page.innerHTML = '<div class="hh-h">家計簿トップ</div><div class="hh-cal">' + hhCalHtml() + '</div>' + hhFrameHtml(true);
+    } else if (hhView === 'page') {
+      var months = hhMonths().map(function (mk) {
+        var t = hhMonthTotals(mk), bal = hhMonthEndBalance(mk), open = hhOpenMonth === mk;
+        var y = mk.slice(0, 4), m = Number(mk.slice(5, 7));
+        return '<button type="button" class="hh-mrow' + (open ? ' open' : '') + '" data-hh-month="' + mk + '" aria-expanded="' + open + '">' +
+          '<span class="hh-mname">' + y + '年' + m + '月</span>' +
+          '<span class="hh-mnums">残高 ' + (bal === null ? '未設定' : hhYen(bal)) + '　入 ' + hhYen(t.inn) + '／出 ' + hhYen(t.out) + '</span>' +
+          '<span class="hh-mchev">' + (open ? '⌄' : '›') + '</span></button>' +
+          (open ? hhMonthBody(mk) : '');
+      }).join('');
+      page.innerHTML = '<div class="hh-h">家計簿</div>' + hhFrameHtml(false) +
+        '<div class="hh-months">' + months + '</div>' +
+        '<button type="button" class="hh-add" data-hh-add="1">＋ 1件入れる</button>';
+    } else if (hhView === 'form') {
+      hhRenderForm();
+      return;
+    } else if (hhView === 'balance') {
+      var bal2 = hhBalance();
+      page.innerHTML = '<div class="hh-h">残高の設定</div>' +
+        '<div class="hh-note">今の残高を入れると、以後は入った分−出た分で自動計算します。<br>通帳の実際の残高も入れると、差が出て検算できます。</div>' +
+        '<div class="hh-form">' +
+        '<div class="hh-frow"><label for="hhBalIn">残高</label><input id="hhBalIn" inputmode="numeric" placeholder="円" value="' + (bal2 === null ? '' : Math.round(bal2)) + '"></div>' +
+        '<div class="hh-frow"><label for="hhPassIn">通帳残高</label><input id="hhPassIn" inputmode="numeric" placeholder="円（検算用）" value="' + (hhData.passbook === null ? '' : hhData.passbook) + '"></div>' +
+        '<div class="hh-btns"><button type="button" class="hh-rec" data-hh-balsave="1">記録</button>' +
+        '<button type="button" class="hh-end" data-hh-balend="1">終了</button></div></div>';
+    }
+    window.scrollTo(0, 0);
+  }
+  function hhMonthOptions(sel) {
+    var n = new Date(), cur = n.getFullYear() * 12 + n.getMonth(), html = '';
+    var oldest = cur - 35;
+    hhData.entries.forEach(function (e) {
+      var v = Number(e.d.slice(0, 4)) * 12 + Number(e.d.slice(5, 7)) - 1;
+      if (v < oldest) oldest = v;
+    });
+    for (var v = cur; v >= oldest; v--) {
+      var y = Math.floor(v / 12), m = v % 12 + 1, mk = y + '-' + hhPad(m);
+      html += '<option value="' + mk + '"' + (mk === sel ? ' selected' : '') + '>' + y + '年' + m + '月</option>';
+    }
+    return html;
+  }
+  function hhDayOptions(mk, sel) {
+    var y = Number(mk.slice(0, 4)), m = Number(mk.slice(5, 7));
+    var len = new Date(y, m, 0).getDate();
+    if (mk === hhToday().slice(0, 7)) len = Math.min(len, Number(hhToday().slice(8, 10)));
+    var html = '';
+    for (var d = 1; d <= len; d++) html += '<option value="' + d + '"' + (d === sel ? ' selected' : '') + '>' + d + '日</option>';
+    return html;
+  }
+  var hhFormState = null;
+  function hhRenderForm() {
+    var f = hhFormState;
+    var stacked = hhStacked.map(function (e) {
+      return '<div class="hh-erow"><span class="hh-day">' + Number(e.d.slice(8, 10)) + '日</span><span class="hh-nm">' + hhEsc(hhDispName(e)) + '</span><span class="hh-amt">' + (e.dir === 'in' ? '＋' : '−') + hhYen(e.amt) + '</span></div>';
+    }).join('');
+    page.innerHTML = '<div class="hh-h">' + (hhEditId ? '1件を直す' : '1件入れる') + '</div>' +
+      '<div class="hh-form">' +
+      '<div class="hh-frow"><label for="hhMonth">入れる月</label><select id="hhMonth">' + hhMonthOptions(f.mk) + '</select></div>' +
+      '<div class="hh-frow"><label for="hhDay">日</label><select id="hhDay">' + hhDayOptions(f.mk, f.day) + '</select></div>' +
+      '<div class="hh-frow"><label>出入り</label><div class="hh-seg">' +
+      '<button type="button" data-hh-dir="out" class="' + (f.dir === 'out' ? 'on' : '') + '">出る</button>' +
+      '<button type="button" data-hh-dir="in" class="' + (f.dir === 'in' ? 'on' : '') + '">入る</button></div></div>' +
+      '<div class="hh-frow"><label for="hhName">名前</label><input id="hhName" maxlength="60" placeholder="給料・電気・現金引き出しなど" value="' + hhEsc(f.name) + '"></div>' +
+      '<div class="hh-frow"><label for="hhSub">現金の名前</label><input id="hhSub" maxlength="60" placeholder="現金引き出しの時だけ必須" value="' + hhEsc(f.sub) + '"></div>' +
+      '<div class="hh-frow"><label for="hhAmt">金額</label><input id="hhAmt" inputmode="numeric" placeholder="円" value="' + hhEsc(f.amt) + '"></div>' +
+      '<div class="hh-btns"><button type="button" class="hh-rec" data-hh-record="1">記録</button>' +
+      '<button type="button" class="hh-end" data-hh-end="1">終了</button></div></div>' +
+      (stacked ? '<div class="hh-stacked"><div class="hh-sec">入れた分</div>' + stacked + '</div>' : '');
+    var monthEl = document.getElementById('hhMonth');
+    monthEl.addEventListener('change', function () {
+      hhFormState.mk = monthEl.value;
+      var len = new Date(Number(hhFormState.mk.slice(0, 4)), Number(hhFormState.mk.slice(5, 7)), 0).getDate();
+      if (hhFormState.day > len) hhFormState.day = len;
+      hhSyncForm();
+      hhRenderForm();
+    });
+  }
+  function hhSyncForm() {
+    if (!hhFormState) return;
+    var g = function (id) { var el = document.getElementById(id); return el ? el.value : ''; };
+    hhFormState.mk = g('hhMonth') || hhFormState.mk;
+    hhFormState.day = Number(g('hhDay')) || hhFormState.day;
+    hhFormState.name = g('hhName');
+    hhFormState.sub = g('hhSub');
+    hhFormState.amt = g('hhAmt');
+  }
+  function hhOpenForm(entry) {
+    var today = hhToday();
+    hhEditId = entry ? entry.id : null;
+    hhStacked = [];
+    hhFormState = entry
+      ? { mk: entry.d.slice(0, 7), day: Number(entry.d.slice(8, 10)), dir: entry.dir, name: entry.name, sub: entry.sub || '', amt: String(entry.amt) }
+      : { mk: today.slice(0, 7), day: Number(today.slice(8, 10)), dir: 'out', name: '', sub: '', amt: '' };
+    hhView = 'form';
+    hhRender();
+  }
+  function hhRecord() {
+    hhSyncForm();
+    var f = hhFormState;
+    var name = (f.name || '').trim(), sub = (f.sub || '').trim();
+    var amt = Number(String(f.amt).replace(/[^0-9]/g, ''));
+    if (!name) { alert('名前を入れてください'); return; }
+    if (name.indexOf('現金引き出し') >= 0 && !sub) { alert('現金引き出しには名前が必要です'); return; }
+    if (!amt || amt <= 0) { alert('金額を入れてください'); return; }
+    var d = f.mk + '-' + hhPad(f.day);
+    if (!hhIsDate(d) || d > hhToday()) { alert('日付を確認してください'); return; }
+    var saved = null;
+    var ok = hhSave(function () {
+      if (hhEditId) {
+        var e = hhData.entries.find(function (x) { return x.id === hhEditId; });
+        if (!e) return false;
+        e.d = d; e.name = name; e.sub = sub; e.dir = f.dir; e.amt = Math.round(amt);
+        saved = e;
+      } else {
+        saved = { id: 'hh' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), d: d, name: name, sub: sub, dir: f.dir, amt: Math.round(amt) };
+        hhData.entries.push(saved);
+      }
+      hhData.entries.sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; });
+    });
+    if (!ok) return;
+    if (hhEditId) {
+      hhEditId = null;
+      hhOpenMonth = f.mk;
+      hhView = 'page';
+      hhRender();
+      return;
+    }
+    hhStacked.unshift(saved);
+    f.amt = ''; /* 月・日・名前はそのまま、金額だけ空にして続けて入れる */
+    hhRenderForm();
+    var amtEl = document.getElementById('hhAmt');
+    if (amtEl) amtEl.focus();
+  }
+
+  function hhEnter() {
+    document.body.classList.add('hh-on');
+    hhView = 'top';
+    hhCalOpen = false;
+    hhCalWeek = hhSundayOf(hhToday());
+    var n = new Date();
+    hhCal = { y: n.getFullYear(), m: n.getMonth() };
+    hhRender();
+  }
+  function hhExitToTrain() {
+    document.body.classList.remove('hh-on');
+    if (typeof enterTop === 'function') enterTop();
+    else if (typeof window.goCalendar === 'function') window.goCalendar();
+  }
+  window.hhEnter = hhEnter;
+  window.hhState = function () { return { on: document.body.classList.contains('hh-on'), view: hhView, entries: hhData.entries.length, balance: hhBalance() }; };
+  window.hhCalc = { sanitize: hhSanitize, balance: hhBalance, monthEnd: hhMonthEndBalance, totals: hhMonthTotals };
+
+  page.addEventListener('click', function (ev) {
+    var t = ev.target.closest('[data-hh-frame],[data-hh-month],[data-hh-add],[data-hh-edit],[data-hh-del],[data-hh-dir],[data-hh-record],[data-hh-end],[data-hh-balsave],[data-hh-balend],[data-hh-cal]');
+    if (!t) return;
+    if (t.dataset.hhCal) {
+      var v = t.dataset.hhCal, today = hhToday(), n = new Date();
+      if (v === 'toggle') {
+        hhCalOpen = !hhCalOpen;
+        if (hhCalOpen) { var mid = new Date(hhShift(hhCalWeek, 3) + 'T00:00:00'); hhCal = { y: mid.getFullYear(), m: mid.getMonth() }; }
+      } else if (!hhCalOpen) {
+        var next = hhShift(hhCalWeek, 7 * Number(v));
+        if (next > hhSundayOf(today)) return;
+        hhCalWeek = next;
+      } else {
+        var tot = hhCal.y * 12 + hhCal.m + Number(v);
+        if (tot > n.getFullYear() * 12 + n.getMonth()) return;
+        hhCal = { y: Math.floor(tot / 12), m: tot % 12 };
+      }
+      hhRender();
+      return;
+    }
+    if (t.dataset.hhFrame === 'page') { hhView = 'page'; hhRender(); return; }
+    if (t.dataset.hhFrame === 'balance') { hhView = 'balance'; hhRender(); return; }
+    if (t.dataset.hhMonth) {
+      hhOpenMonth = hhOpenMonth === t.dataset.hhMonth ? null : t.dataset.hhMonth;
+      hhRender();
+      return;
+    }
+    if (t.dataset.hhAdd) { hhOpenForm(null); return; }
+    if (t.dataset.hhEdit) {
+      var e = hhData.entries.find(function (x) { return x.id === t.dataset.hhEdit; });
+      if (e) hhOpenForm(e);
+      return;
+    }
+    if (t.dataset.hhDel) {
+      var delId = t.dataset.hhDel;
+      var delEntry = hhData.entries.find(function (x) { return x.id === delId; });
+      var doDel = function () {
+        if (hhSave(function () { hhData.entries = hhData.entries.filter(function (x) { return x.id !== delId; }); })) hhRender();
+      };
+      if (typeof askConfirm === 'function' && delEntry) {
+        askConfirm('「' + hhEsc(hhDispName(delEntry)) + '」' + hhYen(delEntry.amt) + 'を消します。よろしいですか？', '消す').then(function (yes) { if (yes) doDel(); });
+      } else doDel();
+      return;
+    }
+    if (t.dataset.hhDir) { hhSyncForm(); hhFormState.dir = t.dataset.hhDir; hhRenderForm(); return; }
+    if (t.dataset.hhRecord) { hhRecord(); return; }
+    if (t.dataset.hhEnd) { hhEditId = null; hhView = 'page'; hhRender(); return; }
+    if (t.dataset.hhBalsave) {
+      var balIn = document.getElementById('hhBalIn').value.replace(/[^0-9-]/g, '');
+      var passIn = document.getElementById('hhPassIn').value.replace(/[^0-9-]/g, '');
+      var ok2 = hhSave(function () {
+        if (balIn !== '' && isFinite(Number(balIn))) hhData.base = Math.round(Number(balIn)) - hhSum(hhData.entries);
+        hhData.passbook = (passIn !== '' && isFinite(Number(passIn))) ? Math.round(Number(passIn)) : null;
+      });
+      if (ok2) { hhView = 'page'; hhRender(); }
+      return;
+    }
+    if (t.dataset.hhBalend) { hhView = 'page'; hhRender(); return; }
+  });
+
+  /* ===== 入口：真ん中の○の長押しで選択（どの画面でも） ===== */
+  var hhMenuOpen = false;
+  function hhShowMenu() {
+    var onLife = document.body.classList.contains('hh-on');
+    menu.querySelectorAll('button').forEach(function (b) {
+      var mine = (b.dataset.hhGo === 'life') === onLife;
+      b.classList.toggle('on', mine);
+      b.querySelector('.hh-dot').textContent = mine ? '●' : '';
+    });
+    menu.classList.add('show');
+    hhMenuOpen = true;
+  }
+  function hhHideMenu() { menu.classList.remove('show'); hhMenuOpen = false; }
+  menu.addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-hh-go]');
+    if (!b) return;
+    hhHideMenu();
+    try { navigator.vibrate && navigator.vibrate(10); } catch (e) {}
+    if (b.dataset.hhGo === 'life') hhEnter();
+    else hhExitToTrain();
+  });
+  document.addEventListener('pointerdown', function (ev) {
+    if (hhMenuOpen && !menu.contains(ev.target)) hhHideMenu();
+  }, true);
+
+  var lpTimer = null, lpFired = false, lpStart = null;
+  document.addEventListener('pointerdown', function (ev) {
+    var c = ev.target.closest ? ev.target.closest('.nav-c') : null;
+    if (!c) return;
+    lpFired = false;
+    lpStart = { x: ev.clientX, y: ev.clientY };
+    clearTimeout(lpTimer);
+    lpTimer = setTimeout(function () {
+      lpFired = true;
+      try { navigator.vibrate && navigator.vibrate(15); } catch (e) {}
+      if (hhMenuOpen) hhHideMenu(); else hhShowMenu();
+    }, 450);
+  }, true);
+  document.addEventListener('pointermove', function (ev) {
+    if (lpStart && (Math.abs(ev.clientX - lpStart.x) > 10 || Math.abs(ev.clientY - lpStart.y) > 10)) {
+      clearTimeout(lpTimer);
+      lpStart = null;
+    }
+  }, true);
+  ['pointerup', 'pointercancel'].forEach(function (type) {
+    document.addEventListener(type, function () { clearTimeout(lpTimer); lpStart = null; }, true);
+  });
+  document.addEventListener('contextmenu', function (ev) {
+    if (ev.target.closest && ev.target.closest('.nav-c')) ev.preventDefault();
+  }, true);
+  document.addEventListener('click', function (ev) {
+    var c = ev.target.closest ? ev.target.closest('.nav-c') : null;
+    if (!c) return;
+    if (lpFired) { /* 長押しの後の短タップ扱いを止める */
+      lpFired = false;
+      ev.preventDefault();
+      ev.stopPropagation();
+      return;
+    }
+    if (c.closest('#hhNav')) { /* 家計簿側の短タップは家計簿トップ */
+      ev.preventDefault();
+      ev.stopPropagation();
+      hhHideMenu();
+      hhView = 'top';
+      hhCalOpen = false;
+      hhCalWeek = hhSundayOf(hhToday());
+      hhRender();
+    }
+  }, true);
+})();
