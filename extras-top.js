@@ -132,7 +132,7 @@ function topRecoveryHtml() {
    70%未満軽め、円の色分けと同じ基準）、疲労感が強い日は一段下げて理由を添える。「休む」とは言わない。
    入れ替え提案は今日の部位が70%未満の時だけ、次の部位（Other含む）が回復90%以上の時に出す。
    疲労で軽めになった日（70〜89%）は提案しない（疲労は全身の話で、部位を替えても解けないため）。
-   Full Bodyは提案なしで強度だけ。黙る時：見る分割中・今日記録済み・休息日・今日の部位がOther・未実施。
+   Full Bodyは提案なしで強度だけ。A/B Full Bodyは種目が違うので反対側を入替候補にする（v568）。黙る時：見る分割中・今日記録済み・休息日・今日の部位がOther・未実施。
    回復％は時刻で進むので、文は日中に変わってよい（基準はトップのヘルプ「数字の見方」） */
 function todayMoveHtml() {
   if (viewSplitId !== splitId) return '';
@@ -151,7 +151,7 @@ function todayMoveHtml() {
   if (lowered) level++;
   const words = ['通常', '控えめ', '軽め']; /* v524：システム的な項目並び（強度／入替候補／理由） */
   let s = label(type) + ' 回復' + cur.pct + '％／強度：' + words[level] + (lowered ? '／理由：疲労感（強）' : '');
-  if (cur.pct < 70 && def.days.length > 2) {
+  if (cur.pct < 70 && (def.days.length > 2 || splitId === 'AB')) { /* ABは2日でも反対側が入替候補（FBは従来どおり提案なし） */
     const nx = def.days[(def.days.indexOf(type) + 1) % def.days.length];
     const nr = calc.find(r => r.type === nx);
     if (nr && nr.pct !== null && nr.pct >= 90) s += '／入替候補：' + label(nx);
@@ -658,7 +658,8 @@ const REC_ZONES = {
 /* その日に属する筋肉ID。musGroups の null（Other）は「他の日に属さない残り全部」（FBでは0件） */
 function recMusclesOf(type) {
   const vd = viewDef();
-  const g = vd.musGroups.find(x => x[0] === type);
+  /* ABは見出し「A/B」1つに全部位なので、A/Bどちらの日もその1グループが属する部位（v568） */
+  const g = vd.musGroups.find(x => x[0] === type) || (vd.musGroups.length === 1 ? vd.musGroups[0] : null);
   if (!g) return [];
   if (g[1]) return g[1];
   const used = new Set();
@@ -667,6 +668,8 @@ function recMusclesOf(type) {
 }
 function recTypeOfMuscle(mid) {
   const vd = viewDef();
+  /* ABは全部位がA/B両方に属するので、選択中の側の回復で全身を光らせる（v568） */
+  if (viewSplitId === 'AB') return recSel === 'B' ? 'B' : 'A';
   for (const g of vd.musGroups) if (g[1] && g[1].includes(mid)) return g[0];
   const rest = vd.musGroups.find(x => x[1] === null);
   return rest ? rest[0] : null;
@@ -913,7 +916,7 @@ function waterCalc() {
   const adds = [];
   if (workouts.some(w => w.dateStr === today)) {
     const p = pplOf(today);
-    adds.push(['トレ', (p === 'LEGS' || p === 'PULL' || p === 'UPPER' || p === 'LOWER' || p === 'FULL' || p === 'BACK' || p === 'LEG') ? 600 : 400]); /* 大きい筋肉の日は +600ml。それ以外（PUSH/CHEST/SHOULDER/OTHER）は +400ml */
+    adds.push(['トレ', (p === 'LEGS' || p === 'PULL' || p === 'UPPER' || p === 'LOWER' || p === 'FULL' || p === 'BACK' || p === 'LEG' || p === 'A' || p === 'B') ? 600 : 400]); /* 大きい筋肉の日は +600ml。それ以外（PUSH/CHEST/SHOULDER/OTHER）は +400ml。A/Bは全身なので+600（v568） */
   }
   const cardioMl = cardios.filter(c => c.dateStr === today).reduce((a, c) => a + (Number(c.minutes) || 0), 0) * 15;
   if (cardioMl > 0) adds.push(['有酸素', cardioMl]);

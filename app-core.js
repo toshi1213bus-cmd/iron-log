@@ -16,7 +16,7 @@
 const ID_RE = /^[A-Za-z0-9._-]{1,40}$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 /* 日の種類の全語彙（分割ごとの日の種類はすべてここから使う。名前が PPL_TYPES なのは歴史的経緯で、PPL 専用ではない） */
-const PPL_TYPES = ['PUSH', 'PULL', 'LEGS', 'PPL_OTHER', 'UPPER', 'LOWER', 'UL_OTHER', 'FULL', 'FB_OTHER', 'CHEST', 'BACK', 'LEG', 'SHOULDER', 'BRO_OTHER', 'OTHER'];
+const PPL_TYPES = ['PUSH', 'PULL', 'LEGS', 'PPL_OTHER', 'UPPER', 'LOWER', 'UL_OTHER', 'FULL', 'FB_OTHER', 'CHEST', 'BACK', 'LEG', 'SHOULDER', 'BRO_OTHER', 'A', 'B', 'OTHER'];
 /* Other は表示名を全分割で Other にそろえ、記録側の名前だけ分割ごとに分ける（v460）。
    OTHER は分割が分からない過去分として残し、全分割共通で扱う。新しく記録・指定する Other は分割付きの名前になる */
 const OTHER_TYPE_OF = { PPL: 'PPL_OTHER', UL: 'UL_OTHER', FB: 'FB_OTHER', BRO: 'BRO_OTHER' };
@@ -72,6 +72,18 @@ const SPLITS = {
     musGroups: [
       ['FULL', ['chest', 'upperChest', 'deltFront', 'deltSide', 'deltRear', 'triceps', 'lats', 'upperBack', 'erector', 'biceps', 'forearm', 'quads', 'hams', 'glutes', 'calves', 'abs']], /* 全16部位を MUSCLE_IDS の定義順に */
       ['FB_OTHER', null] /* null は「他の見出しに入らない残りの部位全部」。FB では FULL が全部位を含むため残りは0件になる（描画側で空の見出しは出さない） */
+    ]
+  },
+  AB: {
+    name: 'A/B Full Body',
+    gloss: '全身A・Bを交互に。週3回向け',
+    days: ['A', 'B'],
+    analysisDays: ['A', 'B'],
+    daysLine: 'A → B',
+    sub: { A: '全身', B: '全身' },
+    recH: { A: 72, B: 72 },
+    musGroups: [
+      ['A/B', ['chest', 'upperChest', 'deltFront', 'deltSide', 'deltRear', 'triceps', 'lats', 'upperBack', 'erector', 'biceps', 'forearm', 'quads', 'hams', 'glutes', 'calves', 'abs']] /* 部位別ブロックは見出し「A/B」1つに全16部位、数字はA+B合算（v568）。A/B別の見出しにすると16部位が重複し、効率の段も割れて嘘が出るため */
     ]
   },
   BRO: {
@@ -1767,8 +1779,8 @@ function renderPager(container, visible, total, step, onLess, onMore) {
 
 /* 修行履歴の行表示：日付・分割名・部位名のみ。分割名は部位タイプから判定し、
    過去の共通 OTHER だけはどの分割か記録に残っていないので選択中の分割名を出す */
-const HIST_PART_LABEL = { PUSH: 'Push', PULL: 'Pull', LEGS: 'Legs', UPPER: 'Upper', LOWER: 'Lower', FULL: 'Full', CHEST: 'Chest', BACK: 'Back', LEG: 'Leg', SHOULDER: 'Shoulder & Arms', OTHER: 'Other', PPL_OTHER: 'Other', UL_OTHER: 'Other', FB_OTHER: 'Other', BRO_OTHER: 'Other' };
-const HIST_SPLIT_OF = { PUSH: 'PPL', PULL: 'PPL', LEGS: 'PPL', PPL_OTHER: 'PPL', UPPER: 'Upper / Lower', LOWER: 'Upper / Lower', UL_OTHER: 'Upper / Lower', FULL: 'Full Body', FB_OTHER: 'Full Body', CHEST: 'Bro Split', BACK: 'Bro Split', LEG: 'Bro Split', SHOULDER: 'Bro Split', BRO_OTHER: 'Bro Split' };
+const HIST_PART_LABEL = { PUSH: 'Push', PULL: 'Pull', LEGS: 'Legs', UPPER: 'Upper', LOWER: 'Lower', FULL: 'Full', CHEST: 'Chest', BACK: 'Back', LEG: 'Leg', SHOULDER: 'Shoulder & Arms', A: 'A', B: 'B', OTHER: 'Other', PPL_OTHER: 'Other', UL_OTHER: 'Other', FB_OTHER: 'Other', BRO_OTHER: 'Other' };
+const HIST_SPLIT_OF = { PUSH: 'PPL', PULL: 'PPL', LEGS: 'PPL', PPL_OTHER: 'PPL', UPPER: 'Upper / Lower', LOWER: 'Upper / Lower', UL_OTHER: 'Upper / Lower', FULL: 'Full Body', FB_OTHER: 'Full Body', CHEST: 'Bro Split', BACK: 'Bro Split', LEG: 'Bro Split', SHOULDER: 'Bro Split', BRO_OTHER: 'Bro Split', A: 'A/B Full Body', B: 'A/B Full Body' };
 const histSplitLabel = t => HIST_SPLIT_OF[t] || splitDef().name;
 function drawWorkoutList() {
   const wrapper = document.getElementById('workoutListWrapper');

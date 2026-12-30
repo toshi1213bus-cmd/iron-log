@@ -443,7 +443,7 @@ function partSessionVolSeries(t) {
   const ym = anRanges().ym, per = {};
   workouts.forEach(w => {
     if (w.dateStr.slice(0, 7) !== ym) return;
-    if (!typeMatchesSplitDay(pplOf(w.dateStr), t, viewSplitId)) return;
+    if (t === 'A/B' ? (pplOf(w.dateStr) !== 'A' && pplOf(w.dateStr) !== 'B') : !typeMatchesSplitDay(pplOf(w.dateStr), t, viewSplitId)) return; /* ABの部位別見出し「A/B」のグラフはA+B合算（v568） */
     per[w.dateStr] = (per[w.dateStr] || 0) + (w.setList || []).reduce((a, s) => a + effWeight(s, w.name, w.dateStr) * (s.reps || 0), 0);
   });
   return Object.keys(per).sort().map(d => ({ d: d, vol: Math.round(per[d]) }));

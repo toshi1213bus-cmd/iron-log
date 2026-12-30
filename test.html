@@ -122,25 +122,25 @@ async function guardDelete() {
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v567';
+const APP_VER = 'v568';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 30987, hash: '64779157bd78' },
-  { name: 'app-core.js', size: 126157, hash: '39bd37854e90' },
+  { name: 'app-core.js', size: 126864, hash: '3b70b137a763' },
   { name: 'foods-data.js', size: 128753, hash: '93ab5fa1fa01' },
-  { name: 'extras-common.js', size: 88347, hash: '2d2adfdfacb5' },
-  { name: 'extras-analysis.js', size: 131029, hash: '61404eb12295' },
-  { name: 'extras-top.js', size: 83207, hash: '8d69a8819b3e' },
+  { name: 'extras-common.js', size: 89239, hash: 'b134618d1dde' },
+  { name: 'extras-analysis.js', size: 131173, hash: '70d60a888082' },
+  { name: 'extras-top.js', size: 83821, hash: '441be0162e16' },
   { name: 'extras-meal.js', size: 163423, hash: 'dfc0919839a8' },
-  { name: 'extras-training.js', size: 77158, hash: '676d8b911443' },
-  { name: 'extras-home.js', size: 83878, hash: '5580189cf472' },
+  { name: 'extras-training.js', size: 77671, hash: '378e59b9b82f' },
+  { name: 'extras-home.js', size: 85206, hash: 'cd4e3c44e6b0' },
   { name: 'extras-body.js', size: 86176, hash: 'af181b6109df' },
-  { name: 'extras-tail.js', size: 61971, hash: 'fb28f3a27744' },
+  { name: 'extras-tail.js', size: 62004, hash: '7d383ceade89' },
   { name: 'theme.css', size: 252109, hash: '1c954f593097' },
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
   { name: 'logo.webp', size: 117098, hash: '62db804518e1' },
-  { name: 'sw.js', size: 9852, hash: '576284a68c5e' }
+  { name: 'sw.js', size: 9852, hash: '4f358c51c2f1' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -526,7 +526,7 @@ async function main() {
     /* v521：PUSH→LEGSと1つ飛ばして記録したら、飛ばしたPULLが次に戻ってくる（入れ替え導出） */
     return noAnchor === 'PULL' && afterAnchor === 'PUSH' && onAnchor === 'PPL_OTHER'; /* anchor日以降はLEGSだけなので次はOther */
   });
-  test('バックアップに分割が含まれる', () => { const b = T.buildBackupData(); return b.split === 'PPL' && 'splitAnchor' in b && b.splitAnchor === null && eq(b.splitAnchors, { PPL: null, UL: null, FB: null, BRO: null }); });
+  test('バックアップに分割が含まれる', () => { const b = T.buildBackupData(); return b.split === 'PPL' && 'splitAnchor' in b && b.splitAnchor === null && eq(b.splitAnchors, { PPL: null, UL: null, FB: null, AB: null, BRO: null }); });
   test('曜日タイプの検証（UPPER/LOWER）', () => eq(T.sanitizeDayPpl({ '2026-01-05': 'UPPER', '2026-01-06': 'LOWER', '2026-01-07': 'XXX' }), { '2026-01-05': 'UPPER', '2026-01-06': 'LOWER' }));
   test('UL定義の形', () => {
     const u = T.splits.UL, p = T.splits.PPL;
@@ -544,10 +544,80 @@ async function main() {
       eq(f.musGroups[0][1], ['chest', 'upperChest', 'deltFront', 'deltSide', 'deltRear', 'triceps', 'lats', 'upperBack', 'erector', 'biceps', 'forearm', 'quads', 'hams', 'glutes', 'calves', 'abs']) &&
       eq(T.sanitizeDayPpl({ '2026-01-05': 'FULL', '2026-01-06': 'XXX' }), { '2026-01-05': 'FULL' });
   });
+  test('AB定義の形と次回導出（v568）', () => {
+    const a = T.splits.AB;
+    const okDef = T.sanitizeSplitId('AB') === 'AB' && a.name === 'A/B Full Body' && a.gloss === '全身A・Bを交互に。週3回向け' &&
+      eq(a.days, ['A', 'B']) && eq(a.analysisDays, ['A', 'B']) && a.daysLine === 'A → B' &&
+      a.sub.A === '全身' && a.sub.B === '全身' && eq(a.recH, { A: 72, B: 72 }) &&
+      eq(a.musGroups.map(g => g[0]), ['A/B']) && a.musGroups[0][1].length === 16 &&
+      eq(T.sanitizeDayPpl({ '2026-01-05': 'A', '2026-01-06': 'B', '2026-01-07': 'XXX' }), { '2026-01-05': 'A', '2026-01-06': 'B' }) &&
+      T.menuKey('AB', 'A') === 'A' && T.menuKey('AB', 'B') === 'B' && T.menuKey('AB', 'OTHER') === 'OTHER' && !T.MENU_KEYS.includes('OTHER_AB');
+    /* 記録なしはA、前回AならB、前回BならA。era（anchor）より前の記録は引っ張らない */
+    T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {} });
+    T.setSplit('AB', null); T.setViewSplit('AB');
+    const first = T.todayType(true);
+    T.swap({ workouts: [{ id: 'a1', name: 'スクワット', dateStr: iso(-2), setList: [{ weight: 100, reps: 5 }] }], cardios: [], dayPplMap: { [iso(-2)]: 'A' }, goalsData: {} });
+    const afterA = T.todayType(true);
+    T.swap({ workouts: [{ id: 'b1', name: 'デッドリフト', dateStr: iso(-1), setList: [{ weight: 140, reps: 3 }] }], cardios: [], dayPplMap: { [iso(-1)]: 'B' }, goalsData: {} });
+    const afterB = T.todayType(true);
+    T.setSplit('AB', iso(0)); /* 今日からABの時代＝昨日のBは対象外でAから */
+    const eraFirst = T.todayType(true);
+    T.setSplit('AB', null); T.setSplit('PPL', null); T.setViewSplit('PPL');
+    T.swap(fx);
+    return okDef && first === 'A' && afterA === 'B' && afterB === 'A' && eraFirst === 'A';
+  });
+  test('ABのカレンダー未来予定は1日おき（v568）', () => {
+    T.swap({ workouts: [{ id: 'a1', name: 'スクワット', dateStr: iso(-2), setList: [{ weight: 100, reps: 5 }] }], cardios: [], dayPplMap: { [iso(-2)]: 'A' }, goalsData: {} });
+    T.setSplit('AB', null); T.setViewSplit('AB');
+    /* 今日B、明日は空、明後日A、その次空、その次B */
+    const ok = T.calPartOf(iso(0), iso(0)) === 'B' && T.calPartOf(iso(1), iso(0)) === '' &&
+      T.calPartOf(iso(2), iso(0)) === 'A' && T.calPartOf(iso(3), iso(0)) === '' && T.calPartOf(iso(4), iso(0)) === 'B';
+    /* 今日が休息日なら予定は明日へずれて間隔を保つ */
+    T.swap({ workouts: [{ id: 'a1', name: 'スクワット', dateStr: iso(-2), setList: [{ weight: 100, reps: 5 }] }], cardios: [], dayPplMap: { [iso(-2)]: 'A' }, goalsData: {}, restDays: { [iso(0)]: 1 } });
+    const okRest = T.calPartOf(iso(1), iso(0)) === 'B' && T.calPartOf(iso(2), iso(0)) === '' && T.calPartOf(iso(3), iso(0)) === 'A';
+    /* 明日が休息日なら明日は空、予定は後ろへずれて1日おきを保つ */
+    T.swap({ workouts: [{ id: 'a1', name: 'スクワット', dateStr: iso(-2), setList: [{ weight: 100, reps: 5 }] }], cardios: [], dayPplMap: { [iso(-2)]: 'A' }, goalsData: {}, restDays: { [iso(1)]: 1 } });
+    const okFutureRest = T.calPartOf(iso(1), iso(0)) === '' && T.calPartOf(iso(2), iso(0)) === 'A' && T.calPartOf(iso(3), iso(0)) === '' && T.calPartOf(iso(4), iso(0)) === 'B';
+    T.setSplit('PPL', null); T.setViewSplit('PPL');
+    T.swap(fx);
+    return ok && okRest && okFutureRest;
+  });
+  test('ABの回復円2個・今日の一手・分析の形（v568）', () => {
+    /* 昨日Aを記録（回復低め）、Bは10日前（回復済）。今日はBで通常。矢印でAへ替えると入替候補Bが出る */
+    T.swap({ workouts: [
+      { id: 'a1', name: 'ベンチプレス', dateStr: iso(-1), setList: [{ weight: 60, reps: 8 }, { weight: 60, reps: 8 }, { weight: 60, reps: 8 }] },
+      { id: 'b1', name: 'ショルダープレス', dateStr: iso(-10), setList: [{ weight: 40, reps: 8 }, { weight: 40, reps: 8 }] }
+    ], cardios: [], dayPplMap: { [iso(-1)]: 'A', [iso(-10)]: 'B' }, goalsData: {}, muscleData: { 'ベンチプレス': { chest: 1 }, 'ショルダープレス': { deltFront: 1 } } });
+    T.setSplit('AB', iso(-20)); T.setViewSplit('AB');
+    const rec = T.recoveryHtml();
+    const okRec = (rec.match(/rc-circ"/g) || []).length === 2 && rec.includes('>A</text>') && rec.includes('>B</text>');
+    const okMove = T.todayType(true) === 'B' && T.todayMoveHtml().includes('B 回復') && T.todayMoveHtml().includes('強度：通常');
+    T.shiftTodayType(1); /* B→Aへ手動で替える */
+    const okSwap = T.todayType(true) === 'A' && T.todayMoveHtml().includes('入替候補：B');
+    T.shiftTodayType(1); /* A→Bへ戻す */
+    const sets = T.partSetsHtml();
+    const okSets = sets.includes('<span class="hm-lb">A</span>') && sets.includes('<span class="hm-lb">B</span>');
+    const mus = T.muscleBlockHtml();
+    const heads = Array.from(mus.matchAll(/<div class="mus-grp" data-musgrp="[^"]+"><div class="mus-grp-hd"[^>]*><span class="an-t">([^<]+)<\/span>/g)).map(m => m[1]);
+    const okMus = eq(heads, ['A/B']) && (mus.match(/data-musrow=/g) || []).length === 16;
+    const okCand = T.recCandidates('AB', 'A', ['ベンチプレス', 'ショルダープレス']).length === 2 &&
+      T.recCandidates('AB', 'B', ['ベンチプレス', 'ショルダープレス']).length === 2;
+    const okMuscles = T.recMusclesOf('A').length === 16 && T.recMusclesOf('B').length === 16;
+    /* 同側の前回：同じ種目が昨日B・3日前Aなら、Aの前回は3日前、Bの前回は昨日 */
+    T.swap({ workouts: [
+      { id: 'x1', name: 'ベンチプレス', dateStr: iso(-3), setList: [{ weight: 55, reps: 8 }] },
+      { id: 'x2', name: 'ベンチプレス', dateStr: iso(-1), setList: [{ weight: 60, reps: 8 }] }
+    ], cardios: [], dayPplMap: { [iso(-3)]: 'A', [iso(-1)]: 'B' }, goalsData: {} });
+    const okLast = T.lastRec('ベンチプレス', iso(0), 'A').dateStr === iso(-3) && T.lastRec('ベンチプレス', iso(0), 'B').dateStr === iso(-1) &&
+      T.lastRec('ベンチプレス', iso(0)).dateStr === iso(-1); /* タイプ無しは従来どおり直近 */
+    T.setSplit('AB', null); T.setSplit('PPL', null); T.setViewSplit('PPL');
+    T.swap(fx); T.renderTop(); T.renderCalendar(); /* 矢印切替で描いたABのカレンダーを戻す */
+    return okRec && okMove && okSwap && okSets && okMus && okCand && okMuscles && okLast;
+  });
   test('FBのanchorは初期nullで旧データから補完される', () => {
     const m = T.sanitizeSplitAnchors({ PPL: '2026-01-05', UL: '2026-01-06' }); /* FB キーの無い旧バックアップ相当：sanitize が null で補完する */
     const b = T.buildBackupData();
-    return eq(m, { PPL: '2026-01-05', UL: '2026-01-06', FB: null, BRO: null }) && 'FB' in b.splitAnchors && b.splitAnchors.FB === null && b.splitAnchors.BRO === null;
+    return eq(m, { PPL: '2026-01-05', UL: '2026-01-06', FB: null, AB: null, BRO: null }) && 'FB' in b.splitAnchors && b.splitAnchors.FB === null && b.splitAnchors.BRO === null;
   });
   test('見る側ローテーションの導出（FB）', () => {
     T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {} });
@@ -564,7 +634,7 @@ async function main() {
   test('メニューキーの一般化（OTHER_FB）', () => {
     const okKey = T.menuKey('PPL', 'OTHER') === 'OTHER' && T.menuKey('UL', 'OTHER') === 'OTHER_UL' && T.menuKey('FB', 'OTHER') === 'OTHER_FB' &&
       T.menuKey('PPL', 'PPL_OTHER') === 'OTHER' && T.menuKey('UL', 'UL_OTHER') === 'OTHER_UL' && T.menuKey('FB', 'FB_OTHER') === 'OTHER_FB' && T.menuKey('BRO', 'BRO_OTHER') === 'OTHER_BRO' && T.menuKey('FB', 'FULL') === 'FULL' && T.menuKey('UL', 'UPPER') === 'UPPER' && T.menuKey('PPL', 'PUSH') === 'PUSH';
-    const okKeys = eq(T.MENU_KEYS, ['PUSH', 'PULL', 'LEGS', 'OTHER', 'UPPER', 'LOWER', 'FULL', 'CHEST', 'BACK', 'LEG', 'SHOULDER', 'OTHER_UL', 'OTHER_FB', 'OTHER_BRO']);
+    const okKeys = eq(T.MENU_KEYS, ['PUSH', 'PULL', 'LEGS', 'OTHER', 'UPPER', 'LOWER', 'FULL', 'CHEST', 'BACK', 'LEG', 'SHOULDER', 'A', 'B', 'OTHER_UL', 'OTHER_FB', 'OTHER_BRO']); /* ABにOTHER_ABは無い（v568） */
     const nm = T.normMenu({ OTHER: { on: ['腹筋ローラー'], off: [] }, OTHER_UL: { on: ['プランク'], off: [] }, OTHER_FB: { on: ['全身テスト'], off: [] }, FULL: { on: ['スクワット'], off: [] } });
     const nt = T.normTpl(null);
     return okKey && okKeys && eq(nm.OTHER_FB, { on: ['全身テスト'], off: [] }) && eq(nm.FULL, { on: ['スクワット'], off: [] }) &&
@@ -725,7 +795,7 @@ async function main() {
   test('BROのanchorは初期nullで旧データから補完される', () => {
     const m = T.sanitizeSplitAnchors({ PPL: '2026-01-05', UL: '2026-01-06', FB: '2026-01-07' }); /* BRO キーの無い旧バックアップ相当 */
     const b = T.buildBackupData();
-    return eq(m, { PPL: '2026-01-05', UL: '2026-01-06', FB: '2026-01-07', BRO: null }) && 'BRO' in b.splitAnchors && b.splitAnchors.BRO === null;
+    return eq(m, { PPL: '2026-01-05', UL: '2026-01-06', FB: '2026-01-07', AB: null, BRO: null }) && 'BRO' in b.splitAnchors && b.splitAnchors.BRO === null;
   });
   test('見る側ローテーションの導出（BRO）', () => {
     T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {} });
@@ -839,7 +909,7 @@ async function main() {
   test('anchorマップの検証', () => {
     const m = T.sanitizeSplitAnchors({ PPL: '2026-01-05', UL: '2026-02-30', XXX: '2026-01-01' });
     const s = T.splitState();
-    return eq(m, { PPL: '2026-01-05', UL: null, FB: null, BRO: null }) && eq(s.anchors, { PPL: null, UL: null, FB: null, BRO: null }) && s.id === 'PPL' && s.anchor === null;
+    return eq(m, { PPL: '2026-01-05', UL: null, FB: null, AB: null, BRO: null }) && eq(s.anchors, { PPL: null, UL: null, FB: null, AB: null, BRO: null }) && s.id === 'PPL' && s.anchor === null;
   });
   test('見る側ローテーションの導出（UL）', () => {
     T.swap({ workouts: [
@@ -1055,7 +1125,7 @@ async function main() {
     const before = JSON.stringify(dumpStorage());
     W.pickViewSplit();
     const opts = Array.from(doc.querySelectorAll('#splitPicker .pk-opt'));
-    const okOpts = eq(opts.map(b => b.textContent), ['Bro Split胸・背中・脚・肩腕＋その他Chest → Back → Legs → Shoulder & Arms → Other', 'PPL押す・引く・脚＋その他PUSH → PULL → LEGS → Other', 'Upper / Lower上半身・下半身＋その他Upper → Lower → Other', 'Full Body全身＋その他Full Body → Other']) /* v459：名前＋説明＋回し方の3行 */ && opts[1].classList.contains('cur') && opts[1].getAttribute('aria-current') === 'true';
+    const okOpts = eq(opts.map(b => b.textContent), ['Bro Split胸・背中・脚・肩腕＋その他Chest → Back → Legs → Shoulder & Arms → Other', 'PPL押す・引く・脚＋その他PUSH → PULL → LEGS → Other', 'Upper / Lower上半身・下半身＋その他Upper → Lower → Other', 'Full Body全身＋その他Full Body → Other', 'A/B Full Body全身A・Bを交互に。週3回向けA → B']) /* v459：名前＋説明＋回し方の3行。v568で5分割 */ && opts[1].classList.contains('cur') && opts[1].getAttribute('aria-current') === 'true';
     opts[2].click(); /* UL を選ぶ：見る分割だけが切り替わり、モーダルは閉じる */
     const okSel = !doc.getElementById('splitPicker') && T.getViewSplit() === 'UL' && T.splitState().id === 'PPL';
     W.pickViewSplit();
@@ -1212,11 +1282,12 @@ async function main() {
       !!boxP && Math.abs((boxP.left + boxP.right) / 2 - 190) <= 30 && Math.abs((boxP.top + boxP.bottom) / 2 - 350) <= 30 &&
       !!cancelP && cancelP.top >= 0 && cancelP.bottom <= 700; /* 選択画面は画面中央で、キャンセルが見切れない */
     const opts = Array.from(doc.querySelectorAll('#useSplitPicker .pk-opt'));
-    const okOpts = opts.length === 4 && opts[1].dataset.v === 'PPL' && opts[1].classList.contains('cur') && opts[1].getAttribute('aria-current') === 'true' &&
+    const okOpts = opts.length === 5 && opts[1].dataset.v === 'PPL' && opts[1].classList.contains('cur') && opts[1].getAttribute('aria-current') === 'true' &&
       opts[0].dataset.v === 'BRO' && opts[0].textContent.includes('Bro Split') && opts[0].textContent.includes('胸・背中・脚・肩腕＋その他') && opts[0].textContent.includes('Chest → Back → Legs → Shoulder & Arms → Other') &&
       opts[1].textContent.includes('PPL') && opts[1].textContent.includes('押す・引く・脚＋その他') && opts[1].textContent.includes('PUSH → PULL → LEGS → Other') &&
       opts[2].dataset.v === 'UL' && opts[2].textContent.includes('Upper / Lower') && opts[2].textContent.includes('上半身・下半身＋その他') && opts[2].textContent.includes('Upper → Lower → Other') &&
-      opts[3].dataset.v === 'FB' && opts[3].textContent.includes('Full Body') && opts[3].textContent.includes('全身＋その他') && opts[3].textContent.includes('Full Body → Other');
+      opts[3].dataset.v === 'FB' && opts[3].textContent.includes('Full Body') && opts[3].textContent.includes('全身＋その他') && opts[3].textContent.includes('Full Body → Other') &&
+      opts[4].dataset.v === 'AB' && opts[4].textContent.includes('A/B Full Body') && opts[4].textContent.includes('全身A・Bを交互に。週3回向け') && opts[4].textContent.includes('A → B');
     opts[1].click(); /* 同じ分割：ダイアログなしで閉じるだけ */
     const okSame = !doc.getElementById('useSplitPicker') && !doc.getElementById('modal') && T.splitState().id === 'PPL';
     W.pickUseSplit();
@@ -3616,7 +3687,7 @@ async function main() {
 
   test('回し方の並びの組み立てがdaysLineと一致する', () => {
     const doc = W.document;
-    const okLine = ['PPL', 'UL', 'FB', 'BRO'].every(id => T.daysLineOf(T.splits[id]) === T.splits[id].daysLine);
+    const okLine = ['PPL', 'UL', 'FB', 'AB', 'BRO'].every(id => T.daysLineOf(T.splits[id]) === T.splits[id].daysLine);
     T.setSplit('PPL', null); T.setViewSplit('PPL'); T.renderTop();
     const okNoLine = !doc.querySelector('#topViewSplit .vs-line'); /* トップには回し方を出さない（v305） */
     T.swap(fx); T.renderTop();
@@ -3873,7 +3944,7 @@ async function main() {
     /* v543：トップヘルプは枠ごとの見出し。題は「トップ」だけ */
     const topSecs = T.HELP_PAGES.top.sections.map(sec => sec[0]);
     if (T.HELP_PAGES.top.title !== 'トップ') throw new Error('トップヘルプの題が「トップ」ではありません');
-    if (!eq(topSecs, ['カレンダーの操作','カレンダーの印','部位の表示','サプリ残量の警告','回復量の円','今日の一手','今日の一手の注意','分割法','今日の部位','今日の栄養摂取','実TDEE','実TDEEの根拠','体重・摂取kcal推移','下のアイコン','注意'])) throw new Error('トップヘルプの見出しが枠の並びと違います: ' + topSecs.join(','));
+    if (!eq(topSecs, ['カレンダーの操作','カレンダーの印','部位の表示','サプリ残量の警告','回復量の円','今日の一手','今日の一手の注意','分割法','A/B Full Body','今日の部位','今日の栄養摂取','実TDEE','実TDEEの根拠','体重・摂取kcal推移','下のアイコン','注意'])) throw new Error('トップヘルプの見出しが枠の並びと違います: ' + topSecs.join(','));
     const secOf = name => (T.HELP_PAGES.top.sections.find(sec => sec[0] === name) || [])[1] || '';
     if (!secOf('分割法').includes('見る分割') || secOf('カレンダーの操作').includes('見る分割')) throw new Error('見る分割の説明が分割法の見出しにありません');
     if (!secOf('今日の一手').includes('今日の一手') || !secOf('実TDEE').includes('実TDEE')) throw new Error('今日の一手・実TDEEの振り分けが違います');

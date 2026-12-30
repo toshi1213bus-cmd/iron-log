@@ -860,11 +860,11 @@ function cleanList(a) {
    ホームの表示は見る＝使うの間は TYPES（使う分割）、見るモードでは viewDef()（見ている分割）の走査。設定の一覧と編集も viewDef()（normMenu/normTpl/syncMenuFromTpl/tplFromMenu/buildFromHistory だけが保持側） */
 /* メニューの保存キーは従来のまま変えない（v460で記録側の Other 名を分けても、メニューを移さない）。
    PPL 用は 'OTHER'、それ以外の分割は 'OTHER_' + 分割ID（OTHER_UL／OTHER_FB／OTHER_BRO）という別キーで持ち、共有しない */
-const MENU_KEYS = ['PUSH', 'PULL', 'LEGS', 'OTHER', 'UPPER', 'LOWER', 'FULL', 'CHEST', 'BACK', 'LEG', 'SHOULDER'].concat(SPLIT_IDS.filter(id => id !== 'PPL').map(id => 'OTHER_' + id));
+const MENU_KEYS = ['PUSH', 'PULL', 'LEGS', 'OTHER', 'UPPER', 'LOWER', 'FULL', 'CHEST', 'BACK', 'LEG', 'SHOULDER', 'A', 'B'].concat(SPLIT_IDS.filter(id => id !== 'PPL' && id !== 'AB').map(id => 'OTHER_' + id)); /* A/B Full BodyにOtherの日は無いのでOTHER_ABは作らない（v568） */
 function menuKey(split, t) {
   const os = splitOfOtherType(t);
   if (os) return os === 'PPL' ? 'OTHER' : 'OTHER_' + os;
-  return t === 'OTHER' && split !== 'PPL' ? 'OTHER_' + split : t;
+  return t === 'OTHER' && split !== 'PPL' && split !== 'AB' ? 'OTHER_' + split : t; /* AB表示中の保持用OTHERは共通キーへ寄せる（OTHER_ABは無い） */
 }
 function normMenu(m) {
   const out = {};
@@ -1181,7 +1181,8 @@ window.tplSelect = async function (t, i) {
   if (editEl) { initDraft(); renderEditor(); }
   requestRender('menu');
 };
-function lastRec(name, today) {
-  return workouts.filter(w => w.name.trim() === name && w.dateStr < today).sort((a, b) => (a.dateStr < b.dateStr ? -1 : 1)).pop() || null;
+function lastRec(name, today, type) {
+  /* A/B Full Bodyでは同側（AならAの日）の前回だけを出す（v568）。同じ種目がA/B両メニューにある時、昨日の反対側に引っ張られないため。他分割は従来どおり種目の直近 */
+  return workouts.filter(w => w.name.trim() === name && w.dateStr < today && ((type !== 'A' && type !== 'B') || pplOf(w.dateStr) === type)).sort((a, b) => (a.dateStr < b.dateStr ? -1 : 1)).pop() || null;
 }
 

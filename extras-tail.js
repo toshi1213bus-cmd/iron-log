@@ -521,7 +521,7 @@ window.PPLTest = {
   applyUseSplit: applyUseSplit, /* 診断用：使う分割の変更の保存そのもの（再読み込みはしない） */
   todayType: todayType, todayTypeForView: todayTypeForView, rotationNextType: rotationNextType, todayMoveHtml: todayMoveHtml, normMenu: normMenu, normTpl: normTpl,
   shiftTodayType: window.shiftTodayType, daysLineOf: daysLineOf, /* 診断用：矢印の切り替えと並びの組み立て */
-  menuKey: menuKey, MENU_KEYS: MENU_KEYS, waterHtml: waterHtml, /* 診断用：メニューキー一般化と水分の確認 */
+  menuKey: menuKey, MENU_KEYS: MENU_KEYS, waterHtml: waterHtml, lastRec: lastRec, /* 診断用：メニューキー一般化と水分・同側前回の確認 */
   viewDef: viewDef, getViewSplit: function () { return viewSplitId; },
   setViewSplit: function (id) { viewSplitId = SPLITS[id] ? id : 'PPL'; viewTypeSel = null; }, /* 診断用：メモリだけ差し替える（保存はしない） */
   anSummaryHtml: anSummaryHtml, partSetsHtml: partSetsHtml, recoveryHtml: recoveryHtml, recoveryCalc: recoveryCalc, recPageHtml: recPageHtml, recConclusionHtml: recConclusionHtml, recSlowest: recSlowest, recMusclesOf: recMusclesOf, recTypeOfMuscle: recTypeOfMuscle, recSubMuscles: recSubMuscles, renderTop: renderTop, renderCalendar: renderCalendar, renderHome: renderHome, renderMenuSummary: renderMenuSummary,

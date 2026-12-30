@@ -11,7 +11,7 @@ window.homeFill = async function (i) {
   if (d && !(await confirmDiscardDraft())) return;
   if (editingId !== null) resetForm(true); /* 編集は中断（日付指定は維持） */
   switchTab('workout');
-  const rec = lastRec(name, dstr(new Date()));
+  const rec = lastRec(name, dstr(new Date()), todayType()); /* A/Bでは同側の前回（lastRec側で絞る） */
   if (rec) await applySuggestion(rec.id);
   else {
     resetForm(true);
@@ -99,7 +99,7 @@ function renderHome() {
     Math.round(doneN / names.length * 100) + '%"></div></div></div>';
   names.forEach((n, i) => {
     const t = todays.find(x => x.name.trim() === n);
-    const rec = t || lastRec(n, today);
+    const rec = t || lastRec(n, today, type); /* A/Bでは同側の前回 */
     const b = rec ? bestSet(rec.setList) : null;
     const s = series(n);
     const sAll = seriesAll(n);
@@ -196,7 +196,8 @@ function paintMeSug() {
    微妙な種目（デッドリフト等）は複数日に出る。部位対応が未設定の種目は「その他」の日だけ */
 function recCandidates(splitId, type, names) {
   const def = SPLITS[splitId] || viewDef();
-  const grp = def.musGroups.find(g => g[0] === type);
+  /* ABは見出し「A/B」1つに全部位なので、A/Bどちらの編集でも全部位の種目が引き継ぎ候補（v568） */
+  const grp = def.musGroups.find(g => g[0] === type) || (def.musGroups.length === 1 ? def.musGroups[0] : null);
   let ids = grp ? grp[1] : null;
   if (!ids) { /* Other の null は残りの部位全部 */
     const used = new Set();
@@ -457,6 +458,21 @@ function calPartOf(ds, today) {
   const vd = viewDef();
   const cur = viewSplitId !== splitId ? todayTypeForView(viewSplitId) : todayType(true);
   const off = Math.round((new Date(ds + 'T00:00:00') - new Date(today + 'T00:00:00')) / 86400000) - (dayKind(today) === 'rest' ? 1 : 0);
+  /* A/B Full Bodyの未来予定は1日おき（v568）：A・休・B・休。間の日は部位名を出さない。
+     予定日に休息日の印が重なったら、その予定は次の日へずらして1日おきの間隔を保つ（間の日の休息日ではずらさない）。
+     実記録が入れば今日の部位から組み直される */
+  if (viewSplitId === 'AB' && ds > today) {
+    if (dayKind(ds) === 'rest') return '';
+    let slot = dayKind(today) === 'rest' ? shiftDate(today, 1) : today, steps = 0;
+    while (slot < ds) { slot = shiftDate(slot, 2); while (dayKind(slot) === 'rest') slot = shiftDate(slot, 1); steps++; }
+    if (slot !== ds) return '';
+    const anchor = viewSplitId !== splitId ? (splitAnchors[viewSplitId] || null) : splitAnchor;
+    const seq = rotationSeq(viewSplitId, vd, anchor, today);
+    seq.push(cur);
+    let t = cur;
+    for (let k = 0; k < steps; k++) { t = rotationNextType(vd, seq); seq.push(t); }
+    return t;
+  }
   let t = cur;
   if (off > 0) {
     const anchor = viewSplitId !== splitId ? (splitAnchors[viewSplitId] || null) : splitAnchor;
@@ -922,7 +938,7 @@ function renameInMenu(oldName, newName) {
   if (!tplData) return;
   /* 対象は使う分割の日（従来どおり）＋「その他」の全分割の保存キー。
      名前変更が一部のメニューにだけ残らないよう、Other の全分割へ効かせる */
-  [...new Set(TYPES.map(t => menuKey(splitId, t)).concat(SPLIT_IDS.filter(id => id !== 'PPL').map(id => 'OTHER_' + id)))].forEach(t => {
+  [...new Set(TYPES.map(t => menuKey(splitId, t)).concat(SPLIT_IDS.filter(id => id !== 'PPL' && id !== 'AB').map(id => 'OTHER_' + id)))].forEach(t => { /* OTHER_ABは無い（v568） */
     tplData[t].slots.forEach(s => {
       const mapped = { on: s.on.map(n => String(n).trim() === oldName ? newName : n), off: s.off.map(n => String(n).trim() === oldName ? newName : n) };
       const fixed = normMenu({ [t]: mapped })[t]; /* 重複の除去と on/off の競合解消は既存の正規化に任せる */
