@@ -87,7 +87,8 @@
 
   /* ===== 見た目（既存基準：見出し藤紫14px・白14px・補助11px・金は大事な数字） ===== */
   var css = [
-    'body.hh-on #topPage,body.hh-on #topNav,body.hh-on #bottomNav,body.hh-on #mealNav,body.hh-on [id^="tabContent"],body.hh-on .full-page,body.hh-on #achPage,body.hh-on #aiPage,body.hh-on #bodyPage,body.hh-on #graphPage,body.hh-on #recPage,body.hh-on #hubPage{display:none !important}',
+    /* 家計簿側は全画面：家計簿の器と共通の重なり（モーダル・トースト・テンキー）以外、body直下は全部隠す（v570。食事タブ mealHomeTab/mealSuppTab/mealSumTab の隠し漏れで前のページが上に残った） */
+    'body.hh-on>*:not(#hhPage):not(#hhNav):not(#hhMenu):not(#modal):not(#toast):not(#numpad){display:none !important}',
     'body.hh-on::before{background:#381313 !important}',
     '#hhPage{display:none;max-width:26.5rem;margin:0 auto;padding:10px 8px 0}',
     'body.hh-on #hhPage{display:block}',
@@ -255,7 +256,7 @@
   }
   function hhRender() {
     if (hhView === 'top') {
-      page.innerHTML = '<div class="hh-h">家計簿トップ</div><div class="hh-cal">' + hhCalHtml() + '</div>' + hhFrameHtml(true);
+      page.innerHTML = '<div class="hh-cal">' + hhCalHtml() + '</div>' + hhFrameHtml(true);
     } else if (hhView === 'page') {
       var months = hhMonths().map(function (mk) {
         var t = hhMonthTotals(mk), bal = hhMonthEndBalance(mk), open = hhOpenMonth === mk;
@@ -401,8 +402,14 @@
   }
   function hhExitToTrain() {
     document.body.classList.remove('hh-on');
+    /* 行く前のページ（重なりの層）に戻さず、必ずトレーニングトップへ（v570）。
+       enterTop だけでは層が残り、真ん中の○が光ったまま短タップが無効になった */
+    if (typeof removeSheet === 'function') removeSheet();
+    if (typeof closeEditor === 'function') closeEditor();
+    if (typeof removeDetail === 'function') removeDetail();
+    if (typeof removeMyFoodPage === 'function') removeMyFoodPage();
+    if (typeof window.goCalendar === 'function') window.goCalendar();
     if (typeof enterTop === 'function') enterTop();
-    else if (typeof window.goCalendar === 'function') window.goCalendar();
   }
   window.hhEnter = hhEnter;
   window.hhState = function () { return { on: document.body.classList.contains('hh-on'), view: hhView, entries: hhData.entries.length, balance: hhBalance() }; };
