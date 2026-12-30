@@ -478,7 +478,7 @@ window.PPLTest = {
   migrateStorage: migrateStorage, schemaState: function () { return { version: SCHEMA_VERSION, future: schemaFuture, warn: schemaWarnMsg }; },
   sanitizeGoals: (typeof sanitizeGoals === 'function') ? sanitizeGoals : null,
   sanitizeMuscle: (typeof sanitizeMuscle === 'function') ? sanitizeMuscle : null,
-  sanitizeBwExercises: (typeof sanitizeBwExercises === 'function') ? sanitizeBwExercises : null, fmtSet: fmtSet, isBwExercise: isBwExercise, detailDaysHtml: detailDaysHtml, effWeight: effWeight, metric: metric, est1RM: est1RM, prStats: prStats, prJudgeTypes: prJudgeTypes, detailStats: detailStats, detailCompareHtml: detailCompareHtml, detailGraphHtml: detailGraphHtml, goalRowHtml: goalRowHtml, /* 診断用：自重種目の表示・計算（v535・v537） */
+  sanitizeBwExercises: (typeof sanitizeBwExercises === 'function') ? sanitizeBwExercises : null, fmtSet: fmtSet, isBwExercise: isBwExercise, isDbExercise: isDbExercise, exTagHtml: exTagHtml, propRowsHtml: propRowsHtml, detailDaysHtml: detailDaysHtml, effWeight: effWeight, metric: metric, est1RM: est1RM, prStats: prStats, prJudgeTypes: prJudgeTypes, detailStats: detailStats, detailCompareHtml: detailCompareHtml, detailGraphHtml: detailGraphHtml, goalRowHtml: goalRowHtml, /* 診断用：自重種目の表示・計算（v535・v537） */
   muscleSuggest: muscleSuggest, muscleAgg: muscleAgg, muscleAggPeriod: muscleAggPeriod,
   muscleVolAgg: muscleVolAgg, muscleVolAggPeriod: muscleVolAggPeriod, muscleVolAggPrev: muscleVolAggPrev,
   muscleBlockHtml: muscleBlockHtml, muscleGrowthPct: muscleGrowthPct, renderAnalysis: renderAnalysis, /* 診断用：刺激量×種目成長（v398） */
@@ -529,12 +529,13 @@ window.PPLTest = {
   bodyCalc: bodyCalc, realTdeeCalc: realTdeeCalc, graphPageHtml: graphPageHtml, weightRecordTitle: weightRecordTitle, recCandidates: recCandidates, tdeeProposal: tdeeProposal, applyAutoTarget: applyAutoTarget, autoTargetDue: autoTargetDue, weeklyAvgWeight: weeklyAvgWeight, bodyAdjustCalc: bodyAdjustCalc, aiReport: aiReport, aiMoves: aiMoves, recompCalcLatest: recompCalcLatest, gorillaWord: gorillaWord, plateauEx: plateauEx, gorillaHeads: gorillaHeads, trendWord: trendWord, snapData: snapData, buildBackupData: (typeof buildBackupData === 'function') ? buildBackupData : null, dataUsageBytes: dataUsageBytes, KCAL_PER_MIN: typeof KCAL_PER_MIN !== 'undefined' ? KCAL_PER_MIN : null,
   sanitizeBody: (typeof sanitizeBody === 'function') ? sanitizeBody : null,
   sanitizeWeightLog: (typeof sanitizeWeightLog === 'function') ? sanitizeWeightLog : null,
-  data: function () { return { workouts: workouts, cardios: cardios, dayPplMap: dayPplMap, restDays: restDays, cheatDays: cheatDays, hiitDays: hiitDays, goalsData: goalsData, muscleData: muscleData, bwData: bwData, bodyData: bodyData, weightData: weightData, sleepData: sleepData, myFoodStore: myFoodStore }; },
+  data: function () { return { workouts: workouts, cardios: cardios, dayPplMap: dayPplMap, restDays: restDays, cheatDays: cheatDays, hiitDays: hiitDays, goalsData: goalsData, muscleData: muscleData, bwData: bwData, dbData: dbData, bodyData: bodyData, weightData: weightData, sleepData: sleepData, myFoodStore: myFoodStore }; },
   swap: function (fx) {
-    const keep = { w: workouts, c: cardios, p: dayPplMap, g: goalsData, m: muscleData, bw: bwData, b: bodyData, wt: weightData, sl: sleepData, ft: fatigueData, h: hiitDays, ms: mealStore, ss: suppStore, rd: restDays, cd: cheatDays, tpl: tplData, menu: menuData, mf: myFoodStore };
+    const keep = { w: workouts, c: cardios, p: dayPplMap, g: goalsData, m: muscleData, bw: bwData, db: dbData, b: bodyData, wt: weightData, sl: sleepData, ft: fatigueData, h: hiitDays, ms: mealStore, ss: suppStore, rd: restDays, cd: cheatDays, tpl: tplData, menu: menuData, mf: myFoodStore };
     workouts = fx.workouts || []; cardios = fx.cardios || []; dayPplMap = fx.dayPplMap || {}; goalsData = fx.goalsData || {}; restDays = fx.restDays || {};
     if (fx.muscleData !== undefined) muscleData = fx.muscleData;
     if (fx.bwData !== undefined) bwData = fx.bwData;
+    if (fx.dbData !== undefined) dbData = fx.dbData;
     if (fx.bodyData !== undefined) bodyData = fx.bodyData;
     if (fx.weightData !== undefined) weightData = fx.weightData;
     if (fx.sleepData !== undefined) sleepData = fx.sleepData;
@@ -551,6 +552,7 @@ window.PPLTest = {
     workouts = keep.w; cardios = keep.c; dayPplMap = keep.p; goalsData = keep.g;
     if (keep.m !== undefined) muscleData = keep.m;
     if (keep.bw !== undefined) bwData = keep.bw;
+    if (keep.db !== undefined) dbData = keep.db;
     if (keep.b !== undefined) bodyData = keep.b;
     if (keep.wt !== undefined) weightData = keep.wt;
     if (keep.sl !== undefined) sleepData = keep.sl;

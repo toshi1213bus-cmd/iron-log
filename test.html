@@ -122,25 +122,25 @@ async function guardDelete() {
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v558';
+const APP_VER = 'v559';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 30987, hash: '64779157bd78' },
-  { name: 'app-core.js', size: 125241, hash: '85654a9121f7' },
+  { name: 'app-core.js', size: 126157, hash: '39bd37854e90' },
   { name: 'foods-data.js', size: 128753, hash: '93ab5fa1fa01' },
-  { name: 'extras-common.js', size: 86927, hash: '08d6b171b5ad' },
+  { name: 'extras-common.js', size: 87499, hash: '0e02f9e4a920' },
   { name: 'extras-analysis.js', size: 131788, hash: '84166dd9c739' },
   { name: 'extras-top.js', size: 83207, hash: '8d69a8819b3e' },
   { name: 'extras-meal.js', size: 163423, hash: 'dfc0919839a8' },
-  { name: 'extras-training.js', size: 74709, hash: '0b28b94b48ff' },
-  { name: 'extras-home.js', size: 81439, hash: '6c914f15e9a7' },
+  { name: 'extras-training.js', size: 77146, hash: 'fc1b21b8a842' },
+  { name: 'extras-home.js', size: 82722, hash: '0d5065d1e407' },
   { name: 'extras-body.js', size: 86176, hash: 'af181b6109df' },
-  { name: 'extras-tail.js', size: 61763, hash: '897dca178e8a' },
-  { name: 'theme.css', size: 250866, hash: 'd056d734ab39' },
+  { name: 'extras-tail.js', size: 61971, hash: 'fb28f3a27744' },
+  { name: 'theme.css', size: 250728, hash: 'e1a69011ab26' },
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
   { name: 'logo.webp', size: 117098, hash: '62db804518e1' },
-  { name: 'sw.js', size: 9852, hash: '7e49e0790813' }
+  { name: 'sw.js', size: 9852, hash: 'f58a45f83ac8' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -4085,7 +4085,7 @@ async function main() {
     const homeHelp = JSON.stringify(T.HELP_PAGES.home), workoutHelp = JSON.stringify(T.HELP_PAGES.workout);
     if (!homeHelp.includes('部位は記録するたびに、次の部位へ進みます。<br>休んだ日は進みません。')) throw new Error('homeヘルプに回転の説明がありません');
     if (!workoutHelp.includes('種目名を直接打って保存すると、メニューにも登録されます')) throw new Error('workoutヘルプに自動登録の説明がありません');
-    if (!workoutHelp.includes('ダンベルは片側（1個）の重さで記録し、総負荷量や推定1RMもその重さで計算します')) throw new Error('workoutヘルプにダンベルの決まりがありません');
+    if (!workoutHelp.includes('種目詳細で★を付けたダンベル種目は、入力した片側分の重さを2倍換算して')) throw new Error('workoutヘルプにダンベル種目の説明がありません');
     if (!workoutHelp.includes('推定1RMは、1回だけ挙げられる重さの目安です')) throw new Error('workoutヘルプに推定1RMの説明がありません'); /* v459 */
     T.restore(keep); T.renderTop(); T.renderHome();
     return true;
@@ -6869,14 +6869,14 @@ async function main() {
     T.swap({ ...fx, bwData: [] });
     return eq(out, ['ディップス', '懸垂']) && stat.skipped === 3 && eq(b.bwExercises, ['ディップス', '懸垂']);
   });
-  test('自重種目の★と表示（日シート・過去記録）', () => {
+  test('自重種目の補助文字と表示（日シート・過去記録）', () => {
     T.swap({ ...fx, bwData: ['ディップス'], weightData: [{ d: iso(0), kg: 65 }],
       workouts: [{ id: 'bw1', name: 'ディップス', dateStr: iso(0), setList: [{ weight: 0, reps: 10 }, { weight: 10, reps: 8 }] }] });
     const sheet = T.sheetHtml(iso(0));
     const st = { days: [iso(0)], map: {} }; st.map[iso(0)] = [{ weight: 0, reps: 10 }, { weight: 10, reps: 8 }];
     const past = T.detailDaysHtml(st, 3, 'ディップス');
     T.swap({ ...fx, bwData: [], weightData: [] });
-    return sheet.includes('bw-star') && sheet.includes('自重 × 10回') && sheet.includes('75kg × 8回（自重65＋加重10）')
+    return sheet.includes('ex-tag') && sheet.includes('>自重</span>') && !sheet.includes('bw-star') && sheet.includes('自重 × 10回') && sheet.includes('75kg × 8回（自重65＋加重10）')
       && past.includes('自重 × 10回') && past.includes('75kg × 8回（自重65＋加重10）');
   });
   test('自重種目の登録は名前変更・統合に追随', () => {
@@ -6991,6 +6991,73 @@ async function main() {
     const x = doc.querySelector('#exDetail [data-dt="close"]');
     if (x) x.click();
     T.swap({ ...fx, bwData: [], weightData: [] });
+    return ok;
+  });
+  test('ダンベル種目の表示・計算（2倍換算・併用・解除で戻る）', () => {
+    const wk = [{ id: 'db1', name: 'ダンベルベンチ', dateStr: iso(0), setList: [{ weight: 20, reps: 8 }] }];
+    T.swap({ ...fx, workouts: wk, bwData: [], dbData: ['ダンベルベンチ'], weightData: [{ d: iso(0), kg: 65 }] });
+    let ok = T.fmtSet({ weight: 20, reps: 8 }, 'ダンベルベンチ', iso(0)) === '40kg × 8回（片側20）'
+      && T.fmtSet({ weight: 20, reps: 8 }, 'ベンチプレス', iso(0)) === '20kg × 8回' /* 未登録は従来 */
+      && T.effWeight({ weight: 20 }, 'ダンベルベンチ', iso(0)) === 40
+      && T.effWeight({ weight: 20 }, 'ダンベルベンチ') === 40 /* ダンベルの2倍は日付に依らない */
+      && T.volByDay()[iso(0)] === 320 && T.seriesAll('ダンベルベンチ')[0].rm === 50.7
+      && T.metric([{ weight: 20, reps: 8 }], 'ダンベルベンチ', iso(0)) === 40.8;
+    const pr = T.prStats([{ weight: 20, reps: 8 }], 'ダンベルベンチ', iso(0));
+    ok = ok && pr.maxW === 40 && pr.repsAt['20'] === 8; /* 回数PRキーは入力重量 */
+    const sheet = T.sheetHtml(iso(0));
+    ok = ok && sheet.includes('40kg × 8回（片側20）') && sheet.includes('>ダンベル</span>') && !sheet.includes('bw-star');
+    /* 自重との併用：入力×2＋体重（体重は2倍しない） */
+    T.swap({ ...fx, workouts: wk, bwData: ['ブルガリアン'], dbData: ['ブルガリアン'], weightData: [{ d: iso(0), kg: 65 }] });
+    ok = ok && T.effWeight({ weight: 10 }, 'ブルガリアン', iso(0)) === 85
+      && T.fmtSet({ weight: 10, reps: 8 }, 'ブルガリアン', iso(0)) === '85kg × 8回（自重65＋片側10×2）'
+      && T.fmtSet({ weight: 0, reps: 10 }, 'ブルガリアン', iso(0)) === '自重 × 10回'
+      && T.exTagHtml('ブルガリアン').includes('自重・ダンベル');
+    T.swap({ ...fx, bwData: ['ブルガリアン'], dbData: ['ブルガリアン'], weightData: [] });
+    ok = ok && T.fmtSet({ weight: 10, reps: 8 }, 'ブルガリアン', iso(0)) === '20kg × 8回（片側10×2）';
+    /* ★を外すと入力重量だけに戻る */
+    T.swap({ ...fx, workouts: wk, bwData: [], dbData: [], weightData: [] });
+    ok = ok && T.volByDay()[iso(0)] === 160 && T.fmtSet({ weight: 20, reps: 8 }, 'ダンベルベンチ', iso(0)) === '20kg × 8回';
+    T.swap({ ...fx, bwData: [], dbData: [], weightData: [] });
+    return ok;
+  });
+  test('ダンベル種目の目標（入力は片側・表示は合計）と性質の行', () => {
+    const doc = W.document;
+    const wk = [{ id: 'db2', name: 'ダンベルベンチ', dateStr: iso(0), setList: [{ weight: 20, reps: 8 }] },
+      { id: 'db3', name: 'ダンベルベンチ', dateStr: iso(-7), setList: [{ weight: 17.5, reps: 8 }] }];
+    T.swap({ ...fx, workouts: wk, bwData: [], dbData: ['ダンベルベンチ'], goalsData: { 'ダンベルベンチ': 25 }, weightData: [] });
+    W.enterFitness();
+    W.openDetail('ダンベルベンチ');
+    const det = doc.getElementById('exDetail');
+    let ok = !!det && !det.querySelector('.dt-bw') /* 見出しの自重ボタンは撤去 */
+      && det.textContent.includes('自重種目') && det.textContent.includes('ダンベル種目')
+      && det.textContent.includes('50kg（片側25）'); /* 目標表示は合計＋括弧 */
+    const g = T.detailGraphHtml('ダンベルベンチ', 5);
+    ok = ok && g.includes('目標50kg'); /* グラフの目標線は合計位置 */
+    /* 行タップでトグル（ダンベル解除→再登録） */
+    det.querySelector('[data-dt="db"]').click();
+    ok = ok && !T.isDbExercise('ダンベルベンチ') && doc.getElementById('exDetail').textContent.includes('25kg');
+    doc.querySelector('#exDetail [data-dt="db"]').click();
+    ok = ok && T.isDbExercise('ダンベルベンチ');
+    /* 目標編集の入力案内は片側kg、保存値は片側のまま */
+    doc.querySelector('#exDetail [data-dt="goal"]').click();
+    const inp = doc.querySelector('#exDetail #goalInput');
+    ok = ok && !!inp && inp.placeholder === '片側kg' && inp.value === '25';
+    doc.querySelector('#exDetail [data-dt="goal-cancel"]').click();
+    const x = doc.querySelector('#exDetail [data-dt="close"]');
+    if (x) x.click();
+    T.swap({ ...fx, bwData: [], dbData: [], weightData: [] });
+    return ok;
+  });
+  test('ダンベル種目の登録リスト・バックアップ・名前変更追随', () => {
+    T.swap({ ...fx, dbData: ['ダンベルベンチ', 'ワンハンドロー'] });
+    const b = T.buildBackupData();
+    let ok = eq(b.dbExercises, ['ダンベルベンチ', 'ワンハンドロー']);
+    T.applyRename('ダンベルベンチ', 'DBベンチ', ['ダンベルベンチ']);
+    ok = ok && eq(T.data().dbData, ['ワンハンドロー', 'DBベンチ']);
+    T.swap({ ...fx, dbData: ['種目A', '種目B'] });
+    T.applyRename('種目A', '種目B', ['種目A']); /* 統合：重複させない */
+    ok = ok && eq(T.data().dbData, ['種目B']);
+    T.swap({ ...fx, bwData: [], dbData: [], weightData: [] });
     return ok;
   });
   test('仮想保存中は実データが変わらない', () => {

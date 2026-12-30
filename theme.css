@@ -1004,16 +1004,15 @@ button:active { transform: scale(.95); }
 
 /* ===== 種目名の変更（詳細ページ） ===== */
 .dt-ren { flex: none; padding: 6px 10px; background: #000; border: 1px solid var(--gold-line); border-radius: 3px; color: var(--gold); font-size: 11px; cursor: pointer; }
-/* 自重種目（v535）：名前の前の金の★と、詳細の登録ボタン。長い種目名でもボタンは潰さず名前側を省略する */
-.bw-star { color: var(--gold); margin-right: 4px; }
+/* 種目の性質（v559）：名前の後の補助文字と、詳細の登録行。長い種目名でもボタンは潰さず名前側を省略する */
+.ex-tag { font-size: 11px; font-weight: 500; letter-spacing: .08em; color: var(--text); margin-left: 6px; white-space: nowrap; } /* 種目名の後の補助文字「自重」「ダンベル」（v559） */
+.prop-star { color: var(--gold); } /* 種目の性質の行の★（v559） */
+#exDetail .dt-bw-guide { margin: 0 14px; } /* 体重未記録案内は性質の行の下（v559） */
 .dt-name-row { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
 .dt-name-row .hm-en { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dt-bw { flex: none; padding: 6px 10px; background: #000; border: 1px solid var(--line); border-radius: 3px; color: var(--muted); font-size: 12px; cursor: pointer; transition: color .18s var(--ease-b), border-color .18s var(--ease-b); }
-.dt-bw.on { border-color: var(--gold-line); color: var(--gold); }
-/* 詳細ヘッダーの2ボタンは並べて同寸（v536）：高さ・文字・余白を自重ボタンに合わせ、上端を揃える */
-.dt-name-row .dt-bw, .dt-name-row .dt-ren { display: inline-flex; align-items: center; height: 32px; padding: 0 10px; font-size: 12px; line-height: 1; }
-/* 体重未記録の案内（v537）：種目名の下・最終実施の上に1行。行全体がボタンでタップ範囲は高さ44px */
-.dt-ttl.has-bw-guide { flex-direction: column; align-items: flex-start; flex-wrap: nowrap; gap: 0; }
+/* 詳細ヘッダーの名前変更ボタン（v536で同寸化、v559で自重ボタンは行へ移設） */
+.dt-name-row .dt-ren { display: inline-flex; align-items: center; height: 32px; padding: 0 10px; font-size: 12px; line-height: 1; }
+/* 体重未記録の案内（v537、v559で性質の行の下へ）：行全体がボタンでタップ範囲は高さ44px */
 .dt-bw-guide { display: flex; align-items: baseline; gap: 8px; min-height: 44px; padding: 0; background: none; border: 0; cursor: pointer; white-space: nowrap; text-align: left; }
 .dt-bw-guide-note { font-size: 11px; font-weight: 500; letter-spacing: .08em; line-height: 1.2; color: var(--muted); }
 .dt-bw-guide-act { font-size: 12px; font-weight: 500; letter-spacing: .08em; line-height: 1.2; color: var(--text); border-bottom: 1px solid var(--gold-line); padding-bottom: 2px; }

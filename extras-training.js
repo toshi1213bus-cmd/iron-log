@@ -443,9 +443,12 @@ function line(v, w, h, dates, rm, lab, ax, tap, goal) {
 /* ===== 実効重量（v537：自重種目の第二段階。★登録済み種目は入力重量＋その日以前で一番新しい体重。
    体重記録がその日以前に無ければ加重分だけ。未登録種目は入力重量のまま。日付が渡らない呼び出しでは
    体重分を足さない（最新体重を過去のセットへ誤って足さない）。0.1kg単位に丸める。
-   入力・保存形式は今のまま（自重0／加重は足した分）。体重参照は日付順の二分探索） ===== */
+   入力・保存形式は今のまま（自重0／加重は足した分）。体重参照は日付順の二分探索。
+   v559：ダンベル種目（★登録済み）は入力が片側（1個）分として2倍換算する。併用時は入力×2＋体重で、
+   体重は2倍しない。ダンベルの2倍は日付に依らない） ===== */
 function effWeight(set, name, ds) {
-  const w = Math.round((Number(set && set.weight) || 0) * 10) / 10;
+  let w = Math.round((Number(set && set.weight) || 0) * 10) / 10;
+  if (isDbExercise(name)) w = Math.round(w * 2 * 10) / 10;
   if (!ds || !isBwExercise(name)) return w;
   const bw = weightOnOrBefore(ds);
   return bw === null ? w : Math.round((w + bw) * 10) / 10;
@@ -599,10 +602,20 @@ function weightRecordTitle(kg, date) {
 /* セットの表示（v535の表示を維持。計算は v537 で effWeight に統一）
    登録済み種目だけ、0kgは「自重 × 10回」、加重はその日の体重（無ければそれ以前で一番新しい）を足して
    「75kg × 8回（自重65＋加重10）」。その日以前に体重記録がなければ「加重 +10kg × 8回」。
-   未登録種目は従来表示のまま */
+   未登録種目は従来表示のまま。
+   v559：ダンベル種目は合計＋括弧併記「40kg × 8回（片側20）」。自重との併用は
+   「85kg × 8回（自重65＋片側10×2）」、体重記録が無ければ「20kg × 8回（片側10×2）」。
+   自重のみで0kgの種目にダンベル登録があっても「自重 × 回数」のまま（2倍する入力が無い） */
 const bwFmtNum = x => String(Math.round(x * 10) / 10);
 function isBwExercise(name) { return !!name && bwData.includes(String(name).trim()); }
-function bwStarHtml(name) { return isBwExercise(name) ? '<span class="bw-star" aria-label="自重種目">★</span>' : ''; }
+function isDbExercise(name) { return !!name && dbData.includes(String(name).trim()); }
+/* 種目名の後の補助文字（v559）：自重／ダンベル。両方登録は「自重・ダンベル」。名前前の★は廃止 */
+function exTagHtml(name) {
+  const tags = [];
+  if (isBwExercise(name)) tags.push('自重');
+  if (isDbExercise(name)) tags.push('ダンベル');
+  return tags.length ? '<span class="ex-tag">' + tags.join('・') + '</span>' : '';
+}
 function weightOnOrBefore(ds) {
   /* weightData は日付順（sanitize・保存時に整列）。二分探索でその日以前の最後の記録を引く。
      ds が無い時は最新（表示の旧呼び出し用。effWeight は ds 必須でここへ来ない） */
@@ -615,9 +628,16 @@ function weightOnOrBefore(ds) {
   return null;
 }
 function fmtSet(s, name, ds) {
-  if (!isBwExercise(name)) return s.weight ? s.weight + 'kg × ' + s.reps + '回' : s.reps + '回';
-  if (!s.weight) return '自重 × ' + s.reps + '回';
+  const bwOn = isBwExercise(name), dbOn = isDbExercise(name);
+  if (!bwOn && !dbOn) return s.weight ? s.weight + 'kg × ' + s.reps + '回' : s.reps + '回';
+  if (bwOn && !s.weight) return '自重 × ' + s.reps + '回';
+  if (!s.weight) return s.reps + '回';
+  if (dbOn && !bwOn) return bwFmtNum(s.weight * 2) + 'kg × ' + s.reps + '回（片側' + bwFmtNum(s.weight) + '）';
   const bw = weightOnOrBefore(ds);
+  if (dbOn) { /* 併用：入力×2＋体重。体重記録が無ければ入力×2だけを合計として出す */
+    if (bw === null) return bwFmtNum(s.weight * 2) + 'kg × ' + s.reps + '回（片側' + bwFmtNum(s.weight) + '×2）';
+    return bwFmtNum(bw + s.weight * 2) + 'kg × ' + s.reps + '回（自重' + bwFmtNum(bw) + '＋片側' + bwFmtNum(s.weight) + '×2）';
+  }
   if (bw === null) return '加重 +' + bwFmtNum(s.weight) + 'kg × ' + s.reps + '回';
   return bwFmtNum(bw + s.weight) + 'kg × ' + s.reps + '回（自重' + bwFmtNum(bw) + '＋加重' + bwFmtNum(s.weight) + '）';
 }
@@ -957,6 +977,18 @@ PARTS.bw = {
   get: () => bwData,
   set: v => { bwData = Array.isArray(v) ? v : []; },
   save: () => writeJson('simple_bw_exercises', bwData)
+};
+/* ===== ダンベル種目の登録リスト（simple_db_exercises：[種目名]、v559。自重種目と同型。
+   入力が片側（1個）分の種目を登録し、計算は2倍換算・表示は合計＋括弧併記。保存の窓口へ登録） ===== */
+const rawDbList = loadJson('simple_db_exercises', []);
+let dbData = [];
+if (!Array.isArray(rawDbList)) { if (rawDbList) keepBroken('simple_db_exercises', rawDbList); }
+else if (typeof sanitizeBwExercises === 'function') { const dst = { skipped: 0 }; dbData = sanitizeBwExercises(rawDbList, dst); if (dst.skipped > 0) keepBroken('simple_db_exercises', rawDbList); } /* 起動時も復元時と同じ検証をかける */
+PARTS.db = {
+  keys: ['simple_db_exercises'],
+  get: () => dbData,
+  set: v => { dbData = Array.isArray(v) ? v : []; },
+  save: () => writeJson('simple_db_exercises', dbData)
 };
 /* 候補推測のための名前の正規化：全角英数→半角、半角カタカナ→全角、空白・中点の除去、ロウ→ロー／レーズ→レイズの表記ゆれ吸収 */
 function muscleNormName(name) {

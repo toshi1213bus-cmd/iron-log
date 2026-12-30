@@ -116,7 +116,7 @@ function renderHome() {
       ? '<button type="button" class="hm-in" onclick="homeContinue(' + i + ')">続き</button>'
       : '<button type="button" class="hm-in" onclick="homeFill(' + i + ')">入力</button>');
     h += '<div class="hm-ex' + (open ? ' open' : '') + '" data-i="' + i + '"><div class="hm-exh"><div class="hm-row2"><span class="hm-chk' + (t ? ' f' : '') + '"></span><div class="hm-en' + (t ? ' dn' : '') + '">' +
-      bwStarHtml(n) + escapeHtml(n) + '</div>' + (pr ? prMedal(i) : '') + '</div><div class="hm-act">' + up + actBtn +
+      escapeHtml(n) + exTagHtml(n) + '</div>' + (pr ? prMedal(i) : '') + '</div><div class="hm-act">' + up + actBtn +
       '<button type="button" class="hm-dt">詳細</button>' +
       '<span class="hm-chev"></span></div></div><div class="hm-mini"><div class="hm-st">' +
       (b ? (t ? '今日 ' : '前回 ') + fmtSet(b, n, rec.dateStr) : '') +
@@ -553,12 +553,12 @@ function sheetHtml(d) {
   if (items.length) {
     h += '<div class="space-y-2">' + items.map(item => {
       const sets = item.setList.map((s, i) => '<div class="text-xs text-gray-300 font-semibold flex items-center gap-2"><span class="text-gray-500 w-4">' + (i + 1) +
-        (isBwExercise(item.name)
-          ? '.</span><span class="text-white">' + fmtSet(s, item.name, d) + '</span></div>' /* 自重種目は共通表示（v535）。未登録は従来のまま */
+        ((isBwExercise(item.name) || isDbExercise(item.name))
+          ? '.</span><span class="text-white">' + fmtSet(s, item.name, d) + '</span></div>' /* 自重・ダンベル登録種目は共通表示（v535・v559）。未登録は従来のまま */
           : '.</span><span class="text-white">' + s.weight + ' kg</span> × <span class="text-white">' + s.reps + ' 回</span></div>')).join('');
       return '<div class="bg-gray-900 border border-gray-700 rounded-xl p-3" data-id="' + item.id + '">' +
         '<div class="flex justify-between items-center cursor-pointer select-none" onclick="toggleExerciseAccordion(this)">' +
-        '<div class="flex items-center gap-2"><span class="text-sm font-bold text-white">' + bwStarHtml(item.name) + escapeHtml(item.name) + '</span><span class="text-xs text-white">(' + item.setList.length + 'セット)</span></div>' +
+        '<div class="flex items-center gap-2"><span class="text-sm font-bold text-white">' + escapeHtml(item.name) + exTagHtml(item.name) + '</span><span class="text-xs text-white">(' + item.setList.length + 'セット)</span></div>' +
         '<div class="flex items-center gap-2">' +
         '<button type="button" onclick="event.stopPropagation(); sheetEdit(\'' + item.id + '\')" class="ex-edit">編集</button>' +
         '<button type="button" onclick="event.stopPropagation(); deleteWorkout(\'' + item.id + '\')" class="del-x p-1" aria-label="このトレーニング記録を削除">✕</button><span class="text-xs text-gray-400 ex-toggle-icon">▼</span></div></div>' +
@@ -847,7 +847,8 @@ function detailGraphHtml(name, n) {
   const s = seriesAll(name).slice(-n);
   if (s.length < 2) return '<div class="hm-sub">2回以上の記録でグラフが出ます。</div>';
   const sel = detailState && detailState.g != null && detailState.g < s.length ? detailState.g : s.length - 1;
-  return line(s.map(x => x.v), 320, 132, s.map(x => x.d), s.map(x => x.rm > 0 ? x.rm : null), null, null, { a: 'dt', sel: sel }, goalsData[name] || null); /* 推定1RMが出ない日は線に含めない（v537）。グラフ高さ 138→132 */
+  const gv = goalsData[name] ? ((isDbExercise(name) && !isBwExercise(name)) ? goalsData[name] * 2 : goalsData[name]) : null; /* ダンベル種目の目標は保存値が片側分なので、線は合計位置（v559） */
+  return line(s.map(x => x.v), 320, 132, s.map(x => x.d), s.map(x => x.rm > 0 ? x.rm : null), null, null, { a: 'dt', sel: sel }, gv); /* 推定1RMが出ない日は線に含めない（v537）。グラフ高さ 138→132 */
 }
 /* 詳細グラフ下の固定欄：選択中の日（初期は最新日）の詳細 */
 function detailInfoHtml(name, n) {
@@ -939,6 +940,10 @@ function applyRename(oldName, newName, goalKeys) {
     bwData = bwData.filter(n => n !== oldName);
     if (!bwData.includes(newName)) bwData.push(newName);
   }
+  if (dbData.includes(oldName)) { /* ダンベル種目の登録も新しい名前へ追随（統合時は重複させない。v559） */
+    dbData = dbData.filter(n => n !== oldName);
+    if (!dbData.includes(newName)) dbData.push(newName);
+  }
   renameInMenu(oldName, newName);
 }
 async function renameExercise(rawName, newName) {
@@ -951,8 +956,8 @@ async function renameExercise(rawName, newName) {
     : '『' + escapeHtml(oldName) + '』の記録 ' + oldCount + '件の名前を『' + escapeHtml(newName) + '』に変更します。よろしいですか？';
   if (!(await ask(msg, merging ? '統合' : '変更'))) return;
   const goalKeys = [...new Set([rawName, oldName])];
-  const ok = transact(['workouts', 'goals', 'menu', 'muscle', 'bw'], () => {
-    if (!writeJson('simple_pre_restore', { workouts: workouts, cardios: cardios, dayPplMap: dayPplMap, menu: menuData, goals: goalsData, muscle: muscleData, bwExercises: bwData })) return false;
+  const ok = transact(['workouts', 'goals', 'menu', 'muscle', 'bw', 'db'], () => {
+    if (!writeJson('simple_pre_restore', { workouts: workouts, cardios: cardios, dayPplMap: dayPplMap, menu: menuData, goals: goalsData, muscle: muscleData, bwExercises: bwData, dbExercises: dbData })) return false;
     applyRename(oldName, newName, goalKeys);
   }, { failMsg: '名前の変更に失敗しました。元のデータに戻しました。' });
   if (ok) {
@@ -971,10 +976,11 @@ function fmtKg(v) { return String(Math.round(v * 10) / 10); }
 function goalRowHtml(st) {
   const g = goalsData[detailState.name];
   const bestW = st.pw ? st.pw.v : 0; /* 実効重量ベストと比較（v537。★種目は体重込み） */
-  const lb = isBwExercise(detailState.name) ? '目標（体重込み）' : '目標';
+  const bwOn = isBwExercise(detailState.name), dbOn = isDbExercise(detailState.name) && !bwOn; /* 併用時は体重込み目標を優先（v559） */
+  const lb = bwOn ? '目標（体重込み）' : '目標';
   if (detailState.goalEdit) {
     return '<div class="dt-row"><div class="hm-lb">' + lb + '</div><div class="goal-edit">' +
-      '<input id="goalInput" aria-label="' + lb + '重量（kg）" class="goal-input weight-input" type="text" readonly inputmode="none" placeholder="' + (isBwExercise(detailState.name) ? '体重込みkg' : '目標kg') + '" value="' + (g ? fmtKg(g) : '') + '">' +
+      '<input id="goalInput" aria-label="' + lb + '重量（kg）" class="goal-input weight-input" type="text" readonly inputmode="none" placeholder="' + (bwOn ? '体重込みkg' : dbOn ? '片側kg' : '目標kg') + '" value="' + (g ? fmtKg(g) : '') + '">' +
       '<button type="button" class="goal-btn" data-dt="goal-save">保存</button>' +
       '<button type="button" class="goal-btn" data-dt="goal-cancel">取消</button>' +
       (g ? '<button type="button" class="goal-btn danger" data-dt="goal-del">削除</button>' : '') +
@@ -983,9 +989,10 @@ function goalRowHtml(st) {
   if (!g) {
     return '<div class="dt-row goal-row" data-dt="goal" role="button"><div class="hm-lb">' + lb + '</div><div><span class="goal-chip">未設定</span></div></div>';
   }
-  const pct = Math.floor(bestW / g * 100);
-  const sub = bestW >= g ? '<span class="dt-date goal-done">達成！</span>' : '<span class="dt-date goal-sub">あと' + fmtKg(g - bestW) + 'kg・' + pct + '%</span>';
-  return '<div class="dt-row goal-row" data-dt="goal" role="button"><div class="hm-lb">' + lb + '</div><div><span class="dt-v">' + fmtKg(g) + 'kg</span>' + sub + '</div></div>' +
+  const gTotal = dbOn ? g * 2 : g; /* ダンベル種目の目標保存値は片側分。表示・判定は合計基準（v559） */
+  const pct = Math.floor(bestW / gTotal * 100);
+  const sub = bestW >= gTotal ? '<span class="dt-date goal-done">達成！</span>' : '<span class="dt-date goal-sub">あと' + fmtKg(gTotal - bestW) + 'kg・' + pct + '%</span>';
+  return '<div class="dt-row goal-row" data-dt="goal" role="button"><div class="hm-lb">' + lb + '</div><div><span class="dt-v">' + fmtKg(gTotal) + 'kg' + (dbOn ? '（片側' + fmtKg(g) + '）' : '') + '</span>' + sub + '</div></div>' +
     '<div class="goal-bar"><i style="width:' + Math.min(100, pct) + '%"></i></div>';
 }
 /* 効く部位の行（目標行の下。設定済み／未設定・候補なしは1行でタップで編集へ。
@@ -1022,6 +1029,12 @@ function muscleEditorHtml() {
   });
   return h + '<div class="ren-btns"><button type="button" class="goal-btn" data-dt="mus-save">保存</button><button type="button" class="goal-btn" data-dt="mus-cancel">取消</button></div></div>';
 }
+/* 種目の性質の行（v559）：自重種目・ダンベル種目。目標・効く部位行と同型で、タップ即トグル */
+function propRowsHtml() {
+  const nm = detailState.name;
+  const row = (kind, lb, on) => '<div class="dt-row goal-row mus-line" data-dt="' + kind + '" role="button" aria-pressed="' + on + '" aria-label="' + escapeHtml(nm) + 'を' + lb + 'として' + (on ? '解除' : '登録') + '"><div class="hm-lb">' + lb + '</div><div><span class="mus-set-val">' + (on ? '<span class="prop-star">★</span> 登録済み' : '☆ 未登録') + '</span></div></div>';
+  return row('bw', '自重種目', isBwExercise(nm)) + row('db', 'ダンベル種目', isDbExercise(nm));
+}
 function renderDetail() {
   if (!detailEl || !detailState) return;
   const st = detailStats(detailState.name);
@@ -1031,11 +1044,11 @@ function renderDetail() {
   const bwGuide = showBwGuide
     ? '<button type="button" class="dt-bw-guide" data-dt="bw-guide" aria-label="体重を記録する（食事HOMEの体重入力へ）"><span class="dt-bw-guide-note">体重未記録のため加重分だけです</span><span class="dt-bw-guide-act">体重を記録する <span class="dt-bw-guide-chev" aria-hidden="true">›</span></span></button>'
     : '';
-  let h = '<div class="dt-head"><div class="dt-ttl' + (showBwGuide ? ' has-bw-guide' : '') + '"><span class="dt-name-row"><span class="hm-en">' + escapeHtml(detailState.name) + '</span>' +
-    '<button type="button" class="dt-bw' + (bwOn ? ' on' : '') + '" data-dt="bw" aria-pressed="' + bwOn + '" aria-label="' + escapeHtml(detailState.name) + 'を自重種目として' + (bwOn ? '解除' : '登録') + '">' + (bwOn ? '★' : '☆') + ' 自重</button><button type="button" class="dt-ren" data-dt="rename">名前変更</button></span>' + bwGuide + lastDoneHtml(st) + '</div>' +
+  let h = '<div class="dt-head"><div class="dt-ttl"><span class="dt-name-row"><span class="hm-en">' + escapeHtml(detailState.name) + '</span>' +
+    '<button type="button" class="dt-ren" data-dt="rename">名前変更</button></span>' + lastDoneHtml(st) + '</div>' +
     '<button type="button" class="dt-x" data-dt="close" aria-label="閉じる">✕</button></div><div class="dt-body">';
   if (!st.days.length) {
-    detailEl.innerHTML = h + (detailState.rename ? renameEditorHtml() : '') + muscleRowHtml() + '<div class="hm-sub dt-pad">この種目の記録がまだありません。</div></div>';
+    detailEl.innerHTML = h + (detailState.rename ? renameEditorHtml() : '') + muscleRowHtml() + propRowsHtml() + bwGuide + '<div class="hm-sub dt-pad">この種目の記録がまだありません。</div></div>';
     return;
   }
   const best = x => x ? '<div class="dt-row pr-row"><div class="hm-lb">' + x.k + '</div><div><span class="dt-v">' + x.v + '</span><span class="dt-date">（' + fmtD(x.d) + '）</span></div></div>' : '';
@@ -1047,6 +1060,7 @@ function renderDetail() {
     best(st.ps && { k: '1日スコア', v: st.ps.v, d: st.ps.d }) +
     goalRowHtml(st) +
     muscleRowHtml() +
+    propRowsHtml() + bwGuide +
     '<div class="dt-sec dt-sec-row"><span>グラフ・推移</span><div class="dt-n">' +
     DETAIL_COUNTS.map(n => '<button type="button" class="gr-btn' + (n === detailState.n ? ' on' : '') + '" data-dt="n" data-n="' + n + '" aria-pressed="' + (n === detailState.n ? 'true' : 'false') + '">' + n + '件</button>').join('') +
     '</div></div><div class="dt-graph" id="dtGraph">' + detailGraphHtml(detailState.name, detailState.n) + '</div><div class="gr-info" id="dtInfo">' + detailInfoHtml(detailState.name, detailState.n) + '</div>' +
@@ -1068,22 +1082,20 @@ function paintDetailGraph() {
   });
 }
 function onDetailClick(e) {
-  /* 自重ボタンは見出し（.dt-ttl）の中にあるので、閉じる判定より先に拾う（v535） */
-  if (e.target.closest('[data-dt="bw"]') && detailState) {
-    const nm = detailState.name.trim();
-    const ok = transact(['bw'], () => {
-      if (bwData.includes(nm)) bwData = bwData.filter(n => n !== nm);
-      else bwData.push(nm);
-    });
-    if (ok) { renderDetail(); requestRender('all'); }
-    return;
-  }
-  /* 余白（ページ本体・見出しのタイトル部分）をタップしたら閉じる。見出し内のボタン（名前変更。v536で自重ボタンの横へ移動）と日付行のタップはそのまま */
+  /* 余白（ページ本体・見出しのタイトル部分）をタップしたら閉じる。見出し内のボタン（名前変更）と日付行のタップはそのまま */
   if ((e.target === detailEl || e.target.classList.contains('dt-body') || e.target.closest('.dt-ttl')) && !e.target.closest('[data-dt]')) { leaveDetail(); return; }
   const b = e.target.closest('[data-dt]');
   if (!b || !detailState) return;
   const a = b.dataset.dt;
-  if (a === 'bw-guide') {
+  if (a === 'bw' || a === 'db') { /* 種目の性質の行：タップ即トグル（v559） */
+    const nm = detailState.name.trim();
+    const ok = transact([a], () => {
+      if (a === 'bw') { if (bwData.includes(nm)) bwData = bwData.filter(n => n !== nm); else bwData.push(nm); }
+      else { if (dbData.includes(nm)) dbData = dbData.filter(n => n !== nm); else dbData.push(nm); }
+    });
+    if (ok) { renderDetail(); requestRender('all'); }
+  }
+  else if (a === 'bw-guide') {
     /* 詳細を正規の手順で閉じてから食事HOME入力ハブの体重入力へ（日付は今日に戻す v537） */
     leaveDetail();
     bodyState.date = dstr(new Date());
