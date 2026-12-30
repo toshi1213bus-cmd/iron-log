@@ -803,7 +803,8 @@ function recPageHtml() {
   const calc = recoveryCalc();
   const slow = recSlowest(calc);
   const todayT = (viewSplitId === splitId) ? todayType(true) : null;
-  recSel = slow ? slow.type : (todayT && calc.some(r => r.type === todayT) ? todayT : calc[0].type);
+  /* 開いた時の選択は今日の部位（v581）。別の分割を見ている時（todayTなし）は一番遅れてる部位、それも無ければ先頭 */
+  recSel = (todayT && calc.some(r => r.type === todayT)) ? todayT : (slow ? slow.type : calc[0].type);
   recView = 'front';
   recOpen = null;
   recEnsureFace(recSel);
