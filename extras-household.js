@@ -93,7 +93,7 @@
     '#hhPage{display:none;padding:2px 8px 0}' /* v572：上限幅26.5remを外し、トレーニングトップと同じ左右8pxまで広げる（実機幅433pxでカレンダー・枠・矢印が左右4.5px内側に入っていた）。年月見出し上端はv571通り4px（.hh-cal margin-top 2pxと合わせて4px） */,
     'body.hh-on #hhPage{display:block}',
     '.hh-h{color:var(--fuji);font-size:14px;font-weight:500;letter-spacing:.14em;margin:16px 6px 6px}' /* 残高設定・入力画面の見出し（家計簿ページの見出しはv572で廃止） */,
-    '.hh-frame{position:relative;min-width:0;margin:10px 0 0;border:1px solid var(--gold);border-radius:3px;background:linear-gradient(180deg,#151412,#0c0c0d);box-shadow:0 7px 16px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,240,200,.10);padding:2px 10px 10px;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .12s var(--ease-b)}' /* v571：既存枠（fieldset＋legend）に合わせpaddingも既存系へ。見出しはlegendが上辺を切り金線が文字の後ろを通る。背景色patchは廃止 */,
+    '.hh-frame{position:relative;min-width:0;margin:10px 0 0;border:1px solid var(--gold);border-radius:10px;background:linear-gradient(180deg,#151412,#0c0c0d);box-shadow:0 7px 16px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,240,200,.10);padding:2px 10px 10px;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .12s var(--ease-b)}' /* v571：既存枠（fieldset＋legend）に合わせpaddingも既存系へ。見出しはlegendが上辺を切り金線が文字の後ろを通る。背景色patchは廃止 */,
     '.hh-frame:active,.hh-frame.hh-pressed{transform:scale(.982);border-color:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.95),0 0 30px 10px rgba(255,255,255,.85),0 0 78px 30px rgba(var(--gold-rgb),.55),inset 0 0 26px rgba(255,240,200,.45);z-index:2}' /* v578：家計簿トップ枠もトレーニングトップ枠と同じ白い光漏れ（theme.css .top-pressed と同値） */,
     '.hh-frame.hh-pressed{transition:transform .12s var(--ease-b),border-color .12s var(--ease-b)}',
     '.hh-head{padding:2px 6px 14px}' /* v578：家計簿ページは枠なし。文字左端14px（#hhPage左右8px＋6px）でトレーニングページの文字と揃える */,
