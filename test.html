@@ -122,7 +122,7 @@ async function guardDelete() {
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v565';
+const APP_VER = 'v566';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 30987, hash: '64779157bd78' },
   { name: 'app-core.js', size: 126157, hash: '39bd37854e90' },
@@ -135,12 +135,12 @@ const EXPECTED_FILES = [
   { name: 'extras-home.js', size: 83878, hash: '5580189cf472' },
   { name: 'extras-body.js', size: 86176, hash: 'af181b6109df' },
   { name: 'extras-tail.js', size: 61971, hash: 'fb28f3a27744' },
-  { name: 'theme.css', size: 251883, hash: 'b87352b8725c' },
+  { name: 'theme.css', size: 252109, hash: '1c954f593097' },
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
   { name: 'logo.webp', size: 117098, hash: '62db804518e1' },
-  { name: 'sw.js', size: 9852, hash: '9d1404d35ee9' }
+  { name: 'sw.js', size: 9852, hash: '68143dd34fab' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -7041,6 +7041,8 @@ async function main() {
     const themeCss = await (await fetch('theme.css')).text();
     ok = ok && themeCss.includes('.hm-past .dt-sum > span { flex: 0 0 100%; white-space: nowrap; }')
       && themeCss.includes('.hm-past .dt-dh { box-sizing: border-box; height: 68px;'); /* ホーム過去記録は3段固定（v564） */
+    ok = ok && themeCss.includes('#exDetail .dt-kv > span:nth-child(2) { text-align: right; }')
+      && themeCss.includes('#exDetail .cmp-kv { grid-template-columns: 76px 1fr 64px; }'); /* 詳細の値は右寄せ・増減列固定（v566） */
     ok = ok && det.innerHTML.includes('<span class="dt-k">推定1RM</span><span>50.7kg（片側25.4kg）</span>')
       && det.innerHTML.includes('<span class="dt-k">ベスト</span>') && !det.querySelector('#dtInfo').textContent.includes(' / ') /* グラフ下は1項目1行（v565） */
       && det.innerHTML.includes('前回との比較<span class="cmp-aux">') && det.innerHTML.includes('dt-line cmp-line'); /* 日付は見出し横・仕切り線なし（v563） */

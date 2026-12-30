@@ -1071,7 +1071,9 @@ button:active { transform: scale(.95); }
 #exDetail #dtInfo { font-size: 14px; } /* グラフ下は11px→14px（v565）。分析の #anInfo は対象外 */
 #exDetail #dtInfo .gr-txt { flex-basis: 100%; } /* グラフ下は日付の下に置く（v563） */
 #exDetail .dt-kv { display: grid; grid-template-columns: 76px 1fr; column-gap: 10px; line-height: 1.5; } /* 1項目1行・ラベル列共通（v565）。ラベルも数字も白 */
-#exDetail .cmp-kv { grid-template-columns: 76px 1fr auto; } /* 前回比較の増減は右端にそろえる（v565） */
+#exDetail .dt-kv > span:nth-child(2) { text-align: right; } /* 値は右寄せで自己ベスト等の行とそろえる（v566） */
+#exDetail .cmp-kv { grid-template-columns: 76px 1fr 64px; } /* 前回比較は増減の列幅を固定し、値の右端も増減の右端もそろえる（v566） */
+#exDetail .cmp-kv .dt-d { text-align: right; }
 #exDetail .dt-ttl { flex-direction: column; align-items: flex-start; } /* 最終実施日は種目名の下に固定 */
 #exDetail .dt-cell { padding-top: 10px; padding-bottom: 10px; } /* 基本サマリー＋前回比較のセル：12→10（−8px） */
 #exDetail .dt-row.pr-row { padding-top: 8px; padding-bottom: 8px; } /* 自己ベスト3行：10→9（−6px）。目標・効く部位行は対象外 */
