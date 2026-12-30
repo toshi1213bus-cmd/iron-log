@@ -24,7 +24,7 @@
     return d.getFullYear() === p[0] && d.getMonth() === p[1] - 1 && d.getDate() === p[2];
   }
   function hhSanitize(raw, stat) {
-    var out = { base: null, passbook: null, entries: [] };
+    var out = { base: null, passbook: null, entries: [], checks: {} }; /* v582：checks は検算が合った月の記録（月→その時点の月末残高）。追加項目のみ */
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
     if (typeof raw.base === 'number' && isFinite(raw.base)) out.base = Math.round(raw.base);
     if (typeof raw.passbook === 'number' && isFinite(raw.passbook)) out.passbook = Math.round(raw.passbook);
@@ -43,6 +43,13 @@
       });
     }
     out.entries.sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; });
+    if (raw.checks && typeof raw.checks === 'object' && !Array.isArray(raw.checks)) {
+      Object.keys(raw.checks).forEach(function (mk) {
+        if (/^\d{4}-\d{2}$/.test(mk) && typeof raw.checks[mk] === 'number' && isFinite(raw.checks[mk])) {
+          out.checks[mk] = Math.round(raw.checks[mk]);
+        }
+      });
+    }
     return out;
   }
   var raw0 = (typeof loadJson === 'function') ? loadJson(KEY, null) : null;
@@ -85,6 +92,25 @@
     return '<div class="hh-note hh-diff">通帳残高と ' + hhYen(Math.abs(diff)) + ' ずれてる</div>';
   }
 
+  /* v582：月の印。合格＝検算が合った月として残した月末残高が今の月末残高と一致する月だけ。
+     後からその月以前の記録を直して月末残高が変われば、印は自動で消える（不合格表示は作らない）。
+     賞与＝名前に「ボーナス」を含む入る分がある月（表示時判定のみ、保存しない） */
+  function hhIsChecked(mk) {
+    if (!hhData.checks || !(mk in hhData.checks)) return false;
+    var bal = hhMonthEndBalance(mk);
+    return bal !== null && Math.round(bal) === hhData.checks[mk];
+  }
+  function hhBonusIn(list, mk) {
+    return list.some(function (e) { return hhMonthKey(e.d) === mk && e.dir === 'in' && e.name.indexOf('ボーナス') >= 0; });
+  }
+  function hhHasBonus(mk) { return hhBonusIn(hhData.entries, mk); }
+  function hhStampsHtml(mk) {
+    var html = '';
+    if (hhIsChecked(mk)) html += '<span class="hh-stamp"><span class="seal" role="img" aria-label="検算合格"></span><span class="hh-stamp-lb hh-stamp-red">合格</span></span>';
+    if (hhHasBonus(mk)) html += '<span class="hh-stamp hh-stamp-gold"><span class="seal" role="img" aria-label="ボーナス"></span><span class="hh-stamp-lb">賞与</span></span>';
+    return html ? '<span class="hh-mstamps">' + html + '</span>' : '';
+  }
+
   /* ===== 見た目（既存基準：見出し藤紫14px・白14px・補助11px・金は大事な数字） ===== */
   var css = [
     /* 家計簿側は全画面：家計簿の器と共通の重なり（モーダル・トースト・テンキー）以外、body直下は全部隠す（v570。食事タブ mealHomeTab/mealSuppTab/mealSumTab の隠し漏れで前のページが上に残った） */
@@ -111,10 +137,19 @@
     '.hh-diff{color:#f87171}',
     '.hh-cal{margin-top:2px}',
     '.hh-months{margin-top:14px}',
-    '.hh-mrow{width:100%;background:none;border:0;border-top:1px solid var(--line);color:var(--text);font:inherit;text-align:left;padding:12px 32px 12px 2px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:48px;position:relative}',
+    /* v582：月の行は2段（1段目＝月名＋印、2段目＝残高・入／出14px）。高さは印の有無によらず全月そろえる */
+    '.hh-mrow{width:100%;background:none;border:0;border-top:1px solid var(--line);color:var(--text);font:inherit;text-align:left;padding:6px 32px 6px 2px;cursor:pointer;display:flex;flex-direction:column;justify-content:center;gap:2px;min-height:88px;position:relative}',
     '.hh-mrow.open{background:rgba(var(--gold-rgb),.20);box-shadow:inset 2px 0 0 var(--gold)}',
-    '.hh-mname{font-size:14px;white-space:nowrap}',
-    '.hh-mnums{font-size:11px;white-space:nowrap;color:var(--text)}',
+    '.hh-mtop{display:flex;align-items:flex-start;gap:14px;min-height:56px}',
+    '.hh-mname{font-size:14px;white-space:nowrap;padding-top:14px}',
+    '.hh-mstamps{display:flex;gap:8px}',
+    '.hh-stamp{display:flex;flex-direction:column;align-items:center;gap:1px;width:44px;flex:none}',
+    '.hh-stamp .seal{width:44px;height:44px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.65))}',
+    /* 賞与は同じゴリラ朱印を金色に寄せる（画像は複製しない） */
+    '.hh-stamp-gold .seal{filter:sepia(.9) saturate(1.6) hue-rotate(8deg) brightness(1.25) drop-shadow(0 1px 2px rgba(0,0,0,.65))}',
+    '.hh-stamp-lb{font-size:11px;font-weight:600;letter-spacing:.2em;text-indent:.2em;line-height:1;color:var(--gold)}',
+    '.hh-stamp-red{color:#e05252}',
+    '.hh-mnums{font-size:14px;line-height:1.2;white-space:nowrap;color:var(--text)}',
     /* v574：月の行のシェブロンはトレーニングと同じ金8px。閉=下向き45deg、開=上向き-135deg、右端は画面右から16px。
        行はタップのたび描き直すので、回転は描き直し時に0.2秒のアニメーションで見せる */
     '.hh-mchev{position:absolute;right:10px;top:50%;width:8px;height:8px;border-right:1.5px solid var(--gold);border-bottom:1.5px solid var(--gold);transform:translateY(calc(-50% - 3px)) rotate(45deg)}',
@@ -292,7 +327,7 @@
         var y = mk.slice(0, 4), m = Number(mk.slice(5, 7));
         var anim = anims ? anims.find(function (a) { return a.mk === mk; }) : null;
         return '<button type="button" class="hh-mrow' + (open ? ' open' : '') + '" data-hh-month="' + mk + '" aria-expanded="' + open + '">' +
-          '<span class="hh-mname">' + y + '年' + m + '月</span>' +
+          '<span class="hh-mtop"><span class="hh-mname">' + y + '年' + m + '月</span>' + hhStampsHtml(mk) + '</span>' +
           '<span class="hh-mnums">残高 ' + (bal === null ? '未設定' : hhYen(bal)) + '　入 ' + hhYen(t.inn) + '／出 ' + hhYen(t.out) + '</span>' +
           '<span class="hh-mchev' + (anim ? (anim.open ? ' anim-open' : ' anim-close') : '') + '" aria-hidden="true"></span></button>' +
           (open ? hhMonthBody(mk) : '');
@@ -465,7 +500,7 @@
   }
   window.hhEnter = hhEnter;
   window.hhState = function () { return { on: document.body.classList.contains('hh-on'), view: hhView, entries: hhData.entries.length, balance: hhBalance() }; };
-  window.hhCalc = { sanitize: hhSanitize, balance: hhBalance, monthEnd: hhMonthEndBalance, totals: hhMonthTotals };
+  window.hhCalc = { sanitize: hhSanitize, balance: hhBalance, monthEnd: hhMonthEndBalance, totals: hhMonthTotals, checked: hhIsChecked, bonusIn: hhBonusIn };
 
   page.addEventListener('click', function (ev) {
     var t = ev.target.closest('[data-hh-frame],[data-hh-month],[data-hh-add],[data-hh-edit],[data-hh-del],[data-hh-dir],[data-hh-record],[data-hh-end],[data-hh-balsave],[data-hh-balend],[data-hh-cal]');
@@ -537,6 +572,13 @@
           hhData.base = Math.round(Number(balIn)) - hhSum(hhData.entries.filter(function (e) { return hhMonthKey(e.d) <= balMk; }));
         }
         hhData.passbook = (passIn !== '' && isFinite(Number(passIn))) ? Math.round(Number(passIn)) : null;
+        /* v582：通帳残高と現在の残高が合ったら、今月を合格として残す（その時点の月末残高を保存）。
+           合わなかったら今月の合格記録は消す。通帳残高を空にしただけでは過去の合格は消さない */
+        if (hhData.passbook !== null) {
+          var curMk2 = hhToday().slice(0, 7), balNow = hhBalance();
+          if (balNow !== null && Math.round(balNow) === hhData.passbook) hhData.checks[curMk2] = Math.round(hhMonthEndBalance(curMk2));
+          else delete hhData.checks[curMk2];
+        }
       });
       if (ok2) { hhView = 'page'; hhRender(); }
       return;
