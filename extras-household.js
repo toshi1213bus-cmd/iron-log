@@ -90,9 +90,9 @@
     /* 家計簿側は全画面：家計簿の器と共通の重なり（モーダル・トースト・テンキー）以外、body直下は全部隠す（v570。食事タブ mealHomeTab/mealSuppTab/mealSumTab の隠し漏れで前のページが上に残った） */
     'body.hh-on>*:not(#hhPage):not(#hhNav):not(#hhMenu):not(#modal):not(#toast):not(#numpad){display:none !important}',
     'body.hh-on::before{background:#381313 !important}',
-    '#hhPage{display:none;max-width:26.5rem;margin:0 auto;padding:2px 8px 0}' /* v571：年月見出し上端をトレーニングトップの4pxに合わせる（.hh-cal margin-top 2pxと合わせて4px） */,
+    '#hhPage{display:none;padding:2px 8px 0}' /* v572：上限幅26.5remを外し、トレーニングトップと同じ左右8pxまで広げる（実機幅433pxでカレンダー・枠・矢印が左右4.5px内側に入っていた）。年月見出し上端はv571通り4px（.hh-cal margin-top 2pxと合わせて4px） */,
     'body.hh-on #hhPage{display:block}',
-    '.hh-h{color:var(--fuji);font-size:14px;font-weight:500;letter-spacing:.14em;margin:16px 6px 6px}' /* v571：#hhPage上余白を8px詰めた分、家計簿ページ見出し位置は従来通り */,
+    '.hh-h{color:var(--fuji);font-size:14px;font-weight:500;letter-spacing:.14em;margin:16px 6px 6px}' /* 残高設定・入力画面の見出し（家計簿ページの見出しはv572で廃止） */,
     '.hh-frame{position:relative;min-width:0;margin:10px 0 0;border:1px solid var(--gold);border-radius:10px;background:linear-gradient(180deg,#151412,#0c0c0d);box-shadow:0 7px 16px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,240,200,.10);padding:2px 10px 10px;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .12s var(--ease-b)}' /* v571：既存枠（fieldset＋legend）に合わせpaddingも既存系へ。見出しはlegendが上辺を切り金線が文字の後ろを通る。背景色patchは廃止 */,
     '.hh-frame:active{transform:scale(.982)}',
     '.hh-chev{color:var(--gold);font-size:14px}' /* v571：シェブロンはlegendの右側（既存枠の開く›と同じ位置） */,
@@ -207,9 +207,10 @@
       '<button type="button" data-hh-cal="1"' + (atCur ? ' disabled' : '') + ' aria-label="' + (hhCalOpen ? '次の月' : '次の週') + '">›</button></div>' +
       '<div class="cal-grid">' + g + '</div>';
   }
-  function hhLegendHtml() {
-    /* 既存枠と同じ legend 機構（extras-top.js の topLegendHtml）。無い環境でも同じ形になるよう同等の文字列を返す */
-    var acts = '<span class="hh-chev">›</span>';
+  function hhLegendHtml(goPage) {
+    /* 既存枠と同じ legend 機構（extras-top.js の topLegendHtml）。無い環境でも同じ形になるよう同等の文字列を返す。
+       トップの枠は回復量枠と同じ白文字・金下線の「開く ›」（.top-act）。ページ側の枠は残高設定へ行くのでシェブロンのまま（v572） */
+    var acts = goPage ? '<span class="top-act">開く ›</span>' : '<span class="hh-chev">›</span>';
     if (typeof topLegendHtml === 'function') return topLegendHtml('家計簿', acts);
     return '<legend class="top-legend"><span class="top-legend-in"><span class="top-legend-line top-legend-edge" aria-hidden="true"></span>' +
       '<span class="top-legend-title"><span class="mh-h">家計簿</span></span>' +
@@ -223,7 +224,7 @@
       ? '<div class="hh-bal-unset">未設定（枠をタップして残高を設定）</div>'
       : '<div class="hh-bal">' + Math.round(bal).toLocaleString('ja-JP') + '<small>円</small></div>';
     return '<fieldset class="hh-frame" data-hh-frame="' + (goPage ? 'page' : 'balance') + '" role="button" tabindex="0" aria-label="' + (goPage ? '家計簿ページを開く' : '残高を設定・変更する') + '">' +
-      hhLegendHtml() +
+      hhLegendHtml(goPage) +
       '<div class="hh-bal-lab">残高</div>' + balHtml +
       '<div class="hh-sub"><span>今月　入った分 <b>' + hhYen(t.inn) + '</b></span><span>出た分 <b>' + hhYen(t.out) + '</b></span></div>' +
       hhDiffHtml() + '</fieldset>';
@@ -276,7 +277,8 @@
           '<span class="hh-mchev">' + (open ? '⌄' : '›') + '</span></button>' +
           (open ? hhMonthBody(mk) : '');
       }).join('');
-      page.innerHTML = '<div class="hh-h">家計簿</div>' + hhFrameHtml(false) +
+      /* v572：ページ見出し「家計簿」は枠の見出しと重なるので出さない。枠が一番上に来る */
+      page.innerHTML = hhFrameHtml(false) +
         '<div class="hh-months">' + months + '</div>' +
         '<button type="button" class="hh-add" data-hh-add="1">＋ 1件入れる</button>';
     } else if (hhView === 'form') {
