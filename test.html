@@ -122,13 +122,13 @@ async function guardDelete() {
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v566';
+const APP_VER = 'v567';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 30987, hash: '64779157bd78' },
   { name: 'app-core.js', size: 126157, hash: '39bd37854e90' },
   { name: 'foods-data.js', size: 128753, hash: '93ab5fa1fa01' },
-  { name: 'extras-common.js', size: 87501, hash: '67509519b780' },
-  { name: 'extras-analysis.js', size: 131788, hash: '84166dd9c739' },
+  { name: 'extras-common.js', size: 88347, hash: '2d2adfdfacb5' },
+  { name: 'extras-analysis.js', size: 131029, hash: '61404eb12295' },
   { name: 'extras-top.js', size: 83207, hash: '8d69a8819b3e' },
   { name: 'extras-meal.js', size: 163423, hash: 'dfc0919839a8' },
   { name: 'extras-training.js', size: 77158, hash: '676d8b911443' },
@@ -140,7 +140,7 @@ const EXPECTED_FILES = [
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
   { name: 'logo.webp', size: 117098, hash: '62db804518e1' },
-  { name: 'sw.js', size: 9852, hash: '68143dd34fab' }
+  { name: 'sw.js', size: 9852, hash: '576284a68c5e' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -1833,11 +1833,12 @@ async function main() {
     });
     const block = T.muscleBlockHtml();
     /* 見出しは統合形、切り替えバーは無い。胸は 12セット・7,200kg・先週比+1340%（7,200 vs 先週500）。
-       vol4：ラベルと比率はまとめの差分チップ（.an-bd）と同物のチップで出す（目安内=up／+1340%=up） */
+       v567：ラベルは効率の段（12セット=効率中=same）。帯は4〜18で left16%/width56%、目安行も新文言 */
     const ok = block.includes('今週の部位別セット数/負荷量') && !block.includes('data-an="musmode"')
+      && block.includes('帯は週4〜18セット（効率の目安）') && !block.includes('目安内') && !block.includes('多め')
       && block.includes('<span class="dt-v">12</span>') && block.includes('<span class="dt-v">7,200</span>')
-      && block.includes('先週比') && block.includes('<span class="an-bd up">+1340%</span>') && block.includes('<span class="an-bd up">目安内</span>')
-      && block.includes('<span class="an-bd down">少なめ</span>') && block.includes('var(--band)')
+      && block.includes('先週比') && block.includes('<span class="an-bd up">+1340%</span>') && block.includes('<span class="an-bd same">効率中</span>')
+      && block.includes('<span class="an-bd down">少なめ</span>') && block.includes('left:16%;width:56%') && block.includes('var(--band)')
       && !block.includes('自重種目は体重換算で含みます')
       && block.includes('未分類') && block.includes('謎種目');
     T.swap({ ...fx, muscleData: {}, weightData: [] });
@@ -2065,7 +2066,7 @@ async function main() {
     T.swap({ ...fx, muscleData: {}, weightData: [] });
     return ok;
   });
-  test('月間のゲージ（部位別・PPL）', () => {
+  test('月間のゲージ（部位別）とPPL数字だけ（v567）', () => {
     T.swap({
       workouts: [
         { id: 'p1', name: 'ベンチプレス', dateStr: iso(0), setList: Array.from({ length: 45 }, () => ({ weight: 60, reps: 10 })) }
@@ -2078,14 +2079,54 @@ async function main() {
     body.querySelector('[data-an="period"][data-p="month"]').click();
     const pplSec = Array.from(body.querySelectorAll('.dt-sec')).find(e => e.textContent.includes('今月のセット数'));
     const pplCard = pplSec ? pplSec.closest('.rounded-2xl') : null;
-    /* PPL（dayPplMapなし＝全てPUSH）：45セットは月間の目安内（40〜80）。ゲージ＋目安帯（40%〜80%）が出る */
-    let ok = !!pplCard && pplCard.textContent.includes('45') && pplCard.textContent.includes('目安内')
-      && pplCard.innerHTML.includes('var(--band)') && pplCard.innerHTML.includes('left:40%');
-    /* 部位別：胸45セットも目安内。16部位ぶんのゲージ（目安帯16本）が出る＝行が2段になる */
+    /* PPL（dayPplMapなし＝全てPUSH）：45セットは数字だけ。目安行・ラベル・ゲージは無い（v567） */
+    let ok = !!pplCard && pplCard.textContent.includes('45') && pplCard.textContent.includes('今月のセット数')
+      && !pplCard.textContent.includes('目安') && !pplCard.textContent.includes('効率') && !pplCard.textContent.includes('少なめ')
+      && !pplCard.innerHTML.includes('var(--band)') && !pplCard.innerHTML.includes('an-bd');
+    /* 部位別：胸45セットは効率中（40超〜72）。目安行は月16〜72、帯は16%〜72%で16部位ぶん出る */
     const mb = body.querySelector('#musBlock');
-    ok = ok && !!mb && mb.textContent.includes('今月の部位別セット数/負荷量') && mb.textContent.includes('目安内')
-      && (mb.innerHTML.match(/var\(--band\)/g) || []).length >= 16 && mb.innerHTML.includes('left:40%');
+    ok = ok && !!mb && mb.textContent.includes('今月の部位別セット数/負荷量') && mb.textContent.includes('帯は月16〜72セット（効率の目安）')
+      && mb.innerHTML.includes('<span class="an-bd same">効率中</span>') && !mb.textContent.includes('目安内')
+      && (mb.innerHTML.match(/var\(--band\)/g) || []).length >= 16 && mb.innerHTML.includes('left:16%;width:56%');
     body.querySelector('[data-an="period"][data-p="week"]').click();
+    T.swap({ ...fx, muscleData: {}, weightData: [] });
+    return ok;
+  });
+  test('効率の段の境界とヘルプ文面（v567）', () => {
+    /* 係数そのものを境界値にして、1セットで有効セット数を境界に置く */
+    const mk = vals => {
+      const workouts = [], muscleData = {};
+      vals.forEach(([id, v], i) => {
+        const nm = '境界種目' + i;
+        workouts.push({ id: 'b' + i, name: nm, dateStr: iso(0), setList: [{ weight: 10, reps: 1 }] });
+        muscleData[nm] = { [id]: v };
+      });
+      T.swap({ workouts: workouts, cardios: [], dayPplMap: {}, goalsData: {}, weightData: [], muscleData: muscleData });
+    };
+    const labelOf = (h, id) => {
+      const m = h.match(new RegExp('data-musrow="' + id + '"[\\s\\S]*?<span class="an-bd[^"]*">([^<]+)</span>'));
+      return m ? m[1] : '';
+    };
+    const ids = ['chest', 'upperChest', 'deltFront', 'deltSide', 'deltRear', 'triceps'];
+    const want = ['少なめ', '効率高', '効率高', '効率中', '効率中', '効率低'];
+    T.setAnPeriod('week');
+    mk(ids.map((id, i) => [id, [3.9, 4, 10, 10.1, 18, 18.1][i]]));
+    let h = T.muscleBlockHtml();
+    let ok = ids.every((id, i) => labelOf(h, id) === want[i]) &&
+      h.includes('帯は週4〜18セット（効率の目安）') && h.includes('left:16%;width:56%') && !h.includes('根拠 ›');
+    /* PUSH等は数字だけ：目安行・ラベル・ゲージが無い */
+    const sets = T.partSetsHtml();
+    ok = ok && sets.includes('今週のセット数') && !sets.includes('an-bd') && !sets.includes('var(--band)') && !sets.includes('目安');
+    T.setAnPeriod('month');
+    mk(ids.map((id, i) => [id, [15.9, 16, 40, 40.1, 72, 72.1][i]]));
+    h = T.muscleBlockHtml();
+    ok = ok && ids.every((id, i) => labelOf(h, id) === want[i]) &&
+      h.includes('帯は月16〜72セット（効率の目安）') && h.includes('left:16%;width:56%');
+    T.setAnPeriod('week');
+    /* 根拠はヘルプだけ：筋トレまとめの『効く部位』節に段と出典と追い込み具合の注意がある */
+    const help = JSON.stringify(T.HELP_PAGES.summary || {});
+    ok = ok && help.includes('効率よく伸びる範囲の目安') && help.includes('2025年のメタ回帰（67研究・2,058人）') &&
+      help.includes('追い込み具合を見ていない') && !help.includes('帯は目安の範囲');
     T.swap({ ...fx, muscleData: {}, weightData: [] });
     return ok;
   });
@@ -2152,15 +2193,16 @@ async function main() {
     ok = ok && ratioTexts.includes('+1340%') && ratioTexts.includes('−40%') && ratioTexts.includes('±0%');
     /* 部位別2行目の数字は14px（v295全画面統一） */
     ok = ok && gcs(mb.querySelector('.mv-row .dt-v')).fontSize === '14px';
-    /* PPL週間：3行とも3段、セット数の数字は14px（v295全画面統一）、ラベルはチップ */
+    /* PPL週間（v567）：3列とも部位名／数字の2段、セット数の数字は14px（v295全画面統一）、ラベル・ゲージは無い */
     const pplSec = Array.from(body.querySelectorAll('.dt-sec')).find(e => e.textContent.includes('今週のセット数'));
     const pplCard = pplSec ? pplSec.closest('.rounded-2xl') : null;
     ok = ok && !!pplCard;
     if (pplCard) {
       const prs = pplCard.querySelectorAll('.dt-n > div');
       ok = ok && prs.length === 3;
-      prs.forEach(r => { ok = ok && r.children.length === 3; });
-      ok = ok && gcs(pplCard.querySelector('.dt-v')).fontSize === '14px' && !!pplCard.querySelector('.an-bd');
+      prs.forEach(r => { ok = ok && r.children.length === 2; });
+      ok = ok && gcs(pplCard.querySelector('.dt-v')).fontSize === '14px' && !pplCard.querySelector('.an-bd') &&
+        !pplCard.innerHTML.includes('var(--band)') && !pplCard.textContent.includes('目安');
     }
     /* 月間：PPLカードに行内の kg 表示が無い。部位別は先月比チップの形のまま */
     body.querySelector('[data-an="period"][data-p="month"]').click();
@@ -3204,12 +3246,21 @@ async function main() {
     const upLines = runSt({ tr: upTr, sleep: mkSleep(7.2, 5.6), fatigue: mkFatigue(10, 6) });
     const okUpStrong = bdOf2(upLines) === '' && stOf(upLines) ===
       '今週の舵取りは、負荷は伸びていますが、まず睡眠を戻すことです。負荷量は少し落として大丈夫です。'; /* v526：理由括弧なし */
-    /* 量の守り：目安上限超えの大筋群は増やさせない */
+    /* 量の守り：効率低（週18超）の大筋群は増やさせない */
     const capTr = [];
     [-27, -25, -21, -17].forEach(d => { capTr.push(mkSets('スクワット', d, 25, 250)); capTr.push(mkSets('ベンチプレス', d, 5, 250)); });
     [-13, -11, -6, -2].forEach(d => { capTr.push(mkSets('スクワット', d, 18, 326)); capTr.push(mkSets('ベンチプレス', d, 5, 326)); });
     const okCap = stOf(runSt({ tr: capTr })) ===
       '今週の舵取りは、重さか回数のどちらかを少し上げることです。kcalは維持で大丈夫です。';
+    /* 量の守りの境界（v567）：後半の脚が週18.0ちょうど（効率中）なら増やすと言い、18.5（効率低）なら言わない */
+    const capEdge = (backSquatSets, backVol) => {
+      const tr = [];
+      [-27, -25, -21, -17].forEach(d => { tr.push(mkSets('スクワット', d, 12, 250)); tr.push(mkSets('ベンチプレス', d, 5, 250)); });
+      [-13, -11, -6, -2].forEach((d, i) => { tr.push(mkSets('スクワット', d, backSquatSets[i], backVol)); tr.push(mkSets('ベンチプレス', d, 5, backVol)); });
+      return stOf(runSt({ tr: tr }));
+    };
+    const okCapEdge = capEdge([9, 9, 9, 9], 304).includes('脚のセットを少し増やすことです') &&
+      capEdge([10, 9, 9, 9], 298).includes('重さか回数のどちらかを少し上げることです');
     /* 量の守り：週あたり総セット数が少ない時は量を落とさせない */
     const okLowVol = stOf(runSt({ tr: flatTr(5, 500), sleep: mkSleep(6.6, 5.8), fatigue: mkFatigue(10, 6) })) ===
       '今週の舵取りは、まず睡眠を戻すことです。次回を軽めにすると大丈夫です。';
@@ -3227,7 +3278,7 @@ async function main() {
     T.restore(keep2);
     const okNoConcl = !(noSec.length && noSec[0].lines.join(' ').includes('今週の舵取り'));
     return okKeep && okWeak && okOver && okOverNo && okBad1 && okBad2 && okBad3 &&
-      okUpStrong && okCap && okLowVol && okCheat && okNoConcl;
+      okUpStrong && okCap && okCapEdge && okLowVol && okCheat && okNoConcl;
   });
   test('PFCの配分（不足・超過・段階の合計グラム・材料不足）（v531）', () => {
     const offs = (a, b) => { const o = []; for (let i = a; i <= b; i++) o.push(i); return o; };

@@ -237,27 +237,19 @@ function anSummaryHtml() {
 function anLowerHtml() {
   return partSetsHtml() + '<div id="musBlock">' + muscleBlockHtml() + '</div>';
 }
-/* 部位ごとのセット数（目安との比較つき。週間は目安10〜20／物差し25、月間は目安40〜80／物差し100：月間もゲージ＋ラベルを付けて統一。行を 部位名／セット数＋ラベル／ゲージ の3段に組み替え、ラベルはまとめの差分チップ（.an-bd）と同物に。負荷量は週間・月間とも出さない）。Otherは目安の対象外なので出さない */
+/* 部位ごとのセット数（v567：判定なし・数字だけ。PUSH等の合計は筋肉1つあたりの効率の段と単位が合わないため、目安行・ラベル・ゲージを外し、バランスを見る場所にした。判定は下の部位別ブロックに一本化。負荷量は週間・月間とも出さない）。Otherは出さない */
 function partSetsHtml() {
   const r = anRanges(), wkMode = anPeriod !== 'month';
   const test = wkMode ? (d => d >= r.ws && d <= r.we) : (d => d.slice(0, 7) === r.ym);
-  const lo = wkMode ? 10 : 40, hi = wkMode ? 20 : 80, scale = wkMode ? 25 : 100;
   const aDays = viewDef().analysisDays; /* 集計する日の列は見ている分割の定義から引く（PPL では PUSH/PULL/LEGS） */
   const c = {};
   aDays.forEach(t => { c[t] = 0; });
   workouts.forEach(w => { if (!test(w.dateStr) || !inViewEra(w.dateStr)) return; const p = pplOf(w.dateStr); if (Object.prototype.hasOwnProperty.call(c, p)) c[p] += (w.setList || []).length; }); /* 見る分割の時代の中だけ数える（trainIn と同じ） */
-  let h = '<div class="bg-gray-800 border border-gray-700 rounded-2xl" style="margin-top:8px"><div class="dt-sec">' + (wkMode ? '今週のセット数' : '今月のセット数') + '</div><div class="hm-sub" style="padding:0 16px 6px">目安 ' + lo + '〜' + hi + 'セット（帯の範囲）</div><div class="dt-n' + (aDays.length > 3 ? ' dt-n-wrap' : '') + '">';
+  let h = '<div class="bg-gray-800 border border-gray-700 rounded-2xl" style="margin-top:8px;padding-bottom:8px"><div class="dt-sec">' + (wkMode ? '今週のセット数' : '今月のセット数') + '</div><div class="dt-n' + (aDays.length > 3 ? ' dt-n-wrap' : '') + '">';
   aDays.forEach(t => {
     const n = c[t];
-    /* ラベルはチップ化：少なめ=down（赤字赤枠）／目安内=up（金枠金字）／多め=same（薄灰の枠と字） */
-    const st = n < lo ? '<span class="an-bd down">少なめ</span>' : (n <= hi ? '<span class="an-bd up">目安内</span>' : '<span class="an-bd same">多め</span>');
-    h += '<div style="margin-bottom:8px"><div><span class="hm-lb">' + dayLabelBr(t) + '</span></div>' +
-      '<div style="display:flex;align-items:center;margin-top:2px"><span style="white-space:nowrap"><span class="dt-v">' + n + '</span><span class="dt-u">セット</span></span><span style="margin-left:8px">' + st + '</span></div>';
-    const pct = Math.min(n, scale) / scale * 100;
-    h += '<div style="position:relative;height:6px;border-radius:3px;background:var(--line);margin-top:4px">' +
-      '<div style="position:absolute;left:40%;width:40%;top:0;bottom:0;border-radius:3px;background:var(--band)"></div>' +
-      '<div style="position:absolute;left:0;top:0;bottom:0;width:' + pct + '%;border-radius:3px;background:linear-gradient(90deg,var(--gold-lo),var(--gold-hi) 55%,var(--gold-hi-h))"></div></div>';
-    h += '</div>';
+    h += '<div><div><span class="hm-lb">' + dayLabelBr(t) + '</span></div>' +
+      '<div style="display:flex;align-items:center;margin-top:2px"><span style="white-space:nowrap"><span class="dt-v">' + n + '</span><span class="dt-u">セット</span></span></div></div>';
   });
   return h + '</div></div>';
 }
@@ -381,8 +373,8 @@ function muscleStimulusHtml(mid, agg28) {
 /* 部位別ブロックの部位行（1行目＝部位名だけ、月間だけ2行目＝週平均＋4週前比＋傾向チップ（v398、v399で今月行の上へ）、次の行＝今週／今月＋セット数・ラベル（チップ）・負荷量・比率（チップ）、最後＝ゲージ。2行目の数字は17px（theme.css の .mus-grid .mv-row .dt-v）。月間もゲージ＋ラベルを付け、週間と見た目を統一。.mus-grid の中身だけ。未分類行は含まない） */
 function muscleRowsHtml(agg, volAgg, prevVolAgg) {
   const wkMode = anPeriod !== 'month';
-  /* 目安と物差し：週間は 10〜20／25満タン、月間は 40〜80／100満タン（目安帯はどちらも 40%〜80% の位置） */
-  const lo = wkMode ? 10 : 40, hi = wkMode ? 20 : 80, scale = wkMode ? 25 : 100;
+  /* 効率の段と物差し（v567、Pelland et al. 2025）：週間は帯4〜18／25満タン、月間は4倍の帯16〜72／100満タン（帯はどちらも 16%〜72% の位置、境目の線・数字は入れない）。段は 少なめ<lo1／効率高 lo1〜lo2／効率中 lo2超〜hi／効率低 hi超 */
+  const lo1 = wkMode ? 4 : 16, lo2 = wkMode ? 10 : 40, hi = wkMode ? 18 : 72, scale = wkMode ? 25 : 100;
   /* 月間の週平均行用：直近28日（今日含む）の有効セット数。週間では計算しない */
   const agg28 = wkMode ? null : muscleAgg(d => d >= shiftDate(dstr(new Date()), -27) && d <= dstr(new Date()));
   let h = '';
@@ -400,8 +392,8 @@ function muscleRowsHtml(agg, volAgg, prevVolAgg) {
     mids.forEach(mid => { const m = MUSCLES.find(x => x.id === mid); if (!m) return;
     const v = agg.tot[m.id];
     const vol = volAgg.tot[m.id], pv = prevVolAgg.tot[m.id];
-    /* ラベルはまとめの差分チップ（.an-bd）と同物のチップ：少なめ=down／目安内=up／多め=same。条件は現行どおり */
-    const st = v < lo ? '<span class="an-bd down">少なめ</span>' : (v <= hi ? '<span class="an-bd up">目安内</span>' : '<span class="an-bd same">多め</span>');
+    /* ラベルはまとめの差分チップ（.an-bd）と同物のチップ：少なめ=down（赤）／効率高=up（金）／効率中=same（白）／効率低=既定（薄灰） */
+    const st = v < lo1 ? '<span class="an-bd down">少なめ</span>' : (v <= lo2 ? '<span class="an-bd up">効率高</span>' : (v <= hi ? '<span class="an-bd same">効率中</span>' : '<span class="an-bd">効率低</span>'));
     /* 比率もチップ化：直前に「先週比／先月比」の小さい薄字を置き、チップの中身は符号付き%。前の期間の負荷量が0なら出さない。今が0で前があれば −100%（0%はアプリの差分作法に合わせて ±0%） */
     let ratio = '';
     if (pv > 0) {
@@ -420,7 +412,7 @@ function muscleRowsHtml(agg, volAgg, prevVolAgg) {
       '<span style="margin-left:10px;white-space:nowrap"><span class="dt-v">' + nf(vol) + '</span><span class="dt-u">kg</span></span>' + ratio + '</div>';
     const pct = Math.min(v, scale) / scale * 100;
     h += '<div style="position:relative;height:6px;border-radius:3px;background:var(--line);margin-top:4px">' +
-      '<div style="position:absolute;left:40%;width:40%;top:0;bottom:0;border-radius:3px;background:var(--band)"></div>' +
+      '<div style="position:absolute;left:16%;width:56%;top:0;bottom:0;border-radius:3px;background:var(--band)"></div>' +
       '<div style="position:absolute;left:0;top:0;bottom:0;width:' + pct + '%;border-radius:3px;background:linear-gradient(90deg,var(--gold-lo),var(--gold-hi) 55%,var(--gold-hi-h))"></div></div>';
     h += '</div>'; /* v411：見出し塊（.mus-hdwrap）の終わり。グラフは包みの外で、タップしても閉じない */
     if (!wkMode) h += '<div class="mus-g" hidden></div>';
@@ -571,7 +563,7 @@ function muscleBlockHtml() {
   musUnList = muscleUnsetNames();
   const volAgg = muscleVolAggPeriod(anPeriod);
   const prevVolAgg = muscleVolAggPrev(anPeriod);
-  let h = '<div class="bg-gray-800 border border-gray-700 rounded-2xl" style="margin-top:8px"><div class="dt-sec">' + (wkMode ? '今週の部位別セット数/負荷量' : '今月の部位別セット数/負荷量') + '</div><div class="hm-sub" style="padding:0 16px 6px">目安 ' + (wkMode ? '10〜20' : '40〜80') + 'セット（帯の範囲）</div><div class="mus-grid" style="padding:0 10px 8px">';
+  let h = '<div class="bg-gray-800 border border-gray-700 rounded-2xl" style="margin-top:8px"><div class="dt-sec">' + (wkMode ? '今週の部位別セット数/負荷量' : '今月の部位別セット数/負荷量') + '</div><div class="hm-sub" style="padding:0 16px 6px">帯は' + (wkMode ? '週4〜18' : '月16〜72') + 'セット（効率の目安）</div><div class="mus-grid" style="padding:0 10px 8px">';
   h += muscleRowsHtml(agg, volAgg, prevVolAgg);
   if (musUnList.length) {
     h += '<div style="grid-column:1/-1;margin-top:2px">' + muscleUnInnerHtml(agg, wkMode) + '</div>';
@@ -1313,9 +1305,9 @@ function plateauCands(r) {
         PLATEAU_GROUPS.forEach(g => {
           const gF = g[1].reduce((s, id) => s + (aggF[id] || 0), 0) / 2;
           const gB = g[1].reduce((s, id) => s + (aggB[id] || 0), 0) / 2;
-          /* 量の守り（v519）：大筋群内のどれか1部位でも後半が週20セット以上（部位別目安10〜20の上限超え）なら
-             「セットを増やす」とは言わない対象として印を付ける */
-          const overCap = g[1].some(id => (aggB[id] || 0) / 2 >= 20 - eps);
+          /* 量の守り（v519、v567で新帯に合わせ週18セット超へ）：大筋群内のどれか1部位でも後半が週18セット超（効率低の範囲）なら
+             「セットを増やす」とは言わない対象として印を付ける。18ちょうどは効率中なので対象外 */
+          const overCap = g[1].some(id => (aggB[id] || 0) / 2 > 18 + eps);
           if (gF >= 5 - eps && gB <= gF * 0.8 + eps) dropped.push({ name: g[0], chg: (gB - gF) / gF * 100, overCap: overCap });
         });
         dropped.sort((a, b) => a.chg - b.chg);
