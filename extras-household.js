@@ -8,7 +8,7 @@
    外す時はこのファイルと上記接点を消すだけで、トレーニング側は無傷。
    データは simple_household に別保存する（既存キーには触らない）。
    残高の持ち方：base（基準額）＋全件の入−出＝現在の残高。
-   残高を設定すると「今の残高がその額になるよう」base を逆算するので、
+   残高を設定すると「選んだ月の月末残高がその額になるよう」base を逆算するので、
    過去月を後から入れても月末残高と現在の残高が一貫する。
    ============================================================ */
 (function () {
@@ -291,14 +291,27 @@
       hhRenderForm();
       return;
     } else if (hhView === 'balance') {
-      var bal2 = hhBalance();
+      /* v576：いつの残高かを月で選べる。選んだ月の月末残高として記録し、以後は入−出で自動計算 */
+      var curMk = hhMonthKey(hhToday());
+      var bal2 = hhMonthEndBalance(curMk);
       page.innerHTML = '<div class="hh-h">残高の設定</div>' +
-        '<div class="hh-note">今の残高を入れると、以後は入った分−出た分で自動計算します。<br>通帳の実際の残高も入れると、差が出て検算できます。</div>' +
+        '<div class="hh-note">選んだ月の月末残高を入れると、以後は入った分−出た分で自動計算します。<br>通帳の実際の残高も入れると、差が出て検算できます。</div>' +
         '<div class="hh-form">' +
-        '<div class="hh-frow"><label for="hhBalIn">残高</label><input id="hhBalIn" inputmode="numeric" placeholder="円" value="' + (bal2 === null ? '' : Math.round(bal2)) + '"></div>' +
+        '<div class="hh-frow"><label for="hhBalMonth">いつの残高</label><span class="hh-selwrap"><select id="hhBalMonth">' + hhMonthOptions(curMk) + '</select><span class="hh-selchev" aria-hidden="true"></span></span></div>' +
+        '<div class="hh-frow"><label for="hhBalIn">月末残高</label><input id="hhBalIn" inputmode="numeric" placeholder="円" value="' + (bal2 === null ? '' : Math.round(bal2)) + '"></div>' +
         '<div class="hh-frow"><label for="hhPassIn">通帳残高</label><input id="hhPassIn" inputmode="numeric" placeholder="円（検算用）" value="' + (hhData.passbook === null ? '' : hhData.passbook) + '"></div>' +
         '<div class="hh-btns"><button type="button" class="hh-rec" data-hh-balsave="1">記録</button>' +
         '<button type="button" class="hh-end" data-hh-balend="1">終了</button></div></div>';
+      var balMonthEl = document.getElementById('hhBalMonth');
+      var balWrap = balMonthEl.parentNode;
+      balMonthEl.addEventListener('pointerdown', function () { balWrap.classList.add('open'); });
+      balMonthEl.addEventListener('focus', function () { balWrap.classList.add('open'); });
+      balMonthEl.addEventListener('blur', function () { balWrap.classList.remove('open'); });
+      balMonthEl.addEventListener('change', function () {
+        balWrap.classList.remove('open');
+        var b = hhMonthEndBalance(balMonthEl.value);
+        document.getElementById('hhBalIn').value = b === null ? '' : Math.round(b);
+      });
     }
     window.scrollTo(0, 0);
   }
@@ -494,8 +507,12 @@
     if (t.dataset.hhBalsave) {
       var balIn = document.getElementById('hhBalIn').value.replace(/[^0-9-]/g, '');
       var passIn = document.getElementById('hhPassIn').value.replace(/[^0-9-]/g, '');
+      var balMk = document.getElementById('hhBalMonth').value;
       var ok2 = hhSave(function () {
-        if (balIn !== '' && isFinite(Number(balIn))) hhData.base = Math.round(Number(balIn)) - hhSum(hhData.entries);
+        /* v576：選んだ月の月末残高になるよう base を逆算する（その月までの入−出を差し引く） */
+        if (balIn !== '' && isFinite(Number(balIn))) {
+          hhData.base = Math.round(Number(balIn)) - hhSum(hhData.entries.filter(function (e) { return hhMonthKey(e.d) <= balMk; }));
+        }
         hhData.passbook = (passIn !== '' && isFinite(Number(passIn))) ? Math.round(Number(passIn)) : null;
       });
       if (ok2) { hhView = 'page'; hhRender(); }
