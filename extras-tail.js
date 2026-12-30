@@ -410,7 +410,7 @@ function csvRows(kind) {
     return rows;
   }
   if (kind === 'meal') {
-    const rows = [['日付', '区分', '食品名', 'グラム', 'kcal', 'P', 'F', 'C']];
+    const rows = [['日付', '区分', '食品名', '量g', 'kcal', 'Pg', 'Fg', 'Cg']];
     const days = (mealStore && mealStore.days) || {};
     Object.keys(days).sort().forEach(d => (days[d] || []).forEach(m => (m.items || []).forEach(it =>
       rows.push([d, '食事', it.name, it.g > 0 ? it.g : null, csvNum(it.kcal), csvNum(it.p), csvNum(it.f), csvNum(it.c)]))));
@@ -421,7 +421,7 @@ function csvRows(kind) {
     return rows;
   }
   if (kind === 'body') {
-    const rows = [['日付', '体重kg', '睡眠時間', '疲労感']];
+    const rows = [['日付', '体重kg', '睡眠時間h', '疲労感']];
     const byDay = {};
     (weightData || []).forEach(x => { (byDay[x.d] = byDay[x.d] || {}).kg = csvNum(x.kg); });
     (sleepData || []).forEach(x => { (byDay[x.d] = byDay[x.d] || {}).h = csvNum(x.h); });

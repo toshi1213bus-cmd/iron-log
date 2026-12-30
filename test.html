@@ -122,7 +122,7 @@ async function guardDelete() {
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v555';
+const APP_VER = 'v556';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 30942, hash: 'b12650c9a17f' },
   { name: 'app-core.js', size: 123958, hash: '4a795165b337' },
@@ -134,13 +134,13 @@ const EXPECTED_FILES = [
   { name: 'extras-training.js', size: 74709, hash: '0b28b94b48ff' },
   { name: 'extras-home.js', size: 81439, hash: '6c914f15e9a7' },
   { name: 'extras-body.js', size: 86176, hash: 'af181b6109df' },
-  { name: 'extras-tail.js', size: 61764, hash: '0fc92a4022d2' },
+  { name: 'extras-tail.js', size: 61763, hash: '897dca178e8a' },
   { name: 'theme.css', size: 250866, hash: 'd056d734ab39' },
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
   { name: 'logo.webp', size: 117098, hash: '62db804518e1' },
-  { name: 'sw.js', size: 9852, hash: 'c1328496d669' }
+  { name: 'sw.js', size: 9852, hash: 'fa68e112b0a4' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -3960,7 +3960,7 @@ async function main() {
     return true;
   });
   /* 初回案内拡張（v407）：3点＋空表示。記録状態から導出、既存ユーザーに出ない */
-  test('CSV出力（v408）', () => {
+  test('CSV出力（v408・見出し単位v556）', () => {
     const empty = { workouts: [], cardios: [], hiitDays: [], dayPplMap: {}, goalsData: {}, bodyData: {}, weightData: [], sleepData: [], fatigueData: [], muscleData: {},
       mealStore: { presets: [], recipes: [], days: {} }, suppStore: { presets: [], days: {} } };
     const keep = T.swap(empty);
@@ -3987,13 +3987,16 @@ async function main() {
     if (!tr.includes(iso(-1) + ',PUSH,"ベンチ,プレス""x""\n改行",1,60,10')) throw new Error('トレーニング行・エスケープが違います: ' + tr);
     if (!tr.includes(iso(0) + ",,'=式,1,20,5")) throw new Error('部位なし・式の先頭の逃がしが違います: ' + tr);
     const ml = T.csvTextOf(T.csvRows('meal'));
+    if (!ml.includes('日付,区分,食品名,量g,kcal,Pg,Fg,Cg')) throw new Error('食事見出しの単位が違います');
     if (!ml.includes(iso(0) + ',食事,ご飯,150,252,3.8,0.5,55.7')) throw new Error('食事行が違います: ' + ml);
     if (!ml.includes(iso(0) + ',食事,不明品,,100,,,')) throw new Error('不明項目が空欄になっていません: ' + ml);
     if (!ml.includes(iso(0) + ',サプリ,ビタミン,1,,,,')) throw new Error('サプリ行が違います: ' + ml);
     const bd = T.csvTextOf(T.csvRows('body'));
+    if (!bd.includes('日付,体重kg,睡眠時間h,疲労感')) throw new Error('身体データ見出しの単位が違います');
     if (!bd.includes(iso(0) + ',70.5,7.5,少し')) throw new Error('身体データ行が違います: ' + bd);
     if (!bd.includes(iso(-1) + ',,,強い')) throw new Error('疲労感だけの日が違います: ' + bd);
     const cd = T.csvTextOf(T.csvRows('cardio'));
+    if (!cd.includes('日付,種類,名前,時間分,消費kcal')) throw new Error('有酸素見出しが違います');
     if (!cd.includes(iso(-1) + ',有酸素,ラン,30,')) throw new Error('有酸素行が違います: ' + cd);
     if (!cd.includes(iso(0) + ',HIIT,タバタ,3.8,')) throw new Error('HIIT行（時間・kcal空欄）が違います: ' + cd);
     /* 設定ページ：CSV出力見出しがバックアップ見出しの上、ボタン4つ */
