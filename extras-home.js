@@ -992,7 +992,7 @@ function goalRowHtml(st) {
   const gTotal = dbOn ? g * 2 : g; /* ダンベル種目の目標保存値は片側分。表示・判定は合計基準（v559） */
   const pct = Math.floor(bestW / gTotal * 100);
   const sub = bestW >= gTotal ? '<span class="dt-date goal-done">達成！</span>' : '<span class="dt-date goal-sub">あと' + fmtKg(gTotal - bestW) + 'kg・' + pct + '%</span>';
-  return '<div class="dt-row goal-row" data-dt="goal" role="button"><div class="hm-lb">' + lb + '</div><div><span class="dt-v">' + fmtKg(gTotal) + 'kg' + (dbOn ? '（片側' + fmtKg(g) + '）' : '') + '</span>' + sub + '</div></div>' +
+  return '<div class="dt-row goal-row" data-dt="goal" role="button"><div class="hm-lb">' + lb + '</div><div><span class="dt-v">' + fmtKg(gTotal) + 'kg' + (dbOn ? '（片側' + fmtKg(g) + 'kg）' : '') + '</span>' + sub + '</div></div>' +
     '<div class="goal-bar"><i style="width:' + Math.min(100, pct) + '%"></i></div>';
 }
 /* 効く部位の行（目標行の下。設定済み／未設定・候補なしは1行でタップで編集へ。

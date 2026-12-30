@@ -603,8 +603,8 @@ function weightRecordTitle(kg, date) {
    登録済み種目だけ、0kgは「自重 × 10回」、加重はその日の体重（無ければそれ以前で一番新しい）を足して
    「75kg × 8回（自重65＋加重10）」。その日以前に体重記録がなければ「加重 +10kg × 8回」。
    未登録種目は従来表示のまま。
-   v559：ダンベル種目は合計＋括弧併記「40kg × 8回（片側20）」。自重との併用は
-   「85kg × 8回（自重65＋片側10×2）」、体重記録が無ければ「20kg × 8回（片側10×2）」。
+   v559：ダンベル種目は合計＋括弧併記「40kg × 8回（片側20kg）」。自重との併用は
+   「85kg × 8回（自重65＋片側10kg×2）」、体重記録が無ければ「20kg × 8回（片側10kg×2）」。
    自重のみで0kgの種目にダンベル登録があっても「自重 × 回数」のまま（2倍する入力が無い） */
 const bwFmtNum = x => String(Math.round(x * 10) / 10);
 function isBwExercise(name) { return !!name && bwData.includes(String(name).trim()); }
@@ -632,11 +632,11 @@ function fmtSet(s, name, ds) {
   if (!bwOn && !dbOn) return s.weight ? s.weight + 'kg × ' + s.reps + '回' : s.reps + '回';
   if (bwOn && !s.weight) return '自重 × ' + s.reps + '回';
   if (!s.weight) return s.reps + '回';
-  if (dbOn && !bwOn) return bwFmtNum(s.weight * 2) + 'kg × ' + s.reps + '回（片側' + bwFmtNum(s.weight) + '）';
+  if (dbOn && !bwOn) return bwFmtNum(s.weight * 2) + 'kg × ' + s.reps + '回（片側' + bwFmtNum(s.weight) + 'kg）';
   const bw = weightOnOrBefore(ds);
   if (dbOn) { /* 併用：入力×2＋体重。体重記録が無ければ入力×2だけを合計として出す */
-    if (bw === null) return bwFmtNum(s.weight * 2) + 'kg × ' + s.reps + '回（片側' + bwFmtNum(s.weight) + '×2）';
-    return bwFmtNum(bw + s.weight * 2) + 'kg × ' + s.reps + '回（自重' + bwFmtNum(bw) + '＋片側' + bwFmtNum(s.weight) + '×2）';
+    if (bw === null) return bwFmtNum(s.weight * 2) + 'kg × ' + s.reps + '回（片側' + bwFmtNum(s.weight) + 'kg×2）';
+    return bwFmtNum(bw + s.weight * 2) + 'kg × ' + s.reps + '回（自重' + bwFmtNum(bw) + '＋片側' + bwFmtNum(s.weight) + 'kg×2）';
   }
   if (bw === null) return '加重 +' + bwFmtNum(s.weight) + 'kg × ' + s.reps + '回';
   return bwFmtNum(bw + s.weight) + 'kg × ' + s.reps + '回（自重' + bwFmtNum(bw) + '＋加重' + bwFmtNum(s.weight) + '）';
