@@ -851,6 +851,8 @@ function detailGraphHtml(name, n) {
   return line(s.map(x => x.v), 320, 132, s.map(x => x.d), s.map(x => x.rm > 0 ? x.rm : null), null, null, { a: 'dt', sel: sel }, gv); /* 推定1RMが出ない日は線に含めない（v537）。グラフ高さ 138→132 */
 }
 /* 詳細グラフ下の固定欄：選択中の日（初期は最新日）の詳細 */
+/* ダンベル種目の合計数字に片側換算を添える（v561。自重併用は体重が混ざるので付けない） */
+function dbHalfText(name, v) { return (isDbExercise(name) && !isBwExercise(name)) ? '（片側' + fmtKg(v / 2) + 'kg）' : ''; }
 function detailInfoHtml(name, n) {
   const s = seriesAll(name).slice(-n);
   if (s.length < 2) return '';
@@ -858,7 +860,7 @@ function detailInfoHtml(name, n) {
   const x = s[sel], sets = detailStats(name).map[x.d] || [];
   const b = sets.length ? bestSet(sets) : null, vol = sets.reduce((a, t) => a + effWeight(t, name, x.d) * (t.reps || 0), 0);
   const parts = ['スコア ' + x.v];
-  if (x.rm) parts.push('推定1RM ' + x.rm + 'kg');
+  if (x.rm) parts.push('推定1RM ' + x.rm + 'kg' + dbHalfText(name, x.rm));
   if (b) parts.push('ベスト ' + fmtSet(b, name, x.d));
   parts.push('総負荷 ' + Math.round(vol).toLocaleString() + 'kg');
   return '<span class="gr-d">' + fmtD(x.d) + '</span><span>' + parts.join(' / ') + '</span>';
@@ -1055,8 +1057,8 @@ function renderDetail() {
   h += (detailState.rename ? renameEditorHtml() : '') + '<div class="dt-sec">基本サマリー</div>' +
     '<div class="dt-line">総実施回数: ' + st.days.length + '回<br>累計総負荷: ' + Math.round(st.vol).toLocaleString() + 'kg</div>' +
     '<div class="dt-sec">自己ベスト（PR）</div>' +
-    best(st.pw && { k: '最大重量', v: st.pw.v + 'kg', d: st.pw.d }) +
-    best(st.p1 && { k: '推定1RM', v: st.p1.v + 'kg', d: st.p1.d }) +
+    best(st.pw && { k: '最大重量', v: st.pw.v + 'kg' + dbHalfText(detailState.name, st.pw.v), d: st.pw.d }) +
+    best(st.p1 && { k: '推定1RM', v: st.p1.v + 'kg' + dbHalfText(detailState.name, st.p1.v), d: st.p1.d }) +
     best(st.ps && { k: '1日スコア', v: st.ps.v, d: st.ps.d }) +
     goalRowHtml(st) +
     muscleRowHtml() +
