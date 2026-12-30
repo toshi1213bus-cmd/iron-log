@@ -106,11 +106,18 @@
     '.hh-diff{color:#f87171}',
     '.hh-cal{margin-top:2px}',
     '.hh-months{margin-top:14px}',
-    '.hh-mrow{width:100%;background:none;border:0;border-top:1px solid var(--line);color:var(--text);font:inherit;text-align:left;padding:12px 16px 12px 2px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:48px;position:relative}',
+    '.hh-mrow{width:100%;background:none;border:0;border-top:1px solid var(--line);color:var(--text);font:inherit;text-align:left;padding:12px 32px 12px 2px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:48px;position:relative}',
     '.hh-mrow.open{background:rgba(var(--gold-rgb),.20);box-shadow:inset 2px 0 0 var(--gold)}',
     '.hh-mname{font-size:14px;white-space:nowrap}',
     '.hh-mnums{font-size:11px;white-space:nowrap;color:var(--text)}',
-    '.hh-mchev{position:absolute;right:16px;color:var(--gold);font-size:14px}',
+    /* v574：月の行のシェブロンはトレーニングと同じ金8px。閉=下向き45deg、開=上向き-135deg、右端は画面右から16px。
+       行はタップのたび描き直すので、回転は描き直し時に0.2秒のアニメーションで見せる */
+    '.hh-mchev{position:absolute;right:10px;top:50%;width:8px;height:8px;border-right:1.5px solid var(--gold);border-bottom:1.5px solid var(--gold);transform:translateY(calc(-50% - 3px)) rotate(45deg)}',
+    '.hh-mrow.open .hh-mchev{transform:translateY(calc(-50% + 3px)) rotate(-135deg)}',
+    '.hh-mchev.anim-open{animation:hhChevOpen .2s var(--ease-b)}',
+    '.hh-mchev.anim-close{animation:hhChevClose .2s var(--ease-b)}',
+    '@keyframes hhChevOpen{from{transform:translateY(calc(-50% - 3px)) rotate(45deg)}to{transform:translateY(calc(-50% + 3px)) rotate(-135deg)}}',
+    '@keyframes hhChevClose{from{transform:translateY(calc(-50% + 3px)) rotate(-135deg)}to{transform:translateY(calc(-50% - 3px)) rotate(45deg)}}',
     '.hh-mbody{padding:2px 2px 10px 14px}',
     '.hh-sec{color:var(--fuji);font-size:14px;font-weight:500;letter-spacing:.14em;margin:10px 0 2px}',
     '.hh-erow{display:flex;align-items:center;gap:8px;font-size:14px;padding:8px 0;border-top:1px solid var(--line)}',
@@ -170,6 +177,7 @@
 
   var hhView = 'top'; /* top / page / form / balance */
   var hhOpenMonth = null;
+  var hhMonthAnim = null; /* v574：直前に開閉した月のシェブロン回転 [{mk,open}]。描いたら消す */
   var hhCalOpen = false;
   var hhCalWeek = null;
   var hhCal = null;
@@ -274,13 +282,15 @@
     if (hhView === 'top') {
       page.innerHTML = '<div class="hh-cal">' + hhCalHtml() + '</div>' + hhFrameHtml(true);
     } else if (hhView === 'page') {
+      var anims = hhMonthAnim; hhMonthAnim = null;
       var months = hhMonths().map(function (mk) {
         var t = hhMonthTotals(mk), bal = hhMonthEndBalance(mk), open = hhOpenMonth === mk;
         var y = mk.slice(0, 4), m = Number(mk.slice(5, 7));
+        var anim = anims ? anims.find(function (a) { return a.mk === mk; }) : null;
         return '<button type="button" class="hh-mrow' + (open ? ' open' : '') + '" data-hh-month="' + mk + '" aria-expanded="' + open + '">' +
           '<span class="hh-mname">' + y + '年' + m + '月</span>' +
           '<span class="hh-mnums">残高 ' + (bal === null ? '未設定' : hhYen(bal)) + '　入 ' + hhYen(t.inn) + '／出 ' + hhYen(t.out) + '</span>' +
-          '<span class="hh-mchev">' + (open ? '⌄' : '›') + '</span></button>' +
+          '<span class="hh-mchev' + (anim ? (anim.open ? ' anim-open' : ' anim-close') : '') + '" aria-hidden="true"></span></button>' +
           (open ? hhMonthBody(mk) : '');
       }).join('');
       /* v572：ページ見出し「家計簿」は枠の見出しと重なるので出さない。枠が一番上に来る */
@@ -463,7 +473,11 @@
     if (t.dataset.hhFrame === 'page') { hhView = 'page'; hhRender(); return; }
     if (t.dataset.hhFrame === 'balance') { hhView = 'balance'; hhRender(); return; }
     if (t.dataset.hhMonth) {
+      var prevMonth = hhOpenMonth;
       hhOpenMonth = hhOpenMonth === t.dataset.hhMonth ? null : t.dataset.hhMonth;
+      hhMonthAnim = [];
+      if (prevMonth && prevMonth !== t.dataset.hhMonth) hhMonthAnim.push({ mk: prevMonth, open: false });
+      hhMonthAnim.push({ mk: t.dataset.hhMonth, open: hhOpenMonth === t.dataset.hhMonth });
       hhRender();
       return;
     }
