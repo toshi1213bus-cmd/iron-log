@@ -2310,11 +2310,13 @@ button.hm-dt:active { transform: none; } /* 詳細ボタン（下線の色変化
 .hub-histhd .hist-date, .hub-histhd .hist-vol, .hub-ent .hist-vol { white-space: nowrap; flex: none; }
 .hub-histhd .hub-supp-names, .hub-ent .hub-src, .hub-ent .hub-supp-names { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .hist-note { flex: 0 0 100%; line-height: 1.2; }
-/* トレーニング過去記録の日行 37→48px。要約が長い時は要約の中で折り返して
-   48pxの中に収める（数字は切らない） */
-.hm-past .dt-dh { box-sizing: border-box; height: 48px; padding-top: 2px; padding-bottom: 2px; }
+/* トレーニング過去記録の日行：3段固定（v564。1段目ベスト、2段目1RM、3段目総負荷。
+   自然折り返しだと片側表示や桁数で項目の位置が日ごとにずれるため、1段に1項目で固定する。
+   行高は48px基準の例外で68px。日付は1段目にそろえ、シェブロンは縦中央のまま。数字は切らない） */
+.hm-past .dt-dh { box-sizing: border-box; height: 68px; padding-top: 3px; padding-bottom: 3px; }
+.hm-past .dt-dd { align-self: flex-start; margin-top: 3px; }
 .hm-past .dt-sum { gap: 2px 8px; }
-.hm-past .dt-sum > span { white-space: nowrap; }
+.hm-past .dt-sum > span { flex: 0 0 100%; white-space: nowrap; }
 /* 分析グループ見出し 23.4→48px。2つ目以降は上の余白12px分を吸収して
    文字の中心位置を現行に保つ（先頭は上の案内と重なるため吸収しない） */
 .mus-grp { margin-top: -4px; padding-top: 0; }
