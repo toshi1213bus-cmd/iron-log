@@ -104,6 +104,16 @@
     if (diff === 0) return '<div class="hh-note">通帳残高との差はありません</div>';
     return '<div class="hh-note hh-diff">通帳残高と ' + hhYen(Math.abs(diff)) + ' ずれてる</div>';
   }
+  /* v585：トップ通帳枠の差異行。差なし＝白文字、差あり＝赤字＋差額は白文字。
+     通帳残高が未入力（または残高未設定）の時は文言を出さず、生活費枠の「残高」行と
+     高さ・数字位置をそろえる空行だけ置く */
+  function hhDiffTopHtml() {
+    var bal = hhBalance();
+    if (bal === null || hhData.passbook === null) return '<div class="hh-diffline" aria-hidden="true">&nbsp;</div>';
+    var diff = hhData.passbook - bal;
+    if (diff === 0) return '<div class="hh-diffline">残高差異なし</div>';
+    return '<div class="hh-diffline"><span class="hh-diff">残高差異あり</span> <span class="hh-diff-amt">' + hhYen(Math.abs(diff)) + '</span></div>';
+  }
 
   /* v583：月の印。検算＝(a)通帳残高と現在の残高の差が0なら今月以前の全月、
      (b)検算が合った月として残した月vm（mk以後）の月末残高が今も保存値と一致する月。
@@ -140,7 +150,8 @@
     '#hhPage{display:none;padding:2px 8px 0}' /* v572：上限幅26.5remを外し、トレーニングトップと同じ左右8pxまで広げる（実機幅433pxでカレンダー・枠・矢印が左右4.5px内側に入っていた）。年月見出し上端はv571通り4px（.hh-cal margin-top 2pxと合わせて4px） */,
     'body.hh-on #hhPage{display:block}',
     '.hh-h{color:var(--fuji);font-size:14px;font-weight:500;letter-spacing:.14em;margin:16px 6px 6px}' /* 残高設定・入力画面の見出し（家計簿ページの見出しはv572で廃止） */,
-    '.hh-frame{position:relative;min-width:0;min-height:131px;margin:10px 0 0;border:1px solid var(--gold);border-radius:10px;background:linear-gradient(180deg,#151412,#0c0c0d);box-shadow:0 7px 16px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,240,200,.10);padding:2px 10px 10px;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .12s var(--ease-b)}' /* v571：既存枠（fieldset＋legend）に合わせpaddingも既存系へ。見出しはlegendが上辺を切り金線が文字の後ろを通る。背景色patchは廃止 */,
+    '.hh-frames{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0 0}' /* v585：トップの通帳・生活費枠を横に並べる */,
+    '.hh-frame{position:relative;min-width:0;margin:0;border:1px solid var(--gold);border-radius:10px;background:linear-gradient(180deg,#151412,#0c0c0d);box-shadow:0 7px 16px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,240,200,.10);padding:2px 10px 8px;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .12s var(--ease-b)}' /* v571：既存枠（fieldset＋legend）に合わせpaddingも既存系へ。見出しはlegendが上辺を切り金線が文字の後ろを通る。背景色patchは廃止 */,
     '.hh-frame:active,.hh-frame.hh-pressed{transform:scale(.982);border-color:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.95),0 0 30px 10px rgba(255,255,255,.85),0 0 78px 30px rgba(var(--gold-rgb),.55),inset 0 0 26px rgba(255,240,200,.45);z-index:2}' /* v578：家計簿トップ枠もトレーニングトップ枠と同じ白い光漏れ（theme.css .top-pressed と同値） */,
     '.hh-frame.hh-pressed{transition:transform .12s var(--ease-b),border-color .12s var(--ease-b)}',
     '.hh-head{padding:2px 6px 14px}' /* v578：家計簿ページは枠なし。文字左端14px（#hhPage左右8px＋6px）でトレーニングページの文字と揃える */,
@@ -154,6 +165,11 @@
     '.hh-bal-unset{font-size:14px;color:var(--text);line-height:1.6}',
     '.hh-sub{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;margin-top:4px}',
     '.hh-sub b{color:var(--gold);font-weight:500;white-space:nowrap}',
+    /* v585：トップ枠内は今月／入金／出費を1行ずつ。下余白は枠のpadding-bottom 8pxまで詰める */
+    '.hh-sub-top{flex-direction:column;gap:0;line-height:1.6}',
+    '.hh-diffline{font-size:11px;letter-spacing:.08em;color:var(--text);line-height:1.6;white-space:nowrap}',
+    '.hh-diff-amt{color:var(--text)}',
+    '.hh-frames .hh-bal-lab{line-height:1.6}',
     '.hh-note{font-size:11px;color:var(--muted);line-height:1.6;margin-top:6px}',
     '.hh-diff{color:#f87171}',
     '.hh-cal{margin-top:2px}',
@@ -295,11 +311,17 @@
       '<span class="top-legend-acts">' + acts + '</span>' +
       '<span class="top-legend-line top-legend-edge" aria-hidden="true"></span></span></legend>';
   }
-  function hhBalHtml(unsetText, side) {
+  function hhBalHtml(unsetText, side, topFrame) {
     var data = hhSideData(side), bal = hhBalanceIn(data), mk = hhToday().slice(0, 7), t = hhTotalsIn(data, mk);
     var balHtml = bal === null
       ? '<div class="hh-bal-unset">' + unsetText + '</div>'
       : '<div class="hh-bal">' + Math.round(bal).toLocaleString('ja-JP') + '<small>円</small></div>';
+    if (topFrame) {
+      /* v585：トップ枠内だけ。通帳は残高見出しなしで差異行、生活費は残高見出し。
+         今月／入金／出費を1行ずつ（ページ側の文言は今のまま） */
+      return (side === 'life' ? '<div class="hh-bal-lab">残高</div>' : hhDiffTopHtml()) + balHtml +
+        '<div class="hh-sub hh-sub-top"><span>今月</span><span>入金　<b>' + hhYen(t.inn) + '</b></span><span>出費　<b>' + hhYen(t.out) + '</b></span></div>';
+    }
     return '<div class="hh-bal-lab">' + (side === 'life' ? '残り' : '残高') + '</div>' + balHtml +
       '<div class="hh-sub"><span>今月　入った分 <b>' + hhYen(t.inn) + '</b></span><span>出た分 <b>' + hhYen(t.out) + '</b></span></div>' +
       (side === 'life' ? '' : hhDiffHtml());
@@ -307,7 +329,7 @@
   function hhFrameHtml(side) {
     var title = side === 'life' ? '生活費' : '通帳';
     return '<fieldset class="hh-frame" data-hh-frame="page" data-hh-side="' + side + '" role="button" tabindex="0" aria-label="' + title + 'ページを開く">' +
-      hhLegendHtml(true, title) + hhBalHtml(side === 'life' ? '未設定（枠をタップして残りを設定）' : '未設定（枠をタップして残高を設定）', side) + '</fieldset>';
+      hhLegendHtml(true, title) + hhBalHtml(side === 'life' ? '未設定（枠をタップして残りを設定）' : '未設定（枠をタップして残高を設定）', side, true) + '</fieldset>';
   }
   /* v578：家計簿ページは枠を外し、見出し「家計簿」はHOMEと同じ場所、右端は編集と同じ場所に白文字・金下線の「残高入力」 */
   function hhHeadHtml(side) {
@@ -343,7 +365,7 @@
   }
   function hhRender() {
     if (hhView === 'top') {
-      page.innerHTML = '<div class="hh-cal">' + hhCalHtml() + '</div>' + hhFrameHtml('bank') + hhFrameHtml('life');
+      page.innerHTML = '<div class="hh-cal">' + hhCalHtml() + '</div><div class="hh-frames">' + hhFrameHtml('bank') + hhFrameHtml('life') + '</div>';
     } else if (hhView === 'page') {
       var anims = hhMonthAnim; hhMonthAnim = null;
       var side = hhSide, data = hhSideData(side);
