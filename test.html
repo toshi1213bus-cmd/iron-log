@@ -122,7 +122,7 @@ async function guardDelete() {
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v561';
+const APP_VER = 'v562';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 30987, hash: '64779157bd78' },
   { name: 'app-core.js', size: 126157, hash: '39bd37854e90' },
@@ -132,7 +132,7 @@ const EXPECTED_FILES = [
   { name: 'extras-top.js', size: 83207, hash: '8d69a8819b3e' },
   { name: 'extras-meal.js', size: 163423, hash: 'dfc0919839a8' },
   { name: 'extras-training.js', size: 77158, hash: '676d8b911443' },
-  { name: 'extras-home.js', size: 83089, hash: '0c8f6718d8c3' },
+  { name: 'extras-home.js', size: 83354, hash: '1d1068ed3061' },
   { name: 'extras-body.js', size: 86176, hash: 'af181b6109df' },
   { name: 'extras-tail.js', size: 61971, hash: 'fb28f3a27744' },
   { name: 'theme.css', size: 250728, hash: 'e1a69011ab26' },
@@ -140,7 +140,7 @@ const EXPECTED_FILES = [
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
   { name: 'logo.webp', size: 117098, hash: '62db804518e1' },
-  { name: 'sw.js', size: 9852, hash: 'ee9b1e2ee553' }
+  { name: 'sw.js', size: 9852, hash: 'a38f80ae522f' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -7033,6 +7033,9 @@ async function main() {
       && det.textContent.includes('自重種目') && det.textContent.includes('ダンベル種目')
       && det.textContent.includes('50kg（片側25kg）') /* 目標表示は合計＋括弧 */
       && det.textContent.includes('40kg（片側20kg）') && det.textContent.includes('50.7kg（片側25.4kg）'); /* 自己ベスト・グラフ下行も片側併記（v561） */
+    const cmp = T.detailCompareHtml(T.detailStats('ダンベルベンチ'), 'ダンベルベンチ');
+    ok = ok && cmp.includes('重量:40kg（片側20kg）') && cmp.includes('<br>推定1RM:50.7kg（片側25.4kg）'); /* 前回比較も片側併記で2行（v562） */
+    ok = ok && T.detailDaysHtml(T.detailStats('ダンベルベンチ'), 3, 'ダンベルベンチ').includes('<i>1RM</i>50.7kg（片側25.4kg）'); /* ホーム過去記録の1RMも片側併記（v562） */
     const g = T.detailGraphHtml('ダンベルベンチ', 5);
     ok = ok && g.includes('目標50kg'); /* グラフの目標線は合計位置 */
     /* 行タップでトグル（ダンベル解除→再登録） */

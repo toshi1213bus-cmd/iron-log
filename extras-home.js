@@ -871,11 +871,13 @@ function detailCompareHtml(st, name) {
   const da = st.days[n - 1], db = st.days[n - 2];
   const a = st.map[da], b = st.map[db], ba = bestSet(a), bb = bestSet(b);
   const wa = effWeight(ba, name, da), wb = effWeight(bb, name, db); /* 重量・差分は実効重量（v537） */
-  const seg = (k, cur, d, u) => k + ':' + cur + u + ' ' + diffHtml(d, u);
+  const seg = (k, cur, d, u, half) => k + ':' + cur + u + (half || '') + ' ' + diffHtml(d, u);
+  const rm = est1RM(a, name, da), halfW = dbHalfText(name, wa);
+  /* ダンベル種目は片側併記（v562）。1行に入らないので推定1RMを2行目へ。増減は合計のまま */
   return '<div class="hm-sub dt-pad cmp-aux">' + fmtD(db) + ' → ' + fmtD(da) + '（ベストセット）</div>' +
-    '<div class="dt-line">' + seg('重量', wa, wa - wb, 'kg') + '　' +
-    seg('回数', ba.reps, ba.reps - bb.reps, '回') + '　' +
-    seg('推定1RM', est1RM(a, name, da), est1RM(a, name, da) - est1RM(b, name, db), 'kg') + '</div>';
+    '<div class="dt-line">' + seg('重量', wa, wa - wb, 'kg', halfW) + '　' +
+    seg('回数', ba.reps, ba.reps - bb.reps, '回') + (halfW ? '<br>' : '　') +
+    seg('推定1RM', rm, rm - est1RM(b, name, db), 'kg', dbHalfText(name, rm)) + '</div>';
 }
 /* 種目名の横：最終実施日と今日との日数差（当日＝今日／未実施＝未実施） */
 function lastDoneHtml(st) {
@@ -887,9 +889,9 @@ function lastDoneHtml(st) {
 /* 過去記録（ホームの開いた行に表示。新しい日から visible 件。タップでセット内訳） */
 function detailDaysHtml(st, visible, name) {
   return st.days.slice().reverse().slice(0, visible).map(d => {
-    const sets = st.map[d], b = bestSet(sets), vol = sets.reduce((a, s) => a + effWeight(s, name, d) * (s.reps || 0), 0);
+    const sets = st.map[d], b = bestSet(sets), vol = sets.reduce((a, s) => a + effWeight(s, name, d) * (s.reps || 0), 0), rm = est1RM(sets, name, d);
     return '<div class="dt-day" data-d="' + d + '"><div class="dt-dh" data-dt="day"><span class="dt-dd">' + fmtD(d) + '</span><span class="dt-sum">' +
-      '<span><i>ベスト</i>' + fmtSet(b, name, d) + '</span><span><i>1RM</i>' + est1RM(sets, name, d) + 'kg</span><span><i>総負荷</i>' + Math.round(vol).toLocaleString() + 'kg</span></span>' +
+      '<span><i>ベスト</i>' + fmtSet(b, name, d) + '</span><span><i>1RM</i>' + rm + 'kg' + dbHalfText(name, rm) + '</span><span><i>総負荷</i>' + Math.round(vol).toLocaleString() + 'kg</span></span>' +
       '<span class="ex-toggle-icon"></span></div><div class="dt-sets hidden">' +
       sets.map((s, i) => '<div class="dt-set"><span class="dt-sn">' + (i + 1) + '.</span><span>' + fmtSet(s, name, d) + '</span></div>').join('') + '</div></div>';
   }).join('');
