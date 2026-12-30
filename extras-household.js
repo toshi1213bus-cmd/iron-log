@@ -295,7 +295,7 @@
       var curMk = hhMonthKey(hhToday());
       var bal2 = hhMonthEndBalance(curMk);
       page.innerHTML = '<div class="hh-h">残高の設定</div>' +
-        '<div class="hh-note">選んだ月の月末残高を入れると、以後は入った分−出た分で自動計算します。<br>通帳の実際の残高も入れると、差が出て検算できます。</div>' +
+        '<div class="hh-note">選んだ月の月末残高を入れると、以後は入った分−出た分で自動計算します。<br>通帳の実際の残高も入れると、差が出て検算できます。空にして記録すると消えます。</div>' +
         '<div class="hh-form">' +
         '<div class="hh-frow"><label for="hhBalMonth">いつの残高</label><span class="hh-selwrap"><select id="hhBalMonth">' + hhMonthOptions(curMk) + '</select><span class="hh-selchev" aria-hidden="true"></span></span></div>' +
         '<div class="hh-frow"><label for="hhBalIn">月末残高</label><input id="hhBalIn" inputmode="numeric" placeholder="円" value="' + (bal2 === null ? '' : Math.round(bal2)) + '"></div>' +
@@ -509,8 +509,10 @@
       var passIn = document.getElementById('hhPassIn').value.replace(/[^0-9-]/g, '');
       var balMk = document.getElementById('hhBalMonth').value;
       var ok2 = hhSave(function () {
-        /* v576：選んだ月の月末残高になるよう base を逆算する（その月までの入−出を差し引く） */
-        if (balIn !== '' && isFinite(Number(balIn))) {
+        /* v576：選んだ月の月末残高になるよう base を逆算する（その月までの入−出を差し引く）。
+           v577：空で記録したら残高の設定を消して未設定に戻す */
+        if (balIn === '') hhData.base = null;
+        else if (isFinite(Number(balIn))) {
           hhData.base = Math.round(Number(balIn)) - hhSum(hhData.entries.filter(function (e) { return hhMonthKey(e.d) <= balMk; }));
         }
         hhData.passbook = (passIn !== '' && isFinite(Number(passIn))) ? Math.round(Number(passIn)) : null;
