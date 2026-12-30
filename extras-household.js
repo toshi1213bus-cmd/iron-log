@@ -90,13 +90,12 @@
     /* 家計簿側は全画面：家計簿の器と共通の重なり（モーダル・トースト・テンキー）以外、body直下は全部隠す（v570。食事タブ mealHomeTab/mealSuppTab/mealSumTab の隠し漏れで前のページが上に残った） */
     'body.hh-on>*:not(#hhPage):not(#hhNav):not(#hhMenu):not(#modal):not(#toast):not(#numpad){display:none !important}',
     'body.hh-on::before{background:#381313 !important}',
-    '#hhPage{display:none;max-width:26.5rem;margin:0 auto;padding:10px 8px 0}',
+    '#hhPage{display:none;max-width:26.5rem;margin:0 auto;padding:2px 8px 0}' /* v571：年月見出し上端をトレーニングトップの4pxに合わせる（.hh-cal margin-top 2pxと合わせて4px） */,
     'body.hh-on #hhPage{display:block}',
-    '.hh-h{color:var(--fuji);font-size:14px;font-weight:500;letter-spacing:.14em;margin:8px 6px 6px}',
-    '.hh-frame{position:relative;margin:10px 0 0;border:1px solid var(--gold);border-radius:10px;background:linear-gradient(180deg,#151412,#0c0c0d);box-shadow:0 7px 16px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,240,200,.10);padding:12px 14px;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .12s var(--ease-b)}',
+    '.hh-h{color:var(--fuji);font-size:14px;font-weight:500;letter-spacing:.14em;margin:16px 6px 6px}' /* v571：#hhPage上余白を8px詰めた分、家計簿ページ見出し位置は従来通り */,
+    '.hh-frame{position:relative;min-width:0;margin:10px 0 0;border:1px solid var(--gold);border-radius:10px;background:linear-gradient(180deg,#151412,#0c0c0d);box-shadow:0 7px 16px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,240,200,.10);padding:2px 10px 10px;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .12s var(--ease-b)}' /* v571：既存枠（fieldset＋legend）に合わせpaddingも既存系へ。見出しはlegendが上辺を切り金線が文字の後ろを通る。背景色patchは廃止 */,
     '.hh-frame:active{transform:scale(.982)}',
-    '.hh-frame .hh-legend{position:absolute;top:-10px;left:12px;background:#381313;padding:0 6px;color:var(--fuji);font-size:14px;font-weight:500;letter-spacing:.14em}',
-    '.hh-chev{position:absolute;top:10px;right:16px;color:var(--gold);font-size:14px}',
+    '.hh-chev{color:var(--gold);font-size:14px}' /* v571：シェブロンはlegendの右側（既存枠の開く›と同じ位置） */,
     '.hh-bal-lab{font-size:11px;letter-spacing:.08em;color:var(--muted)}',
     '.hh-bal{font-size:28px;font-weight:700;line-height:1.2;color:var(--gold)}',
     '.hh-bal small{font-size:14px;font-weight:500}',
@@ -208,16 +207,26 @@
       '<button type="button" data-hh-cal="1"' + (atCur ? ' disabled' : '') + ' aria-label="' + (hhCalOpen ? '次の月' : '次の週') + '">›</button></div>' +
       '<div class="cal-grid">' + g + '</div>';
   }
+  function hhLegendHtml() {
+    /* 既存枠と同じ legend 機構（extras-top.js の topLegendHtml）。無い環境でも同じ形になるよう同等の文字列を返す */
+    var acts = '<span class="hh-chev">›</span>';
+    if (typeof topLegendHtml === 'function') return topLegendHtml('家計簿', acts);
+    return '<legend class="top-legend"><span class="top-legend-in"><span class="top-legend-line top-legend-edge" aria-hidden="true"></span>' +
+      '<span class="top-legend-title"><span class="mh-h">家計簿</span></span>' +
+      '<span class="top-legend-line top-legend-mid" aria-hidden="true"></span>' +
+      '<span class="top-legend-acts">' + acts + '</span>' +
+      '<span class="top-legend-line top-legend-edge" aria-hidden="true"></span></span></legend>';
+  }
   function hhFrameHtml(goPage) {
     var bal = hhBalance(), mk = hhToday().slice(0, 7), t = hhMonthTotals(mk);
     var balHtml = bal === null
       ? '<div class="hh-bal-unset">未設定（枠をタップして残高を設定）</div>'
       : '<div class="hh-bal">' + Math.round(bal).toLocaleString('ja-JP') + '<small>円</small></div>';
-    return '<div class="hh-frame" data-hh-frame="' + (goPage ? 'page' : 'balance') + '" role="button" tabindex="0" aria-label="' + (goPage ? '家計簿ページを開く' : '残高を設定・変更する') + '">' +
-      '<span class="hh-legend">家計簿</span><span class="hh-chev">›</span>' +
+    return '<fieldset class="hh-frame" data-hh-frame="' + (goPage ? 'page' : 'balance') + '" role="button" tabindex="0" aria-label="' + (goPage ? '家計簿ページを開く' : '残高を設定・変更する') + '">' +
+      hhLegendHtml() +
       '<div class="hh-bal-lab">残高</div>' + balHtml +
       '<div class="hh-sub"><span>今月　入った分 <b>' + hhYen(t.inn) + '</b></span><span>出た分 <b>' + hhYen(t.out) + '</b></span></div>' +
-      hhDiffHtml() + '</div>';
+      hhDiffHtml() + '</fieldset>';
   }
   function hhMonths() {
     var set = {};
