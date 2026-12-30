@@ -104,7 +104,7 @@
     if (diff === 0) return '<div class="hh-note">通帳残高との差はありません</div>';
     return '<div class="hh-note hh-diff">通帳残高と ' + hhYen(Math.abs(diff)) + ' ずれてる</div>';
   }
-  /* v585：トップ通帳枠の差異行。差なし＝白文字、差あり＝赤字＋差額は白文字。
+  /* v585：トップ通帳枠の差異行。差なし＝薄灰（v586）、差あり＝赤字＋差額は白文字。
      通帳残高が未入力（または残高未設定）の時は文言を出さず、生活費枠の「残高」行と
      高さ・数字位置をそろえる空行だけ置く */
   function hhDiffTopHtml() {
@@ -165,9 +165,9 @@
     '.hh-bal-unset{font-size:14px;color:var(--text);line-height:1.6}',
     '.hh-sub{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;margin-top:4px}',
     '.hh-sub b{color:var(--gold);font-weight:500;white-space:nowrap}',
-    /* v585：トップ枠内は今月／入金／出費を1行ずつ。下余白は枠のpadding-bottom 8pxまで詰める */
+    /* v586：トップ枠内は今月入金／今月出金の2行。下余白は枠のpadding-bottom 8pxまで詰める */
     '.hh-sub-top{flex-direction:column;gap:0;line-height:1.6}',
-    '.hh-diffline{font-size:11px;letter-spacing:.08em;color:var(--text);line-height:1.6;white-space:nowrap}',
+    '.hh-diffline{font-size:11px;letter-spacing:.08em;color:var(--muted);line-height:1.6;white-space:nowrap}',
     '.hh-diff-amt{color:var(--text)}',
     '.hh-frames .hh-bal-lab{line-height:1.6}',
     '.hh-note{font-size:11px;color:var(--muted);line-height:1.6;margin-top:6px}',
@@ -318,9 +318,9 @@
       : '<div class="hh-bal">' + Math.round(bal).toLocaleString('ja-JP') + '<small>円</small></div>';
     if (topFrame) {
       /* v585：トップ枠内だけ。通帳は残高見出しなしで差異行、生活費は残高見出し。
-         今月／入金／出費を1行ずつ（ページ側の文言は今のまま） */
+         v586：今月入金／今月出金の2行（ページ側の文言は今のまま） */
       return (side === 'life' ? '<div class="hh-bal-lab">残高</div>' : hhDiffTopHtml()) + balHtml +
-        '<div class="hh-sub hh-sub-top"><span>今月</span><span>入金　<b>' + hhYen(t.inn) + '</b></span><span>出費　<b>' + hhYen(t.out) + '</b></span></div>';
+        '<div class="hh-sub hh-sub-top"><span>今月入金　<b>' + hhYen(t.inn) + '</b></span><span>今月出金　<b>' + hhYen(t.out) + '</b></span></div>';
     }
     return '<div class="hh-bal-lab">' + (side === 'life' ? '残り' : '残高') + '</div>' + balHtml +
       '<div class="hh-sub"><span>今月　入った分 <b>' + hhYen(t.inn) + '</b></span><span>出た分 <b>' + hhYen(t.out) + '</b></span></div>' +
