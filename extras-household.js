@@ -124,6 +124,12 @@
     '.hh-frow{display:flex;gap:8px;align-items:center;margin-top:10px}',
     '.hh-frow label{width:76px;flex:none;color:var(--muted);font-size:11px;letter-spacing:.08em}',
     '.hh-frow input,.hh-frow select{flex:1;min-width:0;background:rgba(var(--bg-rgb),.8);border:1px solid var(--field-line);border-radius:10px;color:var(--text);font:inherit;font-size:14px;padding:10px}',
+    /* v573：月・日の選択は端末標準の小さい矢印を消し、トレーニングと同じ金8pxシェブロンを右端に重ねる。
+       開く時は上向き（-135deg）、閉じる時は下向き（45deg）へ0.2秒で回る（一段目シェブロンと同じ型） */
+    '.hh-selwrap{position:relative;flex:1;min-width:0;display:flex}',
+    '.hh-selwrap select{appearance:none;-webkit-appearance:none;padding-right:32px}',
+    '.hh-selchev{position:absolute;right:10px;top:50%;width:8px;height:8px;border-right:1.5px solid var(--gold);border-bottom:1.5px solid var(--gold);transform:translateY(calc(-50% - 3px)) rotate(45deg);transition:transform .2s var(--ease-b);pointer-events:none}',
+    '.hh-selwrap.open .hh-selchev{transform:translateY(calc(-50% + 3px)) rotate(-135deg)}',
     '.hh-seg{display:flex;gap:8px;flex:1}',
     '.hh-seg button{flex:1;background:rgba(var(--bg-rgb),.8);border:1px solid var(--line);border-radius:10px;color:var(--muted);font:inherit;font-size:14px;padding:10px;cursor:pointer}',
     '.hh-seg button.on{color:var(--gold);border-color:var(--gold)}',
@@ -325,8 +331,8 @@
     }).join('');
     page.innerHTML = '<div class="hh-h">' + (hhEditId ? '1件を直す' : '1件入れる') + '</div>' +
       '<div class="hh-form">' +
-      '<div class="hh-frow"><label for="hhMonth">入れる月</label><select id="hhMonth">' + hhMonthOptions(f.mk) + '</select></div>' +
-      '<div class="hh-frow"><label for="hhDay">日</label><select id="hhDay">' + hhDayOptions(f.mk, f.day) + '</select></div>' +
+      '<div class="hh-frow"><label for="hhMonth">入れる月</label><span class="hh-selwrap"><select id="hhMonth">' + hhMonthOptions(f.mk) + '</select><span class="hh-selchev" aria-hidden="true"></span></span></div>' +
+      '<div class="hh-frow"><label for="hhDay">日</label><span class="hh-selwrap"><select id="hhDay">' + hhDayOptions(f.mk, f.day) + '</select><span class="hh-selchev" aria-hidden="true"></span></span></div>' +
       '<div class="hh-frow"><label>出入り</label><div class="hh-seg">' +
       '<button type="button" data-hh-dir="out" class="' + (f.dir === 'out' ? 'on' : '') + '">出る</button>' +
       '<button type="button" data-hh-dir="in" class="' + (f.dir === 'in' ? 'on' : '') + '">入る</button></div></div>' +
@@ -336,6 +342,14 @@
       '<div class="hh-btns"><button type="button" class="hh-rec" data-hh-record="1">記録</button>' +
       '<button type="button" class="hh-end" data-hh-end="1">終了</button></div></div>' +
       (stacked ? '<div class="hh-stacked"><div class="hh-sec">入れた分</div>' + stacked + '</div>' : '');
+    /* シェブロンの回転（v573）：選択欄に触れたら上向き、選び終わる・離れたら下向きへ戻す */
+    page.querySelectorAll('.hh-selwrap select').forEach(function (sel) {
+      var wrap = sel.parentNode;
+      sel.addEventListener('pointerdown', function () { wrap.classList.add('open'); });
+      sel.addEventListener('focus', function () { wrap.classList.add('open'); });
+      sel.addEventListener('blur', function () { wrap.classList.remove('open'); });
+      sel.addEventListener('change', function () { wrap.classList.remove('open'); });
+    });
     var monthEl = document.getElementById('hhMonth');
     monthEl.addEventListener('change', function () {
       hhFormState.mk = monthEl.value;
@@ -396,10 +410,10 @@
       return;
     }
     hhStacked.unshift(saved);
-    f.amt = ''; /* 月・日・名前はそのまま、金額だけ空にして続けて入れる */
+    f.name = ''; f.sub = ''; f.amt = ''; /* 月・日・出入りはそのまま、名前・現金の名前・金額を空にして続けて入れる（v573） */
     hhRenderForm();
-    var amtEl = document.getElementById('hhAmt');
-    if (amtEl) amtEl.focus();
+    var nameEl = document.getElementById('hhName');
+    if (nameEl) nameEl.focus();
   }
 
   function hhEnter() {
