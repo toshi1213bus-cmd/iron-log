@@ -859,23 +859,26 @@ function detailInfoHtml(name, n) {
   const sel = detailState && detailState.g != null && detailState.g < s.length ? detailState.g : s.length - 1;
   const x = s[sel], sets = detailStats(name).map[x.d] || [];
   const b = sets.length ? bestSet(sets) : null, vol = sets.reduce((a, t) => a + effWeight(t, name, x.d) * (t.reps || 0), 0);
-  const parts = ['スコア ' + x.v];
-  if (x.rm) parts.push('推定1RM ' + x.rm + 'kg' + dbHalfText(name, x.rm));
-  if (b) parts.push('ベスト ' + fmtSet(b, name, x.d));
-  parts.push('総負荷 ' + Math.round(vol).toLocaleString() + 'kg');
-  return '<span class="gr-d">' + fmtD(x.d) + '</span><span>' + parts.join(' / ') + '</span>';
+  /* 全種目2行固定（v563）：1行目スコア・推定1RM、2行目ベスト・総負荷。総負荷が割れない */
+  const line1 = ['スコア ' + x.v], line2 = [];
+  if (x.rm) line1.push('推定1RM ' + x.rm + 'kg' + dbHalfText(name, x.rm));
+  if (b) line2.push('ベスト ' + fmtSet(b, name, x.d));
+  line2.push('総負荷 ' + Math.round(vol).toLocaleString() + 'kg');
+  return '<span class="gr-d">' + fmtD(x.d) + '</span><span class="gr-txt">' + line1.join(' / ') + '<br>' + line2.join(' / ') + '</span>';
 }
 function detailCompareHtml(st, name) {
   const n = st.days.length;
-  if (n < 2) return '<div class="hm-sub dt-pad">2回以上の記録で前回との比較が出ます。</div>';
+  const head = '<div class="dt-sec cmp-sec">前回との比較';
+  if (n < 2) return head + '</div><div class="hm-sub dt-pad">2回以上の記録で前回との比較が出ます。</div>';
   const da = st.days[n - 1], db = st.days[n - 2];
   const a = st.map[da], b = st.map[db], ba = bestSet(a), bb = bestSet(b);
   const wa = effWeight(ba, name, da), wb = effWeight(bb, name, db); /* 重量・差分は実効重量（v537） */
   const seg = (k, cur, d, u, half) => k + ':' + cur + u + (half || '') + ' ' + diffHtml(d, u);
   const rm = est1RM(a, name, da), halfW = dbHalfText(name, wa);
   /* ダンベル種目は片側併記（v562）。1行に入らないので推定1RMを2行目へ。増減は合計のまま */
-  return '<div class="hm-sub dt-pad cmp-aux">' + fmtD(db) + ' → ' + fmtD(da) + '（ベストセット）</div>' +
-    '<div class="dt-line">' + seg('重量', wa, wa - wb, 'kg', halfW) + '　' +
+  /* 日付は見出し横の補助文字、仕切り線なしで詰める（v563） */
+  return head + '<span class="cmp-aux">' + fmtD(db) + ' → ' + fmtD(da) + '（ベストセット）</span></div>' +
+    '<div class="dt-line cmp-line">' + seg('重量', wa, wa - wb, 'kg', halfW) + '　' +
     seg('回数', ba.reps, ba.reps - bb.reps, '回') + (halfW ? '<br>' : '　') +
     seg('推定1RM', rm, rm - est1RM(b, name, db), 'kg', dbHalfText(name, rm)) + '</div>';
 }
@@ -1068,7 +1071,7 @@ function renderDetail() {
     '<div class="dt-sec dt-sec-row"><span>グラフ・推移</span><div class="dt-n">' +
     DETAIL_COUNTS.map(n => '<button type="button" class="gr-btn' + (n === detailState.n ? ' on' : '') + '" data-dt="n" data-n="' + n + '" aria-pressed="' + (n === detailState.n ? 'true' : 'false') + '">' + n + '件</button>').join('') +
     '</div></div><div class="dt-graph" id="dtGraph">' + detailGraphHtml(detailState.name, detailState.n) + '</div><div class="gr-info" id="dtInfo">' + detailInfoHtml(detailState.name, detailState.n) + '</div>' +
-    '<div class="dt-sec cmp-sec">前回との比較</div>' + detailCompareHtml(st, detailState.name) +
+    detailCompareHtml(st, detailState.name) +
     '</div>';
   detailEl.innerHTML = h;
 }
