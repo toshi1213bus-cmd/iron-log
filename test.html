@@ -122,7 +122,7 @@ async function guardDelete() {
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v564';
+const APP_VER = 'v565';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 30987, hash: '64779157bd78' },
   { name: 'app-core.js', size: 126157, hash: '39bd37854e90' },
@@ -132,15 +132,15 @@ const EXPECTED_FILES = [
   { name: 'extras-top.js', size: 83207, hash: '8d69a8819b3e' },
   { name: 'extras-meal.js', size: 163423, hash: 'dfc0919839a8' },
   { name: 'extras-training.js', size: 77158, hash: '676d8b911443' },
-  { name: 'extras-home.js', size: 83656, hash: '88cfe7dbf0bf' },
+  { name: 'extras-home.js', size: 83878, hash: '5580189cf472' },
   { name: 'extras-body.js', size: 86176, hash: 'af181b6109df' },
   { name: 'extras-tail.js', size: 61971, hash: 'fb28f3a27744' },
-  { name: 'theme.css', size: 251388, hash: '923bb0bdaf09' },
+  { name: 'theme.css', size: 251883, hash: 'b87352b8725c' },
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
   { name: 'logo.webp', size: 117098, hash: '62db804518e1' },
-  { name: 'sw.js', size: 9852, hash: '110052193651' }
+  { name: 'sw.js', size: 9852, hash: '9d1404d35ee9' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -1640,14 +1640,14 @@ async function main() {
       const el = doc.createElement('div'); el.className = cls; if (id) el.id = id;
       wrap.appendChild(el); doc.body.appendChild(wrap); return { wrap, el };
     };
-    /* C案：囲む枠なし・上線なし・下線1本だけ・左端16px・上余白4px・下余白8px。まとめ12px／詳細11pxは現行維持 */
+    /* C案：囲む枠なし・上線なし・下線1本だけ・左端16px・上余白4px・下余白8px。まとめ12px／詳細14px（v565） */
     const an = mk(null, 'gr-info', 'anInfo'), dt = mk('exDetail', 'gr-info', 'dtInfo');
     const infoOk = el => { const cs = gcs(el);
       return near(cs.borderTopWidth, 0) && near(cs.borderLeftWidth, 0) && near(cs.borderRightWidth, 0)
         && near(cs.borderBottomWidth, 1) && near(cs.paddingLeft, 16) && near(cs.paddingTop, 4)
         && near(cs.paddingBottom, 8) && near(cs.marginLeft, 0) && near(cs.marginRight, 0); };
     const ok = infoOk(an.el) && infoOk(dt.el)
-      && near(gcs(an.el).fontSize, 12) && near(gcs(dt.el).fontSize, 11);
+      && near(gcs(an.el).fontSize, 12) && near(gcs(dt.el).fontSize, 14);
     an.wrap.remove(); dt.wrap.remove();
     return ok;
   });
@@ -6958,7 +6958,7 @@ async function main() {
     const st = T.detailStats('ディップス');
     ok = ok && st.pw.v === 67 && st.vol === (65 + 66 + 67) * 10 && st.p1.v === 89.3;
     const cmp = T.detailCompareHtml(st, 'ディップス');
-    ok = ok && cmp.includes('重量:67kg') && cmp.includes('+1kg'); /* 前回比較も実効重量 */
+    ok = ok && cmp.includes('<span class="dt-k">重量</span><span>67kg</span>') && cmp.includes('+1kg'); /* 前回比較も実効重量・1項目1行（v565） */
     /* 目標線は推定1RMの目盛りで出る（純自重でも） */
     const g = T.detailGraphHtml('ディップス', 5);
     ok = ok && g.includes('目標80kg') && g.includes('ln-rm');
@@ -7034,12 +7034,15 @@ async function main() {
       && det.textContent.includes('50kg（片側25kg）') /* 目標表示は合計＋括弧 */
       && det.textContent.includes('40kg（片側20kg）') && det.textContent.includes('50.7kg（片側25.4kg）'); /* 自己ベスト・グラフ下行も片側併記（v561） */
     const cmp = T.detailCompareHtml(T.detailStats('ダンベルベンチ'), 'ダンベルベンチ');
-    ok = ok && cmp.includes('重量:40kg（片側20kg）') && cmp.includes('<br>推定1RM:50.7kg（片側25.4kg）'); /* 前回比較も片側併記で2行（v562） */
+    ok = ok && cmp.includes('<span class="dt-k">重量</span><span>40kg（片側20kg）</span>')
+      && cmp.includes('<span class="dt-k">推定1RM</span><span>50.7kg（片側25.4kg）</span>')
+      && (cmp.match(/dt-kv cmp-kv/g) || []).length === 3; /* 前回比較も片側併記・1項目1行（v562・v565） */
     ok = ok && T.detailDaysHtml(T.detailStats('ダンベルベンチ'), 3, 'ダンベルベンチ').includes('<i>1RM</i>50.7kg（片側25.4kg）'); /* ホーム過去記録の1RMも片側併記（v562） */
     const themeCss = await (await fetch('theme.css')).text();
     ok = ok && themeCss.includes('.hm-past .dt-sum > span { flex: 0 0 100%; white-space: nowrap; }')
       && themeCss.includes('.hm-past .dt-dh { box-sizing: border-box; height: 68px;'); /* ホーム過去記録は3段固定（v564） */
-    ok = ok && det.innerHTML.includes('推定1RM 50.7kg（片側25.4kg）<br>ベスト') /* グラフ下は全種目2行固定（v563） */
+    ok = ok && det.innerHTML.includes('<span class="dt-k">推定1RM</span><span>50.7kg（片側25.4kg）</span>')
+      && det.innerHTML.includes('<span class="dt-k">ベスト</span>') && !det.querySelector('#dtInfo').textContent.includes(' / ') /* グラフ下は1項目1行（v565） */
       && det.innerHTML.includes('前回との比較<span class="cmp-aux">') && det.innerHTML.includes('dt-line cmp-line'); /* 日付は見出し横・仕切り線なし（v563） */
     const g = T.detailGraphHtml('ダンベルベンチ', 5);
     ok = ok && g.includes('目標50kg'); /* グラフの目標線は合計位置 */

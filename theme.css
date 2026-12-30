@@ -1067,8 +1067,11 @@ button:active { transform: scale(.95); }
 #exDetail .dt-ren { font-size: 12px; }
 #exDetail .dt-sec.cmp-sec { padding-bottom: 2px; }
 #exDetail .cmp-aux { font-size: 11px; font-weight: 500; letter-spacing: .02em; margin-left: 10px; } /* 前回比較の日付は見出し横の補助文字（v563） */
-#exDetail .dt-line.cmp-line { border-top: 0; padding-top: 4px; } /* 仕切り線なしで見出しに詰める（v563） */
-#exDetail #dtInfo .gr-txt { flex-basis: 100%; } /* グラフ下は日付の下に2行固定（v563） */
+#exDetail .dt-line.cmp-line { border-top: 0; padding-top: 4px; padding-left: 16px; } /* 仕切り線なしで見出しに詰める（v563）。左端は見出し・グラフ下とそろえる（v565） */
+#exDetail #dtInfo { font-size: 14px; } /* グラフ下は11px→14px（v565）。分析の #anInfo は対象外 */
+#exDetail #dtInfo .gr-txt { flex-basis: 100%; } /* グラフ下は日付の下に置く（v563） */
+#exDetail .dt-kv { display: grid; grid-template-columns: 76px 1fr; column-gap: 10px; line-height: 1.5; } /* 1項目1行・ラベル列共通（v565）。ラベルも数字も白 */
+#exDetail .cmp-kv { grid-template-columns: 76px 1fr auto; } /* 前回比較の増減は右端にそろえる（v565） */
 #exDetail .dt-ttl { flex-direction: column; align-items: flex-start; } /* 最終実施日は種目名の下に固定 */
 #exDetail .dt-cell { padding-top: 10px; padding-bottom: 10px; } /* 基本サマリー＋前回比較のセル：12→10（−8px） */
 #exDetail .dt-row.pr-row { padding-top: 8px; padding-bottom: 8px; } /* 自己ベスト3行：10→9（−6px）。目標・効く部位行は対象外 */

@@ -859,12 +859,13 @@ function detailInfoHtml(name, n) {
   const sel = detailState && detailState.g != null && detailState.g < s.length ? detailState.g : s.length - 1;
   const x = s[sel], sets = detailStats(name).map[x.d] || [];
   const b = sets.length ? bestSet(sets) : null, vol = sets.reduce((a, t) => a + effWeight(t, name, x.d) * (t.reps || 0), 0);
-  /* 全種目2行固定（v563）：1行目スコア・推定1RM、2行目ベスト・総負荷。総負荷が割れない */
-  const line1 = ['スコア ' + x.v], line2 = [];
-  if (x.rm) line1.push('推定1RM ' + x.rm + 'kg' + dbHalfText(name, x.rm));
-  if (b) line2.push('ベスト ' + fmtSet(b, name, x.d));
-  line2.push('総負荷 ' + Math.round(vol).toLocaleString() + 'kg');
-  return '<span class="gr-d">' + fmtD(x.d) + '</span><span class="gr-txt">' + line1.join(' / ') + '<br>' + line2.join(' / ') + '</span>';
+  /* 1項目1行（v565）：スコア／推定1RM／ベスト／総負荷。ラベル列をそろえて数字の左端を統一 */
+  const kv = (k, v) => '<span class="dt-kv"><span class="dt-k">' + k + '</span><span>' + v + '</span></span>';
+  const rows = [kv('スコア', x.v)];
+  if (x.rm) rows.push(kv('推定1RM', x.rm + 'kg' + dbHalfText(name, x.rm)));
+  if (b) rows.push(kv('ベスト', fmtSet(b, name, x.d)));
+  rows.push(kv('総負荷', Math.round(vol).toLocaleString() + 'kg'));
+  return '<span class="gr-d">' + fmtD(x.d) + '</span><span class="gr-txt">' + rows.join('') + '</span>';
 }
 function detailCompareHtml(st, name) {
   const n = st.days.length;
@@ -873,13 +874,14 @@ function detailCompareHtml(st, name) {
   const da = st.days[n - 1], db = st.days[n - 2];
   const a = st.map[da], b = st.map[db], ba = bestSet(a), bb = bestSet(b);
   const wa = effWeight(ba, name, da), wb = effWeight(bb, name, db); /* 重量・差分は実効重量（v537） */
-  const seg = (k, cur, d, u, half) => k + ':' + cur + u + (half || '') + ' ' + diffHtml(d, u);
+  const seg = (k, cur, d, u, half) => '<div class="dt-kv cmp-kv"><span class="dt-k">' + k + '</span><span>' + cur + u + (half || '') + '</span>' + diffHtml(d, u) + '</div>';
   const rm = est1RM(a, name, da), halfW = dbHalfText(name, wa);
-  /* ダンベル種目は片側併記（v562）。1行に入らないので推定1RMを2行目へ。増減は合計のまま */
+  /* 1項目1行（v565）：重量／回数／推定1RM。ラベル列はグラフ下と共通、増減は右端にそろえる。
+     ダンベル種目の片側併記（v562）と増減が合計のままなのは従来通り */
   /* 日付は見出し横の補助文字、仕切り線なしで詰める（v563） */
   return head + '<span class="cmp-aux">' + fmtD(db) + ' → ' + fmtD(da) + '（ベストセット）</span></div>' +
-    '<div class="dt-line cmp-line">' + seg('重量', wa, wa - wb, 'kg', halfW) + '　' +
-    seg('回数', ba.reps, ba.reps - bb.reps, '回') + (halfW ? '<br>' : '　') +
+    '<div class="dt-line cmp-line">' + seg('重量', wa, wa - wb, 'kg', halfW) +
+    seg('回数', ba.reps, ba.reps - bb.reps, '回') +
     seg('推定1RM', rm, rm - est1RM(b, name, db), 'kg', dbHalfText(name, rm)) + '</div>';
 }
 /* 種目名の横：最終実施日と今日との日数差（当日＝今日／未実施＝未実施） */
