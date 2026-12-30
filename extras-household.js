@@ -92,21 +92,29 @@
     return '<div class="hh-note hh-diff">通帳残高と ' + hhYen(Math.abs(diff)) + ' ずれてる</div>';
   }
 
-  /* v582：月の印。合格＝検算が合った月として残した月末残高が今の月末残高と一致する月だけ。
-     後からその月以前の記録を直して月末残高が変われば、印は自動で消える（不合格表示は作らない）。
+  /* v583：月の印。検算＝(a)通帳残高と現在の残高の差が0なら今月以前の全月、
+     (b)検算が合った月として残した月vm（mk以後）の月末残高が今も保存値と一致する月。
+     後から記録を直して合わなくなれば印は自動で消える（印なし表示は作らない）。未来月には付かない。
      賞与＝名前に「ボーナス」を含む入る分がある月（表示時判定のみ、保存しない） */
-  function hhIsChecked(mk) {
-    if (!hhData.checks || !(mk in hhData.checks)) return false;
-    var bal = hhMonthEndBalance(mk);
-    return bal !== null && Math.round(bal) === hhData.checks[mk];
+  function hhCheckedIn(data, mk, curMk) {
+    if (!data || mk > curMk || data.base === null) return false;
+    var balNow = data.base + hhSum(data.entries);
+    if (data.passbook !== null && Math.round(balNow) === data.passbook) return true;
+    if (!data.checks) return false;
+    return Object.keys(data.checks).some(function (vm) {
+      if (vm < mk || vm > curMk) return false;
+      var bal = data.base + hhSum(data.entries.filter(function (e) { return hhMonthKey(e.d) <= vm; }));
+      return Math.round(bal) === data.checks[vm];
+    });
   }
+  function hhIsChecked(mk) { return hhCheckedIn(hhData, mk, hhToday().slice(0, 7)); }
   function hhBonusIn(list, mk) {
     return list.some(function (e) { return hhMonthKey(e.d) === mk && e.dir === 'in' && e.name.indexOf('ボーナス') >= 0; });
   }
   function hhHasBonus(mk) { return hhBonusIn(hhData.entries, mk); }
   function hhStampsHtml(mk) {
     var html = '';
-    if (hhIsChecked(mk)) html += '<span class="hh-stamp"><span class="seal" role="img" aria-label="検算合格"></span><span class="hh-stamp-lb hh-stamp-red">合格</span></span>';
+    if (hhIsChecked(mk)) html += '<span class="hh-stamp"><span class="seal" role="img" aria-label="検算"></span><span class="hh-stamp-lb hh-stamp-red">検算</span></span>';
     if (hhHasBonus(mk)) html += '<span class="hh-stamp hh-stamp-gold"><span class="seal" role="img" aria-label="ボーナス"></span><span class="hh-stamp-lb">賞与</span></span>';
     return html ? '<span class="hh-mstamps">' + html + '</span>' : '';
   }
@@ -500,7 +508,7 @@
   }
   window.hhEnter = hhEnter;
   window.hhState = function () { return { on: document.body.classList.contains('hh-on'), view: hhView, entries: hhData.entries.length, balance: hhBalance() }; };
-  window.hhCalc = { sanitize: hhSanitize, balance: hhBalance, monthEnd: hhMonthEndBalance, totals: hhMonthTotals, checked: hhIsChecked, bonusIn: hhBonusIn };
+  window.hhCalc = { sanitize: hhSanitize, balance: hhBalance, monthEnd: hhMonthEndBalance, totals: hhMonthTotals, checked: hhIsChecked, checkedIn: hhCheckedIn, bonusIn: hhBonusIn };
 
   page.addEventListener('click', function (ev) {
     var t = ev.target.closest('[data-hh-frame],[data-hh-month],[data-hh-add],[data-hh-edit],[data-hh-del],[data-hh-dir],[data-hh-record],[data-hh-end],[data-hh-balsave],[data-hh-balend],[data-hh-cal]');
@@ -572,8 +580,8 @@
           hhData.base = Math.round(Number(balIn)) - hhSum(hhData.entries.filter(function (e) { return hhMonthKey(e.d) <= balMk; }));
         }
         hhData.passbook = (passIn !== '' && isFinite(Number(passIn))) ? Math.round(Number(passIn)) : null;
-        /* v582：通帳残高と現在の残高が合ったら、今月を合格として残す（その時点の月末残高を保存）。
-           合わなかったら今月の合格記録は消す。通帳残高を空にしただけでは過去の合格は消さない */
+        /* v582：通帳残高と現在の残高が合ったら、今月を検算として残す（その時点の月末残高を保存）。
+           合わなかったら今月の検算記録は消す。通帳残高を空にしただけでは過去の検算は消さない */
         if (hhData.passbook !== null) {
           var curMk2 = hhToday().slice(0, 7), balNow = hhBalance();
           if (balNow !== null && Math.round(balNow) === hhData.passbook) hhData.checks[curMk2] = Math.round(hhMonthEndBalance(curMk2));
