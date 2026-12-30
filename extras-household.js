@@ -252,31 +252,21 @@
   function hhMonthBody(mk) {
     var list = hhData.entries.filter(function (e) { return hhMonthKey(e.d) === mk; })
       .slice().sort(function (a, b) { return a.d > b.d ? -1 : a.d < b.d ? 1 : 0; });
-    var agg = function (dir) {
-      var map = {}, order = [];
-      list.forEach(function (e) {
-        if (e.dir !== dir) return;
-        var k = hhDispName(e);
-        if (!(k in map)) { map[k] = 0; order.push(k); }
-        map[k] += e.amt;
-      });
-      return order.map(function (k) {
-        return '<div class="hh-erow"><span class="hh-nm">' + hhEsc(k) + '</span><span class="hh-amt">' + hhYen(map[k]) + '</span></div>';
+    /* v575：「その日の出入り」は無くし、入った分／出た分に1件ずつ（日付・＋−・編集・☓）を出す。同じ名前も合計しない */
+    var rows = function (dir) {
+      return list.filter(function (e) { return e.dir === dir; }).map(function (e) {
+        return '<div class="hh-erow"><span class="hh-day">' + Number(e.d.slice(8, 10)) + '日</span>' +
+          '<span class="hh-nm">' + hhEsc(hhDispName(e)) + '</span>' +
+          '<span class="hh-amt">' + (e.dir === 'in' ? '＋' : '−') + hhYen(e.amt) + '</span>' +
+          '<button type="button" class="hh-edit" data-hh-edit="' + hhEsc(e.id) + '">編集</button>' +
+          '<button type="button" class="hh-del" data-hh-del="' + hhEsc(e.id) + '" aria-label="削除">☓</button></div>';
       }).join('');
     };
-    var innHtml = agg('in'), outHtml = agg('out');
-    var rows = list.map(function (e) {
-      return '<div class="hh-erow"><span class="hh-day">' + Number(e.d.slice(8, 10)) + '日</span>' +
-        '<span class="hh-nm">' + hhEsc(hhDispName(e)) + '</span>' +
-        '<span class="hh-amt">' + (e.dir === 'in' ? '＋' : '−') + hhYen(e.amt) + '</span>' +
-        '<button type="button" class="hh-edit" data-hh-edit="' + hhEsc(e.id) + '">編集</button>' +
-        '<button type="button" class="hh-del" data-hh-del="' + hhEsc(e.id) + '" aria-label="削除">☓</button></div>';
-    }).join('');
+    var innHtml = rows('in'), outHtml = rows('out');
     return '<div class="hh-mbody">' +
       (innHtml ? '<div class="hh-sec">入った分</div>' + innHtml : '') +
       (outHtml ? '<div class="hh-sec">出た分</div>' + outHtml : '') +
-      '<div class="hh-sec">その日の出入り</div>' +
-      (rows || '<div class="hh-note">まだ記録がありません</div>') + '</div>';
+      (list.length ? '' : '<div class="hh-note">まだ記録がありません</div>') + '</div>';
   }
   function hhRender() {
     if (hhView === 'top') {
