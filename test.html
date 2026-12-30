@@ -122,10 +122,10 @@ async function guardDelete() {
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v556';
+const APP_VER = 'v557';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 30942, hash: 'b12650c9a17f' },
-  { name: 'app-core.js', size: 123958, hash: '4a795165b337' },
+  { name: 'app-core.js', size: 125241, hash: '85654a9121f7' },
   { name: 'foods-data.js', size: 128753, hash: '93ab5fa1fa01' },
   { name: 'extras-common.js', size: 86607, hash: '815ffc2deb8e' },
   { name: 'extras-analysis.js', size: 131788, hash: '84166dd9c739' },
@@ -140,7 +140,7 @@ const EXPECTED_FILES = [
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
   { name: 'logo.webp', size: 117098, hash: '62db804518e1' },
-  { name: 'sw.js', size: 9852, hash: 'fa68e112b0a4' }
+  { name: 'sw.js', size: 9852, hash: '00380871134d' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -391,6 +391,26 @@ async function main() {
         T.data().workouts.length === 1 && T.data().workouts[0].name === 'スクワット';
       T.swap(fx);
       return ok;
+    } finally { W.askConfirm = origAsk; if (el) el.value = ''; }
+  });
+  test('復元確認の期間とサプリ日分（v557）', async () => {
+    const origAsk = W.askConfirm;
+    let msg = '';
+    W.askConfirm = m => { msg = m; return Promise.resolve(false); }; /* キャンセル＝記録は変わらない */
+    const el = W.document.getElementById('importText');
+    try {
+      el.value = JSON.stringify({ version: 4,
+        workouts: [{ id: 'p1', name: 'スクワット', dateStr: '2025-04-01', setList: [{ weight: 60, reps: 5 }] },
+          { id: 'p2', name: 'ベンチ', dateStr: '2024-02-30', setList: [{ weight: 60, reps: 5 }] }],
+        meals: { presets: [], recipes: [], days: { '2026-12-29': [{ items: [{ name: 'ご飯', kcal: 252, p: 3.8, f: 0.5, c: 55.7, g: 150 }] }] } },
+        supps: { presets: [], days: { '2026-12-28': [{ items: [{ name: 'ビタミン', g: 1 }] }], '2026-12-29': [{ items: [{ name: 'ビタミン', g: 1 }] }] } },
+        stocks: [{ name: '在庫', total: 100, daily: 1, start: '2020-01-01' }] });
+      await W.importFromJsonText();
+      const ok1 = msg.includes('サプリ 2日分') && msg.includes('期間：2025/4/1〜2026/12/29');
+      el.value = JSON.stringify({ version: 4, workouts: [] });
+      await W.importFromJsonText();
+      const ok2 = msg.includes('期間：日付のある記録はありません');
+      return ok1 && ok2;
     } finally { W.askConfirm = origAsk; if (el) el.value = ''; }
   });
   test('PR判定（更新あり）', () => {

@@ -2037,7 +2037,20 @@ async function importFromJsonText() {
     return;
   }
   /* 2) 件数を見せて確認（除外があればその件数も） */
-  const msg = `トレーニング ${newWorkouts.length}件・有酸素 ${newCardios.length}件` + (rawGoals !== undefined ? `・目標 ${Object.keys(rawGoals).length}件` : '') + (rawMuscle !== undefined ? `・部位対応 ${Object.keys(rawMuscle).length}件` : '') + (rawBw !== undefined ? `・自重種目 ${rawBw.length}件` : '') + (rawWeight !== undefined ? `・体重 ${rawWeight.length}件` : '') + (rawSleep !== undefined ? `・睡眠 ${rawSleep.length}件` : '') + (rawFatigue !== undefined ? `・疲労感 ${rawFatigue.length}件` : '') + (rawHiit !== undefined ? `・HIIT ${rawHiit.length}件` : '') + (rawMeals !== undefined ? `・食事 ${Object.keys(rawMeals.days).length}日分` : '') + (rawSupps !== undefined ? '・サプリ' : '') + (rawStocks !== undefined ? `・サプリ在庫 ${rawStocks.length}件` : '') + (rawRest !== undefined ? `・休息日 ${Object.keys(rawRest).length}日分` : '') + (rawCheat !== undefined ? `・チートデイ ${Object.keys(rawCheat).length}日分` : '') + (rawMyFoods !== undefined ? `・My辞書 ${rawMyFoods.length}件` : '') + (rawBody !== undefined ? '・身体設定' : '') + (rawSplit !== undefined || rawSplitAnchor !== undefined || rawSplitAnchors !== undefined ? '・分割設定' : '') + `で上書きします。` +
+  /* 期間（v557）：検証後に残った日付のある記録の最古〜最新を全記録通算で1行。在庫の開始日・設定・除外分は入れない */
+  const periodDates = [];
+  newWorkouts.forEach(w => periodDates.push(w.dateStr));
+  newCardios.forEach(c => periodDates.push(c.dateStr));
+  if (rawHiit !== undefined) rawHiit.forEach(x => periodDates.push(x.d));
+  if (rawMeals !== undefined) Object.keys(rawMeals.days).forEach(d => periodDates.push(d));
+  if (rawSupps !== undefined) Object.keys(rawSupps.days).forEach(d => periodDates.push(d));
+  [rawWeight, rawSleep, rawFatigue].forEach(list => { if (list !== undefined) list.forEach(x => periodDates.push(x.d)); });
+  if (rawRest !== undefined) Object.keys(rawRest).forEach(d => periodDates.push(d));
+  if (rawCheat !== undefined) Object.keys(rawCheat).forEach(d => periodDates.push(d));
+  const validDates = periodDates.filter(d => isRealDate(d)).sort();
+  const fmtYmd = d => { const a = d.split('-'); return a[0] + '/' + parseInt(a[1]) + '/' + parseInt(a[2]); };
+  const periodLine = validDates.length ? `<br>期間：${fmtYmd(validDates[0])}〜${fmtYmd(validDates[validDates.length - 1])}` : '<br>期間：日付のある記録はありません';
+  const msg = `トレーニング ${newWorkouts.length}件・有酸素 ${newCardios.length}件` + (rawGoals !== undefined ? `・目標 ${Object.keys(rawGoals).length}件` : '') + (rawMuscle !== undefined ? `・部位対応 ${Object.keys(rawMuscle).length}件` : '') + (rawBw !== undefined ? `・自重種目 ${rawBw.length}件` : '') + (rawWeight !== undefined ? `・体重 ${rawWeight.length}件` : '') + (rawSleep !== undefined ? `・睡眠 ${rawSleep.length}件` : '') + (rawFatigue !== undefined ? `・疲労感 ${rawFatigue.length}件` : '') + (rawHiit !== undefined ? `・HIIT ${rawHiit.length}件` : '') + (rawMeals !== undefined ? `・食事 ${Object.keys(rawMeals.days).length}日分` : '') + (rawSupps !== undefined ? `・サプリ ${Object.keys(rawSupps.days).length}日分` : '') + (rawStocks !== undefined ? `・サプリ在庫 ${rawStocks.length}件` : '') + (rawRest !== undefined ? `・休息日 ${Object.keys(rawRest).length}日分` : '') + (rawCheat !== undefined ? `・チートデイ ${Object.keys(rawCheat).length}日分` : '') + (rawMyFoods !== undefined ? `・My辞書 ${rawMyFoods.length}件` : '') + (rawBody !== undefined ? '・身体設定' : '') + (rawSplit !== undefined || rawSplitAnchor !== undefined || rawSplitAnchors !== undefined ? '・分割設定' : '') + `で上書きします。` + periodLine +
     (skipped > 0 ? `<br>不正なデータ ${skipped}件は除外されます。` : '') +
     (dupTotal > 0 ? `<br>同じIDの重複 ${dupTotal}件は、後のデータが優先されます。` : '') +
     (oldVersionLabel ? `<br>⚠ 古い版（${oldVersionLabel}）のバックアップです。内容を確認してください。` : '') + 'よろしいですか？';
