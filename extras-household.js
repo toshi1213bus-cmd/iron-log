@@ -94,7 +94,12 @@
     'body.hh-on #hhPage{display:block}',
     '.hh-h{color:var(--fuji);font-size:14px;font-weight:500;letter-spacing:.14em;margin:16px 6px 6px}' /* 残高設定・入力画面の見出し（家計簿ページの見出しはv572で廃止） */,
     '.hh-frame{position:relative;min-width:0;margin:10px 0 0;border:1px solid var(--gold);border-radius:10px;background:linear-gradient(180deg,#151412,#0c0c0d);box-shadow:0 7px 16px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,240,200,.10);padding:2px 10px 10px;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .12s var(--ease-b)}' /* v571：既存枠（fieldset＋legend）に合わせpaddingも既存系へ。見出しはlegendが上辺を切り金線が文字の後ろを通る。背景色patchは廃止 */,
-    '.hh-frame:active{transform:scale(.982)}',
+    '.hh-frame:active,.hh-frame.hh-pressed{transform:scale(.982);border-color:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.95),0 0 30px 10px rgba(255,255,255,.85),0 0 78px 30px rgba(var(--gold-rgb),.55),inset 0 0 26px rgba(255,240,200,.45);z-index:2}' /* v578：家計簿トップ枠もトレーニングトップ枠と同じ白い光漏れ（theme.css .top-pressed と同値） */,
+    '.hh-frame.hh-pressed{transition:transform .12s var(--ease-b),border-color .12s var(--ease-b)}',
+    '.hh-head{padding:2px 6px 14px}' /* v578：家計簿ページは枠なし。文字左端14px（#hhPage左右8px＋6px）でトレーニングページの文字と揃える */,
+    '.hh-head-row{display:flex;justify-content:space-between;align-items:flex-start}',
+    '.hh-balin{background:none;border:0;border-bottom:1px solid var(--gold);color:var(--text);font:inherit;font-size:12px;cursor:pointer;padding:2px 1px}',
+    '.hh-head .hh-bal-lab{margin-top:18px}',
     '.hh-chev{color:var(--gold);font-size:14px}' /* v571：シェブロンはlegendの右側（既存枠の開く›と同じ位置） */,
     '.hh-bal-lab{font-size:11px;letter-spacing:.08em;color:var(--muted)}',
     '.hh-bal{font-size:28px;font-weight:700;line-height:1.2;color:var(--gold)}',
@@ -176,6 +181,7 @@
   document.body.appendChild(menu);
 
   var hhView = 'top'; /* top / page / form / balance */
+  var hhFrameBusy = false; /* v578：トップ枠の光を見せている間の再タップ防止 */
   var hhOpenMonth = null;
   var hhMonthAnim = null; /* v574：直前に開閉した月のシェブロン回転 [{mk,open}]。描いたら消す */
   var hhCalOpen = false;
@@ -232,16 +238,24 @@
       '<span class="top-legend-acts">' + acts + '</span>' +
       '<span class="top-legend-line top-legend-edge" aria-hidden="true"></span></span></legend>';
   }
-  function hhFrameHtml(goPage) {
+  function hhBalHtml(unsetText) {
     var bal = hhBalance(), mk = hhToday().slice(0, 7), t = hhMonthTotals(mk);
     var balHtml = bal === null
-      ? '<div class="hh-bal-unset">未設定（枠をタップして残高を設定）</div>'
+      ? '<div class="hh-bal-unset">' + unsetText + '</div>'
       : '<div class="hh-bal">' + Math.round(bal).toLocaleString('ja-JP') + '<small>円</small></div>';
-    return '<fieldset class="hh-frame" data-hh-frame="' + (goPage ? 'page' : 'balance') + '" role="button" tabindex="0" aria-label="' + (goPage ? '家計簿ページを開く' : '残高を設定・変更する') + '">' +
-      hhLegendHtml(goPage) +
-      '<div class="hh-bal-lab">残高</div>' + balHtml +
+    return '<div class="hh-bal-lab">残高</div>' + balHtml +
       '<div class="hh-sub"><span>今月　入った分 <b>' + hhYen(t.inn) + '</b></span><span>出た分 <b>' + hhYen(t.out) + '</b></span></div>' +
-      hhDiffHtml() + '</fieldset>';
+      hhDiffHtml();
+  }
+  function hhFrameHtml(goPage) {
+    return '<fieldset class="hh-frame" data-hh-frame="' + (goPage ? 'page' : 'balance') + '" role="button" tabindex="0" aria-label="' + (goPage ? '家計簿ページを開く' : '残高を設定・変更する') + '">' +
+      hhLegendHtml(goPage) + hhBalHtml('未設定（枠をタップして残高を設定）') + '</fieldset>';
+  }
+  /* v578：家計簿ページは枠を外し、見出し「家計簿」はHOMEと同じ場所、右端は編集と同じ場所に白文字・金下線の「残高入力」 */
+  function hhHeadHtml() {
+    return '<div class="hh-head"><div class="hh-head-row"><span class="mh-h">家計簿</span>' +
+      '<button type="button" class="hh-balin" data-hh-frame="balance">残高入力</button></div>' +
+      hhBalHtml('未設定（残高入力をタップして残高を設定）') + '</div>';
   }
   function hhMonths() {
     var set = {};
@@ -284,9 +298,9 @@
           (open ? hhMonthBody(mk) : '');
       }).join('');
       /* v572：ページ見出し「家計簿」は枠の見出しと重なるので出さない。枠が一番上に来る */
-      page.innerHTML = hhFrameHtml(false) +
+      page.innerHTML = hhHeadHtml() +
         '<div class="hh-months">' + months + '</div>' +
-        '<button type="button" class="hh-add" data-hh-add="1">＋ 1件入れる</button>';
+        '<button type="button" class="hh-add" data-hh-add="1">記録</button>';
     } else if (hhView === 'form') {
       hhRenderForm();
       return;
@@ -342,7 +356,7 @@
     var stacked = hhStacked.map(function (e) {
       return '<div class="hh-erow"><span class="hh-day">' + Number(e.d.slice(8, 10)) + '日</span><span class="hh-nm">' + hhEsc(hhDispName(e)) + '</span><span class="hh-amt">' + (e.dir === 'in' ? '＋' : '−') + hhYen(e.amt) + '</span></div>';
     }).join('');
-    page.innerHTML = '<div class="hh-h">' + (hhEditId ? '1件を直す' : '1件入れる') + '</div>' +
+    page.innerHTML = '<div class="hh-h">' + (hhEditId ? '記録を直す' : '記録') + '</div>' +
       '<div class="hh-form">' +
       '<div class="hh-frow"><label for="hhMonth">入れる月</label><span class="hh-selwrap"><select id="hhMonth">' + hhMonthOptions(f.mk) + '</select><span class="hh-selchev" aria-hidden="true"></span></span></div>' +
       '<div class="hh-frow"><label for="hhDay">日</label><span class="hh-selwrap"><select id="hhDay">' + hhDayOptions(f.mk, f.day) + '</select><span class="hh-selchev" aria-hidden="true"></span></span></div>' +
@@ -473,7 +487,14 @@
       hhRender();
       return;
     }
-    if (t.dataset.hhFrame === 'page') { hhView = 'page'; hhRender(); return; }
+    if (t.dataset.hhFrame === 'page') {
+      /* v578：トレーニングトップ枠と同じく光を見せてから進む（230ms）。遅延中の再タップは無視 */
+      if (hhFrameBusy) return;
+      hhFrameBusy = true;
+      t.classList.add('hh-pressed');
+      setTimeout(function () { t.classList.remove('hh-pressed'); hhFrameBusy = false; hhView = 'page'; hhRender(); }, 230);
+      return;
+    }
     if (t.dataset.hhFrame === 'balance') { hhView = 'balance'; hhRender(); return; }
     if (t.dataset.hhMonth) {
       var prevMonth = hhOpenMonth;
