@@ -122,12 +122,12 @@ async function guardDelete() {
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v557';
+const APP_VER = 'v558';
 const EXPECTED_FILES = [
-  { name: 'index.html', size: 30942, hash: 'b12650c9a17f' },
+  { name: 'index.html', size: 30987, hash: '64779157bd78' },
   { name: 'app-core.js', size: 125241, hash: '85654a9121f7' },
   { name: 'foods-data.js', size: 128753, hash: '93ab5fa1fa01' },
-  { name: 'extras-common.js', size: 86607, hash: '815ffc2deb8e' },
+  { name: 'extras-common.js', size: 86927, hash: '08d6b171b5ad' },
   { name: 'extras-analysis.js', size: 131788, hash: '84166dd9c739' },
   { name: 'extras-top.js', size: 83207, hash: '8d69a8819b3e' },
   { name: 'extras-meal.js', size: 163423, hash: 'dfc0919839a8' },
@@ -140,7 +140,7 @@ const EXPECTED_FILES = [
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
   { name: 'logo.webp', size: 117098, hash: '62db804518e1' },
-  { name: 'sw.js', size: 9852, hash: '00380871134d' }
+  { name: 'sw.js', size: 9852, hash: '7e49e0790813' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -3980,7 +3980,7 @@ async function main() {
     return true;
   });
   /* 初回案内拡張（v407）：3点＋空表示。記録状態から導出、既存ユーザーに出ない */
-  test('CSV出力（v408・見出し単位v556）', () => {
+  test('CSV出力（v408・見出し単位v556・役割表示v558）', () => {
     const empty = { workouts: [], cardios: [], hiitDays: [], dayPplMap: {}, goalsData: {}, bodyData: {}, weightData: [], sleepData: [], fatigueData: [], muscleData: {},
       mealStore: { presets: [], recipes: [], days: {} }, suppStore: { presets: [], days: {} } };
     const keep = T.swap(empty);
@@ -4022,10 +4022,14 @@ async function main() {
     /* 設定ページ：CSV出力見出しがバックアップ見出しの上、ボタン4つ */
     const setPage = W.document.getElementById('setPage');
     const heads = [...setPage.querySelectorAll('h2')].map(h => h.textContent.trim());
-    if (!(heads.indexOf('CSV出力') >= 0 && heads.indexOf('CSV出力') < heads.indexOf('バックアップ出力/復元'))) throw new Error('見出しの並びが違います: ' + heads.join('/'));
+    if (!(heads.indexOf('CSV出力（見る用）') >= 0 && heads.indexOf('CSV出力（見る用）') < heads.indexOf('バックアップ出力/復元（機種変更・復元用）'))) throw new Error('見出しの並びが違います: ' + heads.join('/'));
     const btns = [...setPage.querySelectorAll('button')].filter(b => (b.getAttribute('onclick') || '').includes('exportCsv'));
     if (btns.length !== 4) throw new Error('CSVボタンが4つありません: ' + btns.length);
     if (!JSON.stringify(T.HELP_PAGES.settings).includes('CSV出力は、トレーニング／食事／身体データ／有酸素・HIIT')) throw new Error('設定ヘルプにCSV説明がありません');
+    const setHelp = JSON.stringify(T.HELP_PAGES.settings);
+    if (!setHelp.includes('単位は、重量と体重がkg、食事の量とPFCがg、エネルギーがkcal、睡眠がh、有酸素が分です')) throw new Error('設定ヘルプに単位がありません');
+    if (!setHelp.includes('機種変更の時は、古い端末で「出力（JSON）」をして、新しい端末で「ファイルから復元」を選びます')) throw new Error('設定ヘルプに機種変更案内がありません');
+    if (!setHelp.includes('復元の確認画面で、件数と期間を見て、古いファイルではないか確かめてください')) throw new Error('設定ヘルプに確認画面の案内がありません');
     T.restore(keep);
     return true;
   });
