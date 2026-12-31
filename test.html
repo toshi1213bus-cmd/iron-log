@@ -122,26 +122,26 @@ async function guardDelete() {
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v590';
+const APP_VER = 'v591';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 31070, hash: '4923c23e7676' },
-  { name: 'app-core.js', size: 127637, hash: 'a8dd6154c7c4' },
+  { name: 'app-core.js', size: 129256, hash: '1fa2a0433359' },
   { name: 'foods-data.js', size: 128753, hash: '93ab5fa1fa01' },
-  { name: 'extras-common.js', size: 89860, hash: '1efeb13f7968' },
-  { name: 'extras-analysis.js', size: 136342, hash: '5f3b75ecfddb' },
+  { name: 'extras-common.js', size: 90061, hash: '22d19b5a5e46' },
+  { name: 'extras-analysis.js', size: 139090, hash: '4179e6c99c07' },
   { name: 'extras-top.js', size: 83989, hash: '1b18087ea7bf' },
   { name: 'extras-meal.js', size: 163423, hash: 'dfc0919839a8' },
   { name: 'extras-training.js', size: 77671, hash: '378e59b9b82f' },
   { name: 'extras-home.js', size: 85206, hash: 'cd4e3c44e6b0' },
   { name: 'extras-body.js', size: 86274, hash: 'a3a8524eead3' },
-  { name: 'extras-tail.js', size: 62004, hash: '7d383ceade89' },
+  { name: 'extras-tail.js', size: 62392, hash: 'd06c13fd8605' },
   { name: 'extras-household.js', size: 56630, hash: '76622d6d1883' },
-  { name: 'theme.css', size: 252109, hash: '1c954f593097' },
+  { name: 'theme.css', size: 252901, hash: '5082589cf0c2' },
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
   { name: 'logo.webp', size: 117098, hash: '62db804518e1' },
-  { name: 'sw.js', size: 9879, hash: 'c64739b2c082' }
+  { name: 'sw.js', size: 9879, hash: '63e8f5fc181f' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -3177,6 +3177,60 @@ async function main() {
     T.swap(fx);
     return okHead && ok9 && okB1 && okB2 && okB3 && okB4 && okB5 && okB6 && okB7 &&
       okThinW && okThinW2 && okThinD && okDrop && okVol0 && okGoal;
+  });
+  test('Otherを結論から外すボタン（オンで結論・合計除外・A/Bなし・保存と復元）（v591）', async () => {
+    /* PUSH/PULL/LEGSだけの回転2回＋前半に大きなOtherの日。オフではOther不足で結論が出ず、オンで出る */
+    const days = [[-28, 'PUSH'], [-24, 'PULL'], [-20, 'LEGS'], [-18, 'PPL_OTHER'], [-14, 'PUSH'], [-10, 'PULL'], [-6, 'LEGS']];
+    const map = {}; days.forEach(([d, t]) => { map[iso(d)] = t; });
+    const tr = days.map(([d, t], i) => ({ id: 'oe' + i, name: 'ベンチプレス', dateStr: iso(d), setList: [{ weight: t === 'PPL_OTHER' ? 9999 : 2500, reps: 1 }] }));
+    const w = [...[-28, -21, -15], ...[-14, -10, -6]].map(d => ({ d: iso(d), kg: 64 }));
+    const keepSplit = T.splitState();
+    const keepBackup = JSON.stringify(T.buildBackupData()); /* 復元でメニュー等が変わるため、終わりに戻す */
+    const origAsk = W.askConfirm;
+    const el = W.document.getElementById('importText');
+    try {
+      T.setSplit('PPL', null); T.setOtherExcl({});
+      T.swap({ workouts: tr, cardios: [], dayPplMap: map, goalsData: {}, weightData: w,
+        bodyData: { heightCm: 170, age: 30, sex: 'm', goal: 'cut', life: 'mid', targetKg: 60 } });
+      const offSec = T.aiReport();
+      const okOff = offSec[0].lines.join(' ').includes('Otherが不足しているため、結論は出せません') &&
+        T.aiOtherExclHtml().includes('Otherを結論から外す') &&
+        T.aiOtherExclHtml().includes('Otherをしない場合は、結論の計算からだけ外せます。');
+      T.setOtherExcl({ PPL: true });
+      const onSec = T.aiReport();
+      const basis = onSec[1].lines.join(' ');
+      const okOn = onSec[0].lines.join(' ').includes('体重も負荷も横ばいです') &&
+        basis.includes('総負荷は前半合計7,500kg→後半合計7,500kg') &&
+        basis.includes('Otherの日は前半1日・後半0日あり、結論の合計に入れていません。') &&
+        !basis.includes('回転へ含まれないトレ日') &&
+        T.aiOtherExclHtml().includes('Otherを結論に戻す') &&
+        T.aiOtherExclHtml().includes('今の分割ではOtherを結論から外しています。Otherの記録は残ります。');
+      const consult = W.consultTextBuild('next', '');
+      const okConsult = consult.includes('この分割ではOtherを結論から外しています。') &&
+        consult.includes('Otherの日は前半1日・後半0日あり') && !consult.includes('Otherを結論に戻す');
+      T.setSplit('AB', null);
+      const okAB = T.aiOtherExclHtml() === '';
+      T.setSplit('PPL', null);
+      const okSan = eq(T.sanitizeSplitOtherExcl({ PPL: true, AB: true, UL: 'yes', XX: true }), { PPL: true }) &&
+        eq(T.sanitizeSplitOtherExcl(null), {}) && eq(T.buildBackupData().splitOtherExcl, { PPL: true });
+      /* 復元：無い旧バックアップでは今の設定が残り、入っていれば入れ替わる（不正なABは落ちる） */
+      W.askConfirm = () => Promise.resolve(true);
+      el.value = JSON.stringify({ version: 1, workouts: [{ id: 'oe9', name: 'スクワット', dateStr: iso(0), setList: [{ weight: 60, reps: 5 }] }], cardios: [], dayPplMap: {} });
+      await W.importFromJsonText();
+      let okRestore = eq(T.splitState().otherExcl, { PPL: true });
+      el.value = JSON.stringify({ version: 1, workouts: [{ id: 'oe10', name: 'スクワット', dateStr: iso(0), setList: [{ weight: 60, reps: 5 }] }], cardios: [], dayPplMap: {}, splitOtherExcl: { UL: true, AB: true } });
+      await W.importFromJsonText();
+      okRestore = okRestore && eq(T.splitState().otherExcl, { UL: true });
+      return okOff && okOn && okConsult && okAB && okSan && okRestore;
+    } finally {
+      W.askConfirm = () => Promise.resolve(true);
+      if (el) { el.value = keepBackup; await W.importFromJsonText(); el.value = ''; }
+      W.askConfirm = origAsk;
+      Object.keys(keepSplit.anchors).forEach(id => T.setSplit(id, keepSplit.anchors[id]));
+      T.setSplit(keepSplit.id, keepSplit.anchors[keepSplit.id]);
+      T.setOtherExcl(keepSplit.otherExcl || {});
+      T.swap(fx);
+    }
   });
   test('停滞の切り分け（順位・材料不足・境界・ヘルプ）', () => {
     /* v515：負荷横ばい・低下の時だけ結論と根拠の間に切り分け段落。3候補を点数順、同点は疲労＞食べ不足＞刺激不足 */

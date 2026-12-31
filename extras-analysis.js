@@ -1139,7 +1139,10 @@ function aiDayDiff(a, b) { return Math.round((new Date(b) - new Date(a)) / 864e5
    完了回転数と現在の試行で不足している部位を返す（理由表示用） */
 function aiRotationWindow(refEnd) {
   const def = splitDef();
-  const parts = def.days;
+  /* v591：この分割で Other を結論から外す設定がオンなら、必須部位から Other を外す（記録・今日の部位・回復円は変えない） */
+  const otherType = OTHER_TYPE_OF[splitId] || null;
+  const otherExcl = !!(otherType && splitOtherExcl[splitId]);
+  const parts = otherExcl ? def.days.filter(t => t !== otherType) : def.days;
   const anchor = splitAnchor;
   const trainDays = [...new Set(workouts.map(w => w.dateStr))]
     .filter(d => d <= refEnd && (!anchor || d >= anchor)).sort();
@@ -1170,10 +1173,14 @@ function aiRotationWindow(refEnd) {
   const front = best.chosen.slice(0, half), back = best.chosen.slice(half);
   const d2 = back[0][0], d1 = shiftDate(d2, -1);
   const trainF = new Set(front.flat()), trainB = new Set(back.flat());
-  const excluded = trainDays.filter(d => d >= best.start && d <= best.end && !trainF.has(d) && !trainB.has(d));
+  /* v591：期間内の Other の日は前半・後半に分けて数え、既存の「回転へ含まれないトレ日」と二重に数えない */
+  const isOtherDay = d => { const raw = dayPplMap[d]; return otherExcl && raw && typeForSplit(raw, splitId) === otherType; };
+  const otherF = trainDays.filter(d => d >= best.start && d <= d1 && isOtherDay(d)).length;
+  const otherB = trainDays.filter(d => d >= d2 && d <= best.end && isOtherDay(d)).length;
+  const excluded = trainDays.filter(d => d >= best.start && d <= best.end && !trainF.has(d) && !trainB.has(d) && !isOtherDay(d));
   const win = { start: best.start, d0: best.start, d1: d1, d2: d2, end: best.end,
     totalDays: best.total, daysF: aiDayDiff(best.start, d1) + 1, daysB: aiDayDiff(d2, best.end) + 1,
-    rotN: best.k, rotHalf: half, trainF: trainF, trainB: trainB, excludedN: excluded.length,
+    rotN: best.k, rotHalf: half, trainF: trainF, trainB: trainB, excludedN: excluded.length, otherExcl: otherExcl, otherF: otherF, otherB: otherB,
     inF: d => d >= best.start && d <= d1, inB: d => d >= d2 && d <= best.end };
   return { win: win, rotN: rotations.length, missing: missing };
 }
@@ -1563,7 +1570,8 @@ function aiBasisTraining(r, cands) {
       judge + '総負荷は前半合計' + nf(Math.round(r.vol1)) + 'kg→後半合計' + nf(Math.round(r.vol2)) + 'kg' + volPct +
       '、トレ日数は前半' + r.days1 + '日→後半' + r.days2 + '日、セット数は合計' + setsF + '→' + setsB + setPct +
       '（週あたり' + aiNum1(wkF) + '→' + aiNum1(wkB) + '）です。' +
-      (w.excludedN > 0 ? '期間内に回転へ含まれないトレ日が' + w.excludedN + '日あり、合計に入れていません。' : '');
+      (w.excludedN > 0 ? '期間内に回転へ含まれないトレ日が' + w.excludedN + '日あり、合計に入れていません。' : '') +
+      (w.otherExcl && (w.otherF + w.otherB) > 0 ? 'Otherの日は前半' + w.otherF + '日・後半' + w.otherB + '日あり、結論の合計に入れていません。' : '');
     let line2;
     if (setsB === 0) {
       line2 = '大筋群の増減は、後半のトレーニング記録がないため出していません。';
@@ -1812,6 +1820,7 @@ function consultTextBuild(optId, customQ) {
     '筋トレと食事の記録について相談です。記録アプリが直近4週程度を要約したものです。',
     '【相談したいこと】\n' + q,
     '【目標と回し方】\n目標は' + goalLabel + '、分割は' + splitDef().name + 'です。' +
+    ((OTHER_TYPE_OF[splitId] && splitOtherExcl[splitId]) ? 'この分割ではOtherを結論から外しています。' : '') +
     (range ? '期間は直近4週程度（' + range + '）で、回転の切れ目で分けた前半→後半の比較です。'
       : '期間はまだ決まっていません（回転がそろっていないため）。') +
     '実TDEEは、昨日までの最大42日の摂取と体重の変化から逆算した目安です。記録が薄い時は維持カロリー推定に少し寄せています。',
@@ -1970,11 +1979,35 @@ function consultPreviewDialog(text) {
   consultOpen(o, '[data-v="copy"]');
 }
 window.consultPreviewDialog = consultPreviewDialog; /* 診断用 */
+/* Other を結論から外すボタン（v591）：結論見出しの上にボタン1行＋補助説明1行、どちらも左寄せ。
+   Other の無い分割（A/B）と記録なしの時は出さない。変わるのは今使っている分割の設定だけ */
+function aiOtherExclHtml() {
+  if (!OTHER_TYPE_OF[splitId]) return '';
+  if (!workouts.length && !cardios.length && !hiitDays.length) return '';
+  const on = !!splitOtherExcl[splitId];
+  return '<div class="ai-other"><button type="button" class="ai-other-btn" data-ai="other-excl">' +
+    (on ? 'Otherを結論に戻す' : 'Otherを結論から外す') + '</button>' +
+    '<div class="ai-other-note">' +
+    (on ? '今の分割ではOtherを結論から外しています。Otherの記録は残ります。'
+        : 'Otherをしない場合は、結論の計算からだけ外せます。') + '</div></div>';
+}
+function toggleOtherExcl() {
+  const ok = transact(['split'], () => {
+    if (splitOtherExcl[splitId]) delete splitOtherExcl[splitId];
+    else splitOtherExcl[splitId] = true;
+  }, { failMsg: '保存できませんでした。設定は変更していません。' });
+  if (!ok || !aiEl) return; /* 失敗時は transact が巻き戻して通知済み。画面は変えない */
+  const body = aiEl.querySelector('.dt-body');
+  const st = body ? body.scrollTop : 0;
+  aiEl.innerHTML = aiPageHtml();
+  const body2 = aiEl.querySelector('.dt-body');
+  if (body2) body2.scrollTop = st;
+}
 function aiPageHtml() {
   const r = recompCalcLatest();
   const range = r.win ? ' ' + fmtD(r.win.start) + '〜' + fmtD(r.win.end) : '';
   return '<div class="dt-head"><div class="dt-ttl"><span class="pg-h">AI</span><span class="pg-sub">（直近4週程度' + range + '）</span>' + helpBtn('ai') + '</div></div>' +
-    '<div class="dt-body">' + viewNoteHtml() +
+    '<div class="dt-body">' + viewNoteHtml() + aiOtherExclHtml() +
     aiReport(r).map(s => '<div class="dt-sec">' + s.t + '</div><div class="ai-card">' + s.lines.map(t => t === '' ? '<div style="height:14px"></div>' : '<div class="ai-line"><span class="ai-dot">◆</span><span>' + t + '</span></div>').join('') + '</div>').join('') +
     ((workouts.length || cardios.length || hiitDays.length)
       ? '<button type="button" class="ai-consult-btn" data-ai="consult">相談文を作る</button>' : '') +
@@ -2006,6 +2039,7 @@ function onAiClick(e) {
   if (e.target.closest('.pg-help')) return; /* ヘルプは見出し行の中にあるが、ページは閉じない */
   const b = e.target.closest('[data-ai]');
   if (b && b.dataset.ai === 'consult') { pickConsultText(); return; } /* v539：戻るのは下バー真ん中か戻る操作だけ */
+  if (b && b.dataset.ai === 'other-excl') { toggleOtherExcl(); return; } /* v591 */
 }
 let achEl = null; /* 実績ページ（全画面） */
 function openAchievements() {

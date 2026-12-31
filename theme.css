@@ -1085,6 +1085,11 @@ button:active { transform: scale(.95); }
 .ai-line + .ai-line { margin-top: 8px; }
 .ai-dot { color: var(--gold); font-size: 10px; line-height: 2.1; }
 .ai-note { padding: 8px 14px; font-size: 11px; color: var(--muted); line-height: 1.6; }
+/* Otherを結論から外すボタン（v591）：結論見出しの上、ボタンと補助説明の2行・左寄せ。白文字12px＋金下線は既存の小ボタン（.mus-fix-btn）と同型 */
+.ai-other { padding: 8px 16px 0; }
+.ai-other-btn { background: none; border: 0; border-bottom: 1px solid var(--gold-line); border-radius: 0; color: var(--text); font-size: 12px; font-weight: 500; line-height: 1.2; letter-spacing: .08em; padding: 4px 4px 4px 0; white-space: nowrap; cursor: pointer; transition: border-color .12s var(--ease-b), color .12s var(--ease-b); }
+.ai-other-btn:active, .ai-other-btn:focus-visible { border-bottom-color: var(--gold); outline: none; }
+.ai-other-note { padding-top: 2px; font-size: 11px; line-height: 1.6; letter-spacing: .08em; color: var(--muted); }
 /* 相談文（v529）：入口ボタンは保存ボタンと同じ金グラデーション。プレビューは編集なし・スクロール可 */
 .ai-consult-btn { display: block; width: calc(100% - 28px); margin: 8px 14px 0; padding: 12px 0; background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); color: var(--on-gold); border: none; border-radius: 3px; font-size: 14px; font-weight: 700; letter-spacing: 0.2em; text-indent: 0.2em; cursor: pointer; }
 .consult-box { max-width: 420px; }
