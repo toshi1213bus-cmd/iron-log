@@ -1087,6 +1087,7 @@ button:active { transform: scale(.95); }
 .ai-note { padding: 8px 14px; font-size: 11px; color: var(--muted); line-height: 1.6; }
 /* Otherを結論から外すボタン（v591）：結論見出しの上、ボタンと補助説明の2行・左寄せ。白文字12px＋金下線は既存の小ボタン（.mus-fix-btn）と同型 */
 .ai-other { padding: 8px 16px 0; }
+.oh-bar { padding: 8px 16px 10px; } /* 編集ページ最上部の Other 設定（v592）。枠一覧の上、左右は本文の文字位置に寄せる */
 .ai-other-btn { background: none; border: 0; border-bottom: 1px solid var(--gold-line); border-radius: 0; color: var(--text); font-size: 12px; font-weight: 500; line-height: 1.2; letter-spacing: .08em; padding: 4px 4px 4px 0; white-space: nowrap; cursor: pointer; transition: border-color .12s var(--ease-b), color .12s var(--ease-b); }
 .ai-other-btn:active, .ai-other-btn:focus-visible { border-bottom-color: var(--gold); outline: none; }
 .ai-other-note { padding-top: 2px; font-size: 11px; line-height: 1.6; letter-spacing: .08em; color: var(--muted); }

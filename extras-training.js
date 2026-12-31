@@ -661,6 +661,9 @@ function viewNoteHtml() {
 /* 回し方の並びに出す部位ごとの表示名（定義の daysLine と同じ表記。組み立てた並びが daysLine と一致することを診断で検証する） */
 const DAY_LINE_LABEL = { PUSH: 'PUSH', PULL: 'PULL', LEGS: 'LEGS', OTHER: 'Other', PPL_OTHER: 'Other', UL_OTHER: 'Other', FB_OTHER: 'Other', BRO_OTHER: 'Other', UPPER: 'Upper', LOWER: 'Lower', FULL: 'Full Body', CHEST: 'Chest', BACK: 'Back', LEG: 'Legs', SHOULDER: 'Shoulder & Arms' };
 function daysLineOf(def) { return def.days.map(t => DAY_LINE_LABEL[t] || t).join(' → '); }
+/* 分割選択に出す回し方・説明（v592）：その分割で Other を出さない設定がオンなら、Other の分を出さない */
+function splitDaysLine(id) { return visibleDaysOf(id).map(t => DAY_LINE_LABEL[t] || t).join(' → '); }
+function splitGloss(id) { const g = (SPLITS[id] || SPLITS.PPL).gloss; return otherHideOn(id) ? g.replace('＋その他', '') : g; }
 /* トップの「現在の分割」カード：「今日の部位」と同じ体裁（枠の上辺の見出し＋大きい分割名＋注記）。
    カード全体のタップで選択ダイアログを開き、見る分割だけを切り替える（使う分割・保存には効かない） */
 function viewSplitHtml() {
@@ -683,7 +686,7 @@ window.pickViewSplit = function () {
   o.setAttribute('aria-modal', 'true');
   o.innerHTML = '<div class="modal-box"><p>表示する分割を選択</p><div class="pk-list">' +
     SPLIT_PICK_ORDER.map(id => '<button type="button" class="pk-opt' + (id === cur ? ' cur' : '') + '" data-v="' + id + '"' +
-      (id === cur ? ' aria-current="true"' : '') + '><span class="pk-name">' + SPLITS[id].name + '</span><span class="pk-line">' + SPLITS[id].gloss + '</span><span class="pk-line">' + SPLITS[id].daysLine + '</span></button>').join('') +
+      (id === cur ? ' aria-current="true"' : '') + '><span class="pk-name">' + SPLITS[id].name + '</span><span class="pk-line">' + splitGloss(id) + '</span><span class="pk-line">' + splitDaysLine(id) + '</span></button>').join('') +
     '</div><div class="modal-actions"><button type="button" data-v="">キャンセル</button></div></div>';
   o.addEventListener('click', e => {
     const b = e.target.closest('button');
@@ -722,7 +725,7 @@ window.pickUseSplit = function () {
   o.setAttribute('aria-modal', 'true');
   o.innerHTML = '<div class="modal-box"><p>使う分割を選択</p><div class="pk-list">' +
     SPLIT_PICK_ORDER.map(id => '<button type="button" class="pk-opt' + (id === cur ? ' cur' : '') + '" data-v="' + id + '"' +
-      (id === cur ? ' aria-current="true"' : '') + '><span class="pk-name">' + SPLITS[id].name + '</span><span class="pk-line">' + SPLITS[id].gloss + '</span><span class="pk-line">' + SPLITS[id].daysLine + '</span></button>').join('') +
+      (id === cur ? ' aria-current="true"' : '') + '><span class="pk-name">' + SPLITS[id].name + '</span><span class="pk-line">' + splitGloss(id) + '</span><span class="pk-line">' + splitDaysLine(id) + '</span></button>').join('') +
     '</div><div class="modal-actions"><button type="button" data-v="">キャンセル</button></div></div>';
   o.addEventListener('click', e => {
     const b = e.target.closest('button');
@@ -764,8 +767,9 @@ const dayList = () => [...new Set(workouts.map(w => w.dateStr))].sort();
    （例 PULL→Other の次は LEGS）。直近2回が「入れ替えの組を消化した」並びなら、済んだ部位を飛ばす
    （例 Other→LEGS の次は PUSH）。新しい保存キーは作らず、記録の削除・修正・休息日・分割変更にも
    導出がそのまま追随する。Full Body（2部位）は判定が成り立たないので対象外で、常に最後の次 */
-function rotationNextType(def, seq) {
-  const days = def.days, n = days.length;
+function rotationNextType(def, seq, id) {
+  /* v592：分割IDが渡されたら「出さない」設定を反映した並びで回す（過去の Other 記録は seq 側で除かれている） */
+  const days = id ? visibleDaysOf(id) : def.days, n = days.length;
   if (!seq.length) return days[0];
   const i = days.indexOf(seq[seq.length - 1]);
   if (i < 0) return days[0];
@@ -785,8 +789,9 @@ function rotationNextType(def, seq) {
 }
 /* 導出に使う記録部位の並び：anchor 以降で、その分割の並びに含まれる記録日だけ（今日より前） */
 function rotationSeq(id, def, anchor, today) {
+  const days = visibleDaysOf(id); /* v592：「出さない」オンでは過去の Other の日を導出の並びから除く（記録は書き換えない） */
   return dayList()
-    .filter(d => d < today && (!anchor || d >= anchor) && def.days.includes(typeForSplit(pplOf(d), id)))
+    .filter(d => d < today && (!anchor || d >= anchor) && days.includes(typeForSplit(pplOf(d), id)))
     .map(d => typeForSplit(pplOf(d), id));
 }
 function todayType(noOverride) {
@@ -798,10 +803,10 @@ function todayType(noOverride) {
   /* 今日の部位を先に決めた場合（トップの矢印・日シートの先行指定）：今日のラベルが先行登録されていて、
      使う分割の並びに含まれていればそれを今日の部位とする。並びに無いラベル（別分割の時代のもの等）は無視する。
      記録しなければ翌日以降の導出には効かない（導出は記録した日だけを見るため） */
-  if (def.days.includes(typeForSplit(dayPplMap[today], splitId))) return typeForSplit(dayPplMap[today], splitId);
+  if (visibleDaysOf(splitId).includes(typeForSplit(dayPplMap[today], splitId))) return typeForSplit(dayPplMap[today], splitId); /* v592：Other 先行登録は「出さない」オンの間は無視する（ラベルは消さない） */
   /* anchor（分割が有効になった日）があるときは、それ以降の記録日だけから導出する。anchor 以降に記録が無ければ分割の初日。
      anchor が無い（従来の利用者）は従来どおり全記録日から導出する。入れ替えの導出は rotationNextType（v521） */
-  return rotationNextType(def, rotationSeq(splitId, def, splitAnchor, today));
+  return rotationNextType(def, rotationSeq(splitId, def, splitAnchor, today), splitId);
 }
 window.todayType = todayType; /* index.html の saveWorkout が、保存前に今日の部位を決めるのに使う */
 /* 見る切り替え用：指定した分割での「今日のタイプ」導出。使う側の todayType は変えず、こちらは
@@ -813,7 +818,7 @@ function todayTypeForView(id) {
   const days = dayList();
   if (days.includes(today) && def.days.includes(typeForSplit(pplOf(today), id))) return typeForSplit(pplOf(today), id);
   const anchor = splitAnchors[id] || null;
-  return rotationNextType(def, rotationSeq(id, def, anchor, today));
+  return rotationNextType(def, rotationSeq(id, def, anchor, today), id);
 }
 /* トップの矢印で今日の部位を切り替える（dir は -1＝前の部位／+1＝次の部位。回し方の並びの中で一周する）。
    選んだ部位は今日のラベルとして先行登録するだけ（新しい保存キーは作らない）。記録すればそのまま確定し、
@@ -822,7 +827,7 @@ window.shiftTodayType = function (dir) {
   if (viewSplitId !== splitId) return;
   const today = dstr(new Date());
   if (workouts.some(w => w.dateStr === today)) return;
-  const days = splitDef().days;
+  const days = visibleDaysOf(splitId); /* v592：矢印の付け替えも Other を飛ばす */
   const i = days.indexOf(todayType(true));
   const next = days[((i < 0 ? 0 : i) + (dir < 0 ? -1 : 1) + days.length) % days.length];
   override = null; /* ホームの閲覧切替を消して、ホームも切り替えた部位に揃える */

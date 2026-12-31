@@ -105,7 +105,7 @@ function topRotationHtml() {
     if (!names.length) prog = '種目未設定';
     else if (doneN < names.length) prog = doneN + '/' + names.length + ' 種目完了';
   }
-  return '<div class="cal-rot" aria-hidden="true">' + viewDef().days.map(t => '<span class="cal-rot-day' + (t === type ? ' cur' : '') + '">' + (DAY_LINE_LABEL[t] || t) + '</span>').join('<span class="cal-rot-arrow"> → </span>') +
+  return '<div class="cal-rot" aria-hidden="true">' + visibleDaysOf(viewSplitId).map(t => '<span class="cal-rot-day' + (t === type ? ' cur' : '') + '">' + (DAY_LINE_LABEL[t] || t) + '</span>').join('<span class="cal-rot-arrow"> → </span>') + /* v592：「出さない」オンでは「→ Other」なし */
     (prog ? '<span class="cal-rot-prog">' + prog + '</span>' : '') + '</div>';
 }
 /* サプリ残量の警告（旧・体重/睡眠/疲労度カードの最上段。v319でカード廃止に伴い回復量の上へ。
@@ -151,8 +151,9 @@ function todayMoveHtml() {
   if (lowered) level++;
   const words = ['通常', '控えめ', '軽め']; /* v524：システム的な項目並び（強度／入替候補／理由） */
   let s = label(type) + ' 回復' + cur.pct + '％／強度：' + words[level] + (lowered ? '／理由：疲労感（強）' : '');
-  if (cur.pct < 70 && (def.days.length > 2 || splitId === 'AB')) { /* ABは2日でも反対側が入替候補（FBは従来どおり提案なし） */
-    const nx = def.days[(def.days.indexOf(type) + 1) % def.days.length];
+  const vDays = visibleDaysOf(splitId); /* v592：入替候補に Other を出さない。2日回転・1日回転では候補なし */
+  if (cur.pct < 70 && (vDays.length > 2 || splitId === 'AB')) { /* ABは2日でも反対側が入替候補（FBは従来どおり提案なし） */
+    const nx = vDays[(vDays.indexOf(type) + 1) % vDays.length];
     const nr = calc.find(r => r.type === nx);
     if (nr && nr.pct !== null && nr.pct >= 90) s += '／入替候補：' + label(nx);
   }
@@ -556,7 +557,7 @@ function recSleepAvg(last) {
 const recFmtH = v => String(Math.round(v * 10) / 10); /* 52.8／57／48 の形（末尾の .0 は出さない） */
 function recoveryCalc() {
   const vd = viewDef();
-  return vd.days.map(t => {
+  return visibleDaysOf(viewSplitId).map(t => { /* v592：「出さない」オンでは Other の円・行・根拠を出さない */
     let last = null;
     workouts.forEach(w => {
       if (typeMatchesSplitDay(pplOf(w.dateStr), t, viewSplitId) && (!last || w.dateStr > last)) last = w.dateStr;
@@ -626,7 +627,7 @@ function recoveryHtml() {
       '<circle cx="32" cy="32" r="26" fill="none" stroke="url(#' + gid + ')" stroke-width="6" stroke-linecap="round" stroke-dasharray="' + (C * (pct || 0) / 100).toFixed(1) + ' ' + C.toFixed(1) + '" transform="rotate(-90 32 32)"/>' +
       inner + '</svg><div class="rc-under' + (pct !== null && pct >= 90 ? ' done' : (pct !== null && pct < 70 ? ' rest' : '')) + '">' + stTxt + '</div></div>';
   }).join('');
-  return '<div class="rc-circs' + (vd.days.length <= 3 ? ' rc-center' : '') + '">' + cells + '</div>';
+  return '<div class="rc-circs' + (visibleDaysOf(viewSplitId).length <= 3 ? ' rc-center' : '') + '">' + cells + '</div>';
 }
 /* ===== 回復量詳細ページ（v443）：トップの回復量枠タップで開く全画面。見るだけ（導線なし）。
    結論1行→大420ゴリラ（正面／背面、部位タップと行タップが双方向同期、選んだ日の部位だけ回復色で発光）→部位ごとの一覧。

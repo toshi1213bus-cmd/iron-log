@@ -122,26 +122,26 @@ async function guardDelete() {
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v591';
+const APP_VER = 'v592';
 const EXPECTED_FILES = [
-  { name: 'index.html', size: 31070, hash: '4923c23e7676' },
-  { name: 'app-core.js', size: 129256, hash: '1fa2a0433359' },
+  { name: 'index.html', size: 31104, hash: 'c063ea4fe69d' },
+  { name: 'app-core.js', size: 131157, hash: '3b37f16292f8' },
   { name: 'foods-data.js', size: 128753, hash: '93ab5fa1fa01' },
-  { name: 'extras-common.js', size: 90061, hash: '22d19b5a5e46' },
-  { name: 'extras-analysis.js', size: 139090, hash: '4179e6c99c07' },
-  { name: 'extras-top.js', size: 83989, hash: '1b18087ea7bf' },
-  { name: 'extras-meal.js', size: 163423, hash: 'dfc0919839a8' },
-  { name: 'extras-training.js', size: 77671, hash: '378e59b9b82f' },
-  { name: 'extras-home.js', size: 85206, hash: 'cd4e3c44e6b0' },
+  { name: 'extras-common.js', size: 91000, hash: '3c7a0902e083' },
+  { name: 'extras-analysis.js', size: 139660, hash: '3adcc4ddff0b' },
+  { name: 'extras-top.js', size: 84314, hash: '36c45a1de1e5' },
+  { name: 'extras-meal.js', size: 163454, hash: '233dfe0c9f93' },
+  { name: 'extras-training.js', size: 78591, hash: '86659cf1e560' },
+  { name: 'extras-home.js', size: 87757, hash: 'f4c2693b614c' },
   { name: 'extras-body.js', size: 86274, hash: 'a3a8524eead3' },
-  { name: 'extras-tail.js', size: 62392, hash: 'd06c13fd8605' },
+  { name: 'extras-tail.js', size: 63002, hash: '92039adc8e82' },
   { name: 'extras-household.js', size: 56630, hash: '76622d6d1883' },
-  { name: 'theme.css', size: 252901, hash: '5082589cf0c2' },
+  { name: 'theme.css', size: 253057, hash: '4ac6523778c0' },
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
   { name: 'logo.webp', size: 117098, hash: '62db804518e1' },
-  { name: 'sw.js', size: 9879, hash: '63e8f5fc181f' }
+  { name: 'sw.js', size: 9879, hash: '9f8cc2da5cf3' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -3229,6 +3229,77 @@ async function main() {
       Object.keys(keepSplit.anchors).forEach(id => T.setSplit(id, keepSplit.anchors[id]));
       T.setSplit(keepSplit.id, keepSplit.anchors[keepSplit.id]);
       T.setOtherExcl(keepSplit.otherExcl || {});
+      T.swap(fx);
+    }
+  });
+  test('Otherの日を出さない設定（回転・回復・結論合流・保存と復元）（v592）', async () => {
+    const keepSplit = T.splitState();
+    const keepBackup = JSON.stringify(T.buildBackupData());
+    const origAsk = W.askConfirm;
+    const el = W.document.getElementById('importText');
+    const mk = (d, t) => ({ id: 'oh' + d, name: 'ベンチプレス', dateStr: iso(d), setList: [{ weight: 60, reps: 5 }] });
+    try {
+      T.setSplit('PPL', null); T.setViewSplit('PPL'); T.setOtherExcl({}); T.setOtherHide({});
+      /* LEGS の次は Other。オンにすると PUSH へ進む */
+      T.swap({ workouts: [mk(-3), mk(-2), mk(-1)], cardios: [], dayPplMap: { [iso(-3)]: 'PUSH', [iso(-2)]: 'PULL', [iso(-1)]: 'LEGS' } });
+      const okOff = T.todayType(true) === 'PPL_OTHER' && T.visibleDaysOf('PPL').length === 4 &&
+        T.otherHideHtml().includes('PPLではOtherの日を出さない') &&
+        T.recoveryCalc().some(r => r.type === 'PPL_OTHER') &&
+        T.splitDaysLine('PPL') === 'PUSH → PULL → LEGS → Other';
+      T.setOtherHide({ PPL: true });
+      const okOn = T.todayType(true) === 'PUSH' && eq(T.visibleDaysOf('PPL'), ['PUSH', 'PULL', 'LEGS']) &&
+        T.otherHideHtml().includes('PPLでOtherの日を出す') &&
+        T.otherHideHtml().includes('今日すでにOtherで記録した日は、今日の表示だけそのまま出ます。') &&
+        !T.recoveryCalc().some(r => r.type === 'PPL_OTHER') &&
+        T.splitDaysLine('PPL') === 'PUSH → PULL → LEGS' && T.splitGloss('PPL') === '押す・引く・脚';
+      /* Other 先行登録はオンの間無視され、ラベルは消えない */
+      T.swap({ workouts: [mk(-3), mk(-2), mk(-1)], cardios: [], dayPplMap: { [iso(-3)]: 'PUSH', [iso(-2)]: 'PULL', [iso(-1)]: 'LEGS', [iso(0)]: 'PPL_OTHER' } });
+      const okLabel = T.todayType(true) === 'PUSH' && T.data().dayPplMap[iso(0)] === 'PPL_OTHER';
+      /* 今日 Other で記録済みなら今日の表示はそのまま */
+      T.swap({ workouts: [mk(0)], cardios: [], dayPplMap: { [iso(0)]: 'PPL_OTHER' } });
+      const okToday = T.todayType(true) === 'PPL_OTHER';
+      /* Full Body オンでは全身だけ回る。A/B は設定自体なし */
+      T.setOtherHide({ PPL: true, FB: true });
+      T.swap({ workouts: [mk(-1)], cardios: [], dayPplMap: { [iso(-1)]: 'FULL' } });
+      const okFb = T.todayTypeForView('FB') === 'FULL' && eq(T.visibleDaysOf('AB'), ['A', 'B']);
+      T.setViewSplit('AB');
+      const okAb = T.otherHideHtml() === '';
+      T.setViewSplit('PPL');
+      /* 結論合流：「結論から外す」オフでも「出さない」オンで同じ結論。AIページは補助説明1行だけ */
+      const days = [[-28, 'PUSH'], [-24, 'PULL'], [-20, 'LEGS'], [-18, 'PPL_OTHER'], [-14, 'PUSH'], [-10, 'PULL'], [-6, 'LEGS']];
+      const map = {}; days.forEach(([d, t]) => { map[iso(d)] = t; });
+      const tr = days.map(([d, t], i) => ({ id: 'ohc' + i, name: 'ベンチプレス', dateStr: iso(d), setList: [{ weight: t === 'PPL_OTHER' ? 9999 : 2500, reps: 1 }] }));
+      const w = [...[-28, -21, -15], ...[-14, -10, -6]].map(d => ({ d: iso(d), kg: 64 }));
+      T.setOtherExcl({}); T.setOtherHide({ PPL: true });
+      T.swap({ workouts: tr, cardios: [], dayPplMap: map, goalsData: {}, weightData: w,
+        bodyData: { heightCm: 170, age: 30, sex: 'm', goal: 'cut', life: 'mid', targetKg: 60 } });
+      const sec = T.aiReport();
+      const okConcl = sec[0].lines.join(' ').includes('体重も負荷も横ばいです') &&
+        sec[1].lines.join(' ').includes('Otherの日は前半1日・後半0日あり、結論の合計に入れていません。') &&
+        T.aiOtherExclHtml().includes('Otherの日を出さない設定がオンのため、結論からも外しています。') &&
+        !T.aiOtherExclHtml().includes('<button') &&
+        W.consultTextBuild('next', '').includes('この分割ではOtherの日を出さず、結論からも外しています。') &&
+        eq(T.splitState().otherExcl, {}); /* 元の「結論から外す」は書き換えない */
+      const okSan = eq(T.sanitizeSplitOtherHide({ PPL: true, AB: true, UL: 'yes' }), { PPL: true }) &&
+        eq(T.buildBackupData().splitOtherHide, { PPL: true });
+      /* 復元：無い旧バックアップでは今の設定が残り、入っていれば入れ替わる */
+      W.askConfirm = () => Promise.resolve(true);
+      el.value = JSON.stringify({ version: 1, workouts: [{ id: 'oh9', name: 'スクワット', dateStr: iso(0), setList: [{ weight: 60, reps: 5 }] }], cardios: [], dayPplMap: {} });
+      await W.importFromJsonText();
+      let okRestore = eq(T.splitState().otherHide, { PPL: true });
+      el.value = JSON.stringify({ version: 1, workouts: [{ id: 'oh10', name: 'スクワット', dateStr: iso(0), setList: [{ weight: 60, reps: 5 }] }], cardios: [], dayPplMap: {}, splitOtherHide: { UL: true, AB: true } });
+      await W.importFromJsonText();
+      okRestore = okRestore && eq(T.splitState().otherHide, { UL: true });
+      return okOff && okOn && okLabel && okToday && okFb && okAb && okConcl && okSan && okRestore;
+    } finally {
+      W.askConfirm = () => Promise.resolve(true);
+      if (el) { el.value = keepBackup; await W.importFromJsonText(); el.value = ''; }
+      W.askConfirm = origAsk;
+      Object.keys(keepSplit.anchors).forEach(id => T.setSplit(id, keepSplit.anchors[id]));
+      T.setSplit(keepSplit.id, keepSplit.anchors[keepSplit.id]);
+      T.setViewSplit(keepSplit.id);
+      T.setOtherExcl(keepSplit.otherExcl || {});
+      T.setOtherHide(keepSplit.otherHide || {});
       T.swap(fx);
     }
   });

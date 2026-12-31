@@ -2452,7 +2452,7 @@ window.openEditPage = function () {
     const sc = editEl.querySelector('.dt-body'); if (sc) sc.scrollTop = 0; /* 編集は開くたび先頭から（v389：隠して残す作りなので前回の位置が残る。設定と同じ形） */
     ensureMenu();
     initDraft();
-    editType = viewDef().days[0]; /* 初期タブは見ている分割の初日 */
+    editType = visibleDaysOf(viewSplitId)[0]; /* 初期タブは見ている分割の初日 */
     const o = document.getElementById('menuEditor');
     if (o && !o.dataset.bound) {
       o.dataset.bound = '1';
@@ -2460,7 +2460,7 @@ window.openEditPage = function () {
       o.addEventListener('input', onEditorInput);
       o.addEventListener('compositionend', onEditorInput);
     }
-    return () => safe(() => { renderMenuSummary(); renderEditor(); });
+    return () => safe(() => { renderOtherHide(); renderMenuSummary(); renderEditor(); });
   });
 };
 function removeEditPage() { if (!editEl) return; editEl.hidden = true; editEl = null; draft = null; override = null; viewTypeSel = null; requestRender({ view: 'home' }); } /* 編集から戻ったらホームの部位選択は今日へ（v389。キャンセルは編集に残る。v458で保存後も閉じてここを通る） */

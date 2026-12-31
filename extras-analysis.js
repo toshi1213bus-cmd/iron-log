@@ -1139,9 +1139,10 @@ function aiDayDiff(a, b) { return Math.round((new Date(b) - new Date(a)) / 864e5
    完了回転数と現在の試行で不足している部位を返す（理由表示用） */
 function aiRotationWindow(refEnd) {
   const def = splitDef();
-  /* v591：この分割で Other を結論から外す設定がオンなら、必須部位から Other を外す（記録・今日の部位・回復円は変えない） */
+  /* v591：この分割で Other を結論から外す設定がオンなら、必須部位から Other を外す。
+     v592：Other の日を出さない設定がオンの間も同じ計算になる（「結論から外す」の元の状態は書き換えない） */
   const otherType = OTHER_TYPE_OF[splitId] || null;
-  const otherExcl = !!(otherType && splitOtherExcl[splitId]);
+  const otherExcl = !!(otherType && (splitOtherExcl[splitId] || splitOtherHide[splitId]));
   const parts = otherExcl ? def.days.filter(t => t !== otherType) : def.days;
   const anchor = splitAnchor;
   const trainDays = [...new Set(workouts.map(w => w.dateStr))]
@@ -1820,7 +1821,8 @@ function consultTextBuild(optId, customQ) {
     '筋トレと食事の記録について相談です。記録アプリが直近4週程度を要約したものです。',
     '【相談したいこと】\n' + q,
     '【目標と回し方】\n目標は' + goalLabel + '、分割は' + splitDef().name + 'です。' +
-    ((OTHER_TYPE_OF[splitId] && splitOtherExcl[splitId]) ? 'この分割ではOtherを結論から外しています。' : '') +
+    ((OTHER_TYPE_OF[splitId] && splitOtherHide[splitId]) ? 'この分割ではOtherの日を出さず、結論からも外しています。'
+      : (OTHER_TYPE_OF[splitId] && splitOtherExcl[splitId]) ? 'この分割ではOtherを結論から外しています。' : '') +
     (range ? '期間は直近4週程度（' + range + '）で、回転の切れ目で分けた前半→後半の比較です。'
       : '期間はまだ決まっていません（回転がそろっていないため）。') +
     '実TDEEは、昨日までの最大42日の摂取と体重の変化から逆算した目安です。記録が薄い時は維持カロリー推定に少し寄せています。',
@@ -1984,6 +1986,8 @@ window.consultPreviewDialog = consultPreviewDialog; /* 診断用 */
 function aiOtherExclHtml() {
   if (!OTHER_TYPE_OF[splitId]) return '';
   if (!workouts.length && !cardios.length && !hiitDays.length) return '';
+  /* v592：「出さない」オンの間はボタンなしで、理由の補助説明1行だけ残す */
+  if (splitOtherHide[splitId]) return '<div class="ai-other"><div class="ai-other-note">Otherの日を出さない設定がオンのため、結論からも外しています。</div></div>';
   const on = !!splitOtherExcl[splitId];
   return '<div class="ai-other"><button type="button" class="ai-other-btn" data-ai="other-excl">' +
     (on ? 'Otherを結論に戻す' : 'Otherを結論から外す') + '</button>' +

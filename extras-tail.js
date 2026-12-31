@@ -515,11 +515,17 @@ window.PPLTest = {
   sanitizeSplitAnchor: (typeof sanitizeSplitAnchor === 'function') ? sanitizeSplitAnchor : null,
   sanitizeSplitAnchors: (typeof sanitizeSplitAnchors === 'function') ? sanitizeSplitAnchors : null,
   sanitizeSplitOtherExcl: (typeof sanitizeSplitOtherExcl === 'function') ? sanitizeSplitOtherExcl : null,
+  sanitizeSplitOtherHide: (typeof sanitizeSplitOtherHide === 'function') ? sanitizeSplitOtherHide : null,
   aiOtherExclHtml: (typeof aiOtherExclHtml === 'function') ? aiOtherExclHtml : null,
+  otherHideHtml: (typeof otherHideHtml === 'function') ? otherHideHtml : null,
+  visibleDaysOf: (typeof visibleDaysOf === 'function') ? visibleDaysOf : null,
+  splitDaysLine: (typeof splitDaysLine === 'function') ? splitDaysLine : null,
+  splitGloss: (typeof splitGloss === 'function') ? splitGloss : null,
   setOtherExcl: function (m) { splitOtherExcl = sanitizeSplitOtherExcl(m); }, /* 診断用：メモリだけ差し替える（保存はしない） */
+  setOtherHide: function (m) { splitOtherHide = sanitizeSplitOtherHide(m); }, /* 診断用：メモリだけ差し替える（保存はしない） */
   splits: (typeof SPLITS !== 'undefined') ? SPLITS : null,
   splitDef: (typeof splitDef === 'function') ? splitDef : null,
-  splitState: function () { return { id: splitId, anchor: splitAnchor, anchors: Object.assign({}, splitAnchors), otherExcl: Object.assign({}, splitOtherExcl) }; },
+  splitState: function () { return { id: splitId, anchor: splitAnchor, anchors: Object.assign({}, splitAnchors), otherExcl: Object.assign({}, splitOtherExcl), otherHide: Object.assign({}, splitOtherHide) }; },
   setSplit: function (id, anchor) { splitId = sanitizeSplitId(id); splitAnchors[splitId] = sanitizeSplitAnchor(anchor); splitAnchor = splitAnchors[splitId]; }, /* 診断用：メモリだけ差し替える（保存はしない） */
   applyUseSplit: applyUseSplit, /* 診断用：使う分割の変更の保存そのもの（再読み込みはしない） */
   todayType: todayType, todayTypeForView: todayTypeForView, rotationNextType: rotationNextType, todayMoveHtml: todayMoveHtml, normMenu: normMenu, normTpl: normTpl,

@@ -70,7 +70,7 @@ function renderHome() {
   /* ホームの並びは見る分割に従う。見る＝使うの間は従来どおり（TYPES・todayType・override が正）。
      見るモードでは使う側の override を読まず、表示タイプは viewTypeSel（無ければ見る分割の今日） */
   const viewing = viewSplitId !== splitId;
-  const vDays = viewing ? viewDef().days : TYPES;
+  const vDays = visibleDaysOf(viewSplitId); /* v592：「出さない」オンではチップから Other が消える（今日 Other 記録済みの表示はそのまま） */
   const type = viewing ? (vDays.includes(viewTypeSel) ? viewTypeSel : todayTypeForView(viewSplitId)) : todayType();
   const chipFn = viewing ? 'homeViewType' : 'homeType';
   const chips = vDays.map(t => '<button type="button" class="' + (t === type ? 'cur' : '') + '" onclick="' + chipFn + '(\'' + t + '\')">' + dayLabelBr(t) + '</button>').join('');
@@ -225,14 +225,14 @@ function renderEditor() {
   });
   recCache = recCandidates(viewSplitId, editType, pastCache);
   calcMeSug(keep);
-  const tabs = viewDef().days.map(t => '<button type="button" data-act="type" data-t="' + t + '" class="' + (t === editType ? 'cur' : '') + '">' + dayLabelBr(t) + '</button>').join(''); /* タブは見ている分割の日のみ */
+  const tabs = visibleDaysOf(viewSplitId).map(t => '<button type="button" data-act="type" data-t="' + t + '" class="' + (t === editType ? 'cur' : '') + '">' + dayLabelBr(t) + '</button>').join(''); /* タブは見ている分割の日のみ（v592：「出さない」オンでは Other タブなし。登録種目は隠れるだけ） */
   const rows = m.on.map((n, i) => '<div class="me-row"><div class="me-name">' + escapeHtml(n) + '</div><div class="me-ops">' +
     '<button type="button" data-act="up" data-i="' + i + '"' + (i === 0 ? ' disabled' : '') + '>▲</button>' +
     '<button type="button" data-act="down" data-i="' + i + '"' + (i === m.on.length - 1 ? ' disabled' : '') + '>▼</button>' +
     '<button type="button" data-act="hide" data-i="' + i + '" class="me-del">非表示</button></div></div>').join('') || '<div class="hm-sub me-pad">種目がありません。</div>';
   const offs = m.off.map((n, i) => '<div class="me-row"><div class="me-name dn">' + escapeHtml(n) + '</div><div class="me-ops"><button type="button" data-act="restore" data-i="' + i + '">戻す</button></div></div>').join('');
   const past = meSugHtml();
-  o.innerHTML = '<div class="me-head"><div class="me-tabs">' + tabs + '</div></div><div class="me-body">' +
+  o.innerHTML = '<div class="me-head"><div class="me-tabs"' + (otherHideOn(viewSplitId) ? ' style="grid-template-columns:repeat(' + visibleDaysOf(viewSplitId).length + ',1fr)"' : '') + '>' + tabs + '</div></div><div class="me-body">' +
     '<div class="me-sec me-gold">テンプレート名<div class="me-sub">全角5文字まで</div></div><div class="me-add"><input type="text" id="meName" aria-label="テンプレート名" placeholder="テンプレート名" autocomplete="off" value="' +
     escapeHtml(m.name) + '"></div>' +
     '<div class="me-sec me-gold">メニュー<div class="me-sub">上から順に表示</div></div>' + rows +
@@ -263,7 +263,7 @@ function initDraft() {
 /* 未保存の変更があるか（見ている分割の日だけ比べる） */
 function draftDirty() {
   if (!draft) return false;
-  return viewDef().days.some(t => {
+  return visibleDaysOf(viewSplitId).some(t => {
     const s = activeSlot(menuKey(viewSplitId, t)), d = draft[t];
     if (!d) return false;
     const name = fitName(String(d.name || '').trim()) || s.name;
@@ -374,7 +374,7 @@ function onEditorClick(e) {
   if (act === 'save') {
     /* 保存できなければ、メモリ・保存領域とも元に戻し、編集画面は開いたまま（成功の通知は出さない） */
     const ok = transact(['menu'], () => {
-      viewDef().days.forEach(t => { /* 保存するのは見ている分割の日だけ。他の日の枠には触らない */
+      visibleDaysOf(viewSplitId).forEach(t => { /* 保存するのは見ている分割の表示中の日だけ。隠れた Other の枠にも他の日の枠にも触らない（v592） */
         const k = menuKey(viewSplitId, t), s = activeSlot(k), d = draft[t]; /* 「その他」は見ている分割の保存キーへ書く */
         s.name = fitName(String(d.name || '').trim()) || ('枠' + (tplData[k].idx + 1));
         const l = normMenu({ [k]: d })[k];
@@ -399,19 +399,47 @@ function onEditorClick(e) {
   else if (act === 'add') { const inp = document.getElementById('meInput'); if (inp) { addName(inp.value); inp.value = ''; } }
   renderEditor();
 }
+/* Other の日を出さない設定（v592）：編集ページ最上部、枠一覧と部位タブの上。
+   対象は見ている分割（編集ページがその分割のメニューを編集するため）。文言に分割名を入れる。
+   メニューの下書き＋保存には混ぜず、押した瞬間に保存する。Other の無い分割（A/B）では出さない */
+function otherHideHtml() {
+  if (!OTHER_TYPE_OF[viewSplitId]) return '';
+  const on = otherHideOn(viewSplitId), nm = viewDef().name;
+  return '<div class="ai-other oh-bar"><button type="button" class="ai-other-btn" aria-pressed="' + on + '" onclick="toggleOtherHide()">' +
+    (on ? nm + 'でOtherの日を出す' : nm + 'ではOtherの日を出さない') + '</button>' +
+    '<div class="ai-other-note">' +
+    (on ? '今はOtherの日を出していません。結論からも外れています。今日すでにOtherで記録した日は、今日の表示だけそのまま出ます。'
+        : 'Otherの記録と登録した種目は消えません。オフに戻すとそのまま戻ります。') + '</div></div>';
+}
+function renderOtherHide() {
+  const el = document.getElementById('otherHideBar');
+  if (el) el.innerHTML = otherHideHtml();
+}
+window.toggleOtherHide = function () {
+  if (!OTHER_TYPE_OF[viewSplitId]) return;
+  const ok = transact(['split'], () => {
+    if (splitOtherHide[viewSplitId]) delete splitOtherHide[viewSplitId];
+    else splitOtherHide[viewSplitId] = true;
+  }, { failMsg: '保存できませんでした。設定は変更していません。' });
+  if (!ok) return; /* 失敗時は transact が巻き戻して通知済み。画面は変えない */
+  if (otherHideOn(viewSplitId) && isOtherType(editType)) editType = visibleDaysOf(viewSplitId)[0]; /* Other タブを開いたままオンにしたら先頭へ */
+  renderOtherHide();
+  renderEditor(); /* 下書きと入力中の文字は renderEditor が保持する */
+  requestRender('all'); /* 枠一覧・ホーム・トップ・カレンダーを新しい設定で描き直す */
+};
 /* 「編集・分析/設定」タブ：各部位の4枠ボタン（オン＝ゴールド塗り、オフ＝金枠）。タップで即切り替え */
 function renderMenuSummary() {
   const el = document.getElementById('menuSummary');
   if (!el) return;
   ensureMenu();
-  el.innerHTML = viewDef().days.map(t => { const td = tplData[menuKey(viewSplitId, t)]; return '<div class="ms-row"><span class="ms-t' + (t === 'SHOULDER' ? ' ms-t-long' : '') + '">' + dayLabelBr(t) + '</span><div class="ms-slots">' +
+  el.innerHTML = visibleDaysOf(viewSplitId).map(t => { const td = tplData[menuKey(viewSplitId, t)]; return '<div class="ms-row"><span class="ms-t' + (t === 'SHOULDER' ? ' ms-t-long' : '') + '">' + dayLabelBr(t) + '</span><div class="ms-slots">' +
     td.slots.map((s, i) => '<button type="button" class="ms-slot' + (i === td.idx ? ' on' : '') + '" onclick="tplSelect(\'' + t + '\',' + i + ')">' + escapeHtml(s.name) +
       '</button>').join('') +
     '</div></div>'; }).join('');
   /* 枠の説明（v461）：見ている分割に空の部位がある間だけ出す。全部位に種目が入ったら消える */
   const note = document.getElementById('menuSummaryNote');
   if (note) {
-    const anyEmpty = viewDef().days.some(t => { const td = tplData[menuKey(viewSplitId, t)]; return !td.slots[td.idx].on.length; });
+    const anyEmpty = visibleDaysOf(viewSplitId).some(t => { const td = tplData[menuKey(viewSplitId, t)]; return !td.slots[td.idx].on.length; });
     note.textContent = anyEmpty ? '枠1〜4は今後も使うメニューです。今日だけの設定ではありません。' : '';
     note.style.display = anyEmpty ? '' : 'none';
   }
@@ -470,7 +498,7 @@ function calPartOf(ds, today) {
     const seq = rotationSeq(viewSplitId, vd, anchor, today);
     seq.push(cur);
     let t = cur;
-    for (let k = 0; k < steps; k++) { t = rotationNextType(vd, seq); seq.push(t); }
+    for (let k = 0; k < steps; k++) { t = rotationNextType(vd, seq, viewSplitId); seq.push(t); }
     return t;
   }
   let t = cur;
@@ -478,7 +506,7 @@ function calPartOf(ds, today) {
     const anchor = viewSplitId !== splitId ? (splitAnchors[viewSplitId] || null) : splitAnchor;
     const seq = rotationSeq(viewSplitId, vd, anchor, today);
     seq.push(cur); /* 今日の部位（記録済み・先行登録・導出のいずれも）を今日の記録として仮に置く */
-    for (let k = 0; k < off; k++) { t = rotationNextType(vd, seq); seq.push(t); }
+    for (let k = 0; k < off; k++) { t = rotationNextType(vd, seq, viewSplitId); seq.push(t); }
   }
   return t === 'SHOULDER' ? 'Shoulder' : t === 'FULL' ? 'FULL' : isOtherType(t) ? 'Other' : t; /* Otherの内部名（PPL_OTHER等）を出さない */
 }
