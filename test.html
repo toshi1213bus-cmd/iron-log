@@ -122,12 +122,12 @@ async function guardDelete() {
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v586';
+const APP_VER = 'v587';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 31070, hash: '4923c23e7676' },
   { name: 'app-core.js', size: 127637, hash: 'a8dd6154c7c4' },
   { name: 'foods-data.js', size: 128753, hash: '93ab5fa1fa01' },
-  { name: 'extras-common.js', size: 89348, hash: 'dfce8ea96115' },
+  { name: 'extras-common.js', size: 88650, hash: 'b91c88ac83fc' },
   { name: 'extras-analysis.js', size: 131173, hash: '70d60a888082' },
   { name: 'extras-top.js', size: 83989, hash: '1b18087ea7bf' },
   { name: 'extras-meal.js', size: 163423, hash: 'dfc0919839a8' },
@@ -141,7 +141,7 @@ const EXPECTED_FILES = [
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
   { name: 'logo.webp', size: 117098, hash: '62db804518e1' },
-  { name: 'sw.js', size: 9879, hash: '47c876abfe88' }
+  { name: 'sw.js', size: 9879, hash: '815490dcecd3' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -3947,10 +3947,13 @@ async function main() {
     /* v543：トップヘルプは枠ごとの見出し。題は「トップ」だけ */
     const topSecs = T.HELP_PAGES.top.sections.map(sec => sec[0]);
     if (T.HELP_PAGES.top.title !== 'トップ') throw new Error('トップヘルプの題が「トップ」ではありません');
-    if (!eq(topSecs, ['カレンダーの操作','カレンダーの印','部位の表示','サプリ残量の警告','回復量の円','今日の一手','今日の一手の注意','分割法','A/B Full Body','今日の部位','今日の栄養摂取','実TDEE','実TDEEの根拠','体重・摂取kcal推移','下のアイコン','注意'])) throw new Error('トップヘルプの見出しが枠の並びと違います: ' + topSecs.join(','));
+    if (!eq(topSecs, ['カレンダーの操作','カレンダーの印','部位の表示','サプリ残量の警告','回復量の円','今日の一手','今日の一手の注意','分割法','今日の部位','今日の栄養摂取','実TDEE','実TDEEの根拠','体重・摂取kcal推移','下のアイコン','注意'])) throw new Error('トップヘルプの見出しが枠の並びと違います: ' + topSecs.join(','));
     const secOf = name => (T.HELP_PAGES.top.sections.find(sec => sec[0] === name) || [])[1] || '';
     if (!secOf('分割法').includes('見る分割') || secOf('カレンダーの操作').includes('見る分割')) throw new Error('見る分割の説明が分割法の見出しにありません');
     if (!secOf('今日の一手').includes('今日の一手') || !secOf('実TDEE').includes('実TDEE')) throw new Error('今日の一手・実TDEEの振り分けが違います');
+    /* v587：A/Bだけの見出しは抜き、例外2文（未来予定1日おき／反対側90%以上で入替候補）だけ残す */
+    if (!secOf('部位の表示').includes('A/B Full Bodyでは未来の予定は1日おきで、間の日は部位名が出ません')) throw new Error('部位の表示のA/B例外文がありません');
+    if (!secOf('今日の一手の注意').includes('A/B Full Bodyでは、反対側が90%以上回復していれば入替候補を出します')) throw new Error('今日の一手の注意のA/B例外文がありません');
     /* v544：食事記録ヘルプは画面の流れ順の見出し。本文は1文1行 */
     const mealSecs = T.HELP_PAGES.meals.sections;
     if (!eq(mealSecs.map(sec => sec[0]), ['食事記録でできること','行き先ボタン','一覧と名前','候補の3種類','グラムを変えた時','手入力','直す時','Myレシピの登録','名前と完成後の総量','登録の条件と固定','My辞書','注意'])) throw new Error('食事記録ヘルプの見出しの並びが違います: ' + mealSecs.map(sec => sec[0]).join(','));
