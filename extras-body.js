@@ -128,7 +128,8 @@ function goalAdj(goal, pace) { return BODY_GOALS[BODY_GOALS[goal] ? goal : 'reco
 function adjMaterial(goal, pace, r) {
   const base = goalAdj(goal, pace);
   const eps = 1e-9;
-  const expected = base * 14 / 7700; /* 前半・後半の中心は14日離れている */
+  const centerDays = (r && r.win) ? r.win.totalDays / 2 : 14; /* 前半・後半の中心同士の日数差（期間の半分。窓が無い・直接呼び出しは従来の14日。v590） */
+  const expected = base * centerDays / 7700;
   let fast = false;
   if (r && r.ok && base !== 0 && r.pct <= 3 + eps) {
     if (goal === 'cut') fast = r.dw <= expected - 0.5 + eps;
@@ -141,7 +142,7 @@ function adjMaterial(goal, pace, r) {
 }
 function freshMaterial(goal, pace) {
   let r = null;
-  /* 結論と同じ窓：今日を除いて昨日までの材料で判定する（v518。出しっぱなしの古い結論は材料に使わない） */
+  /* 結論と同じ回転窓：今日を除いて昨日までの材料で判定する（v590） */
   try { r = (typeof recompCalc === 'function') ? recompCalc() : null; } catch (e) { r = null; }
   return adjMaterial(goal, pace, r);
 }
@@ -202,7 +203,7 @@ function proposalMarks(bc, rt, mat) {
   const m = mat || freshMaterial(bc.goal, bc.pace);
   return { weaken: m.weaken, hold: holdMaterial(bc.goal, bc, rt, m) };
 }
-/* 結論（直近4週）に足す調整の1文（v517）。材料がある時だけ。新しい文に日付は入れない */
+/* 結論（直近4週程度）に足す調整の1文（v517）。材料がある時だけ。新しい文に日付は入れない */
 function targetAdjustLine(r) {
   try {
     const goal = (typeof bodyData !== 'undefined' && bodyData) ? bodyData.goal : null;

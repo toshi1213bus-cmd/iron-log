@@ -1120,35 +1120,85 @@ function gorillaWordPick() {
   return pick(['今日はどうする？ 動くなら軽くてもいい。', '整える日。次の一回のために体を休めよう。']);
 }
 /* AI分析のHIITセクション：有酸素・活動量には混ぜず、セットの内容と回数だけを材料にする（kcal換算はしない） */
-/* 直近4週の結論（v513リコンプ検知→v514で常時表示に拡張）：直近4週を前半2週・後半2週に分け、
-   体重平均の変化と総負荷量（1週あたり平均）の変化を比べる。記録条件を満たせば兆候の有無によらず出す。
-   結論は体重（増+0.5kg超／横ばい±0.5kg／減-0.5kg未満）×負荷（増+3%超／変化なし±3%以内／減-3%未満）の9パターン。
+/* 直近4週程度の結論（v513リコンプ検知→v514で常時表示に拡張→v590で窓を回転の切れ目に変更）：
+   固定28日（前半14日・後半14日）で切ると回転式分割で部位ごとの実施回数が前後でずれ、
+   総負荷が実際より大きく下がって見えるため、窓は回転の切れ目に寄せた約4週にする。
+   全部位（Other含む。A/B Full BodyはA/Bのみ）が1回ずつそろった所を1回転とし（順番の入れ替えは許す）、
+   部位を飛ばした・重複した試行は未完成として数えない。終わりは昨日までに完了した最後の回転の最後の日で、
+   今日と途中の回転は入れない。回転総数は先に決めず、期間が28日に一番近くなる偶数回転を選び、
+   前半・後半は同じ回転数に分ける。分割が有効になった日（anchor）以降の記録だけを使う。
+   体重平均の変化と総負荷合計の変化を比べる。結論は体重（増+0.5kg超／横ばい±0.5kg／減-0.5kg未満）×
+   負荷（増+3%超／変化なし±3%以内／減-3%未満）の9パターン。
    リコンプ兆候は従来判定（体重横ばいか緩やかな減り-1.5〜-0.5kgで総負荷+3%以上。ちょうど+3%でも兆候を出す）。
    目標の一言は方向だけ（ペース判定なし）。目標未設定・不正値は出さず、リコンプ設定で兆候ありの時は重なるので付けない。
-   後半のトレ日数が前半より2日以上少ない時、前半・後半それぞれ体重記録3件未満またはトレ日数2日未満の時、
-   前半の総負荷が0の時は出さない。推定1RMは使わない。断定しない文言にする。
-   v518：28日は今日を除いて昨日までで判定する（今日はまだ終わっていない日なので材料に入れない）。
-   昨日までの窓で条件を外れたら終了日を遡り、直近7日以内で最後に出せた結論を出しっぱなしにする */
-function recompCalc(endDate) {
-  const today = endDate || shiftDate(dstr(new Date()), -1);
-  const d0 = shiftDate(today, -27), d1 = shiftDate(today, -14), d2 = shiftDate(today, -13);
-  const inF = d => d >= d0 && d <= d1, inB = d => d >= d2 && d <= today;
-  const wF = (weightData || []).filter(x => inF(x.d) && x.kg > 0), wB = (weightData || []).filter(x => inB(x.d) && x.kg > 0);
-  const vol = volByDay();
-  const daysF = new Set(), daysB = new Set();
-  let volF = 0, volB = 0;
-  workouts.forEach(w => {
-    if (inF(w.dateStr)) daysF.add(w.dateStr);
-    else if (inB(w.dateStr)) daysB.add(w.dateStr);
+   完了回転2回未満、期間18日未満・42日超、最後の完了回転が昨日から7日より古い、
+   前半・後半それぞれ体重記録3件未満またはトレ日数2日未満、前半の総負荷が0の時は出さず理由を出す。
+   推定1RMは使わない。断定しない文言にする。記録自体は変わっていない（窓と式だけの変更） */
+function aiDayDiff(a, b) { return Math.round((new Date(b) - new Date(a)) / 864e5); } /* b-a の日数 */
+/* 回転の走査と窓の決定（v590）。refEnd＝昨日。窓が決まらなければ win は null で、
+   完了回転数と現在の試行で不足している部位を返す（理由表示用） */
+function aiRotationWindow(refEnd) {
+  const def = splitDef();
+  const parts = def.days;
+  const anchor = splitAnchor;
+  const trainDays = [...new Set(workouts.map(w => w.dateStr))]
+    .filter(d => d <= refEnd && (!anchor || d >= anchor)).sort();
+  const rotations = [];
+  let cur = [], curSet = new Set();
+  trainDays.forEach(d => {
+    const raw = dayPplMap[d];
+    const t = raw ? typeForSplit(raw, splitId) : null;
+    if (!t || !parts.includes(t)) return; /* 別分割・ラベルなしのトレ日は回転に入れず、試行も壊さない */
+    if (curSet.has(t)) { cur = []; curSet = new Set(); } /* 重複したら試行は未完成。重複した日から数え直す */
+    cur.push(d); curSet.add(t);
+    if (curSet.size === parts.length) { rotations.push(cur); cur = []; curSet = new Set(); }
   });
-  /* volByDay は日合計なので、総負荷は日単位で足す */
-  Object.keys(vol).forEach(d => { if (inF(d)) volF += vol[d]; else if (inB(d)) volB += vol[d]; });
+  const missing = parts.filter(t => !curSet.has(t));
+  if (rotations.length < 2) return { win: null, rotN: rotations.length, missing: missing };
+  /* 偶数回転の候補から、期間が28日に一番近いものを選ぶ。同距離なら長い方 */
+  let best = null;
+  for (let k = 2; k <= rotations.length; k += 2) {
+    const chosen = rotations.slice(rotations.length - k);
+    const start = chosen[0][0], end = chosen[chosen.length - 1][parts.length - 1];
+    const total = aiDayDiff(start, end) + 1;
+    const dist = Math.abs(total - 28);
+    if (!best || dist < best.dist || (dist === best.dist && total > best.total)) {
+      best = { k: k, chosen: chosen, start: start, end: end, total: total, dist: dist };
+    }
+  }
+  const half = best.k / 2;
+  const front = best.chosen.slice(0, half), back = best.chosen.slice(half);
+  const d2 = back[0][0], d1 = shiftDate(d2, -1);
+  const trainF = new Set(front.flat()), trainB = new Set(back.flat());
+  const excluded = trainDays.filter(d => d >= best.start && d <= best.end && !trainF.has(d) && !trainB.has(d));
+  const win = { start: best.start, d0: best.start, d1: d1, d2: d2, end: best.end,
+    totalDays: best.total, daysF: aiDayDiff(best.start, d1) + 1, daysB: aiDayDiff(d2, best.end) + 1,
+    rotN: best.k, rotHalf: half, trainF: trainF, trainB: trainB, excludedN: excluded.length,
+    inF: d => d >= best.start && d <= d1, inB: d => d >= d2 && d <= best.end };
+  return { win: win, rotN: rotations.length, missing: missing };
+}
+function recompCalc(endDate) {
+  const refEnd = endDate || shiftDate(dstr(new Date()), -1); /* 今日は除いて昨日までが材料 */
+  const rw = aiRotationWindow(refEnd);
+  const win = rw.win;
+  const r = { end: win ? win.end : refEnd, refEnd: refEnd, win: win, rotN: rw.rotN, missing: rw.missing,
+    wN1: 0, wN2: 0, days1: 0, days2: 0, w1: null, w2: null, vol1: 0, vol2: 0,
+    ok: false, hit: false, kind: null, dw: null, pct: null };
+  if (!win) return r;
+  const wF = (weightData || []).filter(x => win.inF(x.d) && x.kg > 0);
+  const wB = (weightData || []).filter(x => win.inB(x.d) && x.kg > 0);
+  const vol = volByDay();
+  /* 総負荷は選んだ回転に含まれる日だけの合計（週平均には直さない。v590） */
+  win.trainF.forEach(d => { r.vol1 += vol[d] || 0; });
+  win.trainB.forEach(d => { r.vol2 += vol[d] || 0; });
   const avg = a => a.reduce((s, x) => s + x.kg, 0) / a.length;
-  const r = { end: today, wN1: wF.length, wN2: wB.length, days1: daysF.size, days2: daysB.size,
-    w1: wF.length ? avg(wF) : null, w2: wB.length ? avg(wB) : null,
-    vol1: volF / 2, vol2: volB / 2, ok: false, hit: false, kind: null, dw: null, pct: null };
+  r.wN1 = wF.length; r.wN2 = wB.length;
+  r.days1 = win.trainF.size; r.days2 = win.trainB.size;
+  r.w1 = wF.length ? avg(wF) : null;
+  r.w2 = wB.length ? avg(wB) : null;
+  if (win.totalDays < 18 || win.totalDays > 42) return r;
+  if (aiDayDiff(win.end, refEnd) > 7) return r; /* 最後の完了回転が昨日から7日より古い */
   if (r.wN1 < 3 || r.wN2 < 3 || r.days1 < 2 || r.days2 < 2) return r;
-  if (r.days2 <= r.days1 - 2) return r;
   if (!(r.vol1 > 0)) return r;
   r.ok = true;
   r.dw = r.w2 - r.w1;
@@ -1160,31 +1210,30 @@ function recompCalc(endDate) {
   }
   return r;
 }
-/* 結論の材料（v518）：昨日までの窓を優先し、外れたら終了日を1日ずつ遡って
-   直近7日以内（昨日〜7日前）で最後に出せたものを返す。どれも出せなければ昨日の窓（理由表示用） */
-function recompCalcLatest() {
-  const today = dstr(new Date());
-  let first = null;
-  for (let i = 1; i <= 7; i++) {
-    const r = recompCalc(shiftDate(today, -i));
-    if (!first) first = r;
-    if (r.ok) return r;
-  }
-  return first;
-}
-/* 結論が出せない理由（v518）：外れた条件を数字でまとめて1文にする */
+/* 結論の材料（v590）：昨日までの回転窓で判定する。出しっぱなしは廃止した */
+function recompCalcLatest() { return recompCalc(); }
+/* 結論が出せない理由（v590）：外れた条件を数字でまとめて1文にする */
 function recompReasonLine(r) {
+  if (!r.win) {
+    return '完了した回転は' + r.rotN + '回で、現在の回転では' +
+      r.missing.map(t => dayLabel(t)).join('・') + 'が不足しているため、結論は出せません。';
+  }
   const parts = [];
+  if (r.win.totalDays < 18 || r.win.totalDays > 42) {
+    parts.push('比較期間は' + r.win.totalDays + '日であること（18日以上42日以下必要）');
+  }
+  if (aiDayDiff(r.win.end, r.refEnd) > 7) {
+    parts.push('最後の完了回転は' + fmtD(r.win.end) + 'で、昨日から7日より古いこと');
+  }
   if (r.wN1 < 3 || r.wN2 < 3) parts.push('体重記録は前半' + r.wN1 + '件・後半' + r.wN2 + '件（各3件以上必要）');
   if (r.days1 < 2 || r.days2 < 2) parts.push('トレ日数は前半' + r.days1 + '日・後半' + r.days2 + '日（各2日以上必要）');
-  else if (r.days2 <= r.days1 - 2) parts.push('後半のトレ日数は' + r.days2 + '日で、前半の' + r.days1 + '日より2日以上少ないこと');
   if (!(r.vol1 > 0)) parts.push('前半の総負荷は0であること');
   if (!parts.length) return '材料が足りないため、結論は出せません。';
   return parts.join('、') + 'ため、結論は出せません。';
 }
 /* 停滞の切り分け（v515）：総負荷が横ばい・低下（+3%以下）の時だけ、結論段落と根拠段落の間に
    疲労・kcal（食べ不足／行き過ぎ）・刺激不足の3候補を点数順（各0〜4点、同点は疲労＞kcal＞刺激不足）に並べる。
-   判定は絶対基準＋前半2週との比較の両方。点数そのものは文に出さず、基準はヘルプに書く。
+   判定は絶対基準＋前半との比較の両方。点数そのものは文に出さず、基準はヘルプに書く。
    材料不足の候補は順位に入れず理由を明記し、判定できる候補が1つだけなら順位を付けない。
    大筋群は胸・背中・脚・肩腕の固定4つ（16部位は裏の集計だけ、刺激不足の根拠に使う）。因果は断定しない。
    v519：点数計算（plateauCands）を切り分け表示と「今週の舵取り」の両方から使う形に分けた。
@@ -1198,10 +1247,10 @@ const PLATEAU_GROUPS = [
 ];
 function plateauCands(r) {
   try {
-    if (!r || !r.ok) return null;
-    const today = r.end || shiftDate(dstr(new Date()), -1); /* 結論と同じ窓（v518：今日を除く・出しっぱなし時はその時点） */
-    const d0 = shiftDate(today, -27), d1 = shiftDate(today, -14), d2 = shiftDate(today, -13), d7 = shiftDate(today, -6);
-    const inF = d => d >= d0 && d <= d1, inB = d => d >= d2 && d <= today;
+    if (!r || !r.ok || !r.win) return null;
+    const win = r.win; /* 結論と同じ回転窓（v590） */
+    const d0 = win.d0, d1 = win.d1, d2 = win.d2, today = win.end, d7 = shiftDate(today, -6);
+    const inF = win.inF, inB = win.inB;
     const eps = 1e-9;
     const clamp4 = v => Math.max(0, Math.min(4, v));
     const cands = [];
@@ -1244,8 +1293,8 @@ function plateauCands(r) {
       return kcal;
     };
     const recF = [], recB = [];
-    for (let i = 0; i < 14; i++) { const k = dayKcal(shiftDate(d0, i)); if (k !== null) recF.push(k); }
-    for (let i = 1; i < 14; i++) { const k = dayKcal(shiftDate(d2, i)); if (k !== null) recB.push(k); } /* 後半13日。摂取平均（intakeAvgRecent）と同じ数え方にそろえる */
+    for (let i = 0; i < win.daysF; i++) { const k = dayKcal(shiftDate(d0, i)); if (k !== null) recF.push(k); }
+    for (let i = 0; i < win.daysB; i++) { const k = dayKcal(shiftDate(d2, i)); if (k !== null) recB.push(k); } /* 前半・後半とも期間内の全日（v590） */
     const allRec = recF.concat(recB).slice().sort((a, b) => a - b);
     const median = allRec.length ? (allRec.length % 2 ? allRec[(allRec.length - 1) / 2]
       : (allRec[allRec.length / 2 - 1] + allRec[allRec.length / 2]) / 2) : 0;
@@ -1292,22 +1341,22 @@ function plateauCands(r) {
     let setsF = 0, setsB = 0, mappedB = 0;
     workouts.forEach(w => {
       const n = (w.setList || []).length;
-      if (inF(w.dateStr)) setsF += n;
-      else if (inB(w.dateStr)) { setsB += n; if (muscleData[w.name.trim()]) mappedB += n; }
+      if (win.trainF.has(w.dateStr)) setsF += n;
+      else if (win.trainB.has(w.dateStr)) { setsB += n; if (muscleData[w.name.trim()]) mappedB += n; }
     });
     if (setsF > 0) {
-      const wkF = setsF / 2, wkB = setsB / 2;
+      const wkF = setsF * 7 / win.daysF, wkB = setsB * 7 / win.daysB; /* 週あたりは期間の日数で割る（頻度の落ちも見る。v590） */
       const chg = (wkB - wkF) / wkF * 100;
       let score = chg <= -15 + eps ? 3 : chg <= -5 + eps ? 2 : chg <= 5 + eps ? 1 : 0;
       let dropped = [];
       if (setsB > 0 && mappedB / setsB >= 0.7 - eps) {
-        const aggF = muscleAgg(inF).tot, aggB = muscleAgg(inB).tot;
+        const aggF = muscleAgg(d => win.trainF.has(d)).tot, aggB = muscleAgg(d => win.trainB.has(d)).tot;
         PLATEAU_GROUPS.forEach(g => {
-          const gF = g[1].reduce((s, id) => s + (aggF[id] || 0), 0) / 2;
-          const gB = g[1].reduce((s, id) => s + (aggB[id] || 0), 0) / 2;
+          const gF = g[1].reduce((s, id) => s + (aggF[id] || 0), 0) * 7 / win.daysF;
+          const gB = g[1].reduce((s, id) => s + (aggB[id] || 0), 0) * 7 / win.daysB;
           /* 量の守り（v519、v567で新帯に合わせ週18セット超へ）：大筋群内のどれか1部位でも後半が週18セット超（効率低の範囲）なら
              「セットを増やす」とは言わない対象として印を付ける。18ちょうどは効率中なので対象外 */
-          const overCap = g[1].some(id => (aggB[id] || 0) / 2 > 18 + eps);
+          const overCap = g[1].some(id => (aggB[id] || 0) * 7 / win.daysB > 18 + eps);
           if (gF >= 5 - eps && gB <= gF * 0.8 + eps) dropped.push({ name: g[0], chg: (gB - gF) / gF * 100, overCap: overCap });
         });
         dropped.sort((a, b) => a.chg - b.chg);
@@ -1315,16 +1364,16 @@ function plateauCands(r) {
         if (dropped.length) score += 1;
       }
       const perSetUp = setsB > 0 && r.vol1 > 0 && (r.vol2 / setsB) >= (r.vol1 / setsF) * 1.1 - eps;
-      if (setsB < setsF && perSetUp) score -= 1;
+      if (wkB < wkF && perSetUp) score -= 1; /* セット数の減少は週あたりで見る（v590） */
       const chgR = Math.round(chg);
       let reason = '週あたりセット数は前半' + (Math.round(wkF * 10) / 10) + 'セット→後半' + (Math.round(wkB * 10) / 10) +
         'セット（' + (chgR > 0 ? '＋' + chgR : chgR < 0 ? '−' + (-chgR) : '±0') + '％）';
       if (dropped.length) reason += '、減った大筋群は' + dropped.map(g => g.name).join('・') + 'です';
-      if (setsB < setsF && perSetUp) reason += '、1セットあたりの負荷は上がっています';
+      if (wkB < wkF && perSetUp) reason += '、1セットあたりの負荷は上がっています';
       cands.push({ key: 'stimulus', name: '刺激不足', order: 2, score: clamp4(score), reason: reason,
         dropped: dropped, wkF: wkF, wkB: wkB });
     } else {
-      cands.push({ key: 'stimulus', name: '刺激不足', order: 2, score: null, wkB: setsB / 2,
+      cands.push({ key: 'stimulus', name: '刺激不足', order: 2, score: null, wkB: setsB * 7 / win.daysB,
         lacking: '刺激不足はトレーニング記録が少ないため判定できません。' });
     }
     return cands;
@@ -1407,8 +1456,9 @@ function pfcAllocLine(r, steer) {
     const bc = (typeof bodyCalc === 'function') ? bodyCalc() : null;
     if (!bc || !(bc.pG > 0) || !(bc.fG > 0) || !(bc.cG > 0)) return '';
     const w = aiWindowOf(r);
+    if (!w) return '';
     let n = 0, p = 0, f = 0, c = 0;
-    for (let i = 0; i < 14; i++) {
+    for (let i = 0; i < w.daysB; i++) {
       const d = shiftDate(w.d2, i);
       if (typeof cheatDays !== 'undefined' && cheatDays && cheatDays[d]) continue;
       if (!mealEntriesOn(d).length) continue;
@@ -1432,7 +1482,7 @@ function pfcAllocLine(r, steer) {
 }
 function recompLines(r0, cands0) {
   const r = r0 || recompCalcLatest();
-  if (!r.ok) return [recompReasonLine(r)]; /* 7日遡っても出せない時は理由を出す（v518） */
+  if (!r.ok) return [recompReasonLine(r)]; /* 出せない時は理由を出す（v590） */
   const eps = 1e-9;
   const wDir = r.dw > 0.5 + eps ? 'up' : (r.dw < -0.5 - eps ? 'down' : 'flat');
   const pDir = r.pct > 3 + eps ? 'up' : (r.pct < -3 - eps ? 'down' : 'flat');
@@ -1470,60 +1520,63 @@ function recompLines(r0, cands0) {
   /* 調整の1文（v517）：理由は結論にだけ。計算は実TDEEの根拠側で出す */
   const adjLine = (typeof targetAdjustLine === 'function') ? targetAdjustLine(r) : '';
   const head = '体重は' + dwTxt + '、総負荷は' + pctTxt + '。' + concl + goalLine + adjLine;
-  const stale = r.end !== shiftDate(dstr(new Date()), -1); /* 出しっぱなしの時は時点の一言を残す（v518、v526で根拠段落から移した） */
   const cands = cands0 !== undefined ? cands0 : plateauCands(r);
   const bd = plateauBreakdown(r, cands);
   const steer = steeringLine(r, cands, !!bd);
   const lines = [head];
   if (bd) lines.push('', bd);
   if (steer) lines.push('', steer + pfcAllocLine(r, steer));
-  if (stale) lines.push('', fmtD(r.end) + '時点の比較です。');
   return lines;
 }
-/* ===== 根拠4つ（v526）：結論と同じ窓（前半2週→後半2週）で、判定の材料を詳しく出す。
+/* ===== 根拠4つ（v526、v590で回転窓に追随）：結論と同じ窓で、判定の材料を詳しく出す。
    判定一言は切り分け・舵取りと同じ plateauCands の点数と対応させる。結論が出せない時
-   （点数が無い時）は判定一言を出さず、数字と不足理由だけ出す。数え方は切り分けと同一 ===== */
+   （点数が無い時）は判定一言を出さず、数字と不足理由だけ出す。窓が決まらない時
+   （完了回転2回未満）は窓を使う3つも数字を出さず理由だけにする。数え方は切り分けと同一 ===== */
 function aiPctTxt(chg) { const v = Math.round(chg); return v > 0 ? '＋' + v + '％' : v < 0 ? '−' + (-v) + '％' : '±0％'; }
 function aiNum1(v) { return (Math.round(v * 10) / 10).toString(); }
-function aiWindowOf(r) {
-  const end = r.end || shiftDate(dstr(new Date()), -1);
-  const d0 = shiftDate(end, -27), d1 = shiftDate(end, -14), d2 = shiftDate(end, -13);
-  return { end: end, d0: d0, d1: d1, d2: d2,
-    inF: d => d >= d0 && d <= d1, inB: d => d >= d2 && d <= end };
+function aiWindowOf(r) { return (r && r.win) || null; }
+/* 窓が決まらない時の根拠の理由（v590） */
+function aiNoWinLine(r, what) {
+  return '完了した回転が' + r.rotN + '回のため、' + what + 'の根拠は出していません（不足している部位は' +
+    r.missing.map(t => dayLabel(t)).join('・') + 'です）。';
 }
 function aiCandOf(cands, key) { return cands ? (cands.find(c => c.key === key) || null) : null; }
 function aiBasisTraining(r, cands) {
   try {
     const w = aiWindowOf(r);
+    if (!w) return [aiNoWinLine(r, 'トレーニング')];
     let setsF = 0, setsB = 0, mappedB = 0;
     workouts.forEach(x => {
       const n = (x.setList || []).length;
-      if (w.inF(x.dateStr)) setsF += n;
-      else if (w.inB(x.dateStr)) { setsB += n; if (muscleData[x.name.trim()]) mappedB += n; }
+      if (w.trainF.has(x.dateStr)) setsF += n;
+      else if (w.trainB.has(x.dateStr)) { setsB += n; if (muscleData[x.name.trim()]) mappedB += n; }
     });
-    const wkF = setsF / 2, wkB = setsB / 2;
+    const wkF = setsF * 7 / w.daysF, wkB = setsB * 7 / w.daysB;
     const stim = aiCandOf(cands, 'stimulus');
     let judge = '';
     if (stim && stim.score !== null) {
       judge = stim.score <= 1 ? '刺激は足りています。' : stim.score === 2 ? '刺激はやや落ちています。' : '刺激が落ちています。';
     }
     const volPct = r.vol1 > 0 ? '（' + aiPctTxt((r.vol2 - r.vol1) / r.vol1 * 100) + '）' : '';
-    const setPct = setsF > 0 ? '（' + aiPctTxt((wkB - wkF) / wkF * 100) + '）' : '';
-    const line1 = judge + '総負荷は週平均' + nf(Math.round(r.vol1)) + 'kg→' + nf(Math.round(r.vol2)) + 'kg' + volPct +
-      '、トレ日数は前半' + r.days1 + '日→後半' + r.days2 + '日、セット数は週平均' + aiNum1(wkF) + '→' + aiNum1(wkB) + setPct + 'です。';
+    const setPct = setsF > 0 ? '（' + aiPctTxt((setsB - setsF) / setsF * 100) + '）' : '';
+    const line1 = '前半は' + fmtD(w.d0) + '〜' + fmtD(w.d1) + '、後半は' + fmtD(w.d2) + '〜' + fmtD(w.end) + 'です。' +
+      judge + '総負荷は前半合計' + nf(Math.round(r.vol1)) + 'kg→後半合計' + nf(Math.round(r.vol2)) + 'kg' + volPct +
+      '、トレ日数は前半' + r.days1 + '日→後半' + r.days2 + '日、セット数は合計' + setsF + '→' + setsB + setPct +
+      '（週あたり' + aiNum1(wkF) + '→' + aiNum1(wkB) + '）です。' +
+      (w.excludedN > 0 ? '期間内に回転へ含まれないトレ日が' + w.excludedN + '日あり、合計に入れていません。' : '');
     let line2;
     if (setsB === 0) {
       line2 = '大筋群の増減は、後半のトレーニング記録がないため出していません。';
     } else if (mappedB / setsB < 0.7 - 1e-9) {
       line2 = '効く部位が未設定の種目が多いため、大筋群の増減は出していません。';
     } else {
-      const aggF = muscleAgg(w.inF).tot, aggB = muscleAgg(w.inB).tot;
+      const aggF = muscleAgg(d => w.trainF.has(d)).tot, aggB = muscleAgg(d => w.trainB.has(d)).tot;
       const parts = PLATEAU_GROUPS.map(g => {
-        const gF = g[1].reduce((a, id) => a + (aggF[id] || 0), 0) / 2;
-        const gB = g[1].reduce((a, id) => a + (aggB[id] || 0), 0) / 2;
+        const gF = g[1].reduce((a, id) => a + (aggF[id] || 0), 0) * 7 / w.daysF;
+        const gB = g[1].reduce((a, id) => a + (aggB[id] || 0), 0) * 7 / w.daysB;
         return g[0] + (gF > 0 ? aiPctTxt((gB - gF) / gF * 100) : '—');
       });
-      line2 = '大筋群のセット数は、' + parts.join('・') + 'です。';
+      line2 = '大筋群のセット数（週あたり）は、' + parts.join('・') + 'です。';
     }
     return [line1, line2];
   } catch (e) { return ['トレーニングの根拠は出せませんでした。']; }
@@ -1531,6 +1584,7 @@ function aiBasisTraining(r, cands) {
 function aiBasisBody(r, cands) {
   try {
     const w = aiWindowOf(r);
+    if (!w) return [aiNoWinLine(r, '身体・食事')];
     const food = aiCandOf(cands, 'food');
     let judge = '';
     if (food && food.score !== null) {
@@ -1550,7 +1604,7 @@ function aiBasisBody(r, cands) {
     } else {
       weightTxt = '体重記録が少ないため、体重平均は出していません（記録は前半' + r.wN1 + '件・後半' + r.wN2 + '件）。';
     }
-    /* 摂取平均：切り分けと同一の数え方（チートデイ・部分記録日除外、後半は13日） */
+    /* 摂取平均：切り分けと同一の数え方（チートデイ・部分記録日除外、前半・後半とも期間内の全日） */
     const mealDays = (typeof mealStore !== 'undefined' && mealStore && mealStore.days) || {};
     const dayKcal = d => {
       if (typeof cheatDays !== 'undefined' && cheatDays && cheatDays[d]) return null;
@@ -1561,8 +1615,8 @@ function aiBasisBody(r, cands) {
       return kcal;
     };
     const recF = [], recB = [];
-    for (let i = 0; i < 14; i++) { const k = dayKcal(shiftDate(w.d0, i)); if (k !== null) recF.push(k); }
-    for (let i = 1; i < 14; i++) { const k = dayKcal(shiftDate(w.d2, i)); if (k !== null) recB.push(k); }
+    for (let i = 0; i < w.daysF; i++) { const k = dayKcal(shiftDate(w.d0, i)); if (k !== null) recF.push(k); }
+    for (let i = 0; i < w.daysB; i++) { const k = dayKcal(shiftDate(w.d2, i)); if (k !== null) recB.push(k); }
     const allRec = recF.concat(recB).slice().sort((a, b) => a - b);
     const median = allRec.length ? (allRec.length % 2 ? allRec[(allRec.length - 1) / 2]
       : (allRec[allRec.length / 2 - 1] + allRec[allRec.length / 2]) / 2) : 0;
@@ -1599,8 +1653,8 @@ function aiBasisBody(r, cands) {
       return { n: n, p: n ? p / n : 0, f: n ? f / n : 0, c: n ? c / n : 0 };
     };
     const datesF = [], datesB = [];
-    for (let i = 0; i < 14; i++) datesF.push(shiftDate(w.d0, i));
-    for (let i = 0; i < 14; i++) datesB.push(shiftDate(w.d2, i));
+    for (let i = 0; i < w.daysF; i++) datesF.push(shiftDate(w.d0, i));
+    for (let i = 0; i < w.daysB; i++) datesB.push(shiftDate(w.d2, i));
     const pfF = pfcStat(datesF), pfB = pfcStat(datesB);
     let pfcTxt;
     if (bc && bc.pG > 0 && bc.fG > 0 && bc.cG > 0 && (pfF.n >= 5 || pfB.n >= 5)) {
@@ -1633,6 +1687,7 @@ function aiBasisBody(r, cands) {
 function aiBasisRecovery(r, cands) {
   try {
     const w = aiWindowOf(r);
+    if (!w) return [aiNoWinLine(r, '回復')];
     const sl = (typeof sleepData !== 'undefined' && Array.isArray(sleepData) ? sleepData : []).filter(x => x && x.h > 0);
     const slF = sl.filter(x => w.inF(x.d)), slB = sl.filter(x => w.inB(x.d));
     const avgOf = a => a.reduce((x, y) => x + y.h, 0) / a.length;
@@ -1679,7 +1734,7 @@ function aiReport(r0) {
     ? ['まだ記録がありません。トレーニングか有酸素を記録すると、ここに分析が出ます。']
     : recompLines(r, cands);
   return [
-    { t: '結論（直近4週）', lines: concl },
+    { t: '結論（直近4週程度）', lines: concl },
     { t: '根拠　トレーニング', lines: aiBasisTraining(r, cands) },
     { t: '根拠　種目の動き', lines: aiMoves() },
     { t: '根拠　身体・食事', lines: aiBasisBody(r, cands) },
@@ -1724,9 +1779,13 @@ function consultRecIdOf(r) {
 }
 function consultMissingText(r) {
   const w = aiWindowOf(r);
+  if (!w) {
+    return '期間が決まっていないため、記録の欠けは数えていません。' +
+      '欠けた日は推測で埋めないでください。疲労感は回復の計算には入っていないため、記録として見てください。';
+  }
   const mealDays = (typeof mealStore !== 'undefined' && mealStore && mealStore.days) || {};
   let mealN = 0;
-  for (let i = 0; i < 28; i++) {
+  for (let i = 0; i < w.totalDays; i++) {
     const ents = mealDays[shiftDate(w.d0, i)];
     if (ents && ents.length) mealN++;
   }
@@ -1735,24 +1794,26 @@ function consultMissingText(r) {
   const sleepN = dayCount(typeof sleepData !== 'undefined' ? sleepData : [], x => x.h > 0);
   const fatigueN = dayCount(typeof fatigueData !== 'undefined' ? fatigueData : [],
     x => x.f === 0 || x.f === 1 || x.f === 2);
-  return '食事の記録は28日中' + mealN + '日、睡眠は' + sleepN + '日、疲労感は' + fatigueN + '日です。' +
+  return '食事の記録は' + w.totalDays + '日中' + mealN + '日、睡眠は' + sleepN + '日、疲労感は' + fatigueN + '日です。' +
     '欠けた日は推測で埋めないでください。疲労感は回復の計算には入っていないため、記録として見てください。';
 }
 function consultTextBuild(optId, customQ) {
   const opt = CONSULT_OPTS.find(o => o.id === optId) || CONSULT_OPTS[0];
   const q = opt.id === 'custom' ? String(customQ || '').trim().slice(0, 200) : opt.q;
   const r = recompCalcLatest();
-  const range = fmtD(shiftDate(r.end, -27)) + '〜' + fmtD(r.end);
+  const range = r.win ? fmtD(r.win.start) + '〜' + fmtD(r.win.end) : null;
   const goal = (typeof bodyData !== 'undefined' && bodyData) ? bodyData.goal : null;
   const goalLabel = { cut: '減量', bulk: '増量', recomp: 'リコンプ' }[goal] || '未設定';
   const body = aiReport(r).map(s =>
-    '【' + (s.t === '結論（直近4週）' ? 'アプリの見立て（仮説です）' : s.t) + '】\n' +
+    '【' + (s.t === '結論（直近4週程度）' ? 'アプリの見立て（仮説です）' : s.t) + '】\n' +
     s.lines.map(consultPlain).join('\n').replace(/\n{3,}/g, '\n\n').trim()
   ).join('\n\n');
   return [
-    '筋トレと食事の記録について相談です。記録アプリが直近4週分を要約したものです。',
+    '筋トレと食事の記録について相談です。記録アプリが直近4週程度を要約したものです。',
     '【相談したいこと】\n' + q,
-    '【目標と回し方】\n目標は' + goalLabel + '、分割は' + splitDef().name + 'です。期間は直近4週（' + range + '）で、前半2週→後半2週の比較です。' +
+    '【目標と回し方】\n目標は' + goalLabel + '、分割は' + splitDef().name + 'です。' +
+    (range ? '期間は直近4週程度（' + range + '）で、回転の切れ目で分けた前半→後半の比較です。'
+      : '期間はまだ決まっていません（回転がそろっていないため）。') +
     '実TDEEは、昨日までの最大42日の摂取と体重の変化から逆算した目安です。記録が薄い時は維持カロリー推定に少し寄せています。',
     body,
     '【記録が欠けている所】\n' + consultMissingText(r),
@@ -1911,8 +1972,8 @@ function consultPreviewDialog(text) {
 window.consultPreviewDialog = consultPreviewDialog; /* 診断用 */
 function aiPageHtml() {
   const r = recompCalcLatest();
-  const range = fmtD(shiftDate(r.end, -27)) + '〜' + fmtD(r.end);
-  return '<div class="dt-head"><div class="dt-ttl"><span class="pg-h">AI</span><span class="pg-sub">（直近4週 ' + range + '）</span>' + helpBtn('ai') + '</div></div>' +
+  const range = r.win ? ' ' + fmtD(r.win.start) + '〜' + fmtD(r.win.end) : '';
+  return '<div class="dt-head"><div class="dt-ttl"><span class="pg-h">AI</span><span class="pg-sub">（直近4週程度' + range + '）</span>' + helpBtn('ai') + '</div></div>' +
     '<div class="dt-body">' + viewNoteHtml() +
     aiReport(r).map(s => '<div class="dt-sec">' + s.t + '</div><div class="ai-card">' + s.lines.map(t => t === '' ? '<div style="height:14px"></div>' : '<div class="ai-line"><span class="ai-dot">◆</span><span>' + t + '</span></div>').join('') + '</div>').join('') +
     ((workouts.length || cardios.length || hiitDays.length)
