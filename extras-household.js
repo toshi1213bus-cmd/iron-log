@@ -10,6 +10,9 @@
    残高の持ち方：base（基準額）＋全件の入−出＝現在の残高。
    残高を設定すると「選んだ月の月末残高がその額になるよう」base を逆算するので、
    過去月を後から入れても月末残高と現在の残高が一貫する。
+   v588：生活費だけ、記録に所属する行（grp＝行の始まりの月）を持たせる。
+   最新の行の中のフォームから入れると月をまたいでも同じ行に入り、
+   下の記録から入れると選んだ月の行に入る。所属が無い古い記録は日付の月を所属とする。
    ============================================================ */
 (function () {
   'use strict';
@@ -23,7 +26,7 @@
     var p = s.split('-').map(Number), d = new Date(p[0], p[1] - 1, p[2]);
     return d.getFullYear() === p[0] && d.getMonth() === p[1] - 1 && d.getDate() === p[2];
   }
-  function hhSanitizeEntries(list, stat, prefix) {
+  function hhSanitizeEntries(list, stat, prefix, withGrp) {
     var out = [], seen = {};
     if (!Array.isArray(list)) return out;
     list.forEach(function (e) {
@@ -35,7 +38,10 @@
       var id = (typeof e.id === 'string' && e.id) ? e.id : (prefix + out.length + '_' + e.d);
       if (seen[id]) { if (stat) stat.dup = (stat.dup || 0) + 1; }
       seen[id] = true;
-      out.push({ id: id, d: e.d, name: e.name.trim().slice(0, 60), sub: (typeof e.sub === 'string' ? e.sub.trim().slice(0, 60) : ''), dir: e.dir, amt: Math.round(e.amt) });
+      var rec = { id: id, d: e.d, name: e.name.trim().slice(0, 60), sub: (typeof e.sub === 'string' ? e.sub.trim().slice(0, 60) : ''), dir: e.dir, amt: Math.round(e.amt) };
+      /* v588：生活費だけ所属する行を持つ。不正・未設定は日付の月を所属とする（古い記録は今の行のまま） */
+      if (withGrp) rec.grp = (typeof e.grp === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(e.grp)) ? e.grp : e.d.slice(0, 7);
+      out.push(rec);
     });
     out.sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; });
     return out;
@@ -49,7 +55,7 @@
     out.entries = hhSanitizeEntries(raw.entries, stat, 'hh');
     if (raw.life && typeof raw.life === 'object' && !Array.isArray(raw.life)) {
       if (typeof raw.life.base === 'number' && isFinite(raw.life.base)) out.life.base = Math.round(raw.life.base);
-      out.life.entries = hhSanitizeEntries(raw.life.entries, stat, 'hl');
+      out.life.entries = hhSanitizeEntries(raw.life.entries, stat, 'hl', true);
     }
     if (raw.checks && typeof raw.checks === 'object' && !Array.isArray(raw.checks)) {
       Object.keys(raw.checks).forEach(function (mk) {
@@ -96,6 +102,40 @@
     return data.base + hhSum(data.entries.filter(function (e) { return hhMonthKey(e.d) <= mk; }));
   }
   function hhMonthEndBalance(mk) { return hhMonthEndIn(hhData, mk); }
+  /* v588：生活費の行のまとまり。行は所属（grp）で決まり、日付の月とは別に持つ */
+  function hhGrpOf(e) { return (e && typeof e.grp === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(e.grp)) ? e.grp : hhMonthKey(e.d); }
+  function hhLifeGroupsIn(data) {
+    var set = {};
+    data.entries.forEach(function (e) { set[hhGrpOf(e)] = true; });
+    return Object.keys(set).sort().reverse();
+  }
+  function hhLatestGrpIn(data) { var g = hhLifeGroupsIn(data); return g.length ? g[0] : null; }
+  function hhGroupTotalsIn(data, grp) {
+    var inn = 0, out = 0;
+    data.entries.forEach(function (e) { if (hhGrpOf(e) === grp) { if (e.dir === 'in') inn += e.amt; else out += e.amt; } });
+    return { inn: inn, out: out };
+  }
+  /* 行の残り＝その行までの記録を全部入れた後の額。最新の行では現在の残高と一致する */
+  function hhGroupEndIn(data, grp) {
+    if (!data || data.base === null) return null;
+    return data.base + hhSum(data.entries.filter(function (e) { return hhGrpOf(e) <= grp; }));
+  }
+  function hhHasPrevGroupIn(data, grp) {
+    return data.entries.some(function (e) { return hhGrpOf(e) < grp; });
+  }
+  /* 前の行の残金＝前の行までの記録を全部入れた後の残り */
+  function hhPrevResidualIn(data, grp) {
+    if (!data || data.base === null) return null;
+    return data.base + hhSum(data.entries.filter(function (e) { return hhGrpOf(e) < grp; }));
+  }
+  /* 期間表示：行の始まりの月から、その行の記録の最後の日付の月まで */
+  function hhPeriodIn(data, grp) {
+    var end = grp;
+    data.entries.forEach(function (e) { if (hhGrpOf(e) === grp && hhMonthKey(e.d) > end) end = hhMonthKey(e.d); });
+    var sm = Number(grp.slice(5, 7)), em = Number(end.slice(5, 7));
+    var label = end === grp ? sm + '月' : sm + '月〜' + em + '月';
+    return { start: grp, end: end, label: label, row: grp.slice(0, 4) + '年' + label };
+  }
   function hhDispName(e) { return e.sub ? e.name + '（' + e.sub + '）' : e.name; }
   function hhDiffHtml() {
     var bal = hhBalance();
@@ -197,6 +237,11 @@
     '@keyframes hhChevClose{from{transform:translateY(calc(-50% + 3px)) rotate(-135deg)}to{transform:translateY(calc(-50% - 3px)) rotate(45deg)}}',
     '.hh-mbody{padding:2px 2px 10px 14px}',
     '.hh-sec{color:var(--fuji);font-size:14px;font-weight:500;letter-spacing:.14em;margin:10px 0 2px}',
+    /* v588：前の行の残金は白14px、額は金。最新の行の中のフォームは既存フォームの部品をそのまま使う */
+    '.hh-prev{font-size:14px;line-height:1.6;margin-top:8px;color:var(--text)}',
+    '.hh-prev b{color:var(--gold);font-weight:500;white-space:nowrap}',
+    '.hh-inline{margin-top:2px}',
+    '.hh-inline .hh-btns{margin-top:10px}',
     '.hh-erow{display:flex;align-items:center;gap:8px;font-size:14px;padding:8px 0;border-top:1px solid var(--line)}',
     '.hh-erow .hh-day{width:40px;flex:none;color:var(--muted);font-size:11px;letter-spacing:.08em}',
     '.hh-erow .hh-nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
@@ -316,41 +361,77 @@
     var balHtml = bal === null
       ? '<div class="hh-bal-unset">' + unsetText + '</div>'
       : '<div class="hh-bal">' + Math.round(bal).toLocaleString('ja-JP') + '<small>円</small></div>';
+    if (side === 'life') {
+      /* v588：生活費は最新の行の合計と期間付き残高。記録が無い時は残高だけ */
+      var grp = hhLatestGrpIn(data);
+      var lt = grp ? hhGroupTotalsIn(data, grp) : { inn: 0, out: 0 };
+      var lab = grp ? hhPeriodIn(data, grp).label + '残高' : '残高';
+      if (topFrame) {
+        return '<div class="hh-bal-lab">' + lab + '</div>' + balHtml +
+          '<div class="hh-sub hh-sub-top"><span>入金　<b>' + hhYen(lt.inn) + '</b></span><span>出金　<b>' + hhYen(lt.out) + '</b></span></div>';
+      }
+      return '<div class="hh-bal-lab">' + lab + '</div>' + balHtml +
+        '<div class="hh-sub"><span>入った分 <b>' + hhYen(lt.inn) + '</b></span><span>出た分 <b>' + hhYen(lt.out) + '</b></span></div>';
+    }
     if (topFrame) {
-      /* v585：トップ枠内だけ。通帳は残高見出しなしで差異行、生活費は残高見出し。
-         v586：今月入金／今月出金の2行（ページ側の文言は今のまま） */
-      return (side === 'life' ? '<div class="hh-bal-lab">残高</div>' : hhDiffTopHtml()) + balHtml +
+      /* v585：トップ枠内だけ。通帳は残高見出しなしで差異行。
+         v586：今月入金／今月出金の2行 */
+      return hhDiffTopHtml() + balHtml +
         '<div class="hh-sub hh-sub-top"><span>今月入金　<b>' + hhYen(t.inn) + '</b></span><span>今月出金　<b>' + hhYen(t.out) + '</b></span></div>';
     }
-    return '<div class="hh-bal-lab">' + (side === 'life' ? '残り' : '残高') + '</div>' + balHtml +
+    return '<div class="hh-bal-lab">残高</div>' + balHtml +
       '<div class="hh-sub"><span>今月　入った分 <b>' + hhYen(t.inn) + '</b></span><span>出た分 <b>' + hhYen(t.out) + '</b></span></div>' +
-      (side === 'life' ? '' : hhDiffHtml());
+      hhDiffHtml();
   }
   function hhFrameHtml(side) {
     var title = side === 'life' ? '生活費' : '通帳';
     return '<fieldset class="hh-frame" data-hh-frame="page" data-hh-side="' + side + '" role="button" tabindex="0" aria-label="' + title + 'ページを開く">' +
-      hhLegendHtml(true, title) + hhBalHtml(side === 'life' ? '未設定（枠をタップして残りを設定）' : '未設定（枠をタップして残高を設定）', side, true) + '</fieldset>';
+      hhLegendHtml(true, title) + hhBalHtml('未設定（枠をタップして残高を設定）', side, true) + '</fieldset>';
   }
   /* v578：家計簿ページは枠を外し、見出し「家計簿」はHOMEと同じ場所、右端は編集と同じ場所に白文字・金下線の「残高入力」 */
   function hhHeadHtml(side) {
     var life = side === 'life';
     return '<div class="hh-head"><div class="hh-head-row"><span class="mh-h">' + (life ? '生活費' : '通帳') + '</span>' +
-      '<button type="button" class="hh-balin" data-hh-frame="balance">' + (life ? '残り入力' : '残高入力') + '</button></div>' +
-      hhBalHtml(life ? '未設定（残り入力をタップして残りを設定）' : '未設定（残高入力をタップして残高を設定）', side) + '</div>';
+      '<button type="button" class="hh-balin" data-hh-frame="balance">' + '残高入力' + '</button></div>' +
+      hhBalHtml('未設定（残高入力をタップして残高を設定）', side) + '</div>';
   }
   function hhMonths(side) {
+    if (side === 'life') {
+      /* v588：生活費の行は所属で決まる。月が変わっただけでは空の新しい行を作らない。
+         記録が1件も無い時だけ今の月の行を出す */
+      var groups = hhLifeGroupsIn(hhData.life);
+      return groups.length ? groups : [hhToday().slice(0, 7)];
+    }
     var set = {};
     set[hhToday().slice(0, 7)] = true;
     hhSideData(side).entries.forEach(function (e) { set[hhMonthKey(e.d)] = true; });
     return Object.keys(set).sort().reverse();
   }
+  var hhInlineState = { dir: 'out', name: '', amt: '' };
+  function hhInlineFormHtml() {
+    var f = hhInlineState;
+    return '<div class="hh-inline">' +
+      '<div class="hh-frow"><label>出入り</label><div class="hh-seg">' +
+      '<button type="button" data-hh-idir="out" class="' + (f.dir === 'out' ? 'on' : '') + '">出る</button>' +
+      '<button type="button" data-hh-idir="in" class="' + (f.dir === 'in' ? 'on' : '') + '">入る</button></div></div>' +
+      '<div class="hh-frow"><label for="hhIName">名前</label><input id="hhIName" maxlength="60" placeholder="食費・日用品・現金引き出しなど" value="' + hhEsc(f.name) + '"></div>' +
+      '<div class="hh-frow"><label for="hhIAmt">金額</label><input id="hhIAmt" inputmode="numeric" placeholder="円" value="' + hhEsc(f.amt) + '"></div>' +
+      '<div class="hh-btns"><button type="button" class="hh-rec" data-hh-irecord="1">記録</button></div></div>';
+  }
   function hhMonthBody(mk, side) {
-    var list = hhSideData(side).entries.filter(function (e) { return hhMonthKey(e.d) === mk; })
+    var data = hhSideData(side);
+    var list = data.entries.filter(function (e) { return side === 'life' ? hhGrpOf(e) === mk : hhMonthKey(e.d) === mk; })
       .slice().sort(function (a, b) { return a.d > b.d ? -1 : a.d < b.d ? 1 : 0; });
-    /* v575：「その日の出入り」は無くし、入った分／出た分に1件ずつ（日付・＋−・編集・☓）を出す。同じ名前も合計しない */
+    /* v575：「その日の出入り」は無くし、入った分／出た分に1件ずつ（日付・＋−・編集・☓）を出す。同じ名前も合計しない。
+       v588：生活費で、行の月と違う月の記録だけ日付に月を付ける */
+    var dayLabel = function (e) {
+      return (side === 'life' && hhMonthKey(e.d) !== mk)
+        ? Number(e.d.slice(5, 7)) + '月' + Number(e.d.slice(8, 10)) + '日'
+        : Number(e.d.slice(8, 10)) + '日';
+    };
     var rows = function (dir) {
       return list.filter(function (e) { return e.dir === dir; }).map(function (e) {
-        return '<div class="hh-erow"><span class="hh-day">' + Number(e.d.slice(8, 10)) + '日</span>' +
+        return '<div class="hh-erow"><span class="hh-day">' + dayLabel(e) + '</span>' +
           '<span class="hh-nm">' + hhEsc(hhDispName(e)) + '</span>' +
           '<span class="hh-amt">' + (e.dir === 'in' ? '＋' : '−') + hhYen(e.amt) + '</span>' +
           '<button type="button" class="hh-edit" data-hh-edit="' + hhEsc(e.id) + '">編集</button>' +
@@ -358,24 +439,39 @@
       }).join('');
     };
     var innHtml = rows('in'), outHtml = rows('out');
-    return '<div class="hh-mbody">' +
+    var head = '';
+    if (side === 'life') {
+      /* v588：前の行の残金は自動表示（記録はしない）。フォームは最新の行だけ */
+      if (hhHasPrevGroupIn(data, mk)) {
+        var prev = hhPrevResidualIn(data, mk);
+        head += '<div class="hh-prev">前の行の残金　<b>' + (prev === null ? '未設定' : hhYen(prev)) + '</b></div>';
+      }
+      if (list.length && mk === hhLatestGrpIn(data)) head += hhInlineFormHtml();
+    }
+    return '<div class="hh-mbody">' + head +
       (innHtml ? '<div class="hh-sec">入った分</div>' + innHtml : '') +
       (outHtml ? '<div class="hh-sec">出た分</div>' + outHtml : '') +
       (list.length ? '' : '<div class="hh-note">まだ記録がありません</div>') + '</div>';
   }
-  function hhRender() {
+  function hhRender(keepScroll) {
+    var scrollY = keepScroll ? window.scrollY : 0;
     if (hhView === 'top') {
       page.innerHTML = '<div class="hh-cal">' + hhCalHtml() + '</div><div class="hh-frames">' + hhFrameHtml('bank') + hhFrameHtml('life') + '</div>';
     } else if (hhView === 'page') {
       var anims = hhMonthAnim; hhMonthAnim = null;
       var side = hhSide, data = hhSideData(side);
       var months = hhMonths(side).map(function (mk) {
-        var t = hhTotalsIn(data, mk), bal = hhMonthEndIn(data, mk), open = hhOpenMonth === mk;
+        /* v588：生活費の行は所属で集計し、行名は期間表示。通帳は今まで通り暦月 */
+        var life = side === 'life';
+        var t = life ? hhGroupTotalsIn(data, mk) : hhTotalsIn(data, mk);
+        var bal = life ? hhGroupEndIn(data, mk) : hhMonthEndIn(data, mk);
+        var open = hhOpenMonth === mk;
         var y = mk.slice(0, 4), m = Number(mk.slice(5, 7));
+        var rowName = life ? hhPeriodIn(data, mk).row : y + '年' + m + '月';
         var anim = anims ? anims.find(function (a) { return a.mk === mk; }) : null;
         return '<button type="button" class="hh-mrow' + (open ? ' open' : '') + '" data-hh-month="' + mk + '" aria-expanded="' + open + '">' +
-          '<span class="hh-mtop"><span class="hh-mname">' + y + '年' + m + '月</span>' + (side === 'life' ? '' : hhStampsHtml(mk)) + '</span>' +
-          '<span class="hh-mnums">' + (side === 'life' ? '残り ' : '残高 ') + (bal === null ? '未設定' : hhYen(bal)) + '　入 ' + hhYen(t.inn) + '／出 ' + hhYen(t.out) + '</span>' +
+          '<span class="hh-mtop"><span class="hh-mname">' + rowName + '</span>' + (life ? '' : hhStampsHtml(mk)) + '</span>' +
+          '<span class="hh-mnums">' + (life ? '残り ' : '残高 ') + (bal === null ? '未設定' : hhYen(bal)) + '　入 ' + hhYen(t.inn) + '／出 ' + hhYen(t.out) + '</span>' +
           '<span class="hh-mchev' + (anim ? (anim.open ? ' anim-open' : ' anim-close') : '') + '" aria-hidden="true"></span></button>' +
           (open ? hhMonthBody(mk, side) : '');
       }).join('');
@@ -391,13 +487,13 @@
       var curMk = hhMonthKey(hhToday());
       var lifeBal = hhSide === 'life';
       var bal2 = hhMonthEndIn(hhSideData(hhSide), curMk);
-      page.innerHTML = '<div class="hh-h">' + (lifeBal ? '残りの設定' : '残高の設定') + '</div>' +
+      page.innerHTML = '<div class="hh-h">' + '残高の設定' + '</div>' +
         '<div class="hh-note">' + (lifeBal
-          ? '選んだ月の月末の残りを入れると、以後は入った分−出た分で自動計算します。先月の残りはそのまま繰り越されます。空にして記録すると消えます。'
+          ? '選んだ月の月末残高を入れると、以後は入った分−出た分で自動計算します。前の行の残金はそのまま繰り越されます。空にして記録すると消えます。'
           : '選んだ月の月末残高を入れると、以後は入った分−出た分で自動計算します。<br>通帳の実際の残高も入れると、差が出て検算できます。空にして記録すると消えます。') + '</div>' +
         '<div class="hh-form">' +
-        '<div class="hh-frow"><label for="hhBalMonth">' + (lifeBal ? 'いつの残り' : 'いつの残高') + '</label><span class="hh-selwrap"><select id="hhBalMonth">' + hhMonthOptions(curMk, hhSide) + '</select><span class="hh-selchev" aria-hidden="true"></span></span></div>' +
-        '<div class="hh-frow"><label for="hhBalIn">' + (lifeBal ? '月末の残り' : '月末残高') + '</label><input id="hhBalIn" inputmode="numeric" placeholder="円" value="' + (bal2 === null ? '' : Math.round(bal2)) + '"></div>' +
+        '<div class="hh-frow"><label for="hhBalMonth">' + 'いつの残高' + '</label><span class="hh-selwrap"><select id="hhBalMonth">' + hhMonthOptions(curMk, hhSide) + '</select><span class="hh-selchev" aria-hidden="true"></span></span></div>' +
+        '<div class="hh-frow"><label for="hhBalIn">' + '月末残高' + '</label><input id="hhBalIn" inputmode="numeric" placeholder="円" value="' + (bal2 === null ? '' : Math.round(bal2)) + '"></div>' +
         (lifeBal ? '' : '<div class="hh-frow"><label for="hhPassIn">通帳残高</label><input id="hhPassIn" inputmode="numeric" placeholder="円（検算用）" value="' + (hhData.passbook === null ? '' : hhData.passbook) + '"></div>') +
         '<div class="hh-btns"><button type="button" class="hh-rec" data-hh-balsave="1">記録</button>' +
         '<button type="button" class="hh-end" data-hh-balend="1">終了</button></div></div>';
@@ -412,7 +508,7 @@
         document.getElementById('hhBalIn').value = b === null ? '' : Math.round(b);
       });
     }
-    window.scrollTo(0, 0);
+    window.scrollTo(0, scrollY);
   }
   function hhMonthOptions(sel, side) {
     var n = new Date(), cur = n.getFullYear() * 12 + n.getMonth(), html = '';
@@ -506,10 +602,14 @@
       if (hhEditId) {
         var e = data.entries.find(function (x) { return x.id === hhEditId; });
         if (!e) return false;
+        /* v588：生活費は編集で日付を直しても所属する行は自動で移らない */
+        if (hhSide === 'life') e.grp = hhGrpOf(e);
         e.d = d; e.name = name; e.sub = hhSide === 'life' ? '' : sub; e.dir = f.dir; e.amt = Math.round(amt);
         saved = e;
       } else {
         saved = { id: (hhSide === 'life' ? 'hl' : 'hh') + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), d: d, name: name, sub: hhSide === 'life' ? '' : sub, dir: f.dir, amt: Math.round(amt) };
+        /* v588：下の記録から入れた生活費は、選んだ月の行に入る */
+        if (hhSide === 'life') saved.grp = f.mk;
         data.entries.push(saved);
       }
       data.entries.sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; });
@@ -517,7 +617,7 @@
     if (!ok) return;
     if (hhEditId) {
       hhEditId = null;
-      hhOpenMonth = f.mk;
+      hhOpenMonth = hhSide === 'life' && saved ? hhGrpOf(saved) : f.mk;
       hhView = 'page';
       hhRender();
       return;
@@ -527,6 +627,30 @@
     hhRenderForm();
     var nameEl = document.getElementById('hhName');
     if (nameEl) nameEl.focus();
+  }
+
+  /* v588：最新の行の中のフォームから記録する。日付は今日、所属は最新の行のまま */
+  function hhInlineRecord() {
+    var nameEl = document.getElementById('hhIName'), amtEl = document.getElementById('hhIAmt');
+    var name = nameEl ? nameEl.value.trim() : '';
+    var amt = Number(String(amtEl ? amtEl.value : '').replace(/[^0-9]/g, ''));
+    if (!name) { alert('名前を入れてください'); return; }
+    if (!amt || amt <= 0) { alert('金額を入れてください'); return; }
+    var grp = hhLatestGrpIn(hhData.life);
+    if (!grp) return;
+    var ok = hhSave(function () {
+      hhData.life.entries.push({
+        id: 'hl' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+        d: hhToday(), name: name, sub: '', dir: hhInlineState.dir, amt: Math.round(amt), grp: grp
+      });
+      hhData.life.entries.sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; });
+    });
+    if (!ok) return;
+    hhInlineState.name = ''; hhInlineState.amt = '';
+    hhOpenMonth = grp;
+    hhRender(true);
+    var next = document.getElementById('hhIName');
+    if (next) next.focus();
   }
 
   function hhEnter() {
@@ -551,10 +675,10 @@
   }
   window.hhEnter = hhEnter;
   window.hhState = function () { return { on: document.body.classList.contains('hh-on'), view: hhView, side: hhSide, entries: hhData.entries.length, balance: hhBalance(), lifeEntries: hhData.life.entries.length, lifeBalance: hhLifeBalance() }; };
-  window.hhCalc = { sanitize: hhSanitize, balance: hhBalance, monthEnd: hhMonthEndBalance, totals: hhMonthTotals, checked: hhIsChecked, checkedIn: hhCheckedIn, bonusIn: hhBonusIn, balanceIn: hhBalanceIn, monthEndIn: hhMonthEndIn, totalsIn: hhTotalsIn };
+  window.hhCalc = { sanitize: hhSanitize, balance: hhBalance, monthEnd: hhMonthEndBalance, totals: hhMonthTotals, checked: hhIsChecked, checkedIn: hhCheckedIn, bonusIn: hhBonusIn, balanceIn: hhBalanceIn, monthEndIn: hhMonthEndIn, totalsIn: hhTotalsIn, grpOf: hhGrpOf, lifeGroupsIn: hhLifeGroupsIn, latestGrpIn: hhLatestGrpIn, groupTotalsIn: hhGroupTotalsIn, groupEndIn: hhGroupEndIn, hasPrevGroupIn: hhHasPrevGroupIn, prevResidualIn: hhPrevResidualIn, periodIn: hhPeriodIn };
 
   page.addEventListener('click', function (ev) {
-    var t = ev.target.closest('[data-hh-frame],[data-hh-month],[data-hh-add],[data-hh-edit],[data-hh-del],[data-hh-dir],[data-hh-record],[data-hh-end],[data-hh-balsave],[data-hh-balend],[data-hh-cal]');
+    var t = ev.target.closest('[data-hh-frame],[data-hh-month],[data-hh-add],[data-hh-edit],[data-hh-del],[data-hh-dir],[data-hh-record],[data-hh-end],[data-hh-balsave],[data-hh-balend],[data-hh-cal],[data-hh-idir],[data-hh-irecord]');
     if (!t) return;
     if (t.dataset.hhCal) {
       var v = t.dataset.hhCal, today = hhToday(), n = new Date();
@@ -611,6 +735,13 @@
       } else doDel();
       return;
     }
+    if (t.dataset.hhIdir) {
+      /* v588：行の中のフォームの出入り切替は描き直さず、入力中の名前・金額を消さない */
+      hhInlineState.dir = t.dataset.hhIdir;
+      page.querySelectorAll('[data-hh-idir]').forEach(function (b) { b.classList.toggle('on', b.dataset.hhIdir === hhInlineState.dir); });
+      return;
+    }
+    if (t.dataset.hhIrecord) { hhInlineRecord(); return; }
     if (t.dataset.hhDir) { hhSyncForm(); hhFormState.dir = t.dataset.hhDir; hhRenderForm(); return; }
     if (t.dataset.hhRecord) { hhRecord(); return; }
     if (t.dataset.hhEnd) { hhEditId = null; hhView = 'page'; hhRender(); return; }

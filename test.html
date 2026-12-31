@@ -122,7 +122,7 @@ async function guardDelete() {
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v587';
+const APP_VER = 'v588';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 31070, hash: '4923c23e7676' },
   { name: 'app-core.js', size: 127637, hash: 'a8dd6154c7c4' },
@@ -135,13 +135,13 @@ const EXPECTED_FILES = [
   { name: 'extras-home.js', size: 85206, hash: 'cd4e3c44e6b0' },
   { name: 'extras-body.js', size: 86176, hash: 'af181b6109df' },
   { name: 'extras-tail.js', size: 62004, hash: '7d383ceade89' },
-  { name: 'extras-household.js', size: 48720, hash: '7f28a1ae1db3' },
+  { name: 'extras-household.js', size: 56630, hash: '76622d6d1883' },
   { name: 'theme.css', size: 252109, hash: '1c954f593097' },
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
   { name: 'logo.webp', size: 117098, hash: '62db804518e1' },
-  { name: 'sw.js', size: 9879, hash: '815490dcecd3' }
+  { name: 'sw.js', size: 9879, hash: '7d128a2326c6' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -7338,6 +7338,39 @@ async function main() {
       rt.life.entries.length === 4 && W.hhCalc.balanceIn(rt.life) === 97655 &&
       W.hhCalc.balanceIn({ base: null, entries: [] }) === null &&
       W.hhCalc.balanceIn({ base: 0, entries: [] }) === 0;
+  });
+  test('生活費の行のまとまり・前の行の残金（v588）', () => {
+    const s = W.hhCalc.sanitize({ base: 100, entries: [
+      { id: 'b1', d: '2026-12-25', name: '給料', dir: 'in', amt: 1000, grp: '2026-11' }
+    ], life: { base: 10000, entries: [
+      { id: 'l1', d: '2026-11-25', name: '現金引き出し', dir: 'in', amt: 50000, grp: '2026-11' },
+      { id: 'l2', d: '2026-11-28', name: '食費', dir: 'out', amt: 20000, grp: '2026-11' },
+      { id: 'l3', d: '2026-12-25', name: '現金引き出し', dir: 'in', amt: 50000, grp: '2026-12' },
+      { id: 'l4', d: '2026-12-28', name: '食費', dir: 'out', amt: 10000, grp: '2026-12' },
+      { id: 'l5', d: '2027-01-05', name: '食費', dir: 'out', amt: 5000, grp: '2026-12' },
+      { id: 'l6', d: '2027-01-10', name: '現金引き出し', dir: 'in', amt: 3000, grp: '2026-12' },
+      { id: 'l7', d: '2027-01-25', name: '現金引き出し', dir: 'in', amt: 50000, grp: '2027-01' },
+      { id: 'l8', d: '2026-10-03', name: '食費', dir: 'out', amt: 1000 },
+      { id: 'l9', d: '2026-10-04', name: '食費', dir: 'out', amt: 1000, grp: 'bad' }
+    ]}});
+    const rt = W.hhCalc.sanitize(JSON.parse(JSON.stringify(s)));
+    const dec = W.hhCalc.groupTotalsIn(s.life, '2026-12');
+    return !('grp' in s.entries[0]) &&
+      s.life.entries.find(e => e.id === 'l8').grp === '2026-10' &&
+      s.life.entries.find(e => e.id === 'l9').grp === '2026-10' &&
+      W.hhCalc.lifeGroupsIn(s.life).join(',') === '2027-01,2026-12,2026-11,2026-10' &&
+      W.hhCalc.latestGrpIn(s.life) === '2027-01' &&
+      dec.inn === 53000 && dec.out === 15000 &&
+      W.hhCalc.periodIn(s.life, '2026-12').label === '12月〜1月' &&
+      W.hhCalc.periodIn(s.life, '2026-12').row === '2026年12月〜1月' &&
+      W.hhCalc.periodIn(s.life, '2026-11').label === '11月' &&
+      W.hhCalc.hasPrevGroupIn(s.life, '2026-10') === false &&
+      W.hhCalc.prevResidualIn(s.life, '2026-11') === 8000 &&
+      W.hhCalc.prevResidualIn(s.life, '2026-12') === 38000 &&
+      W.hhCalc.groupEndIn(s.life, '2026-12') === 76000 &&
+      W.hhCalc.prevResidualIn(s.life, '2026-12') + dec.inn - dec.out === W.hhCalc.groupEndIn(s.life, '2026-12') &&
+      W.hhCalc.groupEndIn(s.life, '2027-01') === W.hhCalc.balanceIn(s.life) &&
+      rt.life.entries.find(e => e.id === 'l5').grp === '2026-12';
   });
   test('家計簿がバックアップに分けて入る（v569）', () => {
     const b = T.buildBackupData();
