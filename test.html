@@ -122,13 +122,13 @@ async function guardDelete() {
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v588';
+const APP_VER = 'v589';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 31070, hash: '4923c23e7676' },
   { name: 'app-core.js', size: 127637, hash: 'a8dd6154c7c4' },
   { name: 'foods-data.js', size: 128753, hash: '93ab5fa1fa01' },
-  { name: 'extras-common.js', size: 88650, hash: 'b91c88ac83fc' },
-  { name: 'extras-analysis.js', size: 131173, hash: '70d60a888082' },
+  { name: 'extras-common.js', size: 88773, hash: '4ea6635f0515' },
+  { name: 'extras-analysis.js', size: 131783, hash: '4907cf3cb8a4' },
   { name: 'extras-top.js', size: 83989, hash: '1b18087ea7bf' },
   { name: 'extras-meal.js', size: 163423, hash: 'dfc0919839a8' },
   { name: 'extras-training.js', size: 77671, hash: '378e59b9b82f' },
@@ -141,7 +141,7 @@ const EXPECTED_FILES = [
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
   { name: 'logo.webp', size: 117098, hash: '62db804518e1' },
-  { name: 'sw.js', size: 9879, hash: '7d128a2326c6' }
+  { name: 'sw.js', size: 9879, hash: 'fddd67d45820' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -3206,7 +3206,7 @@ async function main() {
     const aLines = runBd({ sleep: mkSleep(6.6, 5.8), fatigue: mkFatigue(10, 6), meals: mkMeals(2020, 2020) });
     const a = bdOf(aLines);
     const okA = aLines[1] === '' && aLines[2] === a && aLines[3] === '' && aLines.length === 5 &&
-      aLines[4] === '今週の舵取りは、まず睡眠を戻すことです。負荷量は少し落として大丈夫です。' &&
+      aLines[4] === '今週の舵取りは、まず睡眠を戻すことです。トレーニング量は少し落として大丈夫です。' &&
       a === '停滞の切り分けは、1位 疲労、2位 食べ不足、3位 刺激不足です。' &&
       rootOf(4).includes('睡眠平均は6.6時間→5.8時間') && rootOf(4).includes('後半10件中6件') &&
       rootOf(3).includes('180kcal下回っています') && !a.includes('試すなら'); /* v526：切り分けは順位のみ、数字は根拠へ */
@@ -3215,7 +3215,7 @@ async function main() {
     const b = bdOf(bLines);
     const okB = b.indexOf('1位 食べ不足') >= 0 && b.indexOf('1位 食べ不足') < b.indexOf('2位 刺激不足') &&
       b.indexOf('2位 刺激不足') < b.indexOf('3位 疲労') && rootOf(3).includes('320kcal下回っています') && !b.includes('試すなら') &&
-      bLines.includes('今週の舵取りは、目標まで食べることです。負荷量は維持で大丈夫です。');
+      bLines.includes('今週の舵取りは、目標まで食べることです。トレーニングは今の量で大丈夫です。');
     /* C：刺激不足1位（脚のセット減、睡眠6.8、摂取目標どおり） */
     const cTr = [];
     [-27, -25, -21, -17].forEach(d => { cTr.push(mkSets('ベンチプレス', d, 5, 250)); cTr.push(mkSets('スクワット', d, 5, 250)); });
@@ -3302,24 +3302,31 @@ async function main() {
     /* 行き過ぎ：減量で体重増・摂取+320（前半より悪化で3点） */
     const overLines = runSt({ goal: 'cut', wB: 64.8, meals: mkMeals(2200, 2520) });
     const okOver = bdOf2(overLines).includes('1位 kcalの行き過ぎ') &&
-      stOf(overLines) === '今週の舵取りは、kcalを目標に戻すことです。負荷量は維持で大丈夫です。';
+      stOf(overLines) === '今週の舵取りは、kcalを目標に戻すことです。トレーニングは今の量で大丈夫です。';
     /* 行き過ぎと言わない：増量で体重横ばい・摂取+320 */
     const okOverNo = stOf(runSt({ goal: 'bulk', meals: mkMeals(2200, 2520) })) === '今週の舵取りは、このまま維持です。';
     /* 悪い結論パターン：体重増・負荷減は候補が弱くても維持と言わない */
     const downTr = [...[-27, -25, -21, -17].map(d => mkSets('ベンチプレス', d, 10, 250)),
       ...[-13, -11, -6, -2].map(d => mkSets('ベンチプレス', d, 10, 200))];
     const okBad1 = stOf(runSt({ tr: downTr, wB: 64.8 })) ===
-      '今週の舵取りは、kcalを目標に戻すことです。負荷量は維持で大丈夫です。';
+      '今週の舵取りは、kcalを目標に戻すことです。トレーニングは今の量で大丈夫です。';
     const okBad2 = stOf(runSt({ tr: downTr })) ===
-      '今週の舵取りは、負荷を戻すことです。負荷量は維持で大丈夫です。';
+      '今週の舵取りは、セット数を増やすより、重さか回数を前の水準に戻すことです。';
     const okBad3 = stOf(runSt({ tr: downTr, wB: 63.2 })) ===
-      '今週の舵取りは、目標まで食べることです。負荷量は維持で大丈夫です。';
+      '今週の舵取りは、目標まで食べることです。トレーニングは今の量で大丈夫です。';
+    /* v589：総負荷が落ちていて1位が2点なら、パターンで上書きせず1位を舵取りにする（食べ不足2点・体重横ばい） */
+    const twoFoodLines = runSt({ tr: downTr, meals: mkMeals(1880, 1880) });
+    const okTwoFood = bdOf2(twoFoodLines).includes('1位 食べ不足') &&
+      stOf(twoFoodLines) === '今週の舵取りは、目標まで食べることです。トレーニングは今の量で大丈夫です。';
+    /* v589：疲労2点でも同じ（睡眠6.4時間続き・総負荷下落） */
+    const okTwoFatigue = stOf(runSt({ tr: downTr, sleep: mkSleep(6.4, 6.4) })) ===
+      '今週の舵取りは、まず睡眠を戻すことです。トレーニング量は少し落として大丈夫です。';
     /* 負荷が伸びていても強い問題は拾う（理由を添える） */
     const upTr = [...[-27, -25, -21, -17].map(d => mkSets('ベンチプレス', d, 10, 250)),
       ...[-13, -11, -6, -2].map(d => mkSets('ベンチプレス', d, 10, 270))];
     const upLines = runSt({ tr: upTr, sleep: mkSleep(7.2, 5.6), fatigue: mkFatigue(10, 6) });
     const okUpStrong = bdOf2(upLines) === '' && stOf(upLines) ===
-      '今週の舵取りは、負荷は伸びていますが、まず睡眠を戻すことです。負荷量は少し落として大丈夫です。'; /* v526：理由括弧なし */
+      '今週の舵取りは、負荷は伸びていますが、まず睡眠を戻すことです。トレーニング量は少し落として大丈夫です。'; /* v526：理由括弧なし */
     /* 量の守り：効率低（週18超）の大筋群は増やさせない */
     const capTr = [];
     [-27, -25, -21, -17].forEach(d => { capTr.push(mkSets('スクワット', d, 25, 250)); capTr.push(mkSets('ベンチプレス', d, 5, 250)); });
@@ -3351,7 +3358,7 @@ async function main() {
     const noSec = T.aiReport();
     T.restore(keep2);
     const okNoConcl = !(noSec.length && noSec[0].lines.join(' ').includes('今週の舵取り'));
-    return okKeep && okWeak && okOver && okOverNo && okBad1 && okBad2 && okBad3 &&
+    return okKeep && okWeak && okOver && okOverNo && okBad1 && okBad2 && okBad3 && okTwoFood && okTwoFatigue &&
       okUpStrong && okCap && okCapEdge && okLowVol && okCheat && okNoConcl;
   });
   test('PFCの配分（不足・超過・段階の合計グラム・材料不足）（v531）', () => {
@@ -3385,7 +3392,7 @@ async function main() {
     const basisOf = secs => ((secs.find(s => s.t === '根拠　身体・食事') || { lines: [] }).lines.join(' '));
     /* 不足2つ：P超過・F約30g（目標59g）・C約208g（目標267g）→ 半分までの合計グラム */
     const under = runAlloc({ meals: mkMealsPfc({ kcal: 1690, p: 156, f: 30, c: 208 }, { kcal: 1690, p: 156, f: 30, c: 208 }) });
-    const okUnder = steerOf(under).includes('目標まで食べることです。負荷量は維持で大丈夫です。' +
+    const okUnder = steerOf(under).includes('目標まで食べることです。トレーニングは今の量で大丈夫です。' +
       '脂質は約29g、炭水化物は約59g足りていません。まずは1日の脂質を合計45gまで、炭水化物を合計238gまで増やしましょう。') &&
       basisOf(under).includes('後半平均はP約156g・F約30g・C約208g、目標はP128g・F59g・C267g');
     /* 不足1つ：Fは目標どおりなら炭水化物だけ */
@@ -3394,7 +3401,7 @@ async function main() {
       !steerOf(one).includes('脂質は約');
     /* 超過2つ：F約79g・C約307g → 半分までの合計グラムへ減らす */
     const over = runAlloc({ wB: 64.8, meals: mkMealsPfc({ kcal: 2200, p: 128, f: 59, c: 267 }, { kcal: 2520, p: 128, f: 79, c: 307 }) });
-    const okOver = steerOf(over).includes('kcalを目標に戻すことです。負荷量は維持で大丈夫です。' +
+    const okOver = steerOf(over).includes('kcalを目標に戻すことです。トレーニングは今の量で大丈夫です。' +
       '脂質は約20g、炭水化物は約42g超えています。まずは1日の脂質を合計69gまで、炭水化物を合計286gまで減らしましょう。');
     /* 材料不足：PFC完全日が後半4日だけなら配分は出ない */
     const thin = runAlloc({ meals: mkMealsPfc({ kcal: 1690, p: 156, f: 30, c: 208 }, { kcal: 1690, p: 156, f: 30, c: 208 }, 4) });
@@ -3986,7 +3993,7 @@ async function main() {
      '出ない種目は推移用の数字で比べます','手入力でも微量栄養素に公式辞書の値が入ります',
      'グラムだけを変えても、My辞書とのつながりは外れません','つながるのは、登録・更新の元になった品目だけです',
      '7日平均は、昨日までの7日に食事記録が3日以上ある時だけ出ます','食事や体重だけの記録では、スナップショットは作られません',
-     '切り分けの1位と舵取りの優先が一致するのは','週あたり総セット数が20未満でも、刺激不足が優先なら',
+     '切り分けの1位と舵取りの優先が違うのは、この一番高い点数が1点以下の時だけです','週あたり総セット数が20未満でも、刺激不足が優先なら',
      '摂取平均が目標を100kcalを超えて下回ると1点','5％以上15％未満減ると2点です',
      '後半13日のうち、部分記録の疑いとチートデイを除いた食事記録が7日以上',
      '停滞の守りは、減量で体重が横ばい・増','この条件だけでは更新されません','この差分反映には100kcalの上限がありません',
