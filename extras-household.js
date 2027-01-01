@@ -319,7 +319,6 @@
     '.hh-stacked{margin-top:14px}',
     /* v595：時間枠。枠全体は開かず「開く ›」だけ。イン／アウトの押し間違いを防ぐため枠の押し感も付けない */
     '.hh-timeframe{width:100%;margin-top:10px}',
-    '.hh-timeframe:active{transform:none;border-color:var(--gold);box-shadow:0 7px 16px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,240,200,.10)}',
     '.hh-trow{display:flex;align-items:center;gap:8px;min-height:48px;padding:6px 0;border-top:1px solid var(--line)}',
     '.hh-timeframe .hh-trow{border-top:0}' /* v597：トップ枠内は仕切り線なし。イン／アウトボタンで区切りが分かる */,
     '.hh-tmain{flex:1;min-width:0}',
@@ -330,6 +329,7 @@
     '.hh-inout.out{background:linear-gradient(180deg,var(--gold-hi),var(--gold-lo));border:0;color:var(--on-gold);font-weight:700}',
     '.hh-thead{display:flex;justify-content:space-between;align-items:center;margin:16px 6px 2px}',
     '.hh-thead .hh-h{margin:0}',
+    '.hh-thead>span .hh-balin{margin-left:12px}' /* v598：HOMEとヘルプの間隔に合わせる */,
     '.hh-tsec{display:flex;justify-content:space-between;align-items:center;margin:16px 0 2px}',
     '.hh-tsec .hh-sec{margin:0}',
     '.hh-tday{width:100%;background:none;border:0;border-top:1px solid var(--line);color:var(--text);font:inherit;text-align:left;padding:8px 24px 8px 2px;cursor:pointer;min-height:48px;position:relative}',
@@ -522,7 +522,7 @@
         '<button type="button" class="hh-tbtn" data-hh-thide="' + hhEsc(it.id) + '">' + (it.hidden ? '戻す' : '隠す') + '</button>' +
         '</div></div>';
     }).join('');
-    return '<div class="hh-thead"><span><span class="hh-h">時間</span>　' +
+    return '<div class="hh-thead"><span><span class="hh-h">時間</span>' +
       '<button type="button" class="hh-balin" data-hh-thelp="1">ヘルプ</button></span>' +
       '<button type="button" class="hh-balin" data-hh-tadd-item="1">項目追加</button></div>' +
       '<div class="hh-head"><div class="hh-tsec"><span class="hh-sec">今日</span>' +
