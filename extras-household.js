@@ -241,7 +241,7 @@
     'body.hh-on #hhPage{display:block}',
     '.hh-h{color:var(--fuji);font-size:14px;font-weight:500;letter-spacing:.14em;margin:16px 6px 6px}' /* 残高設定・入力画面の見出し（家計簿ページの見出しはv572で廃止） */,
     '.hh-frames{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0 0}' /* v585：トップの通帳・生活費枠を横に並べる */,
-    '.hh-frame{position:relative;min-width:0;margin:0;border:1px solid var(--gold);border-radius:10px;background:linear-gradient(180deg,#151412,#0c0c0d);box-shadow:0 7px 16px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,240,200,.10);padding:2px 10px 8px;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .12s var(--ease-b)}' /* v571：既存枠（fieldset＋legend）に合わせpaddingも既存系へ。見出しはlegendが上辺を切り金線が文字の後ろを通る。背景色patchは廃止 */,
+    '.hh-frame{position:relative;min-width:0;margin:0;border:1px solid var(--gold);border-radius:10px;background:linear-gradient(180deg,#151412,#0c0c0d);box-shadow:0 7px 16px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,240,200,.10);padding:2px 10px 8px;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .12s var(--ease-b),border-color .12s var(--ease-b)}' /* v571：既存枠（fieldset＋legend）に合わせpaddingも既存系へ。見出しはlegendが上辺を切り金線が文字の後ろを通る。背景色patchは廃止 */,
     '.hh-frame:active,.hh-frame.hh-pressed{transform:scale(.982);border-color:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.95),0 0 30px 10px rgba(255,255,255,.85),0 0 78px 30px rgba(var(--gold-rgb),.55),inset 0 0 26px rgba(255,240,200,.45);z-index:2}' /* v578：家計簿トップ枠もトレーニングトップ枠と同じ白い光漏れ（theme.css .top-pressed と同値） */,
     '.hh-frame.hh-pressed{transition:transform .12s var(--ease-b),border-color .12s var(--ease-b)}',
     '.hh-head{padding:2px 6px 14px}' /* v578：家計簿ページは枠なし。文字左端14px（#hhPage左右8px＋6px）でトレーニングページの文字と揃える */,
@@ -321,6 +321,7 @@
     '.hh-timeframe{width:100%;margin-top:10px}',
     '.hh-timeframe:active{transform:none;border-color:var(--gold);box-shadow:0 7px 16px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,240,200,.10)}',
     '.hh-trow{display:flex;align-items:center;gap:8px;min-height:48px;padding:6px 0;border-top:1px solid var(--line)}',
+    '.hh-timeframe .hh-trow{border-top:0}' /* v597：トップ枠内は仕切り線なし。イン／アウトボタンで区切りが分かる */,
     '.hh-tmain{flex:1;min-width:0}',
     '.hh-tname{font-size:14px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
     '.hh-tsub{font-size:11px;letter-spacing:.08em;color:var(--text);line-height:1.6;white-space:nowrap}',
@@ -521,9 +522,9 @@
         '<button type="button" class="hh-tbtn" data-hh-thide="' + hhEsc(it.id) + '">' + (it.hidden ? '戻す' : '隠す') + '</button>' +
         '</div></div>';
     }).join('');
-    return '<div class="hh-thead"><span class="hh-h">時間</span><span>' +
-      '<button type="button" class="hh-balin" data-hh-thelp="1">ヘルプ</button>　' +
-      '<button type="button" class="hh-balin" data-hh-tadd-item="1">項目追加</button></span></div>' +
+    return '<div class="hh-thead"><span><span class="hh-h">時間</span>　' +
+      '<button type="button" class="hh-balin" data-hh-thelp="1">ヘルプ</button></span>' +
+      '<button type="button" class="hh-balin" data-hh-tadd-item="1">項目追加</button></div>' +
       '<div class="hh-head"><div class="hh-tsec"><span class="hh-sec">今日</span>' +
       '<button type="button" class="hh-edit" data-hh-tedit-day="' + today + '">編集</button></div>' +
       (todayList.length ? todayList.map(hhTimeEntryRow).join('') : '<div class="hh-note">まだ記録がありません</div>') +
