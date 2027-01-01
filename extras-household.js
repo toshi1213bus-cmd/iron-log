@@ -318,11 +318,9 @@
     '.hh-end{background:linear-gradient(180deg,var(--gold-hi),var(--gold-lo));border:0;color:var(--on-gold);font-weight:700}' /* v579：終了は金背景・黒字 */,
     '.hh-stacked{margin-top:14px}',
     /* v595：時間枠。枠全体は開かず「開く ›」だけ。イン／アウトの押し間違いを防ぐため枠の押し感も付けない */
-    '.hh-timeframe{width:100%;margin-top:10px;cursor:default}',
+    '.hh-timeframe{width:100%;margin-top:10px}',
     '.hh-timeframe:active{transform:none;border-color:var(--gold);box-shadow:0 7px 16px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,240,200,.10)}',
-    '.hh-time-open{background:none;border:0;border-bottom:1px solid var(--gold-line);cursor:pointer;font:inherit}',
     '.hh-trow{display:flex;align-items:center;gap:8px;min-height:48px;padding:6px 0;border-top:1px solid var(--line)}',
-    '.hh-trow.open{background:rgba(var(--gold-rgb),.20);box-shadow:inset 2px 0 0 var(--gold);padding-left:8px;margin-left:-8px;padding-right:8px;margin-right:-8px}',
     '.hh-tmain{flex:1;min-width:0}',
     '.hh-tname{font-size:14px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
     '.hh-tsub{font-size:11px;letter-spacing:.08em;color:var(--text);line-height:1.6;white-space:nowrap}',
@@ -469,10 +467,8 @@
         ? 'トップに出す項目がありません。「開く ›」から選べます'
         : '項目がありません。「開く ›」から項目追加できます') + '</div>';
     }
-    return '<fieldset class="hh-frame hh-timeframe">' +
-      hhLegendHtml(true, '時間').replace('<span class="top-act">開く ›</span>',
-        '<button type="button" class="top-act hh-time-open" data-hh-time-open="1">開く ›</button>') +
-      rows + '</fieldset>';
+    return '<fieldset class="hh-frame hh-timeframe" data-hh-frame="time" role="button" tabindex="0" aria-label="時間ページを開く">' +
+      hhLegendHtml(true, '時間') + rows + '</fieldset>';
   }
   function hhTimeEntryRow(e) {
     var it = hhTimeItem(e.item);
@@ -517,7 +513,7 @@
       return '<div class="hh-titem"><div class="hh-titem-top">' +
         '<span class="hh-titem-name">' + hhEsc(it.name) +
         (it.hidden ? ' <span class="hh-hidden-lab">隠し中</span>' : '') + '</span>' +
-        '<button type="button" class="hh-tbtn' + (it.top ? '' : ' off') + '" data-hh-ttop="' + hhEsc(it.id) + '">' + (it.top ? 'トップに出す' : 'トップに出さない') + '</button></div>' +
+        '<button type="button" class="hh-tbtn' + (it.top ? '' : ' off') + '" data-hh-ttop="' + hhEsc(it.id) + '">' + (it.top ? 'トップ表示中' : 'トップ非表示') + '</button></div>' +
         '<div class="hh-titem-top">' +
         '<button type="button" class="hh-tbtn" data-hh-tmove="' + hhEsc(it.id) + '" data-hh-dir2="-1"' + (idx === 0 ? ' disabled' : '') + '>↑</button>' +
         '<button type="button" class="hh-tbtn" data-hh-tmove="' + hhEsc(it.id) + '" data-hh-dir2="1"' + (idx === hhData.time.items.length - 1 ? ' disabled' : '') + '>↓</button>' +
@@ -1313,6 +1309,13 @@
       return;
     }
     if (t.dataset.hhTend) { hhView = 'time'; hhRender(); return; }
+    if (t.dataset.hhFrame === 'time') {
+      if (hhFrameBusy) return;
+      hhFrameBusy = true;
+      t.classList.add('hh-pressed');
+      setTimeout(function () { t.classList.remove('hh-pressed'); hhFrameBusy = false; hhTimeOpenDay = null; hhView = 'time'; hhRender(); }, 230);
+      return;
+    }
     if (t.dataset.hhFrame === 'page') {
       /* v578：トレーニングトップ枠と同じく光を見せてから進む（230ms）。遅延中の再タップは無視 */
       if (hhFrameBusy) return;

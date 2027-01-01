@@ -122,7 +122,7 @@ async function guardDelete() {
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v595';
+const APP_VER = 'v596';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 31746, hash: '41bda550d27b' },
   { name: 'app-core.js', size: 131795, hash: 'fea4b9121a8e' },
@@ -135,13 +135,13 @@ const EXPECTED_FILES = [
   { name: 'extras-home.js', size: 87874, hash: 'ed244e58ea7d' },
   { name: 'extras-body.js', size: 86289, hash: '3b28d0e72c8a' },
   { name: 'extras-tail.js', size: 63002, hash: '92039adc8e82' },
-  { name: 'extras-household.js', size: 92096, hash: 'f6ff84b036f8' },
+  { name: 'extras-household.js', size: 92018, hash: '14c1d08af542' },
   { name: 'theme.css', size: 253194, hash: '06e766352631' },
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
   { name: 'logo.webp', size: 117098, hash: '62db804518e1' },
-  { name: 'sw.js', size: 9879, hash: '0d27e9174537' }
+  { name: 'sw.js', size: 9879, hash: '7253b604eea8' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
