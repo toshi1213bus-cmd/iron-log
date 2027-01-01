@@ -430,7 +430,7 @@ button:not(:disabled):active { transform: scale(.98); }
 .hm-medal-lb { font-family: var(--num); font-size: 10px; font-weight: 600; letter-spacing: 0.2em; text-indent: 0.2em; line-height: 1; color: var(--gold); }
 .hm-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
 .mh-stat { font-size: 12px; color: var(--muted); margin-bottom: 8px; } /* まとめタブの数字行（見出しとグラフの間） */
-#setPage .set-blk { background: var(--bg) !important; } /* 設定ページの復元ボタンを黒背景に（Tailwind再塗装に勝つため !important） */
+#setPage .set-blk { background: var(--bg) !important; } /* データページの復元ボタンを黒背景に（Tailwind再塗装に勝つため !important） */
 #snapList .snap-btn { background: var(--bg); } /* スナップショットの復元ボタンも黒背景 */
 .dt-row .set-unit .bd-input { padding-right: 36px; } /* 身体データの単位ラベルに数字が潜らないよう右を開ける */
 /* 部位選択（PUSH/PULL/LEGS/OTHER）：下タブ・種目編集タブと同じ下線のみのタブ。非選択＝下線なし／選択中＝金文字＋2px金下線 */
@@ -1248,7 +1248,7 @@ body.at-top { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
 body.at-top #bottomNav { display: none; }
 #topPage { position: relative; }
 #topNav.hidden { display: none; }
-body:has(#mealPage:not([hidden])) #topNav, body:has(#setPage:not([hidden])) #topNav, body:has(#achPage) #topNav, body:has(#aiPage) #topNav, body:has(#recPage) #topNav, body:has(#graphPage) #topNav { z-index: 122; } /* v539：回復・推移にも下バー */
+body:has(#mealPage:not([hidden])) #topNav, body:has(#setPage:not([hidden])) #topNav, body:has(#helpPage:not([hidden])) #topNav, body:has(#achPage) #topNav, body:has(#aiPage) #topNav, body:has(#recPage) #topNav, body:has(#graphPage) #topNav { z-index: 122; } /* v539：回復・推移にも下バー */
 /* v540：回復・推移は横移動なし。帯と移動先を消して、金の丸（戻る）だけ残す */
 body:has(#recPage) #topNav, body:has(#graphPage) #topNav { background: transparent; border-color: transparent; box-shadow: none; pointer-events: none; }
 body:has(#recPage) #topNav > button:not(.nav-c), body:has(#graphPage) #topNav > button:not(.nav-c) { display: none; }
@@ -1264,7 +1264,7 @@ body:has(#recPage) #topNav > button.nav-c, body:has(#graphPage) #topNav > button
    5. CSS変数は :root で定義済みのものだけ使う（背景画像の変数も :root、v468）。新規に作らない。
    6. #mealSuppTab .stock-acts 系（残量チェッカー）は .ml-acts より詳細度で勝たせるために
       ID付きで書いてある。IDを外さない。 */
-#mealPage .dt-body, #setPage .dt-body, #achPage .dt-body, #bodyPage .dt-body, #recPage .dt-body, #graphPage .dt-body { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+#mealPage .dt-body, #setPage .dt-body, #helpPage .dt-body, #achPage .dt-body, #bodyPage .dt-body, #recPage .dt-body, #graphPage .dt-body { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
 #mealBody.ml-nameedit-open, #mealSuppTab.ml-nameedit-open { padding-bottom: calc(460px + env(safe-area-inset-bottom, 0px)); } /* 名前編集中（v455）：キーボード＋トーストの分だけ下余白を広げ、名前欄をトーストより上へ必ず送れるようにする */
 #calendarCard { border-bottom: none; }
 /* ===== トップの押せる3枠（現在の分割／今日の部位／今日の栄養摂取、v418で金の細線・角10pxに）。
@@ -1293,7 +1293,7 @@ body:has(#recPage) #topNav > button.nav-c, body:has(#graphPage) #topNav > button
 body:not(.at-top) #saveMark { display: none; } /* トップ以外（フィットネス・食事モード）では出さない */
 #persistMark { position: fixed; right: 16px; bottom: calc(78px + env(safe-area-inset-bottom, 0px)); z-index: 60; font-size: 10px; letter-spacing: .08em; color: var(--muted); pointer-events: none; white-space: nowrap; } /* 永続化の状態。保存日のすぐ下に同じ文字サイズで、必ず1行で出す（右端は保存日と一致） */
 body:not(.at-top) #persistMark { display: none; } /* トップ以外では出さない（保存日と同じ） */
-.persist-warn { color: #e5484d !important; font-weight: 700; } /* 永続化されていない時の警告表示（トップ・設定で共通） */
+.persist-warn { color: #e5484d !important; font-weight: 700; } /* 永続化されていない時の警告表示（トップ・データで共通） */
 #topNav { position: fixed; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); width: calc(100% - 24px); max-width: 26.5rem; display: grid; grid-template-columns: repeat(5, 1fr); align-items: center; background: rgba(21, 38, 66, .95); border: 1px solid rgba(88, 134, 205, .6); border-radius: 24px; box-shadow: 0 10px 28px rgba(0,0,0,.5); z-index: 50; } /* バーはモード色（トップ=青） */
 #topNav button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 8px 0 9px; background: none; border: none; font-size: 12px; font-weight: 500; letter-spacing: 0.1em; color: var(--muted); cursor: pointer; }
 #topNav button svg { width: 21px; height: 21px; flex: none; }
@@ -1363,7 +1363,7 @@ body.at-meal #bottomNav { display: none; }
 .full-page { position: fixed; inset: 0; max-width: 28rem; margin: 0 auto; background: var(--bgimg-settings); background-size: cover; background-position: center; z-index: 120; display: flex; flex-direction: column; }
 #mealPage { background: var(--bgimg-meal, var(--bgimg-settings)); background-size: cover; background-position: center; }
 #mealPage::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(rgba(0,0,0,.16), rgba(0,0,0,.16)), linear-gradient(180deg, rgba(0,0,0,.10), rgba(0,0,0,0) 26%, rgba(0,0,0,.16) 62%, rgba(0,0,0,.34)), radial-gradient(115% 88% at 50% 42%, rgba(0,0,0,0) 56%, rgba(0,0,0,.30)); } /* 食事ページにも暗幕（自動ビネットと同じ幕）を敷く */
-#achPage, #setPage, #hubPage { background: var(--bgimg-settings); background-size: cover; background-position: center; }
+#achPage, #setPage, #helpPage, #hubPage { background: var(--bgimg-settings); background-size: cover; background-position: center; }
 body.gate-switch .full-page, body.gate-switch #achPage { animation: none; }
 .full-page[hidden] { display: none; }
 /* ホーム最上部の小ボタン行（左：トップへ／右：種目の編集） */
@@ -1744,15 +1744,15 @@ body.at-top { overflow: hidden; }
 #mealSuppTab::before { content: 'SUPPLEMENTS'; margin: -4px -16px 4px; }
 #mealSumTab::before { margin: -22px -16px 4px; }
 #tabContentHome::before, #tabContentWorkout::before, #tabContentCardio::before, #tabContentSettings::before, #mealHomeTab::before { margin-top: -4px; margin-bottom: 4px; } /* 全見出しを食事管理と同じ最上段に（v341） */
-#aiPage .dt-head, #achPage .dt-head, #setPage .dt-head { margin-top: -5px; margin-bottom: 4px; padding-top: 0; } /* 分析・プロフィール・設定の大見出しを最上段に（v343／v347）。種目詳細・身体データ・種目編集には効かせない（v351: 共通指定の漏れで上端が切れていた） */
+#aiPage .dt-head, #achPage .dt-head, #setPage .dt-head, #helpPage .dt-head { margin-top: -5px; margin-bottom: 4px; padding-top: 0; } /* 分析・プロフィール・データ・ヘルプの大見出しを最上段に（v343／v347）。種目詳細・身体データ・種目編集には効かせない（v351: 共通指定の漏れで上端が切れていた） */
 #mealSumTab .mh-sec { border-top: none; margin-top: 0; padding-top: 6px; } /* まとめの金線廃止 */
 .pg-h { color: var(--fuji); font-size: 20px; font-weight: 500; letter-spacing: .35em; } /* 英語大見出しは藤紫（v344の緑→v356で桜色→v361で藤紫） */
 .pg-sub { color: var(--text); font-size: 14px; font-weight: 500; }
 
 /* ページ別ヘルプ（v350、位置はv352で実フォント実測に修正）：大見出しのすぐ右に白文字12px＋金下線。見出し・本文の位置は動かさない。
    ::before見出しのページは絶対配置で重ね、leftは見出し左端16px＋見出し文字幅（Barlow Condensed実測）＋間隔17pxで決める（見出し文字を変えたらここも直す）。
-   間隔17pxと文字の下端揃えは、見出し行の中に通常配置するSETTINGS（.dt-ttlのgap10px＋見出し末尾の字間7px）に合わせたもの。
-   PROFILE／AI／SETTINGSは見出し行の中（副題の後ろ）に通常配置する */
+   間隔17pxと文字の下端揃えは、見出し行の中に通常配置するDATA（.dt-ttlのgap10px＋見出し末尾の字間7px）に合わせたもの。
+   PROFILE／AI／DATAは見出し行の中（副題の後ろ）に通常配置する */
 #mealHomeTab, #mealBody, #mealSuppTab, #mealSumTab { position: relative; } /* ヘルプ絶対配置の基準（食事側だけstaticだった） */
 #tabContentHome { --help-x: 90px; }
 #tabContentWorkout { --help-x: 147px; }
@@ -1774,7 +1774,6 @@ body.at-top { overflow: hidden; }
 .help-t { font-size: 14px; font-weight: 500; letter-spacing: .14em; color: var(--fuji); margin-bottom: 2px; }
 .help-d { font-size: 14px; font-weight: 500; line-height: 1.6; color: var(--text); }
 .help-box .modal-actions { margin-top: 12px; }
-.help-idx-h { font-size: 14px; font-weight: 500; letter-spacing: .14em; color: var(--fuji); margin-bottom: 4px; }
 .help-idx-row { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 10px 2px; background: none; border: none; border-top: 1px solid var(--line); font-size: 14px; font-weight: 500; color: var(--text); text-align: left; cursor: pointer; }
 .help-idx-row:first-child { border-top: none; }
 .help-idx-chev { color: var(--gold); font-size: 14px; }
@@ -1909,14 +1908,14 @@ body.at-top { overflow: visible; padding-bottom: calc(84px + env(safe-area-inset
 .cal-part-today { color: var(--text); font-weight: 700; }
 /* 動きを減らす設定では日シートとグラフ線も止める（v373。線は描き終わった状態で出す） */
 @media (prefers-reduced-motion: reduce) { #daySheet .sheet-box, .modal-box { animation: none; } #toast, #toast.show { transition: none; } .ln, .ln-rm { animation: none; stroke-dashoffset: 0; } }
-/* 下バー：分析｜プロフ｜◯真ん中固定｜設定｜右端は空き（v551で保存表示を廃止）
+/* 下バー：分析｜プロフ｜◯真ん中固定｜データ｜ヘルプ（v593で右端の空き枠にヘルプ）
    v321：◯はグリッド列任せにせずバー基準の絶対配置で真ん中に固定（実機で中心差-2.8px出たため）。
    バー自体も left:0/right:0＋自動マージンで中央寄せし、translateX(-50%) の丸めに頼らない。
    中央の56px列は場所取りとして残し、隣のタップ範囲は従来通り。 */
 #topNav { left: 0; right: 0; margin-left: auto; margin-right: auto; transform: none; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 56px minmax(0, 1fr) minmax(0, 1fr); /* 中央円の左右アイコンを等間隔に（v335） */ }
 #topNav button.nav-c { position: absolute; left: 50%; top: calc(50% - 10px); margin: 0; transform: translate(-50%, -50%); z-index: 1; }
 #topNav button.nav-c:active { transform: translate(-50%, -50%) scale(.95); } /* 共通の button:active scale(.95) に translate が消されないよう合成する */
-#topNav > :nth-child(4) { grid-column: 4; } /* ◯が絶対配置で流れから外れる分、設定の列を明示してずらさない */
+#topNav > :nth-child(4) { grid-column: 4; } /* ◯が絶対配置で流れから外れる分、データの列を明示してずらさない */
 #topNav > button { width: 100%; min-width: 0; } /* 列いっぱいに広げてアイコンを列の真ん中に（v336） */
 /* トップ下バーは絶対配置で5等分位置に固定（v337） */
 #topNav { height: 52px; }
@@ -1924,7 +1923,8 @@ body.at-top { overflow: visible; padding-bottom: calc(84px + env(safe-area-inset
 #topNav > button:not(.nav-c) { position: absolute; top: 0; height: 100%; width: 20%; padding: 0; }
 #topNav > button:nth-child(1) { left: 0; }
 #topNav > button:nth-child(2) { left: 20%; }
-#topNav > button:nth-child(4) { left: 60%; border-radius: 0; } /* 保存表示を消して設定が最後の要素になっても右端の丸みを付けない（v552） */
+#topNav > button:nth-child(4) { left: 60%; border-radius: 0; } /* データは右端ではないので丸みを付けない（v552、v593でヘルプ追加後も同じ） */
+#topNav > button:nth-child(5) { left: 80%; } /* ヘルプは右端。右端の丸みは last-child の指定が付ける（v593） */
 #topNav .ach-new-badge { right: calc(50% - 25px); }
 
 /* ===== Myレシピ（v324、v401でタブ化＋ホーム一覧、v404で行タップ開閉・名前はセット一覧と同じ枠・完成重量と保存は開いた中） ===== */

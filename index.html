@@ -51,7 +51,8 @@
   <button type="button" aria-label="分析ページを開く" onclick="gateGo(this, openAiAnalysis)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20v-6"/><path d="M9.5 20V5"/><path d="M15 20v-9"/><path d="M20 20V8"/><path d="M2.5 20h19"/></svg></button>
   <button type="button" aria-label="プロフィールを開く" onclick="gateGo(this, openAchievements)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c1.2-3.6 3.8-5.2 7-5.2s5.8 1.6 7 5.2"/></svg><span class="ach-new-badge" id="topProfBadge" style="display:none"></span></button>
   <button type="button" class="nav-c" aria-label="カレンダーへ戻る" onclick="gateGo(this, goCalendar)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5.5" width="16" height="15" rx="2"/><path d="M4 10.2h16"/><path d="M8.5 3.5v4M15.5 3.5v4"/></svg></button>
-  <button type="button" aria-label="設定を開く" onclick="gateGo(this, openSetPage)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/></svg></button>
+  <button type="button" aria-label="データを開く" onclick="gateGo(this, openSetPage)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13.5V4"/><path d="M5.5 6.5 8 4l2.5 2.5"/><path d="M16 4v9.5"/><path d="M13.5 11 16 13.5l2.5-2.5"/><path d="M4 16.5v2A1.5 1.5 0 0 0 5.5 20h13A1.5 1.5 0 0 0 20 18.5v-2"/></svg></button>
+  <button type="button" aria-label="ヘルプを開く" onclick="gateGo(this, openHelpPage)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.3A2.6 2.6 0 1 1 12 12.3v1.2"/><path d="M12 16.8h.01" stroke-width="2.4"/></svg></button>
 </nav>
 
 <!-- ================= 0. ホームタブ（extras.js が描画） ================= -->
@@ -179,9 +180,9 @@
   <div id="analysisBody"></div>
 </div>
 
-<!-- ================= 共通設定ページ（トップから開く。バックアップ・ヘルプ） ================= -->
+<!-- ================= データページ（トップから開く。CSV・バックアップ・復元） ================= -->
 <div id="setPage" class="full-page" hidden>
-  <div class="dt-head"><div class="dt-ttl"><span class="pg-h">SETTINGS</span><button type="button" class="pg-help" data-help="settings" aria-label="設定のヘルプ" onclick="showHelp('settings')">ヘルプ</button></div></div>
+  <div class="dt-head"><div class="dt-ttl"><span class="pg-h">DATA</span><button type="button" class="pg-help" data-help="settings" aria-label="データのヘルプ" onclick="showHelp('settings')">ヘルプ</button></div></div>
   <div class="dt-body">
 <div class="bg-gray-800 border border-gray-700 rounded-2xl p-3.5 space-y-3">
       <h2 class="text-sm font-semibold text-orange-400 uppercase tracking-wider">CSV出力（見る用）</h2>
@@ -224,9 +225,15 @@
         </button>
       </div>
     </div>
-    <!-- ヘルプ目次（本文は extras.js の HELP_PAGES が正本。ここはキー順に生成する） -->
+  </div>
+</div>
+
+<!-- ================= ヘルプページ（トップから開く。全ページヘルプの目次） ================= -->
+<div id="helpPage" class="full-page" hidden>
+  <div class="dt-head"><div class="dt-ttl"><span class="pg-h">HELP</span></div></div>
+  <div class="dt-body">
+    <!-- ヘルプ目次（本文は extras-common.js の HELP_PAGES が正本。ここはキー順に生成する） -->
     <div class="bg-gray-800 border border-gray-700 rounded-2xl p-3.5">
-      <div class="help-idx-h">ヘルプ</div>
       <div id="helpIndex"></div>
     </div>
   </div>

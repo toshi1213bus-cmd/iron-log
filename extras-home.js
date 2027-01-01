@@ -284,7 +284,7 @@ function navDone() {
   navQueue = [];
   q.forEach(f => { try { f(); } catch (e) { console.log(e); } });
 }
-function layerFlagged() { const s = history.state; return !!(s && (s.sheet || s.me || s.ex || s.ach || s.ai || s.body || s.set || s.meal || s.edit || s.hub || s.hiit || s.graph || s.rec || s.mf)); }
+function layerFlagged() { const s = history.state; return !!(s && (s.sheet || s.me || s.ex || s.ach || s.ai || s.body || s.set || s.hlp || s.meal || s.edit || s.hub || s.hiit || s.graph || s.rec || s.mf)); }
 let topOpenPage = ''; /* 最後に開いたトップ側ページ（下バーの光はこれだけで決める） */
 function syncTopNav() {
   const tn = document.getElementById('topNav');
@@ -292,7 +292,7 @@ function syncTopNav() {
   const kids = tn.children; /* 空き枠（span）を含む子要素で数える。button だけで数えると番号がずれて光とタップ判定が壊れる */
   if (!kids.length) return;
   tn.querySelectorAll('button').forEach(b => b.classList.remove('on'));
-  const t = topOpenPage === 'ai' ? kids[0] : topOpenPage === 'ach' ? kids[1] : topOpenPage === 'set' ? kids[3] : (topOpenPage === 'rec' || topOpenPage === 'graph') ? null : kids[2]; /* 分析0・プロフ1・丸2・設定3・保存表示4（span）。回復・推移は真ん中を光らせない（v539：光ると戻るタップが無効になる） */
+  const t = topOpenPage === 'ai' ? kids[0] : topOpenPage === 'ach' ? kids[1] : topOpenPage === 'set' ? kids[3] : topOpenPage === 'hlp' ? kids[4] : (topOpenPage === 'rec' || topOpenPage === 'graph') ? null : kids[2]; /* 分析0・プロフ1・丸2・データ3・ヘルプ4。回復・推移は真ん中を光らせない（v539：光ると戻るタップが無効になる） */
   if (t && t.tagName === 'BUTTON') t.classList.add('on');
 }
 function enterLayer(flag) {
@@ -300,9 +300,9 @@ function enterLayer(flag) {
     if (layerFlagged()) history.replaceState({ [flag]: 1 }, ''); /* すでに重なり用の履歴があれば差し替え（増やさない） */
     else history.pushState({ [flag]: 1 }, '');
   } catch (e) {}
-  if (flag === 'meal' || flag === 'ach' || flag === 'set' || flag === 'hub' || flag === 'ai' || flag === 'rec' || flag === 'graph') topOpenPage = flag;
-  [mealEl, achEl, setEl, bodyEl, hubEl, aiEl, graphEl, recEl, myFoodEl].forEach(el => { if (el) el.style.zIndex = ''; });
-  const topEl = flag === 'meal' ? mealEl : flag === 'ach' ? achEl : flag === 'set' ? setEl : flag === 'body' ? bodyEl : flag === 'hub' ? hubEl : flag === 'ai' ? aiEl : flag === 'graph' ? graphEl : flag === 'rec' ? recEl : flag === 'mf' ? myFoodEl : null;
+  if (flag === 'meal' || flag === 'ach' || flag === 'set' || flag === 'hlp' || flag === 'hub' || flag === 'ai' || flag === 'rec' || flag === 'graph') topOpenPage = flag;
+  [mealEl, achEl, setEl, helpEl, bodyEl, hubEl, aiEl, graphEl, recEl, myFoodEl].forEach(el => { if (el) el.style.zIndex = ''; });
+  const topEl = flag === 'meal' ? mealEl : flag === 'ach' ? achEl : flag === 'set' ? setEl : flag === 'hlp' ? helpEl : flag === 'body' ? bodyEl : flag === 'hub' ? hubEl : flag === 'ai' ? aiEl : flag === 'graph' ? graphEl : flag === 'rec' ? recEl : flag === 'mf' ? myFoodEl : null;
   if (topEl) topEl.style.zIndex = '121'; /* 切替中は新しいページを必ず最前面に */
   syncTopNav();
 }
@@ -346,6 +346,7 @@ window.addEventListener('popstate', () => {
   if (!s.ai) removeAiPage();
   if (!s.body) removeBodyPage();
   if (!s.set) removeSetPage();
+  if (!s.hlp) removeHelpPage();
   if (!s.hub) removeHubPage();
   if (!s.graph) removeGraphPage();
   if (!s.rec) removeRecPage();

@@ -69,13 +69,13 @@ async function restoreSnapshot(date) {
   el.value = keep;
   paintSnapshots();
 }
-window.restoreSnapshot = restoreSnapshot; /* 設定のスナップショット欄の「復元」ボタン（onclick）から呼ぶため */
+window.restoreSnapshot = restoreSnapshot; /* データページのスナップショット欄の「復元」ボタン（onclick）から呼ぶため */
 let persistState = null;
 function paintPersistWarn() { /* 永続化できていない時だけ、カレンダー上に理由と対処を出す（v551） */
   const el = document.getElementById('topPersistWarn');
   if (!el) return;
   el.innerHTML = persistState === false
-    ? '<button type="button" class="top-persist-warn" aria-label="設定を開く" onclick="gateGo(this, openSetPage)">⚠ 端末の容量不足などでブラウザに消される場合があります。バックアップを残してください</button>'
+    ? '<button type="button" class="top-persist-warn" aria-label="データを開く" onclick="gateGo(this, openSetPage)">⚠ 端末の容量不足などでブラウザに消される場合があります。バックアップを残してください</button>'
     : '';
 }
 function paintPersist() {

@@ -1,10 +1,10 @@
 /* extras-top.js：トップ、食事モード入口、回復量詳細、微量栄養素
    旧extras.jsをv445で8分割したもの。読み込み順（index.htmlの並び）を変えないこと。
    全ファイルで同じ全体スコープを共有するので、新しい宣言名は既存とぶつからないかgrepで確認すること。 */
-/* ===== トップページ（玄関）と共通ページ（設定／食事／種目の編集） =====
-   起動はトップ（カレンダー＋筋トレ・食事・設定の入口）。筋トレ側は今まで通り下タブで動き、
+/* ===== トップページ（玄関）と共通ページ（データ／ヘルプ／食事／種目の編集） =====
+   起動はトップ（カレンダー＋筋トレ・食事・データ・ヘルプの入口）。筋トレ側は今まで通り下タブで動き、
    トップへは下タブの「トップ」で戻る。共通ページは他の全画面ページと同じ履歴レイヤー（戻るで閉じる） */
-let setEl = null, mealEl = null, editEl = null, fitEntered = false;
+let setEl = null, helpEl = null, mealEl = null, editEl = null, fitEntered = false;
 /* トップの栄養枠の中身（v425で対比表示に）：合計と実TDEEを同じ32pxで横並びにし、
    結論行は目標までの残り（超過時は「○kcal多い」、赤くしない）。水分行は呼び出し側。
    実TDEEが出せない時・信頼度が低い時は従来の文言と扱いのまま。
@@ -169,7 +169,7 @@ function topGraphHtml() {
 }
 /* 初回案内カード（v385）：トレ・有酸素・食事・体重の記録が全部ゼロの間だけトップ最上部に出す。
    どれか1つでも記録が入れば消える。ホーム画面から開いている時は出さない（追加済みのため）。
-   本文は HELP_PAGES.start が正本で、設定のヘルプ目次の一番上にも同じものが並ぶ */
+   本文は HELP_PAGES.start が正本で、ヘルプ目次の一番上にも同じものが並ぶ */
 function startGuideOn() {
   const standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
   if (standalone) return false;
@@ -196,7 +196,7 @@ const SPOT_STEPS = [
   { id: 'topSplitToday', text: '分割法と今日の部位です。左を押すと表示する分割を切り替え、右を押すとトレーニングの記録が始まります。' },
   { id: 'topMeal', text: '今日の栄養摂取です。押すと食事の記録ができます。実TDEEや目標との比べ方もここに出ます。' },
   { id: 'topGraph', text: '体重・摂取kcalの推移です。記録が増えると、ここに流れが出ます。' },
-  { id: 'topNav', text: '下のバーです。左から分析、プロフィール、カレンダー、設定です。右端は保存の状態です。' }
+  { id: 'topNav', text: '下のバーです。左から分析、プロフィール、カレンダー、データ、ヘルプです。' }
 ];
 let spotState = null;
 function spotReduced() { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
@@ -262,9 +262,9 @@ function spotClose(fromPop) {
 }
 window.startSpotlight = function () {
   if (spotState) return;
-  /* 設定など別ページから来たら、開いているページを閉じてトップへ戻ってから始める */
+  /* データなど別ページから来たら、開いているページを閉じてトップへ戻ってから始める */
   const tp = document.getElementById('topPage');
-  const layer = document.querySelector('#mealPage, #setPage, #achPage, #aiPage, #bodyPage, #graphPage, #recPage, #myFoodPage');
+  const layer = document.querySelector('#mealPage, #setPage, #helpPage, #achPage, #aiPage, #bodyPage, #graphPage, #recPage, #myFoodPage');
   if (layer || !tp || tp.classList.contains('hidden')) { goCalendar(); enterTop(); }
   const cardOn = !!document.querySelector('#topStart .top-start');
   const steps = SPOT_STEPS.filter((st, idx) => idx > 0 || cardOn);
@@ -402,7 +402,7 @@ window.navHome = function () { try { navigator.vibrate && navigator.vibrate(10);
 /* トップの下バー：カレンダーへ直接戻る（開いているページを全部閉じる） */
 window.goCalendar = function () {
   calResetWeek();
-  removeBodyPage(); removeMealPage(); removeAch(); removeSetPage(); removeHubPage(); removeAiPage(); removeRecPage(); removeGraphPage();
+  removeBodyPage(); removeMealPage(); removeAch(); removeSetPage(); removeHelpPage(); removeHubPage(); removeAiPage(); removeRecPage(); removeGraphPage();
   topOpenPage = '';
   try { history.replaceState({}, ''); } catch (e) {}
   document.body.classList.remove('gate-switch');
@@ -419,8 +419,8 @@ window.gateGo = function (btn, fn) {
   }
   (() => {
     document.body.classList.add('gate-switch'); /* バーからの切替では出現アニメを止める。外すのはトップに戻ったときだけ（途中で外すとアニメが再始動して透ける） */
-    const bMeal = mealEl, bAch = achEl, bSet = setEl, bHub = hubEl, bAi = aiEl, bRec = recEl, bGraph = graphEl;
-    const before = bMeal ? 'meal' : bAch ? 'ach' : bSet ? 'set' : bHub ? 'hub' : bAi ? 'ai' : bRec ? 'rec' : bGraph ? 'graph' : '';
+    const bMeal = mealEl, bAch = achEl, bSet = setEl, bHelp = helpEl, bHub = hubEl, bAi = aiEl, bRec = recEl, bGraph = graphEl;
+    const before = bMeal ? 'meal' : bAch ? 'ach' : bSet ? 'set' : bHelp ? 'hlp' : bHub ? 'hub' : bAi ? 'ai' : bRec ? 'rec' : bGraph ? 'graph' : '';
     try { fn(); } catch (e) { console.log(e); }
     const whichNow = () => {
       const tp = document.getElementById('topPage');
@@ -428,6 +428,7 @@ window.gateGo = function (btn, fn) {
       if (mealEl && mealEl !== bMeal) return 'meal';
       if (achEl && achEl !== bAch) return 'ach';
       if (setEl && setEl !== bSet) return 'set';
+      if (helpEl && helpEl !== bHelp) return 'hlp';
       if (hubEl && hubEl !== bHub) return 'hub';
       if (aiEl && aiEl !== bAi) return 'ai';
       if (recEl && recEl !== bRec) return 'rec';
@@ -435,7 +436,7 @@ window.gateGo = function (btn, fn) {
       return before;
     };
     const dropBefore = () => {
-      if (before === 'meal') removeMealPage(); else if (before === 'ach') removeAch(); else if (before === 'hub') removeHubPage(); else if (before === 'ai') removeAiPage(); else if (before === 'rec') removeRecPage(); else if (before === 'graph') removeGraphPage(); else removeSetPage();
+      if (before === 'meal') removeMealPage(); else if (before === 'ach') removeAch(); else if (before === 'hub') removeHubPage(); else if (before === 'ai') removeAiPage(); else if (before === 'rec') removeRecPage(); else if (before === 'graph') removeGraphPage(); else if (before === 'hlp') removeHelpPage(); else removeSetPage();
       if (bodyEl) removeBodyPage();
     };
     const now = whichNow();
@@ -467,12 +468,23 @@ window.openSetPage = function () {
   openLayer('set', () => !setEl && !detailEl && !sheetEl && !editorOpen(), () => {
     setEl = document.getElementById('setPage');
     setEl.hidden = false;
-    const sc = setEl.querySelector('.dt-body'); if (sc) sc.scrollTop = 0; /* 設定は開くたび先頭から（v385：隠して残す作りなので前回の位置が残る） */
+    const sc = setEl.querySelector('.dt-body'); if (sc) sc.scrollTop = 0; /* データは開くたび先頭から（v385：隠して残す作りなので前回の位置が残る） */
     return () => { safe(paintDataUsage); safe(paintSnapshots); };
   });
 };
 function removeSetPage() { if (!setEl) return; setEl.hidden = true; setEl = null; }
 window.leaveSetPage = function () { if (!setEl) return; removeSetPage(); leaveLayer(); };
+/* ヘルプページ（v593）：全ページヘルプの目次だけ。履歴の印はヘルプ表示中の印（help）と衝突しない hlp */
+window.openHelpPage = function () {
+  openLayer('hlp', () => !helpEl && !detailEl && !sheetEl && !editorOpen(), () => {
+    helpEl = document.getElementById('helpPage');
+    helpEl.hidden = false;
+    const sc = helpEl.querySelector('.dt-body'); if (sc) sc.scrollTop = 0; /* ヘルプは開くたび先頭から（データと同じ） */
+    return () => { safe(paintHelpIndex); };
+  });
+};
+function removeHelpPage() { if (!helpEl) return; helpEl.hidden = true; helpEl = null; }
+window.leaveHelpPage = function () { if (!helpEl) return; removeHelpPage(); leaveLayer(); };
 window.openMealPage = function (d0) { enterMealMode('record', d0); };
 window.openSuppPage = function (d0) { enterMealMode('supp', d0); };
 /* ===== 食事モード（トップのカロリー枠から入る。ホーム／食事／サプリの3タブ＋専用下バー） ===== */

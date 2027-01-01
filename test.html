@@ -122,26 +122,26 @@ async function guardDelete() {
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v592';
+const APP_VER = 'v593';
 const EXPECTED_FILES = [
-  { name: 'index.html', size: 31104, hash: 'c063ea4fe69d' },
+  { name: 'index.html', size: 31746, hash: '41bda550d27b' },
   { name: 'app-core.js', size: 131157, hash: '3b37f16292f8' },
   { name: 'foods-data.js', size: 128753, hash: '93ab5fa1fa01' },
-  { name: 'extras-common.js', size: 91000, hash: '3c7a0902e083' },
+  { name: 'extras-common.js', size: 91018, hash: '24b64888ef8b' },
   { name: 'extras-analysis.js', size: 139660, hash: '3adcc4ddff0b' },
-  { name: 'extras-top.js', size: 84314, hash: '36c45a1de1e5' },
+  { name: 'extras-top.js', size: 85217, hash: 'bd855ccefd2a' },
   { name: 'extras-meal.js', size: 163454, hash: '233dfe0c9f93' },
   { name: 'extras-training.js', size: 78591, hash: '86659cf1e560' },
-  { name: 'extras-home.js', size: 87757, hash: 'f4c2693b614c' },
-  { name: 'extras-body.js', size: 86274, hash: 'a3a8524eead3' },
+  { name: 'extras-home.js', size: 87874, hash: 'ed244e58ea7d' },
+  { name: 'extras-body.js', size: 86289, hash: '3b28d0e72c8a' },
   { name: 'extras-tail.js', size: 63002, hash: '92039adc8e82' },
   { name: 'extras-household.js', size: 56630, hash: '76622d6d1883' },
-  { name: 'theme.css', size: 253057, hash: '4ac6523778c0' },
+  { name: 'theme.css', size: 253194, hash: '06e766352631' },
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
   { name: 'logo.webp', size: 117098, hash: '62db804518e1' },
-  { name: 'sw.js', size: 9879, hash: '9f8cc2da5cf3' }
+  { name: 'sw.js', size: 9879, hash: 'a0588966d697' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -3983,7 +3983,7 @@ async function main() {
        innerWidth はスクロールバーの分を含むため、実機ではその半分だけ
        ◯が左にずれて見え、見た目が正常でも判定だけ落ちていた */
     const centerX = doc.documentElement.clientWidth / 2;
-    const okNav = kids.length === 4 && !doc.getElementById('navSave') &&
+    const okNav = kids.length === 5 && !doc.getElementById('navSave') &&
       Math.abs((cr.left + cr.right) / 2 - centerX) <= 1 && !doc.getElementById('saveMark') && !doc.getElementById('persistMark');
     const cal = doc.getElementById('calendarCard');
     /* 今日・未来日の斜線入れ替え（v323/v435）: 記録なし→部位名、記録が入れば金の斜線。
@@ -4125,7 +4125,7 @@ async function main() {
     return true;
   });
 
-  /* ページ別ヘルプ（v350）：本文は HELP_PAGES 1か所、設定目次はキー順に生成する */
+  /* ページ別ヘルプ（v350）：本文は HELP_PAGES 1か所、ヘルプ目次はキー順に生成する */
   test('ページ別ヘルプの本文と目次（v350）', () => {
     const keys = Object.keys(T.HELP_PAGES || {});
     const want = ['start','top','day','rec','graph','home','workout','cardio','summary','mealHome','meals','myFoods','supp','mealSummary','profile','ai','settings'];
@@ -4172,14 +4172,14 @@ async function main() {
     }));
     /* v546：明確な間違い8件の文面修正（旧文が残らず、新文が入っていること） */
     const allHelp = JSON.stringify(T.HELP_PAGES);
-    ['平均6時間未満だと長く','次に開いた時はトップから始まります','効く部位の集計・推移・有酸素は全期間の記録で集計します','種目の動きは全記録から見ます','種目名や推定1RMも入ります','最大7世代残ります','設定画面からその控えへ戻す入口はまだありません','最初の体重記録日から最後の体重記録日までです'].forEach(t => {
+    ['平均6時間未満だと長く','次に開いた時はトップから始まります','効く部位の集計・推移・有酸素は全期間の記録で集計します','種目の動きは全記録から見ます','種目名や推定1RMも入ります','最大7世代残ります','データページからその控えへ戻す入口はまだありません','最初の体重記録日から最後の体重記録日までです'].forEach(t => {
       if (!allHelp.includes(t)) throw new Error('v546の新しい文がヘルプにありません: ' + t);
     });
     ['平均7時間を下回ると長く','7時間を下回ると目安が長くなります','次に開いた時にこの画面へ戻ります','使い始めた日以降の記録で集計します','全部、前半2週→後半2週の比較です','要約と根拠の数字だけ','毎日自動で作られる','最大7日分','同じ並びです'].forEach(t => {
       if (allHelp.includes(t)) throw new Error('v546で直したはずの旧文がヘルプに残っています: ' + t);
     });
     const doc = W.document;
-    if (!doc.body.textContent.includes('最大7世代') || doc.body.textContent.includes('最大7日分')) throw new Error('設定画面のスナップショット注記がv546の文になっていません');
+    if (!doc.body.textContent.includes('最大7世代') || doc.body.textContent.includes('最大7日分')) throw new Error('データページのスナップショット注記がv546の文になっていません');
     /* v547：言い過ぎ・条件の修正（旧文が残らず、新文が入っていること） */
     ['使っている分割と違う分割を見ている間は、今日の一手を出しません','Full Bodyでは入替候補を出しません',
      '部分記録の疑いとして平均から除きます','条件が足りない時は「まだ出せません」',
@@ -4224,7 +4224,33 @@ async function main() {
       if (allHelp.includes(t)) throw new Error('v548で直したはずの旧文がヘルプに残っています: ' + t);
     });
     if (doc.body.textContent.includes('回転メニュー')) throw new Error('画面に旧ヘルプの文言が残っています');
-    if (doc.querySelectorAll('#helpIndex .help-idx-row').length !== want.length) throw new Error('設定の目次が生成されていません');
+    if (doc.querySelectorAll('#helpIndex .help-idx-row').length !== want.length) throw new Error('ヘルプ目次が生成されていません');
+    return true;
+  });
+  /* DATA改名とHELP独立（v593）：見出しは英語、案内文と読み上げ名はカタカナ */
+  test('DATA改名とHELP独立（v593）', () => {
+    const doc = W.document;
+    const labels = [...doc.querySelectorAll('#topNav > button')].map(b => b.getAttribute('aria-label'));
+    if (!eq(labels, ['分析ページを開く', 'プロフィールを開く', 'カレンダーへ戻る', 'データを開く', 'ヘルプを開く']))
+      throw new Error('下バーの並びか読み上げ名が違います: ' + labels.join('/'));
+    const setPage = doc.getElementById('setPage'), helpPage = doc.getElementById('helpPage');
+    if (!setPage || setPage.querySelector('.pg-h').textContent !== 'DATA') throw new Error('データページの見出しがDATAではありません');
+    if (setPage.querySelector('#helpIndex')) throw new Error('データページにヘルプ目次が残っています');
+    const setHelpBtn = setPage.querySelector('.pg-help');
+    if (!setHelpBtn || setHelpBtn.getAttribute('aria-label') !== 'データのヘルプ') throw new Error('データ見出し横ヘルプの読み上げ名が違います');
+    if (!helpPage || helpPage.querySelector('.pg-h').textContent !== 'HELP') throw new Error('ヘルプページの見出しがHELPではありません');
+    if (helpPage.querySelector('.pg-help')) throw new Error('ヘルプページにヘルプボタンがあります');
+    if (helpPage.querySelector('.help-idx-h')) throw new Error('ヘルプ目次の小見出しが残っています');
+    const rows = helpPage.querySelectorAll('#helpIndex .help-idx-row');
+    if (rows.length !== Object.keys(T.HELP_PAGES).length) throw new Error('ヘルプ目次の行数が合いません: ' + rows.length);
+    if (T.HELP_PAGES.settings.title !== 'データ（バックアップ・復元）') throw new Error('目次のデータ題名が違います: ' + T.HELP_PAGES.settings.title);
+    const allHelp = JSON.stringify(T.HELP_PAGES);
+    ['設定アイコン', '設定からJSON', '設定画面から', '各ページヘルプの目次があります'].forEach(t => {
+      if (allHelp.includes(t)) throw new Error('旧い設定の言い方がヘルプに残っています: ' + t);
+    });
+    ['下のヘルプアイコンを開いて目次から開けます', 'カレンダー（トップ）／データ／ヘルプ', 'データからJSONバックアップ'].forEach(t => {
+      if (!allHelp.includes(t)) throw new Error('新しい案内文がヘルプにありません: ' + t);
+    });
     return true;
   });
   /* 初回案内（v385）：記録ゼロの間だけトップにカード。どれか記録が入れば消える。本文は目次の一番上 */
@@ -4239,7 +4265,7 @@ async function main() {
     const firstRow = doc.querySelector('#helpIndex .help-idx-row');
     if (!firstRow || !firstRow.textContent.includes('はじめに・ホーム画面に追加')) throw new Error('目次の一番上が「はじめに」ではありません');
     const body = JSON.stringify(T.HELP_PAGES.start);
-    if (!body.includes('ホーム画面に追加') || !body.includes('ヘルプの場所') || !body.includes('設定アイコン')) throw new Error('「はじめに」本文に必要な節がありません');
+    if (!body.includes('ホーム画面に追加') || !body.includes('ヘルプの場所') || !body.includes('ヘルプアイコン')) throw new Error('「はじめに」本文に必要な節がありません');
     /* 体重だけでも記録が入れば消える */
     T.swap(Object.assign({}, empty, { weightData: [{ d: iso(0), kg: 70 }] })); T.renderTop();
     if (doc.querySelector('#topStart .top-start')) throw new Error('記録があるのにカードが残っています');
@@ -4349,17 +4375,17 @@ async function main() {
     if (!cd.includes('日付,種類,名前,時間分,消費kcal')) throw new Error('有酸素見出しが違います');
     if (!cd.includes(iso(-1) + ',有酸素,ラン,30,')) throw new Error('有酸素行が違います: ' + cd);
     if (!cd.includes(iso(0) + ',HIIT,タバタ,3.8,')) throw new Error('HIIT行（時間・kcal空欄）が違います: ' + cd);
-    /* 設定ページ：CSV出力見出しがバックアップ見出しの上、ボタン4つ */
+    /* データページ：CSV出力見出しがバックアップ見出しの上、ボタン4つ */
     const setPage = W.document.getElementById('setPage');
     const heads = [...setPage.querySelectorAll('h2')].map(h => h.textContent.trim());
     if (!(heads.indexOf('CSV出力（見る用）') >= 0 && heads.indexOf('CSV出力（見る用）') < heads.indexOf('バックアップ出力/復元（機種変更・復元用）'))) throw new Error('見出しの並びが違います: ' + heads.join('/'));
     const btns = [...setPage.querySelectorAll('button')].filter(b => (b.getAttribute('onclick') || '').includes('exportCsv'));
     if (btns.length !== 4) throw new Error('CSVボタンが4つありません: ' + btns.length);
-    if (!JSON.stringify(T.HELP_PAGES.settings).includes('CSV出力は、トレーニング／食事／身体データ／有酸素・HIIT')) throw new Error('設定ヘルプにCSV説明がありません');
+    if (!JSON.stringify(T.HELP_PAGES.settings).includes('CSV出力は、トレーニング／食事／身体データ／有酸素・HIIT')) throw new Error('データヘルプにCSV説明がありません');
     const setHelp = JSON.stringify(T.HELP_PAGES.settings);
-    if (!setHelp.includes('単位は、重量と体重がkg、食事の量とPFCがg、エネルギーがkcal、睡眠がh、有酸素が分です')) throw new Error('設定ヘルプに単位がありません');
-    if (!setHelp.includes('機種変更の時は、古い端末で「出力（JSON）」をして、新しい端末で「ファイルから復元」を選びます')) throw new Error('設定ヘルプに機種変更案内がありません');
-    if (!setHelp.includes('復元の確認画面で、件数と期間を見て、古いファイルではないか確かめてください')) throw new Error('設定ヘルプに確認画面の案内がありません');
+    if (!setHelp.includes('単位は、重量と体重がkg、食事の量とPFCがg、エネルギーがkcal、睡眠がh、有酸素が分です')) throw new Error('データヘルプに単位がありません');
+    if (!setHelp.includes('機種変更の時は、古い端末で「出力（JSON）」をして、新しい端末で「ファイルから復元」を選びます')) throw new Error('データヘルプに機種変更案内がありません');
+    if (!setHelp.includes('復元の確認画面で、件数と期間を見て、古いファイルではないか確かめてください')) throw new Error('データヘルプに確認画面の案内がありません');
     T.restore(keep);
     return true;
   });
