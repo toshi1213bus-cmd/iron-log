@@ -122,12 +122,12 @@ async function guardDelete() {
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v593';
+const APP_VER = 'v594';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 31746, hash: '41bda550d27b' },
   { name: 'app-core.js', size: 131157, hash: '3b37f16292f8' },
   { name: 'foods-data.js', size: 128753, hash: '93ab5fa1fa01' },
-  { name: 'extras-common.js', size: 91018, hash: '24b64888ef8b' },
+  { name: 'extras-common.js', size: 91021, hash: 'ef41c6c3bfae' },
   { name: 'extras-analysis.js', size: 139660, hash: '3adcc4ddff0b' },
   { name: 'extras-top.js', size: 85217, hash: 'bd855ccefd2a' },
   { name: 'extras-meal.js', size: 163454, hash: '233dfe0c9f93' },
@@ -135,13 +135,13 @@ const EXPECTED_FILES = [
   { name: 'extras-home.js', size: 87874, hash: 'ed244e58ea7d' },
   { name: 'extras-body.js', size: 86289, hash: '3b28d0e72c8a' },
   { name: 'extras-tail.js', size: 63002, hash: '92039adc8e82' },
-  { name: 'extras-household.js', size: 56630, hash: '76622d6d1883' },
+  { name: 'extras-household.js', size: 56904, hash: '615ec9a97e5e' },
   { name: 'theme.css', size: 253194, hash: '06e766352631' },
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
   { name: 'logo.webp', size: 117098, hash: '62db804518e1' },
-  { name: 'sw.js', size: 9879, hash: 'a0588966d697' }
+  { name: 'sw.js', size: 9879, hash: '274796fd98c5' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -4251,6 +4251,21 @@ async function main() {
     ['下のヘルプアイコンを開いて目次から開けます', 'カレンダー（トップ）／データ／ヘルプ', 'データからJSONバックアップ'].forEach(t => {
       if (!allHelp.includes(t)) throw new Error('新しい案内文がヘルプにありません: ' + t);
     });
+    return true;
+  });
+  /* 生活管理トップ改名と記録ボタンの左端（v594） */
+  test('生活管理トップ改名と記録ボタンの左端（v594）', () => {
+    const doc = W.document;
+    const menuBtn = doc.querySelector('#hhMenu [data-hh-go="life"]');
+    if (!menuBtn || !menuBtn.textContent.includes('生活管理トップ')) throw new Error('長押しメニューが生活管理トップではありません');
+    const navBtn = doc.querySelector('#hhNav .nav-c');
+    if (!navBtn || navBtn.getAttribute('aria-label') !== '生活管理トップへ') throw new Error('読み上げ名が生活管理トップへではありません');
+    const allHelp = JSON.stringify(T.HELP_PAGES);
+    if (!allHelp.includes('トレーニングトップと生活管理トップを選べます')) throw new Error('ヘルプの新しい名前がありません');
+    if (allHelp.includes('家計簿トップ')) throw new Error('ヘルプに旧い名前が残っています');
+    const css = doc.getElementById('hhStyle').textContent;
+    if (!css.includes('.hh-btns{display:flex;gap:10px;margin-top:16px;margin-left:84px}')) throw new Error('記録・終了の行の左余白84pxがありません');
+    if (!css.includes('.hh-add{width:100%')) throw new Error('ページ下の記録ボタンが全幅でなくなっています');
     return true;
   });
   /* 初回案内（v385）：記録ゼロの間だけトップにカード。どれか記録が入れば消える。本文は目次の一番上 */

@@ -262,7 +262,7 @@
     '.hh-seg{display:flex;gap:8px;flex:1}',
     '.hh-seg button{flex:1;background:rgba(var(--bg-rgb),.8);border:1px solid var(--line);border-radius:3px;color:var(--muted);font:inherit;font-size:14px;padding:10px;cursor:pointer}',
     '.hh-seg button.on{color:var(--gold);border-color:var(--gold)}',
-    '.hh-btns{display:flex;gap:10px;margin-top:16px}',
+    '.hh-btns{display:flex;gap:10px;margin-top:16px;margin-left:84px}' /* v594：記録・終了の行の左端を入力欄の左端にそろえる（ラベル76px＋隙間8px）。生活費フォーム・入力画面・残高設定の3か所共通。ページ下の記録（.hh-add）は入口なので全幅のまま */,
     '.hh-btns button{flex:1;font:inherit;font-size:14px;letter-spacing:.2em;padding:12px;border-radius:3px;cursor:pointer}',
     '.hh-rec{background:#000;border:1px solid var(--gold);color:var(--gold);font-weight:700}' /* v579：記録は金枠・黒背景・金字 */,
     '.hh-end{background:linear-gradient(180deg,var(--gold-hi),var(--gold-lo));border:0;color:var(--on-gold);font-weight:700}' /* v579：終了は金背景・黒字 */,
@@ -288,13 +288,13 @@
   document.body.appendChild(page);
   var nav = document.createElement('nav');
   nav.id = 'hhNav';
-  nav.innerHTML = '<button type="button" class="nav-c" aria-label="家計簿トップへ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5.5" width="16" height="15" rx="2"/><path d="M4 10.2h16"/><path d="M8.5 3.5v4M15.5 3.5v4"/></svg></button>';
+  nav.innerHTML = '<button type="button" class="nav-c" aria-label="生活管理トップへ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5.5" width="16" height="15" rx="2"/><path d="M4 10.2h16"/><path d="M8.5 3.5v4M15.5 3.5v4"/></svg></button>';
   document.body.appendChild(nav);
   var menu = document.createElement('div');
   menu.id = 'hhMenu';
   menu.setAttribute('role', 'menu');
   menu.innerHTML = '<button type="button" data-hh-go="train">トレーニングトップ <span class="hh-dot"></span></button>' +
-    '<button type="button" data-hh-go="life">家計簿トップ <span class="hh-dot"></span></button>';
+    '<button type="button" data-hh-go="life">生活管理トップ <span class="hh-dot"></span></button>';
   document.body.appendChild(menu);
 
   var hhView = 'top'; /* top / page / form / balance */
