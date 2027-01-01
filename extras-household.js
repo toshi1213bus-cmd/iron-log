@@ -232,7 +232,7 @@
     return html ? '<span class="hh-mstamps">' + html + '</span>' : '';
   }
 
-  /* ===== 見た目（既存基準：見出し藤紫14px・白14px・補助11px・金は大事な数字） ===== */
+  /* ===== 見た目（既存基準：見出し藤紫14px・白14px・補助11px。v600：数字はトレーニングトップと同じ白、金は枠・ボタン） ===== */
   var css = [
     /* 家計簿側は全画面：家計簿の器と共通の重なり（モーダル・トースト・テンキー）以外、body直下は全部隠す（v570。食事タブ mealHomeTab/mealSuppTab/mealSumTab の隠し漏れで前のページが上に残った） */
     'body.hh-on>*:not(#hhPage):not(#hhNav):not(#hhMenu):not(#modal):not(#toast):not(#numpad){display:none !important}',
@@ -250,11 +250,11 @@
     '.hh-head .hh-bal-lab{margin-top:18px}',
     '.hh-chev{color:var(--gold);font-size:14px}' /* v571：シェブロンはlegendの右側（既存枠の開く›と同じ位置） */,
     '.hh-bal-lab{font-size:11px;letter-spacing:.08em;color:var(--muted)}',
-    '.hh-bal{font-size:28px;font-weight:700;line-height:1.2;color:var(--gold)}',
+    '.hh-bal{font-size:32px;font-weight:700;line-height:1.2;color:var(--text)}' /* v600：残高はトレーニングの合計・実TDEEと同じ白32px */ ,
     '.hh-bal small{font-size:14px;font-weight:500}',
     '.hh-bal-unset{font-size:14px;color:var(--text);line-height:1.6}',
     '.hh-sub{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;margin-top:4px}',
-    '.hh-sub b{color:var(--gold);font-weight:500;white-space:nowrap}',
+    '.hh-sub b{color:var(--text);font-weight:500;white-space:nowrap}' /* v600：入金・出金の数字も白 */ ,
     /* v586：トップ枠内は今月入金／今月出金の2行。下余白は枠のpadding-bottom 8pxまで詰める */
     '.hh-sub-top{flex-direction:column;gap:0;line-height:1.6}',
     '.hh-diffline{font-size:11px;letter-spacing:.08em;color:var(--muted);line-height:1.6;white-space:nowrap}',
@@ -287,9 +287,9 @@
     '@keyframes hhChevClose{from{transform:translateY(calc(-50% + 3px)) rotate(-135deg)}to{transform:translateY(calc(-50% - 3px)) rotate(45deg)}}',
     '.hh-mbody{padding:2px 2px 10px 14px}',
     '.hh-sec{color:var(--fuji);font-size:14px;font-weight:500;letter-spacing:.14em;margin:10px 0 2px}',
-    /* v588：前の行の残金は白14px、額は金。最新の行の中のフォームは既存フォームの部品をそのまま使う */
+    /* v588：前の行の残金は白14px（v600で額も白）。最新の行の中のフォームは既存フォームの部品をそのまま使う */
     '.hh-prev{font-size:14px;line-height:1.6;margin-top:8px;color:var(--text)}',
-    '.hh-prev b{color:var(--gold);font-weight:500;white-space:nowrap}',
+    '.hh-prev b{color:var(--text);font-weight:500;white-space:nowrap}' /* v600：前の行の残金も白 */ ,
     '.hh-inline{margin-top:2px}',
     '.hh-inline .hh-btns{margin-top:10px}',
     '.hh-erow{display:flex;align-items:center;gap:8px;font-size:14px;padding:8px 0;border-top:1px solid var(--line)}',
@@ -320,13 +320,14 @@
     /* v595：時間枠。枠全体は開かず「開く ›」だけ。イン／アウトの押し間違いを防ぐため枠の押し感も付けない */
     '.hh-timeframe{width:100%;margin-top:10px}',
     '.hh-trow{display:flex;align-items:center;gap:8px;min-height:48px;padding:6px 0;border-top:1px solid var(--line)}',
-    '.hh-timeframe .hh-trow{border-top:0}' /* v597：トップ枠内は仕切り線なし。イン／アウトボタンで区切りが分かる */,
+    '.hh-timeframe .hh-trow{border-top:0;padding:4px 0}' /* v597：トップ枠内は仕切り線なし。v600：行の上下を6pxから4pxへ詰め、枠内の余白を通帳・生活費枠に近づける（ボタンの間8px） */,
+    '.hh-timeframe .hh-tname{font-size:11px;letter-spacing:.08em;line-height:1.6;color:var(--muted)}' /* v600：トップ枠だけ項目名は補助ラベル（通帳の「残高差異なし」と同じ型）で、時間14px白が主役。時間ページの記録行は14px白のまま */ ,
     '.hh-tmain{flex:1;min-width:0}',
     '.hh-tname{font-size:14px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-    '.hh-tsub{font-size:11px;letter-spacing:.08em;color:var(--text);line-height:1.6;white-space:nowrap}',
-    '.hh-tsub b{color:var(--gold);font-weight:500}',
+    '.hh-tsub{font-size:14px;letter-spacing:.02em;color:var(--text);line-height:1.6;white-space:nowrap}' /* v600：時間は11px金数字をやめ、2行目全部14px白 */ ,
+    '.hh-tsub b{color:var(--text);font-weight:500}',
     '.hh-inout{flex:none;min-width:76px;font:inherit;font-size:14px;letter-spacing:.2em;text-indent:.2em;padding:10px 8px;border-radius:3px;cursor:pointer;background:#000;border:1px solid var(--gold);color:var(--gold)}',
-    '.hh-inout.out{background:linear-gradient(180deg,var(--gold-hi),var(--gold-lo));border:0;color:var(--on-gold);font-weight:700}',
+    '.hh-inout.out{background:linear-gradient(180deg,var(--gold-hi),var(--gold-lo));border:1px solid var(--gold);color:var(--on-gold);font-weight:700}' /* v600：枠線の分だけ低かったアウトをインと同じ高さ43pxにそろえる */ ,
     '.hh-thead{display:flex;justify-content:space-between;align-items:center;margin:16px 6px 2px}',
     '.hh-thead .hh-h{margin:0}',
     '.hh-thead>span .hh-balin{margin-left:12px}' /* v598：HOMEとヘルプの間隔に合わせる */,
@@ -335,8 +336,8 @@
     '.hh-tday{width:100%;background:none;border:0;border-top:1px solid var(--line);color:var(--text);font:inherit;text-align:left;padding:8px 24px 8px 2px;cursor:pointer;min-height:48px;position:relative}',
     '.hh-tday.open{background:rgba(var(--gold-rgb),.20);box-shadow:inset 2px 0 0 var(--gold)}',
     '.hh-tday .hh-tdname{font-size:14px;line-height:1.2}',
-    '.hh-tday .hh-tdsub{font-size:11px;letter-spacing:.08em;color:var(--text);line-height:1.6}',
-    '.hh-tday .hh-tdsub b{color:var(--gold);font-weight:500}',
+    '.hh-tday .hh-tdsub{font-size:14px;letter-spacing:.02em;color:var(--text);line-height:1.6}' /* v600：過去日の合計も14px白 */ ,
+    '.hh-tday .hh-tdsub b{color:var(--text);font-weight:500}',
     /* v599：項目は1段。ボタンはトレーニング編集の枠ボタン（.me-ops：高さ36px・▲▼幅40px・間隔6px）をそのまま使い、黒地だけ家計簿側で足す。名前は食事セット一覧と同じ金下線タップ */
     '.hh-titem{display:flex;align-items:center;gap:8px;min-height:52px;padding:8px 0;border-top:1px solid var(--line)}',
     '.hh-titem-name{flex:1;min-width:0;background:none;border:0;color:var(--text);font:inherit;font-size:14px;text-align:left;cursor:pointer;padding:2px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
@@ -347,7 +348,7 @@
     '.hh-pick .hh-pick-chev{width:8px;height:8px;flex:none;border-right:1.5px solid var(--gold);border-bottom:1.5px solid var(--gold);transform:translateY(-3px) rotate(45deg);margin-right:2px}',
     '.hh-terr{font-size:11px;color:#f87171;line-height:1.6;margin:10px 0 0 84px}',
     '.hh-tdur{font-size:14px;line-height:1.6;margin:10px 0 0 84px;color:var(--text)}',
-    '.hh-tdur b{color:var(--gold);font-weight:500}',
+    '.hh-tdur b{color:var(--text);font-weight:500}' /* v600：入力中の合計時間も白 */ ,
     '.hh-dlg-list{max-height:46dvh;overflow-y:auto}',
     '.hh-dlg-nav{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}',
     '.hh-dlg-nav button{background:none;border:0;color:var(--gold);font:inherit;font-size:14px;cursor:pointer;padding:6px 12px}',
