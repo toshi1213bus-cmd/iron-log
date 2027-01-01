@@ -337,13 +337,12 @@
     '.hh-tday .hh-tdname{font-size:14px;line-height:1.2}',
     '.hh-tday .hh-tdsub{font-size:11px;letter-spacing:.08em;color:var(--text);line-height:1.6}',
     '.hh-tday .hh-tdsub b{color:var(--gold);font-weight:500}',
-    '.hh-titem{padding:8px 0;border-top:1px solid var(--line)}',
-    '.hh-titem-top{display:flex;align-items:center;gap:8px}',
-    '.hh-titem-name{flex:1;min-width:0;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+    /* v599：項目は1段。ボタンはトレーニング編集の枠ボタン（.me-ops：高さ36px・▲▼幅40px・間隔6px）をそのまま使い、黒地だけ家計簿側で足す。名前は食事セット一覧と同じ金下線タップ */
+    '.hh-titem{display:flex;align-items:center;gap:8px;min-height:52px;padding:8px 0;border-top:1px solid var(--line)}',
+    '.hh-titem-name{flex:1;min-width:0;background:none;border:0;color:var(--text);font:inherit;font-size:14px;text-align:left;cursor:pointer;padding:2px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+    '.hh-titem-nametext{border-bottom:1px solid var(--gold-line);padding-bottom:1px}',
     '.hh-titem-name .hh-hidden-lab{font-size:11px;color:var(--muted);letter-spacing:.08em}',
-    '.hh-tbtn{background:none;border:0;border-bottom:1px solid var(--gold);color:var(--text);font:inherit;font-size:12px;cursor:pointer;padding:2px 1px;flex:none}',
-    '.hh-tbtn.off{color:var(--muted);border-bottom-color:var(--line)}',
-    '.hh-tbtn:disabled{color:var(--muted);border-bottom-color:var(--line);cursor:default}',
+    '.hh-tops button{background:#000}',
     '.hh-pick{flex:1;min-width:0;display:flex;justify-content:space-between;align-items:center;background:rgba(var(--bg-rgb),.8);border:1px solid var(--field-line);border-radius:3px;color:var(--text);font:inherit;font-size:14px;padding:10px;cursor:pointer;text-align:left}',
     '.hh-pick .hh-pick-chev{width:8px;height:8px;flex:none;border-right:1.5px solid var(--gold);border-bottom:1.5px solid var(--gold);transform:translateY(-3px) rotate(45deg);margin-right:2px}',
     '.hh-terr{font-size:11px;color:#f87171;line-height:1.6;margin:10px 0 0 84px}',
@@ -409,6 +408,7 @@
   var hhTimeForm = null; /* v595：時間の編集画面の状態 */
   var hhTimeLastItem = null; /* v595：編集画面で前回選んだ項目 */
   var hhTimeBusy = false; /* v595：イン／アウトの連打で状態が往復しないよう短く止める */
+  var hhTimeNameEditId = null; /* v599：名前タップで編集中の項目id */
 
   /* ===== v595：時間のチェックイン／アウト ===== */
   function hhNowDt() {
@@ -511,15 +511,20 @@
         '<span class="hh-mchev" aria-hidden="true"></span></button>' + body;
     }).join('');
     var itemsHtml = hhData.time.items.map(function (it, idx) {
-      return '<div class="hh-titem"><div class="hh-titem-top">' +
-        '<span class="hh-titem-name">' + hhEsc(it.name) +
-        (it.hidden ? ' <span class="hh-hidden-lab">隠し中</span>' : '') + '</span>' +
-        '<button type="button" class="hh-tbtn' + (it.top ? '' : ' off') + '" data-hh-ttop="' + hhEsc(it.id) + '">' + (it.top ? 'トップ表示中' : 'トップ非表示') + '</button></div>' +
-        '<div class="hh-titem-top">' +
-        '<button type="button" class="hh-tbtn" data-hh-tmove="' + hhEsc(it.id) + '" data-hh-dir2="-1"' + (idx === 0 ? ' disabled' : '') + '>↑</button>' +
-        '<button type="button" class="hh-tbtn" data-hh-tmove="' + hhEsc(it.id) + '" data-hh-dir2="1"' + (idx === hhData.time.items.length - 1 ? ' disabled' : '') + '>↓</button>' +
-        '<button type="button" class="hh-tbtn" data-hh-trename="' + hhEsc(it.id) + '">名前変更</button>' +
-        '<button type="button" class="hh-tbtn" data-hh-thide="' + hhEsc(it.id) + '">' + (it.hidden ? '戻す' : '隠す') + '</button>' +
+      /* v599：名前編集中は入力枠だけ（ボタン群と並ぶと幅が足りない）。入力枠は食事セット一覧の .ml-nameedit */
+      if (hhTimeNameEditId === it.id) {
+        return '<div class="hh-titem"><input id="hhTimeNameEditIn" class="ml-nameedit" type="text" maxlength="60" autocomplete="off" aria-label="項目名" value="' +
+          hhEsc(it.name) + '"></div>';
+      }
+      return '<div class="hh-titem">' +
+        '<button type="button" class="hh-titem-name" data-hh-trename="' + hhEsc(it.id) + '" aria-label="' + hhEsc(it.name) + 'の名前を変更">' +
+        '<span class="hh-titem-nametext">' + hhEsc(it.name) + '</span>' +
+        (it.hidden ? ' <span class="hh-hidden-lab">隠し中</span>' : '') + '</button>' +
+        '<div class="me-ops hh-tops">' +
+        '<button type="button"' + (it.hidden ? '' : ' class="me-del"') + ' data-hh-thide="' + hhEsc(it.id) + '">' + (it.hidden ? '戻す' : '隠す') + '</button>' +
+        '<button type="button" data-hh-tmove="' + hhEsc(it.id) + '" data-hh-dir2="-1" aria-label="上へ"' + (idx === 0 ? ' disabled' : '') + '>▲</button>' +
+        '<button type="button" data-hh-tmove="' + hhEsc(it.id) + '" data-hh-dir2="1" aria-label="下へ"' + (idx === hhData.time.items.length - 1 ? ' disabled' : '') + '>▼</button>' +
+        '<button type="button"' + (it.top ? '' : ' class="me-del"') + ' data-hh-ttop="' + hhEsc(it.id) + '">' + (it.top ? 'トップ表示中' : 'トップ非表示') + '</button>' +
         '</div></div>';
     }).join('');
     return '<div class="hh-thead"><span><span class="hh-h">時間</span>' +
@@ -724,12 +729,31 @@
     });
     o.querySelectorAll('.hh-dlg-col .cur').forEach(function (el) { el.scrollIntoView({ block: 'center' }); });
   }
-  function hhItemNameDialog(item) {
-    var o = hhModal('<div class="modal-box"><p>' + (item ? '名前変更' : '項目追加') + '</p>' +
-      '<input class="hh-dlg-input" id="hhItemName" maxlength="60" placeholder="仕事・トレーニングなど" value="' +
-      hhEsc(item ? item.name : '') + '">' +
+  /* v599：名前変更は名前タップでその場入力（食事セット一覧と同じく、離れるかEnterで保存）。
+     空・同名は今までのダイアログと同じ判定で止めて元の名前に戻す */
+  function hhTimeNameCommit() {
+    if (!hhTimeNameEditId) return;
+    var id = hhTimeNameEditId, item = hhTimeItem(id);
+    var input = document.getElementById('hhTimeNameEditIn');
+    var name = input ? input.value.trim() : (item ? item.name : '');
+    hhTimeNameEditId = null;
+    if (!item || item.name === name) { hhRender(true); return; }
+    if (!name) { alert('名前を入れてください'); hhRender(true); return; }
+    var dup = hhData.time.items.some(function (it) {
+      return !it.hidden && it.name === name && it.id !== id;
+    });
+    if (dup) { alert('同じ名前の項目があります'); hhRender(true); return; }
+    hhSave(function () {
+      var t = hhTimeItem(id);
+      if (t) t.name = name;
+    });
+    hhRender(true);
+  }
+  function hhItemNameDialog() {
+    var o = hhModal('<div class="modal-box"><p>項目追加</p>' +
+      '<input class="hh-dlg-input" id="hhItemName" maxlength="60" placeholder="仕事・トレーニングなど" value="">' +
       '<div class="modal-actions"><button type="button" data-v="">キャンセル</button>' +
-      '<button type="button" data-v="ok" class="modal-danger">' + (item ? '保存' : '追加') + '</button></div></div>');
+      '<button type="button" data-v="ok" class="modal-danger">追加</button></div></div>');
     var input = o.querySelector('#hhItemName');
     setTimeout(function () { input.focus(); }, 50);
     o.addEventListener('click', function (ev) {
@@ -739,19 +763,14 @@
         var name = input.value.trim();
         if (!name) { alert('名前を入れてください'); return; }
         var dup = hhData.time.items.some(function (it) {
-          return !it.hidden && it.name === name && (!item || it.id !== item.id);
+          return !it.hidden && it.name === name;
         });
         if (dup) { alert('同じ名前の項目があります'); return; }
         var ok = hhSave(function () {
-          if (item) {
-            var t = hhTimeItem(item.id);
-            if (t) t.name = name;
-          } else {
-            hhData.time.items.push({
-              id: 'ti' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
-              name: name, top: true, hidden: false
-            });
-          }
+          hhData.time.items.push({
+            id: 'ti' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+            name: name, top: true, hidden: false
+          });
         });
         if (!ok) return;
       }
@@ -1159,8 +1178,20 @@
     if (!document.body.classList.contains('hh-on')) return;
     if (hhView !== 'top' && hhView !== 'time') return;
     if (document.getElementById('modal')) return;
+    if (hhTimeNameEditId) return; /* v599：名前入力中は描き直して入力を消さない */
     if (hhOpenEntry()) hhRender(true);
   }, 20000);
+
+  /* v599：名前入力は離れたら保存、Enterは離れるのと同じ */
+  page.addEventListener('focusout', function (ev) {
+    if (ev.target && ev.target.id === 'hhTimeNameEditIn') hhTimeNameCommit();
+  });
+  page.addEventListener('keydown', function (ev) {
+    if (ev.target && ev.target.id === 'hhTimeNameEditIn' && ev.key === 'Enter') {
+      ev.preventDefault();
+      ev.target.blur();
+    }
+  });
 
   page.addEventListener('click', function (ev) {
     var t = ev.target.closest('[data-hh-frame],[data-hh-month],[data-hh-add],[data-hh-edit],[data-hh-del],[data-hh-dir],[data-hh-record],[data-hh-end],[data-hh-balsave],[data-hh-balend],[data-hh-cal],[data-hh-idir],[data-hh-irecord],[data-hh-time-open],[data-hh-tin],[data-hh-tout],[data-hh-tday],[data-hh-tedit],[data-hh-tedit-day],[data-hh-tdel],[data-hh-tadd-item],[data-hh-trename],[data-hh-thide],[data-hh-ttop],[data-hh-tmove],[data-hh-thelp],[data-hh-tpick],[data-hh-tmode],[data-hh-tsave],[data-hh-tend]');
@@ -1246,8 +1277,16 @@
       } else doTDel();
       return;
     }
-    if (t.dataset.hhTaddItem) { hhItemNameDialog(null); return; }
-    if (t.dataset.hhTrename) { hhItemNameDialog(hhTimeItem(t.dataset.hhTrename)); return; }
+    if (t.dataset.hhTaddItem) { hhItemNameDialog(); return; }
+    if (t.dataset.hhTrename) {
+      hhTimeNameEditId = t.dataset.hhTrename;
+      hhRender(true);
+      setTimeout(function () {
+        var i = document.getElementById('hhTimeNameEditIn');
+        if (i) { i.focus(); try { i.select(); } catch (e) {} }
+      }, 30);
+      return;
+    }
     if (t.dataset.hhThide) {
       var thideId = t.dataset.hhThide;
       if (hhSave(function () { var it = hhTimeItem(thideId); if (it) it.hidden = !it.hidden; })) hhRender(true);
