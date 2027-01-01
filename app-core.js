@@ -118,7 +118,7 @@ const LOCK_MS = 700;
    ・項目の追加は「任意項目（無いデータでも読み込める形）」で行い、版番号は上げない
    ・版番号を上げるのは、既存項目の意味や型を変える／必須項目を増やすなど、古い版では正しく読めなくなる変更の時だけ
    ・読み込み側は知らない項目を無視し、自分より新しい版のデータは受け付けない（現在の実装のまま） */
-const BACKUP_VERSION = 4; /* v549：My辞書の微量栄養素 mi を含むため版上げ。旧版アプリでは復元を拒否して消失を防ぐ（v447で3） */
+const BACKUP_VERSION = 5; /* v595：生活管理の時間（household.time）を含むため版上げ。旧版アプリでは復元を拒否して消失を防ぐ（v549で4） */
 let storageWarn = false;
 
 /* ===================== 共通ユーティリティ ===================== */
@@ -278,12 +278,13 @@ function restoreRaw(key, raw) {
    ・自分より新しい番号（未来版）のときは、知らない項目を落として上書き破壊しないよう
      記録の保存を止める（読み取り専用。バックアップ書き出しは可） */
 const SCHEMA_KEY = 'simple_schema_version';
-const SCHEMA_VERSION = 5; /* v549：My辞書に微量栄養素 mi を追加。旧版アプリが知らない項目を落として上書きしないよう番号を上げる（v532で4） */
+const SCHEMA_VERSION = 6; /* v595：生活管理の時間（simple_household の time）を追加。旧版アプリが知らない項目を落として上書きしないよう番号を上げる（v549で5） */
 const SCHEMA_STEPS = {
   1: { keys: [], run: () => {} }, /* 版1→2：変換なし（旧データはそのまま読める）。番号だけ進め、旧版アプリでは読み取り専用で守る */
   2: { keys: [], run: () => {} }, /* 版2→3：変換なし（辞書は空から始まる）。番号だけ進め、旧版アプリでは読み取り専用で守る */
   3: { keys: [], run: () => {} }, /* 版3→4：変換なし（移行そのものは起動ローダー）。番号だけ進める */
-  4: { keys: [], run: () => {} } /* 版4→5：変換なし（My辞書の mi は任意項目）。番号だけ進め、旧版アプリでは読み取り専用で守る */
+  4: { keys: [], run: () => {} }, /* 版4→5：変換なし（My辞書の mi は任意項目）。番号だけ進め、旧版アプリでは読み取り専用で守る */
+  5: { keys: [], run: () => {} } /* 版5→6：変換なし（時間は空から始まる）。番号だけ進め、旧版アプリでは読み取り専用で守る */
 };
 let schemaFuture = false; /* 未来版の記録を読んでいる（保存停止中） */
 let schemaWarnMsg = ''; /* 起動後に extras.js が表示する警告文（未来版／壊れた番号／変換失敗） */
@@ -2062,6 +2063,11 @@ async function importFromJsonText() {
     rawCheat = (imported.cheatDays && typeof imported.cheatDays === 'object' && !Array.isArray(imported.cheatDays)) ? sanitizeCheatDays(imported.cheatDays, oStat) : undefined; /* チートデイ入りのバックアップだけ入れ替える（無い旧バックアップでは今の印を残す。v380） */
     rawMyFoods = Array.isArray(imported.myFoods) ? sanitizeMyFoods(imported.myFoods, oStat) : undefined;
     rawHousehold = (imported.household && typeof imported.household === 'object' && !Array.isArray(imported.household) && PARTS.household) ? PARTS.household.sanitize(imported.household, oStat) : undefined; /* 家計簿入りだけ入れ替える（v569） */ /* 辞書入りのバックアップだけ入れ替える（無い旧バックアップでは今の辞書を uses 含め残す。v447） */ /* 分割ごとの anchor があればそれを正とし、無ければ旧 splitAnchor を復元先の分割分として取り込む */
+    /* v595：時間が入っていない旧バックアップでは、今の時間を残す（household ごと入れ替えても消さない） */
+    if (rawHousehold !== undefined && !('time' in imported.household)) {
+      rawHousehold.time = PARTS.household.get().time;
+      rawHousehold.timeAbsent = true;
+    }
   } else {
     alert('バックアップの形式が違います。記録は変更していません。');
     return;
@@ -2089,7 +2095,7 @@ async function importFromJsonText() {
   const validDates = periodDates.filter(d => isRealDate(d)).sort();
   const fmtYmd = d => { const a = d.split('-'); return a[0] + '/' + parseInt(a[1]) + '/' + parseInt(a[2]); };
   const periodLine = validDates.length ? `<br>期間：${fmtYmd(validDates[0])}〜${fmtYmd(validDates[validDates.length - 1])}` : '<br>期間：日付のある記録はありません';
-  const msg = `トレーニング ${newWorkouts.length}件・有酸素 ${newCardios.length}件` + (rawGoals !== undefined ? `・目標 ${Object.keys(rawGoals).length}件` : '') + (rawMuscle !== undefined ? `・部位対応 ${Object.keys(rawMuscle).length}件` : '') + (rawBw !== undefined ? `・自重種目 ${rawBw.length}件` : '') + (rawDb !== undefined ? `・ダンベル種目 ${rawDb.length}件` : '') + (rawWeight !== undefined ? `・体重 ${rawWeight.length}件` : '') + (rawSleep !== undefined ? `・睡眠 ${rawSleep.length}件` : '') + (rawFatigue !== undefined ? `・疲労感 ${rawFatigue.length}件` : '') + (rawHiit !== undefined ? `・HIIT ${rawHiit.length}件` : '') + (rawMeals !== undefined ? `・食事 ${Object.keys(rawMeals.days).length}日分` : '') + (rawSupps !== undefined ? `・サプリ ${Object.keys(rawSupps.days).length}日分` : '') + (rawStocks !== undefined ? `・サプリ在庫 ${rawStocks.length}件` : '') + (rawRest !== undefined ? `・休息日 ${Object.keys(rawRest).length}日分` : '') + (rawCheat !== undefined ? `・チートデイ ${Object.keys(rawCheat).length}日分` : '') + (rawMyFoods !== undefined ? `・My辞書 ${rawMyFoods.length}件` : '') + (rawHousehold !== undefined ? `・家計簿 ${rawHousehold.entries.length}件` : '') + (rawBody !== undefined ? '・身体設定' : '') + (rawSplit !== undefined || rawSplitAnchor !== undefined || rawSplitAnchors !== undefined || rawSplitOtherExcl !== undefined || rawSplitOtherHide !== undefined ? '・分割設定' : '') + `で上書きします。` + periodLine +
+  const msg = `トレーニング ${newWorkouts.length}件・有酸素 ${newCardios.length}件` + (rawGoals !== undefined ? `・目標 ${Object.keys(rawGoals).length}件` : '') + (rawMuscle !== undefined ? `・部位対応 ${Object.keys(rawMuscle).length}件` : '') + (rawBw !== undefined ? `・自重種目 ${rawBw.length}件` : '') + (rawDb !== undefined ? `・ダンベル種目 ${rawDb.length}件` : '') + (rawWeight !== undefined ? `・体重 ${rawWeight.length}件` : '') + (rawSleep !== undefined ? `・睡眠 ${rawSleep.length}件` : '') + (rawFatigue !== undefined ? `・疲労感 ${rawFatigue.length}件` : '') + (rawHiit !== undefined ? `・HIIT ${rawHiit.length}件` : '') + (rawMeals !== undefined ? `・食事 ${Object.keys(rawMeals.days).length}日分` : '') + (rawSupps !== undefined ? `・サプリ ${Object.keys(rawSupps.days).length}日分` : '') + (rawStocks !== undefined ? `・サプリ在庫 ${rawStocks.length}件` : '') + (rawRest !== undefined ? `・休息日 ${Object.keys(rawRest).length}日分` : '') + (rawCheat !== undefined ? `・チートデイ ${Object.keys(rawCheat).length}日分` : '') + (rawMyFoods !== undefined ? `・My辞書 ${rawMyFoods.length}件` : '') + (rawHousehold !== undefined ? `・家計簿 ${rawHousehold.entries.length}件` : '') + (rawHousehold !== undefined && !rawHousehold.timeAbsent ? `・時間 ${rawHousehold.time.entries.length}件` : '') + (rawBody !== undefined ? '・身体設定' : '') + (rawSplit !== undefined || rawSplitAnchor !== undefined || rawSplitAnchors !== undefined || rawSplitOtherExcl !== undefined || rawSplitOtherHide !== undefined ? '・分割設定' : '') + `で上書きします。` + periodLine +
     (skipped > 0 ? `<br>不正なデータ ${skipped}件は除外されます。` : '') +
     (dupTotal > 0 ? `<br>同じIDの重複 ${dupTotal}件は、後のデータが優先されます。` : '') +
     (oldVersionLabel ? `<br>⚠ 古い版（${oldVersionLabel}）のバックアップです。内容を確認してください。` : '') + 'よろしいですか？';

@@ -13,6 +13,9 @@
    v588：生活費だけ、記録に所属する行（grp＝行の始まりの月）を持たせる。
    最新の行の中のフォームから入れると月をまたいでも同じ行に入り、
    下の記録から入れると選んだ月の行に入る。所属が無い古い記録は日付の月を所属とする。
+   v595：時間のチェックイン／アウトを追加。項目は使う人が作り、同時にインは1つだけ。
+   開始時刻を保存して経過は開き直した時に計算する。データは simple_household の
+   time の中だけに持ち、フィットネス側とはつながない。
    ============================================================ */
 (function () {
   'use strict';
@@ -46,9 +49,55 @@
     out.sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; });
     return out;
   }
+  /* v595：時間。開始・終了は YYYY-MM-DDTHH:MM（分まで）。終了が無い記録がイン中 */
+  function hhIsDateTime(s) {
+    if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d$/.test(s)) return false;
+    return hhIsDate(s.slice(0, 10));
+  }
+  function hhDtMin(s) { return Math.floor(new Date(s.slice(0, 10) + 'T' + s.slice(11, 16) + ':00').getTime() / 60000); }
+  function hhSanitizeTime(raw, stat) {
+    var out = { items: [], entries: [] };
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+    var seenItem = {};
+    if (Array.isArray(raw.items)) raw.items.forEach(function (it) {
+      if (!it || typeof it !== 'object' || typeof it.id !== 'string' || !it.id ||
+          typeof it.name !== 'string' || !it.name.trim()) {
+        if (stat) stat.skipped++;
+        return;
+      }
+      if (seenItem[it.id]) { if (stat) stat.dup = (stat.dup || 0) + 1; return; }
+      seenItem[it.id] = true;
+      out.items.push({ id: it.id, name: it.name.trim().slice(0, 60), top: it.top !== false, hidden: it.hidden === true });
+    });
+    var seenEntry = {};
+    if (Array.isArray(raw.entries)) raw.entries.forEach(function (e) {
+      if (!e || typeof e !== 'object' || typeof e.id !== 'string' || !e.id ||
+          !seenItem[e.item] || !hhIsDateTime(e.start) ||
+          !(e.end === null || e.end === undefined || (hhIsDateTime(e.end) && hhDtMin(e.end) > hhDtMin(e.start)))) {
+        if (stat) stat.skipped++;
+        return;
+      }
+      if (seenEntry[e.id]) { if (stat) stat.dup = (stat.dup || 0) + 1; return; }
+      seenEntry[e.id] = true;
+      out.entries.push({ id: e.id, item: e.item, start: e.start, end: e.end ? e.end : null });
+    });
+    out.entries.sort(function (a, b) { return a.start < b.start ? -1 : a.start > b.start ? 1 : 0; });
+    /* イン中が複数ある壊れたデータは、開始が一番新しいものだけをイン中にし、他はその開始で閉じる */
+    var opens = out.entries.filter(function (e) { return !e.end; });
+    if (opens.length > 1) {
+      var keep = opens[opens.length - 1];
+      out.entries = out.entries.filter(function (e) {
+        if (e.end || e === keep) return true;
+        if (hhDtMin(keep.start) > hhDtMin(e.start)) { e.end = keep.start; return true; }
+        if (stat) stat.skipped++;
+        return false;
+      });
+    }
+    return out;
+  }
   function hhSanitize(raw, stat) {
     /* v584：life は生活費側（base＋entries）。通帳側の既存項目はそのまま、追加項目のみ */
-    var out = { base: null, passbook: null, entries: [], checks: {}, life: { base: null, entries: [] } };
+    var out = { base: null, passbook: null, entries: [], checks: {}, life: { base: null, entries: [] }, time: { items: [], entries: [] } };
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
     if (typeof raw.base === 'number' && isFinite(raw.base)) out.base = Math.round(raw.base);
     if (typeof raw.passbook === 'number' && isFinite(raw.passbook)) out.passbook = Math.round(raw.passbook);
@@ -64,6 +113,7 @@
         }
       });
     }
+    out.time = hhSanitizeTime(raw.time, stat);
     return out;
   }
   var raw0 = (typeof loadJson === 'function') ? loadJson(KEY, null) : null;
@@ -267,6 +317,55 @@
     '.hh-rec{background:#000;border:1px solid var(--gold);color:var(--gold);font-weight:700}' /* v579：記録は金枠・黒背景・金字 */,
     '.hh-end{background:linear-gradient(180deg,var(--gold-hi),var(--gold-lo));border:0;color:var(--on-gold);font-weight:700}' /* v579：終了は金背景・黒字 */,
     '.hh-stacked{margin-top:14px}',
+    /* v595：時間枠。枠全体は開かず「開く ›」だけ。イン／アウトの押し間違いを防ぐため枠の押し感も付けない */
+    '.hh-timeframe{width:100%;margin-top:10px;cursor:default}',
+    '.hh-timeframe:active{transform:none;border-color:var(--gold);box-shadow:0 7px 16px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,240,200,.10)}',
+    '.hh-time-open{background:none;border:0;border-bottom:1px solid var(--gold-line);cursor:pointer;font:inherit}',
+    '.hh-trow{display:flex;align-items:center;gap:8px;min-height:48px;padding:6px 0;border-top:1px solid var(--line)}',
+    '.hh-trow.open{background:rgba(var(--gold-rgb),.20);box-shadow:inset 2px 0 0 var(--gold);padding-left:8px;margin-left:-8px;padding-right:8px;margin-right:-8px}',
+    '.hh-tmain{flex:1;min-width:0}',
+    '.hh-tname{font-size:14px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+    '.hh-tsub{font-size:11px;letter-spacing:.08em;color:var(--text);line-height:1.6;white-space:nowrap}',
+    '.hh-tsub b{color:var(--gold);font-weight:500}',
+    '.hh-inout{flex:none;min-width:76px;font:inherit;font-size:14px;letter-spacing:.2em;text-indent:.2em;padding:10px 8px;border-radius:3px;cursor:pointer;background:#000;border:1px solid var(--gold);color:var(--gold)}',
+    '.hh-inout.out{background:linear-gradient(180deg,var(--gold-hi),var(--gold-lo));border:0;color:var(--on-gold);font-weight:700}',
+    '.hh-thead{display:flex;justify-content:space-between;align-items:center;margin:16px 6px 2px}',
+    '.hh-thead .hh-h{margin:0}',
+    '.hh-tsec{display:flex;justify-content:space-between;align-items:center;margin:16px 0 2px}',
+    '.hh-tsec .hh-sec{margin:0}',
+    '.hh-tday{width:100%;background:none;border:0;border-top:1px solid var(--line);color:var(--text);font:inherit;text-align:left;padding:8px 24px 8px 2px;cursor:pointer;min-height:48px;position:relative}',
+    '.hh-tday.open{background:rgba(var(--gold-rgb),.20);box-shadow:inset 2px 0 0 var(--gold)}',
+    '.hh-tday .hh-tdname{font-size:14px;line-height:1.2}',
+    '.hh-tday .hh-tdsub{font-size:11px;letter-spacing:.08em;color:var(--text);line-height:1.6}',
+    '.hh-tday .hh-tdsub b{color:var(--gold);font-weight:500}',
+    '.hh-titem{padding:8px 0;border-top:1px solid var(--line)}',
+    '.hh-titem-top{display:flex;align-items:center;gap:8px}',
+    '.hh-titem-name{flex:1;min-width:0;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+    '.hh-titem-name .hh-hidden-lab{font-size:11px;color:var(--muted);letter-spacing:.08em}',
+    '.hh-tbtn{background:none;border:0;border-bottom:1px solid var(--gold);color:var(--text);font:inherit;font-size:12px;cursor:pointer;padding:2px 1px;flex:none}',
+    '.hh-tbtn.off{color:var(--muted);border-bottom-color:var(--line)}',
+    '.hh-tbtn:disabled{color:var(--muted);border-bottom-color:var(--line);cursor:default}',
+    '.hh-pick{flex:1;min-width:0;display:flex;justify-content:space-between;align-items:center;background:rgba(var(--bg-rgb),.8);border:1px solid var(--field-line);border-radius:3px;color:var(--text);font:inherit;font-size:14px;padding:10px;cursor:pointer;text-align:left}',
+    '.hh-pick .hh-pick-chev{width:8px;height:8px;flex:none;border-right:1.5px solid var(--gold);border-bottom:1.5px solid var(--gold);transform:translateY(-3px) rotate(45deg);margin-right:2px}',
+    '.hh-terr{font-size:11px;color:#f87171;line-height:1.6;margin:10px 0 0 84px}',
+    '.hh-tdur{font-size:14px;line-height:1.6;margin:10px 0 0 84px;color:var(--text)}',
+    '.hh-tdur b{color:var(--gold);font-weight:500}',
+    '.hh-dlg-list{max-height:46dvh;overflow-y:auto}',
+    '.hh-dlg-nav{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}',
+    '.hh-dlg-nav button{background:none;border:0;color:var(--gold);font:inherit;font-size:14px;cursor:pointer;padding:6px 12px}',
+    '.hh-dlg-nav button:disabled{color:var(--muted);cursor:default}',
+    '.hh-dlg-title{font-size:14px;color:var(--text);letter-spacing:.08em}',
+    '.hh-dlg-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin-bottom:12px}',
+    '.hh-dlg-grid .hh-dlg-w{text-align:center;font-size:11px;color:var(--muted);letter-spacing:.08em;padding:4px 0}',
+    '.hh-dlg-grid button{background:none;border:0;color:var(--text);font:inherit;font-size:14px;padding:9px 0;border-radius:3px;cursor:pointer}',
+    '.hh-dlg-grid button.cur{background:rgba(var(--gold-rgb),.20);box-shadow:inset 0 0 0 1px var(--gold);color:var(--gold);font-weight:700}',
+    '.hh-dlg-grid button:disabled{color:var(--muted);cursor:default}',
+    '.hh-dlg-cols{display:flex;gap:10px;margin-bottom:12px}',
+    '.hh-dlg-col{flex:1;max-height:240px;overflow-y:auto;border-top:1px solid var(--line)}',
+    '.hh-dlg-col button{display:block;width:100%;background:none;border:0;border-bottom:1px solid var(--line);color:var(--text);font:inherit;font-size:14px;padding:11px 0;cursor:pointer;text-align:center}',
+    '.hh-dlg-col button.cur{color:var(--gold);font-weight:700;background:rgba(var(--gold-rgb),.20)}',
+    '.hh-dlg-input{width:100%;box-sizing:border-box;background:rgba(var(--bg-rgb),.8);border:1px solid var(--field-line);border-radius:3px;color:var(--text);font:inherit;font-size:14px;padding:10px;margin-bottom:12px}',
+    '.hh-help-line{font-size:14px;line-height:1.6;color:var(--text)}',
     '#hhNav{display:none;position:fixed;bottom:calc(10px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);width:calc(100% - 24px);max-width:26.5rem;height:58px;background:rgba(58,50,92,.95);border:1px solid rgba(165,154,202,.55);border-radius:24px;box-shadow:0 10px 28px rgba(0,0,0,.5);z-index:122}',
     'body.hh-on #hhNav{display:block}',
     '#hhNav .nav-c{position:absolute;left:50%;top:-20px;transform:translateX(-50%);width:56px;height:56px;padding:0;border:none;border-radius:50%;background:linear-gradient(180deg,var(--gold-hi),var(--gold-lo));color:var(--on-gold);box-shadow:0 6px 16px rgba(0,0,0,.5),0 0 0 2px var(--gold),0 0 18px rgba(var(--gold-rgb),.55);display:flex;align-items:center;justify-content:center;cursor:pointer;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:none}',
@@ -307,7 +406,384 @@
   var hhCal = null;
   var hhEditId = null;
   var hhStacked = [];
+  var hhTimeOpenDay = null; /* v595：時間ページで開いている過去の日（排他） */
+  var hhTimeForm = null; /* v595：時間の編集画面の状態 */
+  var hhTimeLastItem = null; /* v595：編集画面で前回選んだ項目 */
+  var hhTimeBusy = false; /* v595：イン／アウトの連打で状態が往復しないよう短く止める */
 
+  /* ===== v595：時間のチェックイン／アウト ===== */
+  function hhNowDt() {
+    var n = new Date();
+    return n.getFullYear() + '-' + hhPad(n.getMonth() + 1) + '-' + hhPad(n.getDate()) + 'T' + hhPad(n.getHours()) + ':' + hhPad(n.getMinutes());
+  }
+  function hhTimeItem(id) { return hhData.time.items.find(function (it) { return it.id === id; }) || null; }
+  function hhOpenEntry() { return hhData.time.entries.find(function (e) { return !e.end; }) || null; }
+  function hhDurLabel(min) {
+    min = Math.max(0, Math.round(min));
+    if (min < 60) return min + '分';
+    var h = Math.floor(min / 60), m = min % 60;
+    return h + '時間' + (m ? m + '分' : '');
+  }
+  function hhClock(dt) { return Number(dt.slice(11, 13)) + ':' + dt.slice(14, 16); }
+  function hhDtLabel(dt) {
+    var today = hhToday();
+    return (dt.slice(0, 10) === today ? '' : Number(dt.slice(5, 7)) + '/' + Number(dt.slice(8, 10)) + ' ') + hhClock(dt);
+  }
+  function hhEntryMin(e) {
+    var endMin = e.end ? hhDtMin(e.end) : hhDtMin(hhNowDt());
+    return Math.max(0, endMin - hhDtMin(e.start));
+  }
+  /* 今日の合計＝開始日が今日の記録だけ。イン中の経過を含む */
+  function hhTodayTotal(itemId) {
+    var today = hhToday(), sum = 0;
+    hhData.time.entries.forEach(function (e) {
+      if (e.item === itemId && e.start.slice(0, 10) === today) sum += hhEntryMin(e);
+    });
+    return sum;
+  }
+  function hhDayTotals(ds) {
+    var map = {};
+    hhData.time.entries.forEach(function (e) {
+      if (e.start.slice(0, 10) === ds) map[e.item] = (map[e.item] || 0) + hhEntryMin(e);
+    });
+    return map;
+  }
+  function hhTimeFrameHtml() {
+    var open = hhOpenEntry();
+    var rows = hhData.time.items.filter(function (it) {
+      return !it.hidden && (it.top || (open && open.item === it.id));
+    }).map(function (it) {
+      var isOpen = open && open.item === it.id;
+      var sub = isOpen
+        ? hhClock(open.start) + '〜　経過 <b>' + hhDurLabel(hhEntryMin(open)) + '</b>'
+        : '今日 <b>' + hhDurLabel(hhTodayTotal(it.id)) + '</b>';
+      return '<div class="hh-trow' + (isOpen ? ' open' : '') + '"><div class="hh-tmain">' +
+        '<div class="hh-tname">' + hhEsc(it.name) + '</div><div class="hh-tsub">' + sub + '</div></div>' +
+        (isOpen
+          ? '<button type="button" class="hh-inout out" data-hh-tout="' + hhEsc(open.id) + '">アウト</button>'
+          : '<button type="button" class="hh-inout" data-hh-tin="' + hhEsc(it.id) + '">イン</button>') +
+        '</div>';
+    }).join('');
+    if (!rows) {
+      rows = '<div class="hh-note">' + (hhData.time.items.length
+        ? 'トップに出す項目がありません。「開く ›」から選べます'
+        : '項目がありません。「開く ›」から項目追加できます') + '</div>';
+    }
+    return '<fieldset class="hh-frame hh-timeframe">' +
+      hhLegendHtml(true, '時間').replace('<span class="top-act">開く ›</span>',
+        '<button type="button" class="top-act hh-time-open" data-hh-time-open="1">開く ›</button>') +
+      rows + '</fieldset>';
+  }
+  function hhTimeEntryRow(e) {
+    var it = hhTimeItem(e.item);
+    var sub = e.end
+      ? hhDtLabel(e.start) + '〜' + hhDtLabel(e.end) + '　<b>' + hhDurLabel(hhEntryMin(e)) + '</b>'
+      : hhDtLabel(e.start) + '〜　経過 <b>' + hhDurLabel(hhEntryMin(e)) + '</b>';
+    return '<div class="hh-trow' + (e.end ? '' : ' open') + '"><div class="hh-tmain">' +
+      '<div class="hh-tname">' + hhEsc(it ? it.name : '') + '</div><div class="hh-tsub">' + sub + '</div></div>' +
+      '<button type="button" class="hh-edit" data-hh-tedit="' + hhEsc(e.id) + '">編集</button>' +
+      '<button type="button" class="hh-del" data-hh-tdel="' + hhEsc(e.id) + '" aria-label="削除">☓</button></div>';
+  }
+  function hhTimePageHtml() {
+    var today = hhToday(), open = hhOpenEntry();
+    var todayList = hhData.time.entries.filter(function (e) {
+      return e.start.slice(0, 10) === today || (open && e.id === open.id);
+    });
+    var pastDays = [];
+    hhData.time.entries.forEach(function (e) {
+      var ds = e.start.slice(0, 10);
+      if (ds < today && pastDays.indexOf(ds) < 0) pastDays.push(ds);
+    });
+    pastDays.sort().reverse();
+    var pastHtml = pastDays.map(function (ds) {
+      var totals = hhDayTotals(ds);
+      var sub = hhData.time.items.filter(function (it) { return totals[it.id]; }).map(function (it) {
+        return hhEsc(it.name) + ' <b>' + hhDurLabel(totals[it.id]) + '</b>';
+      }).join('　');
+      var isOpen = hhTimeOpenDay === ds;
+      var d = new Date(ds + 'T00:00:00');
+      var name = Number(ds.slice(5, 7)) + '月' + Number(ds.slice(8, 10)) + '日（' + '日月火水木金土'[d.getDay()] + '）';
+      var body = '';
+      if (isOpen) {
+        body = '<div class="hh-mbody"><div class="hh-tsec"><span class="hh-sec">' + name + '</span>' +
+          '<button type="button" class="hh-edit" data-hh-tedit-day="' + ds + '">編集</button></div>' +
+          hhData.time.entries.filter(function (e) { return e.start.slice(0, 10) === ds; }).map(hhTimeEntryRow).join('') + '</div>';
+      }
+      return '<button type="button" class="hh-tday' + (isOpen ? ' open' : '') + '" data-hh-tday="' + ds + '" aria-expanded="' + isOpen + '">' +
+        '<div class="hh-tdname">' + name + '</div><div class="hh-tdsub">' + sub + '</div>' +
+        '<span class="hh-mchev" aria-hidden="true"></span></button>' + body;
+    }).join('');
+    var itemsHtml = hhData.time.items.map(function (it, idx) {
+      return '<div class="hh-titem"><div class="hh-titem-top">' +
+        '<span class="hh-titem-name">' + hhEsc(it.name) +
+        (it.hidden ? ' <span class="hh-hidden-lab">隠し中</span>' : '') + '</span>' +
+        '<button type="button" class="hh-tbtn' + (it.top ? '' : ' off') + '" data-hh-ttop="' + hhEsc(it.id) + '">' + (it.top ? 'トップに出す' : 'トップに出さない') + '</button></div>' +
+        '<div class="hh-titem-top">' +
+        '<button type="button" class="hh-tbtn" data-hh-tmove="' + hhEsc(it.id) + '" data-hh-dir2="-1"' + (idx === 0 ? ' disabled' : '') + '>↑</button>' +
+        '<button type="button" class="hh-tbtn" data-hh-tmove="' + hhEsc(it.id) + '" data-hh-dir2="1"' + (idx === hhData.time.items.length - 1 ? ' disabled' : '') + '>↓</button>' +
+        '<button type="button" class="hh-tbtn" data-hh-trename="' + hhEsc(it.id) + '">名前変更</button>' +
+        '<button type="button" class="hh-tbtn" data-hh-thide="' + hhEsc(it.id) + '">' + (it.hidden ? '戻す' : '隠す') + '</button>' +
+        '</div></div>';
+    }).join('');
+    return '<div class="hh-thead"><span class="hh-h">時間</span><span>' +
+      '<button type="button" class="hh-balin" data-hh-thelp="1">ヘルプ</button>　' +
+      '<button type="button" class="hh-balin" data-hh-tadd-item="1">項目追加</button></span></div>' +
+      '<div class="hh-head"><div class="hh-tsec"><span class="hh-sec">今日</span>' +
+      '<button type="button" class="hh-edit" data-hh-tedit-day="' + today + '">編集</button></div>' +
+      (todayList.length ? todayList.map(hhTimeEntryRow).join('') : '<div class="hh-note">まだ記録がありません</div>') +
+      '<div class="hh-tsec"><span class="hh-sec">過去の記録</span></div>' +
+      (pastHtml || '<div class="hh-note">まだ記録がありません</div>') +
+      '<div class="hh-tsec"><span class="hh-sec">項目</span></div>' +
+      (itemsHtml || '<div class="hh-note">項目がありません。右上の項目追加から作れます</div>') +
+      '</div>';
+  }
+
+  function hhTimeValidate(f, timeData) {
+    var now = hhNowDt();
+    var items = timeData ? timeData.items : hhData.time.items;
+    var entries = timeData ? timeData.entries : hhData.time.entries;
+    if (!items.some(function (it) { return it.id === f.item; })) return '項目を選んでください';
+    if (f.start > now) return '開始が未来の時刻です';
+    var sMin = hhDtMin(f.start);
+    var eMin = f.open ? Infinity : hhDtMin(f.end);
+    if (!f.open) {
+      if (eMin <= sMin) return '終了が開始より前です';
+      if (f.end > now) return '終了が未来の時刻です';
+    }
+    var hit = null;
+    entries.forEach(function (e) {
+      if (hit || e.id === f.id) return;
+      var es = hhDtMin(e.start), ee = e.end ? hhDtMin(e.end) : Infinity;
+      /* イン中にする時は、今イン中の相手を開始時刻で自動アウトできる分だけ重なりにしない */
+      if (f.open && !e.end && sMin > es) return;
+      if (sMin < ee && es < eMin) hit = e;
+    });
+    if (hit) {
+      var it = items.find(function (x) { return x.id === hit.item; }) || null;
+      return '「' + (it ? it.name : '') + '」' + hhDtLabel(hit.start) + '〜' +
+        (hit.end ? hhDtLabel(hit.end) : 'イン中') + 'と重なっています';
+    }
+    return '';
+  }
+  function hhTimeFormHtml() {
+    var f = hhTimeForm, it = hhTimeItem(f.item);
+    var err = hhTimeValidate(f);
+    var dur = f.open
+      ? '経過 <b>' + hhDurLabel(Math.max(0, hhDtMin(hhNowDt()) - hhDtMin(f.start))) + '</b>'
+      : '長さ <b>' + hhDurLabel(Math.max(0, hhDtMin(f.end) - hhDtMin(f.start))) + '</b>';
+    var pickBtn = function (kind, label) {
+      return '<button type="button" class="hh-pick" data-hh-tpick="' + kind + '"><span>' + label +
+        '</span><span class="hh-pick-chev" aria-hidden="true"></span></button>';
+    };
+    var dateLabel = function (dt) {
+      return Number(dt.slice(0, 4)) + '年' + Number(dt.slice(5, 7)) + '月' + Number(dt.slice(8, 10)) + '日';
+    };
+    return '<div class="hh-h">編集</div><div class="hh-form">' +
+      '<div class="hh-frow"><label>項目</label>' + pickBtn('item', hhEsc(it ? it.name : '選んでください')) + '</div>' +
+      '<div class="hh-frow"><label>開始</label>' + pickBtn('sdate', dateLabel(f.start)) + pickBtn('stime', hhClock(f.start)) + '</div>' +
+      '<div class="hh-frow"><label>終了</label><div class="hh-seg">' +
+      '<button type="button" data-hh-tmode="time" class="' + (f.open ? '' : 'on') + '">時刻を入れる</button>' +
+      '<button type="button" data-hh-tmode="open" class="' + (f.open ? 'on' : '') + '">イン中にする</button></div></div>' +
+      (f.open ? '' : '<div class="hh-frow"><label></label>' + pickBtn('edate', dateLabel(f.end)) + pickBtn('etime', hhClock(f.end)) + '</div>') +
+      (err ? '<div class="hh-terr">' + hhEsc(err) + '</div>' : '<div class="hh-tdur">' + dur + '</div>') +
+      '<div class="hh-btns"><button type="button" class="hh-rec" data-hh-tsave="1">保存</button>' +
+      '<button type="button" class="hh-end" data-hh-tend="1">終了</button></div></div>';
+  }
+  function hhOpenTimeForm(entry, day) {
+    if (entry) {
+      hhTimeForm = { id: entry.id, item: entry.item, start: entry.start, end: entry.end || hhNowDt(), open: !entry.end };
+    } else {
+      var first = hhData.time.items.filter(function (it) { return !it.hidden; })[0];
+      var item = (hhTimeLastItem && hhTimeItem(hhTimeLastItem) && !hhTimeItem(hhTimeLastItem).hidden)
+        ? hhTimeLastItem : (first ? first.id : null);
+      if (day === hhToday()) {
+        var nowMin = hhDtMin(hhNowDt());
+        var endMin = nowMin - (nowMin % 5);
+        var fmt = function (m) {
+          var d = new Date(m * 60000);
+          return d.getFullYear() + '-' + hhPad(d.getMonth() + 1) + '-' + hhPad(d.getDate()) + 'T' + hhPad(d.getHours()) + ':' + hhPad(d.getMinutes());
+        };
+        hhTimeForm = { id: null, item: item, start: fmt(endMin - 60), end: fmt(endMin), open: false };
+      } else {
+        hhTimeForm = { id: null, item: item, start: day + 'T09:00', end: day + 'T10:00', open: false };
+      }
+    }
+    hhView = 'timeform';
+    hhRender();
+  }
+  /* 選択ダイアログは分割選択と同じ形（modal-box／pk-list）。id は modal にして
+     生活管理側の全画面表示でも隠れないようにし、Escape でも閉じられるようにする */
+  function hhModal(html) {
+    var old = document.getElementById('modal');
+    if (old) old.remove();
+    var o = document.createElement('div');
+    o.id = 'modal';
+    o.setAttribute('role', 'dialog');
+    o.setAttribute('aria-modal', 'true');
+    o.innerHTML = html;
+    o._close = function () { o.remove(); if (typeof restoreModalFocus === 'function') restoreModalFocus(); };
+    o.addEventListener('click', function (ev) { if (ev.target === o) o._close(); });
+    document.body.appendChild(o);
+    if (typeof focusModal === 'function') focusModal(o, '.pk-opt.cur, button');
+    return o;
+  }
+  function hhPickItem() {
+    var f = hhTimeForm;
+    var list = hhData.time.items.filter(function (it) { return !it.hidden || it.id === f.item; });
+    var o = hhModal('<div class="modal-box"><p>項目を選択</p><div class="pk-list hh-dlg-list">' +
+      list.map(function (it) {
+        return '<button type="button" class="pk-opt' + (it.id === f.item ? ' cur' : '') + '" data-v="' + hhEsc(it.id) + '"' +
+          (it.id === f.item ? ' aria-current="true"' : '') + '>' + hhEsc(it.name) + '</button>';
+      }).join('') +
+      '</div><div class="modal-actions"><button type="button" data-v="">キャンセル</button></div></div>');
+    o.addEventListener('click', function (ev) {
+      var b = ev.target.closest('button');
+      if (!b) return;
+      if (b.dataset.v) { f.item = b.dataset.v; hhTimeLastItem = b.dataset.v; }
+      o._close();
+      hhRender(true);
+    });
+    var cur = o.querySelector('.pk-opt.cur');
+    if (cur) cur.scrollIntoView({ block: 'center' });
+  }
+  function hhPickDate(kind) {
+    var f = hhTimeForm;
+    var cur = kind === 'sdate' ? f.start : f.end;
+    var y = Number(cur.slice(0, 4)), m = Number(cur.slice(5, 7)) - 1;
+    var today = hhToday();
+    var render = function () {
+      var first = new Date(y, m, 1).getDay(), len = new Date(y, m + 1, 0).getDate();
+      var atCur = y * 12 + m >= Number(today.slice(0, 4)) * 12 + Number(today.slice(5, 7)) - 1;
+      var cells = '日月火水木金土'.split('').map(function (w) { return '<div class="hh-dlg-w">' + w + '</div>'; }).join('');
+      cells += '<div></div>'.repeat(first);
+      for (var d = 1; d <= len; d++) {
+        var ds = y + '-' + hhPad(m + 1) + '-' + hhPad(d);
+        cells += '<button type="button" data-d="' + ds + '"' + (ds === cur.slice(0, 10) ? ' class="cur"' : '') +
+          (ds > today ? ' disabled' : '') + '>' + d + '</button>';
+      }
+      return '<div class="modal-box"><p>日付を選択</p>' +
+        '<div class="hh-dlg-nav"><button type="button" data-nav="-1" aria-label="前の月">‹</button>' +
+        '<span class="hh-dlg-title">' + y + '年' + (m + 1) + '月</span>' +
+        '<button type="button" data-nav="1" aria-label="次の月"' + (atCur ? ' disabled' : '') + '>›</button></div>' +
+        '<div class="hh-dlg-grid">' + cells + '</div>' +
+        '<div class="modal-actions"><button type="button" data-v="">キャンセル</button></div></div>';
+    };
+    var o = hhModal(render());
+    o.addEventListener('click', function (ev) {
+      var b = ev.target.closest('button');
+      if (!b || b.disabled) return;
+      if (b.dataset.nav) {
+        var tot = y * 12 + m + Number(b.dataset.nav);
+        y = Math.floor(tot / 12); m = tot % 12;
+        o.innerHTML = render();
+        return;
+      }
+      if (b.dataset.d) {
+        if (kind === 'sdate') f.start = b.dataset.d + f.start.slice(10);
+        else f.end = b.dataset.d + f.end.slice(10);
+      }
+      o._close();
+      hhRender(true);
+    });
+  }
+  function hhPickTime(kind) {
+    var f = hhTimeForm;
+    var cur = kind === 'stime' ? f.start : f.end;
+    var hour = Number(cur.slice(11, 13)), min = Number(cur.slice(14, 16));
+    var mins = [];
+    for (var i = 0; i < 60; i += 5) mins.push(i);
+    if (mins.indexOf(min) < 0) { mins.push(min); mins.sort(function (a, b) { return a - b; }); }
+    var col = function (vals, sel, attr) {
+      return '<div class="hh-dlg-col">' + vals.map(function (v) {
+        return '<button type="button" ' + attr + '="' + v + '"' + (v === sel ? ' class="cur"' : '') + '>' + hhPad(v) + '</button>';
+      }).join('') + '</div>';
+    };
+    var hours = [];
+    for (var h = 0; h < 24; h++) hours.push(h);
+    var o = hhModal('<div class="modal-box"><p>時刻を選択</p><div class="hh-dlg-cols">' +
+      col(hours, hour, 'data-h') + col(mins, min, 'data-m') + '</div>' +
+      '<div class="modal-actions"><button type="button" data-v="">キャンセル</button>' +
+      '<button type="button" data-v="ok" class="modal-danger">決定</button></div></div>');
+    o.addEventListener('click', function (ev) {
+      var b = ev.target.closest('button');
+      if (!b) return;
+      if (b.dataset.h !== undefined) {
+        hour = Number(b.dataset.h);
+        o.querySelectorAll('[data-h]').forEach(function (x) { x.classList.toggle('cur', Number(x.dataset.h) === hour); });
+        return;
+      }
+      if (b.dataset.m !== undefined) {
+        min = Number(b.dataset.m);
+        o.querySelectorAll('[data-m]').forEach(function (x) { x.classList.toggle('cur', Number(x.dataset.m) === min); });
+        return;
+      }
+      if (b.dataset.v === 'ok') {
+        var t = 'T' + hhPad(hour) + ':' + hhPad(min);
+        if (kind === 'stime') f.start = f.start.slice(0, 10) + t;
+        else f.end = f.end.slice(0, 10) + t;
+      }
+      o._close();
+      hhRender(true);
+    });
+    o.querySelectorAll('.hh-dlg-col .cur').forEach(function (el) { el.scrollIntoView({ block: 'center' }); });
+  }
+  function hhItemNameDialog(item) {
+    var o = hhModal('<div class="modal-box"><p>' + (item ? '名前変更' : '項目追加') + '</p>' +
+      '<input class="hh-dlg-input" id="hhItemName" maxlength="60" placeholder="仕事・トレーニングなど" value="' +
+      hhEsc(item ? item.name : '') + '">' +
+      '<div class="modal-actions"><button type="button" data-v="">キャンセル</button>' +
+      '<button type="button" data-v="ok" class="modal-danger">' + (item ? '保存' : '追加') + '</button></div></div>');
+    var input = o.querySelector('#hhItemName');
+    setTimeout(function () { input.focus(); }, 50);
+    o.addEventListener('click', function (ev) {
+      var b = ev.target.closest('button');
+      if (!b) return;
+      if (b.dataset.v === 'ok') {
+        var name = input.value.trim();
+        if (!name) { alert('名前を入れてください'); return; }
+        var dup = hhData.time.items.some(function (it) {
+          return !it.hidden && it.name === name && (!item || it.id !== item.id);
+        });
+        if (dup) { alert('同じ名前の項目があります'); return; }
+        var ok = hhSave(function () {
+          if (item) {
+            var t = hhTimeItem(item.id);
+            if (t) t.name = name;
+          } else {
+            hhData.time.items.push({
+              id: 'ti' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+              name: name, top: true, hidden: false
+            });
+          }
+        });
+        if (!ok) return;
+      }
+      o._close();
+      hhRender(true);
+    });
+  }
+  function hhTimeHelp() {
+    var lines = [
+      '項目は自分で作れます。',
+      'インを押すと開始時刻が残り、アウトで閉じます。',
+      '同時にインできるのは1つだけです。',
+      '別の項目をインすると、前の項目はその時刻で自動アウトになります。',
+      'イン忘れは、今日や過去の日の「編集」から開始と終了を入れて足せます。',
+      'まだ続いている時は「イン中にする」を選びます。',
+      'アウト忘れは、記録の編集で終了時刻を入れて閉じます。',
+      '今日の合計は、今日始めた記録の合計です。',
+      '日をまたいだ記録は、始めた日の合計に入ります。',
+      'トップに出す項目は、項目ごとに選べます。',
+      'イン中の項目は、出さない設定でもトップに出ます。',
+      '項目を隠しても、過去の記録は残ります。'
+    ];
+    var o = hhModal('<div class="modal-box help-box"><div class="help-title">時間のヘルプ</div>' +
+      lines.map(function (s) { return '<div class="hh-help-line">' + s + '</div>'; }).join('') +
+      '<div class="modal-actions"><button type="button" data-v="">閉じる</button></div></div>');
+    o.addEventListener('click', function (ev) {
+      if (ev.target.closest('button')) o._close();
+    });
+  }
   function hhSundayOf(ds) {
     var d = new Date(ds + 'T00:00:00');
     d.setDate(d.getDate() - d.getDay());
@@ -456,7 +932,12 @@
   function hhRender(keepScroll) {
     var scrollY = keepScroll ? window.scrollY : 0;
     if (hhView === 'top') {
-      page.innerHTML = '<div class="hh-cal">' + hhCalHtml() + '</div><div class="hh-frames">' + hhFrameHtml('bank') + hhFrameHtml('life') + '</div>';
+      page.innerHTML = '<div class="hh-cal">' + hhCalHtml() + '</div>' + hhTimeFrameHtml() +
+        '<div class="hh-frames">' + hhFrameHtml('bank') + hhFrameHtml('life') + '</div>';
+    } else if (hhView === 'time') {
+      page.innerHTML = hhTimePageHtml();
+    } else if (hhView === 'timeform') {
+      page.innerHTML = hhTimeFormHtml();
     } else if (hhView === 'page') {
       var anims = hhMonthAnim; hhMonthAnim = null;
       var side = hhSide, data = hhSideData(side);
@@ -674,11 +1155,18 @@
     if (typeof enterTop === 'function') enterTop();
   }
   window.hhEnter = hhEnter;
-  window.hhState = function () { return { on: document.body.classList.contains('hh-on'), view: hhView, side: hhSide, entries: hhData.entries.length, balance: hhBalance(), lifeEntries: hhData.life.entries.length, lifeBalance: hhLifeBalance() }; };
-  window.hhCalc = { sanitize: hhSanitize, balance: hhBalance, monthEnd: hhMonthEndBalance, totals: hhMonthTotals, checked: hhIsChecked, checkedIn: hhCheckedIn, bonusIn: hhBonusIn, balanceIn: hhBalanceIn, monthEndIn: hhMonthEndIn, totalsIn: hhTotalsIn, grpOf: hhGrpOf, lifeGroupsIn: hhLifeGroupsIn, latestGrpIn: hhLatestGrpIn, groupTotalsIn: hhGroupTotalsIn, groupEndIn: hhGroupEndIn, hasPrevGroupIn: hhHasPrevGroupIn, prevResidualIn: hhPrevResidualIn, periodIn: hhPeriodIn };
+  window.hhState = function () { return { on: document.body.classList.contains('hh-on'), view: hhView, side: hhSide, entries: hhData.entries.length, balance: hhBalance(), lifeEntries: hhData.life.entries.length, lifeBalance: hhLifeBalance(), timeItems: hhData.time.items.length, timeEntries: hhData.time.entries.length, timeOpen: !!hhOpenEntry() }; };
+  window.hhCalc = { sanitize: hhSanitize, balance: hhBalance, monthEnd: hhMonthEndBalance, totals: hhMonthTotals, checked: hhIsChecked, checkedIn: hhCheckedIn, bonusIn: hhBonusIn, balanceIn: hhBalanceIn, monthEndIn: hhMonthEndIn, totalsIn: hhTotalsIn, grpOf: hhGrpOf, lifeGroupsIn: hhLifeGroupsIn, latestGrpIn: hhLatestGrpIn, groupTotalsIn: hhGroupTotalsIn, groupEndIn: hhGroupEndIn, hasPrevGroupIn: hhHasPrevGroupIn, prevResidualIn: hhPrevResidualIn, periodIn: hhPeriodIn, sanitizeTime: hhSanitizeTime, timeValidate: hhTimeValidate, todayTotal: hhTodayTotal, dayTotals: hhDayTotals, durLabel: hhDurLabel };
+  /* 経過表示は生活管理側を開いている間だけ更新する。裏で数え続けない */
+  setInterval(function () {
+    if (!document.body.classList.contains('hh-on')) return;
+    if (hhView !== 'top' && hhView !== 'time') return;
+    if (document.getElementById('modal')) return;
+    if (hhOpenEntry()) hhRender(true);
+  }, 20000);
 
   page.addEventListener('click', function (ev) {
-    var t = ev.target.closest('[data-hh-frame],[data-hh-month],[data-hh-add],[data-hh-edit],[data-hh-del],[data-hh-dir],[data-hh-record],[data-hh-end],[data-hh-balsave],[data-hh-balend],[data-hh-cal],[data-hh-idir],[data-hh-irecord]');
+    var t = ev.target.closest('[data-hh-frame],[data-hh-month],[data-hh-add],[data-hh-edit],[data-hh-del],[data-hh-dir],[data-hh-record],[data-hh-end],[data-hh-balsave],[data-hh-balend],[data-hh-cal],[data-hh-idir],[data-hh-irecord],[data-hh-time-open],[data-hh-tin],[data-hh-tout],[data-hh-tday],[data-hh-tedit],[data-hh-tedit-day],[data-hh-tdel],[data-hh-tadd-item],[data-hh-trename],[data-hh-thide],[data-hh-ttop],[data-hh-tmove],[data-hh-thelp],[data-hh-tpick],[data-hh-tmode],[data-hh-tsave],[data-hh-tend]');
     if (!t) return;
     if (t.dataset.hhCal) {
       var v = t.dataset.hhCal, today = hhToday(), n = new Date();
@@ -697,6 +1185,134 @@
       hhRender();
       return;
     }
+    if (t.dataset.hhTimeOpen) { hhTimeOpenDay = null; hhView = 'time'; hhRender(); return; }
+    if (t.dataset.hhTin) {
+      if (hhTimeBusy) return;
+      hhTimeBusy = true;
+      setTimeout(function () { hhTimeBusy = false; }, 350);
+      var tinId = t.dataset.hhTin, tinNow = hhNowDt();
+      if (hhSave(function () {
+        var open = hhOpenEntry();
+        if (open && open.item !== tinId) {
+          if (hhDtMin(tinNow) > hhDtMin(open.start)) open.end = tinNow;
+          else hhData.time.entries = hhData.time.entries.filter(function (e) { return e.id !== open.id; });
+        }
+        if (!hhOpenEntry()) {
+          hhData.time.entries.push({
+            id: 'te' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+            item: tinId, start: tinNow, end: null
+          });
+        }
+      })) hhRender(true);
+      return;
+    }
+    if (t.dataset.hhTout) {
+      if (hhTimeBusy) return;
+      hhTimeBusy = true;
+      setTimeout(function () { hhTimeBusy = false; }, 350);
+      var toutId = t.dataset.hhTout, toutNow = hhNowDt();
+      if (hhSave(function () {
+        var e = hhData.time.entries.find(function (x) { return x.id === toutId; });
+        if (!e || e.end) return;
+        if (hhDtMin(toutNow) > hhDtMin(e.start)) e.end = toutNow;
+        else hhData.time.entries = hhData.time.entries.filter(function (x) { return x.id !== toutId; });
+      })) hhRender(true);
+      return;
+    }
+    if (t.dataset.hhTday) {
+      hhTimeOpenDay = hhTimeOpenDay === t.dataset.hhTday ? null : t.dataset.hhTday;
+      hhRender(true);
+      return;
+    }
+    if (t.dataset.hhTedit) {
+      var te = hhData.time.entries.find(function (x) { return x.id === t.dataset.hhTedit; });
+      if (te) hhOpenTimeForm(te);
+      return;
+    }
+    if (t.dataset.hhTeditDay) {
+      if (!hhData.time.items.some(function (it) { return !it.hidden; })) { alert('先に項目追加してください'); return; }
+      hhOpenTimeForm(null, t.dataset.hhTeditDay);
+      return;
+    }
+    if (t.dataset.hhTdel) {
+      var tdelId = t.dataset.hhTdel;
+      var tdelEntry = hhData.time.entries.find(function (x) { return x.id === tdelId; });
+      var doTDel = function () {
+        if (hhSave(function () {
+          hhData.time.entries = hhData.time.entries.filter(function (x) { return x.id !== tdelId; });
+        })) hhRender(true);
+      };
+      if (typeof askConfirm === 'function' && tdelEntry) {
+        var tdelItem = hhTimeItem(tdelEntry.item);
+        askConfirm('「' + hhEsc(tdelItem ? tdelItem.name : '') + '」' + hhEsc(hhDtLabel(tdelEntry.start)) +
+          'の記録を消します。よろしいですか？', '消す').then(function (yes) { if (yes) doTDel(); });
+      } else doTDel();
+      return;
+    }
+    if (t.dataset.hhTaddItem) { hhItemNameDialog(null); return; }
+    if (t.dataset.hhTrename) { hhItemNameDialog(hhTimeItem(t.dataset.hhTrename)); return; }
+    if (t.dataset.hhThide) {
+      var thideId = t.dataset.hhThide;
+      if (hhSave(function () { var it = hhTimeItem(thideId); if (it) it.hidden = !it.hidden; })) hhRender(true);
+      return;
+    }
+    if (t.dataset.hhTtop) {
+      var ttopId = t.dataset.hhTtop;
+      if (hhSave(function () { var it = hhTimeItem(ttopId); if (it) it.top = !it.top; })) hhRender(true);
+      return;
+    }
+    if (t.dataset.hhTmove) {
+      var tmoveId = t.dataset.hhTmove, tmoveDir = Number(t.dataset.hhDir2);
+      if (hhSave(function () {
+        var idx = hhData.time.items.findIndex(function (it) { return it.id === tmoveId; });
+        var to = idx + tmoveDir;
+        if (idx < 0 || to < 0 || to >= hhData.time.items.length) return;
+        var tmp = hhData.time.items[idx];
+        hhData.time.items[idx] = hhData.time.items[to];
+        hhData.time.items[to] = tmp;
+      })) hhRender(true);
+      return;
+    }
+    if (t.dataset.hhThelp) { hhTimeHelp(); return; }
+    if (t.dataset.hhTpick) {
+      var pick = t.dataset.hhTpick;
+      if (pick === 'item') hhPickItem();
+      else if (pick === 'sdate' || pick === 'edate') hhPickDate(pick);
+      else hhPickTime(pick);
+      return;
+    }
+    if (t.dataset.hhTmode) {
+      hhTimeForm.open = t.dataset.hhTmode === 'open';
+      hhRender(true);
+      return;
+    }
+    if (t.dataset.hhTsave) {
+      var f = hhTimeForm, err = hhTimeValidate(f);
+      if (err) { alert(err); return; }
+      if (hhSave(function () {
+        if (f.open) {
+          var open2 = hhOpenEntry();
+          if (open2 && open2.id !== f.id) open2.end = f.start;
+        }
+        if (f.id) {
+          var e2 = hhData.time.entries.find(function (x) { return x.id === f.id; });
+          if (!e2) return false;
+          e2.item = f.item; e2.start = f.start; e2.end = f.open ? null : f.end;
+        } else {
+          hhData.time.entries.push({
+            id: 'te' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+            item: f.item, start: f.start, end: f.open ? null : f.end
+          });
+        }
+        hhData.time.entries.sort(function (a, b) { return a.start < b.start ? -1 : a.start > b.start ? 1 : 0; });
+      })) {
+        hhTimeLastItem = f.item;
+        hhView = 'time';
+        hhRender();
+      }
+      return;
+    }
+    if (t.dataset.hhTend) { hhView = 'time'; hhRender(); return; }
     if (t.dataset.hhFrame === 'page') {
       /* v578：トレーニングトップ枠と同じく光を見せてから進む（230ms）。遅延中の再タップは無視 */
       if (hhFrameBusy) return;

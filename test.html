@@ -122,10 +122,10 @@ async function guardDelete() {
      APP_VER も sw.js の版数に合わせる。更新を忘れると、正常な新版が×になる。
    test.html 自体は自分のハッシュを埋め込めないため対象外（版と項目数で示す）。
    背景画像3枚（bg-*.webp）は毎回取得せず、端末に保存済みの分だけ照合する（無ければ未キャッシュ扱いで×にしない） */
-const APP_VER = 'v594';
+const APP_VER = 'v595';
 const EXPECTED_FILES = [
   { name: 'index.html', size: 31746, hash: '41bda550d27b' },
-  { name: 'app-core.js', size: 131157, hash: '3b37f16292f8' },
+  { name: 'app-core.js', size: 131795, hash: 'fea4b9121a8e' },
   { name: 'foods-data.js', size: 128753, hash: '93ab5fa1fa01' },
   { name: 'extras-common.js', size: 91021, hash: 'ef41c6c3bfae' },
   { name: 'extras-analysis.js', size: 139660, hash: '3adcc4ddff0b' },
@@ -135,13 +135,13 @@ const EXPECTED_FILES = [
   { name: 'extras-home.js', size: 87874, hash: 'ed244e58ea7d' },
   { name: 'extras-body.js', size: 86289, hash: '3b28d0e72c8a' },
   { name: 'extras-tail.js', size: 63002, hash: '92039adc8e82' },
-  { name: 'extras-household.js', size: 56904, hash: '615ec9a97e5e' },
+  { name: 'extras-household.js', size: 92096, hash: 'f6ff84b036f8' },
   { name: 'theme.css', size: 253194, hash: '06e766352631' },
   { name: 'bg-roar.webp', size: 286450, hash: '1b7d95626260', cacheOnly: true },
   { name: 'bg-bowl.webp', size: 194890, hash: '4aed559a68e5', cacheOnly: true },
   { name: 'bg-splatter.webp', size: 179366, hash: 'ccbe4b59e4ae', cacheOnly: true },
   { name: 'logo.webp', size: 117098, hash: '62db804518e1' },
-  { name: 'sw.js', size: 9879, hash: '274796fd98c5' }
+  { name: 'sw.js', size: 9879, hash: '0d27e9174537' }
 ];
 const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function sha12(buf) {
@@ -343,12 +343,12 @@ async function main() {
     T.ensureDailySnapshot();
     return T.loadSnaps().length === 1;
   });
-  test('保存形式の番号付け（キー無し→5、既存キーは不変）', () => {
+  test('保存形式の番号付け（キー無し→6、既存キーは不変）', () => {
     T.store.remove('simple_schema_version');
     T.store.remove('simple_schema_version_broken');
     const before = dumpStorage();
     T.migrateStorage();
-    if (T.store.get('simple_schema_version') !== '5') return false;
+    if (T.store.get('simple_schema_version') !== '6') return false;
     if (T.schemaState().future) return false;
     const after = dumpStorage();
     return Object.keys(before).every(k => after[k] === before[k]) &&
@@ -371,7 +371,7 @@ async function main() {
     T.ensureDailySnapshot();
     const stopped = T.schemaState().future === true && ok === false && !called && alerted === 1 &&
       JSON.stringify(dumpStorage()) === before;
-    T.store.set('simple_schema_version', '5');
+    T.store.set('simple_schema_version', '6');
     T.migrateStorage(); /* 後続の診断のために通常状態へ戻す */
     return stopped && T.schemaState().future === false;
   });
@@ -379,13 +379,13 @@ async function main() {
     T.store.remove('simple_schema_version_broken');
     T.store.set('simple_schema_version', 'abc{');
     T.migrateStorage();
-    const ok = T.store.get('simple_schema_version') === '5' &&
+    const ok = T.store.get('simple_schema_version') === '6' &&
       T.store.get('simple_schema_version_broken') === 'abc{' &&
       T.schemaState().warn !== '' && T.schemaState().future === false;
     T.migrateStorage();
     return ok && T.schemaState().warn === '';
   });
-  test('旧バックアップ復元後に保存形式の番号が5になる', async () => {
+  test('旧バックアップ復元後に保存形式の番号が6になる', async () => {
     T.store.remove('simple_schema_version');
     const origAsk = W.askConfirm;
     W.askConfirm = () => Promise.resolve(true);
@@ -393,7 +393,7 @@ async function main() {
     try {
       el.value = JSON.stringify([{ id: 'q9', name: 'スクワット', dateStr: iso(0), setList: [{ weight: 60, reps: 5 }] }]); /* 版番号なしの旧形式（配列のみ） */
       await W.importFromJsonText();
-      const ok = T.store.get('simple_schema_version') === '5' &&
+      const ok = T.store.get('simple_schema_version') === '6' &&
         T.data().workouts.length === 1 && T.data().workouts[0].name === 'スクワット';
       T.swap(fx);
       return ok;
@@ -1592,7 +1592,7 @@ async function main() {
   test('バックアップに部位対応が含まれる', () => {
     T.swap({ ...fx, muscleData: { 'ベンチプレス': { chest: 1, triceps: 0.5 } } });
     const d = T.buildBackupData();
-    const ok = d.version === 4 && eq(d.muscle, { 'ベンチプレス': { chest: 1, triceps: 0.5 } });
+    const ok = d.version === 5 && eq(d.muscle, { 'ベンチプレス': { chest: 1, triceps: 0.5 } });
     T.swap({ ...fx, muscleData: {} });
     return ok;
   });
@@ -4971,7 +4971,7 @@ async function main() {
     T.swap({ workouts: [{ id: 'q1', name: 'ベンチプレス', dateStr: iso(0), setList: [{ weight: 40, reps: 10 }] }],
              cardios: [], dayPplMap: {}, goalsData: {}, hiitDays: [], restDays: rd });
     const b = T.buildBackupData();
-    let ok = b.version === 4 && eq(b.restDays, rd);
+    let ok = b.version === 5 && eq(b.restDays, rd);
     const origAsk = W.askConfirm;
     W.askConfirm = () => Promise.resolve(true);
     const el = W.document.getElementById('importText');
@@ -5065,7 +5065,7 @@ async function main() {
     T.swap({ workouts: [{ id: 'q1', name: 'ベンチプレス', dateStr: iso(0), setList: [{ weight: 40, reps: 10 }] }],
              cardios: [], dayPplMap: {}, goalsData: {}, hiitDays: [], restDays: {}, cheatDays: cd });
     const b = T.buildBackupData();
-    ok = ok && b.version === 4 && eq(b.cheatDays, cd);
+    ok = ok && b.version === 5 && eq(b.cheatDays, cd);
     const origAsk = W.askConfirm;
     W.askConfirm = () => Promise.resolve(true);
     const el = W.document.getElementById('importText');
@@ -5173,24 +5173,24 @@ async function main() {
     const scripts = Array.from(scriptsBlock[1].matchAll(/'([^']+)'/g)).map(m => m[1]);
     return scripts.length === 11 && eq(preloads, scripts) && html.includes('s.async = false');
   });
-  test('保存形式の版2→5（変換なしで番号だけ進む）', () => {
+  test('保存形式の版2→6（変換なしで番号だけ進む）', () => {
     T.store.set('simple_schema_version', '2');
     T.migrateStorage();
-    return T.store.get('simple_schema_version') === '5' && T.schemaState().version === 5 && !T.schemaState().future;
+    return T.store.get('simple_schema_version') === '6' && T.schemaState().version === 6 && !T.schemaState().future;
   });
-  test('バックアップ版4と未入力品目の往復（未来版は拒否）', async () => {
+  test('バックアップ版5と未入力品目の往復（未来版は拒否）', async () => {
     const meals = { presets: [], recipes: [], days: { [iso(-1)]: [{ items: [{ name: '外食', kcal: 800, p: null, f: null, c: null, g: 0, label: '' }] }] } };
     T.swap({ workouts: [], cardios: [], dayPplMap: {}, goalsData: {}, mealStore: meals, cheatDays: {} });
     const b = T.buildBackupData();
     const back = T.sanitizeMeals(JSON.parse(JSON.stringify(b.meals)));
-    let ok = b.version === 4 && eq(back.days[iso(-1)][0].items, meals.days[iso(-1)][0].items);
+    let ok = b.version === 5 && eq(back.days[iso(-1)][0].items, meals.days[iso(-1)][0].items);
     const origAsk = W.askConfirm, origAlert = W.alert;
     let alerted = '';
     W.askConfirm = () => Promise.resolve(true);
     W.alert = function (m) { alerted = String(m); };
     const el = W.document.getElementById('importText');
     try {
-      el.value = JSON.stringify({ version: 5, workouts: [], cardios: [], dayPplMap: {} });
+      el.value = JSON.stringify({ version: 6, workouts: [], cardios: [], dayPplMap: {} });
       await W.importFromJsonText();
       ok = ok && alerted.includes('新しい版');
       el.value = JSON.stringify({ version: 1, workouts: [], cardios: [], dayPplMap: {},
@@ -6237,7 +6237,7 @@ async function main() {
     const dict = [{ id: 'mf1', name: 'ヨーグルト', unit: 'serving', g: 100, kcal: 60, p: 10, f: 0, c: 4, uses: 7 }];
     T.swap({ ...fx, myFoodStore: dict, mealStore: { presets: [], recipes: [], days: {} }, cheatDays: {} });
     const b = T.buildBackupData();
-    let ok = b.version === 4 && T.backupVersion === 4 && eq(b.myFoods, dict);
+    let ok = b.version === 5 && T.backupVersion === 5 && eq(b.myFoods, dict);
     const origAsk = W.askConfirm;
     let msg = '';
     W.askConfirm = m => { msg = String(m); return Promise.resolve(true); };
@@ -7632,9 +7632,54 @@ async function main() {
       W.hhCalc.groupEndIn(s.life, '2027-01') === W.hhCalc.balanceIn(s.life) &&
       rt.life.entries.find(e => e.id === 'l5').grp === '2026-12';
   });
+  test('時間の項目・記録の検証と合計（v595）', () => {
+    const s = W.hhCalc.sanitize({ base: 100, entries: [], time: {
+      items: [
+        { id: 'i1', name: '仕事', top: true, hidden: false },
+        { id: 'i2', name: 'トレーニング', top: false, hidden: false },
+        { id: 'i1', name: '重複' },
+        { id: 'i3', name: '' }
+      ],
+      entries: [
+        { id: 'e1', item: 'i1', start: '2026-12-01T09:00', end: '2026-12-01T12:30' },
+        { id: 'e2', item: 'i2', start: '2026-12-01T23:00', end: '2026-12-02T01:00' },
+        { id: 'e3', item: 'i1', start: '2026-12-02T09:00', end: null },
+        { id: 'e4', item: 'i2', start: '2026-12-02T10:00', end: null },
+        { id: 'x1', item: 'nope', start: '2026-12-01T09:00', end: '2026-12-01T10:00' },
+        { id: 'x2', item: 'i1', start: '2026-02-30T09:00', end: '2026-12-01T10:00' },
+        { id: 'x3', item: 'i1', start: '2026-12-01T10:00', end: '2026-12-01T09:00' }
+      ]
+    }});
+    const old = W.hhCalc.sanitize({ base: 5, entries: [] });
+    const opens = s.time.entries.filter(e => !e.end);
+    return s.time.items.length === 2 && s.time.entries.length === 4 &&
+      opens.length === 1 && opens[0].id === 'e4' &&
+      s.time.entries.find(e => e.id === 'e3').end === '2026-12-02T10:00' &&
+      old.time.items.length === 0 && old.time.entries.length === 0 &&
+      W.hhCalc.durLabel(42) === '42分' && W.hhCalc.durLabel(120) === '2時間' &&
+      W.hhCalc.durLabel(135) === '2時間15分';
+  });
+  test('時間の編集検証：重なり・未来・イン中（v595）', () => {
+    const td = {
+      items: [{ id: 'i1', name: '仕事' }, { id: 'i2', name: 'トレーニング' }],
+      entries: [
+        { id: 'e1', item: 'i1', start: '2020-01-01T09:00', end: '2020-01-01T12:00' },
+        { id: 'e2', item: 'i2', start: '2020-01-01T13:00', end: null }
+      ]
+    };
+    const v = f => W.hhCalc.timeValidate(f, td);
+    return v({ id: null, item: 'i2', start: '2020-01-01T11:00', end: '2020-01-01T11:30', open: false }).includes('重なっています') &&
+      v({ id: null, item: 'i2', start: '2020-01-01T12:00', end: '2020-01-01T13:00', open: false }) === '' &&
+      v({ id: null, item: 'i1', start: '2020-01-01T12:30', end: '2020-01-01T12:00', open: false }).includes('開始より前') &&
+      v({ id: null, item: 'i1', start: '2999-01-01T09:00', end: '2999-01-01T10:00', open: false }).includes('未来') &&
+      v({ id: null, item: 'i1', start: '2020-01-01T14:00', end: null, open: true }) === '' &&
+      v({ id: null, item: 'i1', start: '2020-01-01T12:30', end: null, open: true }).includes('重なっています');
+  });
   test('家計簿がバックアップに分けて入る（v569）', () => {
     const b = T.buildBackupData();
     return 'household' in b && b.household && Array.isArray(b.household.entries) &&
+      b.household.time && Array.isArray(b.household.time.items) && Array.isArray(b.household.time.entries) &&
+      b.version === 5 &&
       !!W.document.getElementById('hhPage') && !!W.document.getElementById('hhNav') && !!W.document.getElementById('hhMenu');
   });
   document.getElementById('ver').textContent = '対象: アプリ ' + APP_VER + '／' + T.version + '（診断' + (tests.length + 1) + '項目）';
